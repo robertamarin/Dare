@@ -12,7 +12,7 @@ struct DareCard: Identifiable {
 struct ContentView: View {
     @State private var currentCardIndex = 0
     @State private var deck: [DareCard] = []
-    @State private var isAnimating = false
+    @State private var offset = CGSize.zero
     @State private var showHowToPlay = true // Show How to Play on start
     
     // Sample deck of dares (your prompts)
@@ -130,7 +130,7 @@ struct ContentView: View {
     
     var body: some View {
         ZStack {
-            Color.black.edgesIgnoringSafeArea(.all) // Background
+            Color.black.edgesIgnoringSafeArea(.all)
             
             if showHowToPlay {
                 // How to Play Screen
@@ -163,69 +163,8 @@ struct ContentView: View {
                 }
                 .transition(.opacity)
             } else if !deck.isEmpty {
-                // Card Display with Flip Animation
-                ZStack {
-                    // Card background mimicking a playing card
-                    RoundedRectangle(cornerRadius: 15)
-                        .fill(Color.white)
-                        .frame(width: 300, height: 450)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 15)
-                                .stroke(Color.red, lineWidth: 3) // Playing card border
-                        )
-                        .shadow(radius: 5)
-                    
-                    VStack(spacing: 10) {
-                        // Top corner (category and points)
-                        HStack {
-                            Text(deck[currentCardIndex].category)
-                                .font(.headline)
-                                .foregroundColor(.black)
-                            Spacer()
-                            Text("\(deck[currentCardIndex].points)♠")
-                                .font(.headline)
-                                .foregroundColor(.red)
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.top, 20)
-                        
-                        Spacer()
-                        
-                        // Challenge text, constrained to card width
-                        Text(deck[currentCardIndex].challenge)
-                            .font(.title3)
-                            .fontWeight(.semibold)
-                            .foregroundColor(.black)
-                            .multilineTextAlignment(.center)
-                            .lineLimit(nil) // Allow multiple lines
-                            .minimumScaleFactor(0.5) // Scale down if needed
-                            .padding(.horizontal, 20)
-                            .frame(maxWidth: 260) // Keep text within card bounds
-                        
-                        Spacer()
-                        
-                        // Bottom corner (mirrored points)
-                        HStack {
-                            Text("\(deck[currentCardIndex].points)♠")
-                                .font(.headline)
-                                .foregroundColor(.red)
-                            Spacer()
-                            Text(deck[currentCardIndex].category)
-                                .font(.headline)
-                                .foregroundColor(.black)
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 20)
-                    }
-                }
-                .rotation3DEffect(
-                    .degrees(isAnimating ? 90 : 0),
-                    axis: (x: 0, y: 1, z: 0)
-                )
-                .animation(.easeInOut(duration: 0.5), value: isAnimating)
-                .onTapGesture {
-                    nextCard()
-                }
+                // Static content stays in place
+                cardView(for: deck[currentCardIndex])
             } else {
                 Text("Deck Empty! Restart?")
                     .font(.title)
@@ -234,21 +173,97 @@ struct ContentView: View {
         }
     }
     
-    // Move to the next card with flip animation
+    // Extracted card view to keep card and content moving together
+    private func cardView(for card: DareCard) -> some View {
+        let cardContent = VStack(spacing: 10) {
+            // Top corner (category and points)
+            HStack {
+                Text(card.category)
+                    .font(.headline)
+                    .foregroundColor(.black)
+                Spacer()
+                Text("\(card.points)♠")
+                    .font(.headline)
+                    .foregroundColor(.red)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 20)
+            
+            Spacer()
+            
+            // Challenge text
+            Text(card.challenge)
+                .font(.title3)
+                .fontWeight(.semibold)
+                .foregroundColor(.black)
+                .multilineTextAlignment(.center)
+                .lineLimit(nil)
+                .minimumScaleFactor(0.5)
+                .padding(.horizontal, 20)
+                .frame(maxWidth: 260)
+            
+            Spacer()
+            
+            // Bottom corner (mirrored points)
+            HStack {
+                Text("\(card.points)♠")
+                    .font(.headline)
+                    .foregroundColor(.red)
+                Spacer()
+                Text(card.category)
+                    .font(.headline)
+                    .foregroundColor(.black)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
+        }
+        
+        return RoundedRectangle(cornerRadius: 15)
+            .fill(Color.white)
+            .overlay(
+                RoundedRectangle(cornerRadius: 15)
+                    .stroke(Color.red, lineWidth: 3)
+            )
+            .shadow(radius: 5)
+            .overlay(cardContent)
+            .frame(width: 300, height: 450)
+            .offset(offset)
+            .rotationEffect(.degrees(Double(offset.width) * 0.05))
+            .gesture(
+                DragGesture()
+                    .onChanged { gesture in
+                        offset = gesture.translation
+                    }
+                    .onEnded { gesture in
+                        let width = gesture.translation.width
+                        
+                        if abs(width) > 100 {
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                offset = CGSize(
+                                    width: width > 0 ? 500 : -500,
+                                    height: 0
+                                )
+                            }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                                nextCard()
+                            }
+                        } else {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                offset = .zero
+                            }
+                        }
+                    }
+            )
+    }
+    
+    // Updated nextCard function
     func nextCard() {
-        withAnimation {
-            isAnimating = true
+        if currentCardIndex < deck.count - 1 {
+            currentCardIndex += 1
+        } else {
+            currentCardIndex = 0
+            deck.shuffle()
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { // Halfway through flip
-            if currentCardIndex < deck.count - 1 {
-                currentCardIndex += 1
-            } else {
-                currentCardIndex = 0 // Loop back to start
-                deck.shuffle() // Reshuffle for variety
-            }
-            withAnimation {
-                isAnimating = false
-            }
-        }
+        offset = .zero
     }
 }
