@@ -176,57 +176,33 @@ struct ContentView: View {
     // Extracted card view to keep card and content moving together
     private func cardView(for card: DareCard) -> some View {
         let cardContent = VStack(spacing: 10) {
-            // Top corner (category and points)
-            HStack {
-                Text(card.category)
-                    .font(.headline)
-                    .foregroundColor(.black)
-                Spacer()
-                Text("\(card.points)♠")
-                    .font(.headline)
-                    .foregroundColor(.red)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 20)
-            
-            Spacer()
-            
             // Challenge text
             Text(card.challenge)
-                .font(.title3)
-                .fontWeight(.semibold)
-                .foregroundColor(.black)
-                .multilineTextAlignment(.center)
+                .font(.system(size: 32, weight: .bold))
+                .foregroundColor(.white)
+                .multilineTextAlignment(.leading)
                 .lineLimit(nil)
                 .minimumScaleFactor(0.5)
-                .padding(.horizontal, 20)
-                .frame(maxWidth: 260)
+                .padding(.horizontal, 30)
+                .padding(.top, 40)
+                .frame(maxWidth: 280, alignment: .leading)
             
             Spacer()
             
-            // Bottom corner (mirrored points)
-            HStack {
-                Text("\(card.points)♠")
-                    .font(.headline)
-                    .foregroundColor(.red)
-                Spacer()
-                Text(card.category)
-                    .font(.headline)
-                    .foregroundColor(.black)
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 20)
+            // Bottom text
+            Text("Do You Dare?")
+                .font(.system(size: 24, weight: .bold))
+                .foregroundColor(.white)
+                .padding(.bottom, 40)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 30)
         }
         
         return RoundedRectangle(cornerRadius: 15)
-            .fill(Color.white)
-            .overlay(
-                RoundedRectangle(cornerRadius: 15)
-                    .stroke(Color.red, lineWidth: 3)
-            )
-            .shadow(radius: 5)
+            .fill(Color(red: 0.15, green: 0.15, blue: 0.15))
             .overlay(cardContent)
             .frame(width: 300, height: 450)
+            .shadow(color: .white.opacity(0.1), radius: 10)
             .offset(offset)
             .rotationEffect(.degrees(Double(offset.width) * 0.05))
             .gesture(
