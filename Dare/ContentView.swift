@@ -15,6 +15,31 @@ struct Player: Identifiable {
     var points: Int = 0 // Points accumulate if challenges are declined
 }
 
+// Add these color constants at the top
+struct DareColors {
+    static let background = Color.black
+    static let cardBackground = Color(red: 0.12, green: 0.12, blue: 0.14)
+    static let accent = Color(red: 0.0, green: 0.7, blue: 1.0) // Clean blue accent
+    static let success = Color(red: 0.2, green: 0.8, blue: 0.4)
+    static let warning = Color(red: 0.9, green: 0.3, blue: 0.3)
+    static let textPrimary = Color.white
+    static let textSecondary = Color.white.opacity(0.7)
+}
+
+// Move the extension outside of ContentView
+extension Text {
+    func buttonStyle() -> some View {
+        self
+            .font(.system(size: 18, weight: .bold))
+            .foregroundColor(DareColors.textPrimary)
+            .padding()
+            .frame(maxWidth: .infinity)
+            .background(DareColors.accent)
+            .cornerRadius(15)
+            .shadow(color: DareColors.accent.opacity(0.3), radius: 10, x: 0, y: 5)
+    }
+}
+
 // Main View
 struct ContentView: View {
     @State private var currentCardIndex = 0
@@ -37,6 +62,12 @@ struct ContentView: View {
     @State private var showGameOver = false
     @State private var losingPlayer: Player?
     @State private var showRestartOptions = false
+    
+    // Add new state for custom player count picker
+    @State private var showingPlayerPicker = false
+    
+    // Add this state to track all player names at once
+    @State private var playerNames: [String] = []
     
     // Sample deck of dares (your prompts)
     let allDares: [DareCard] = [
@@ -256,6 +287,7 @@ struct ContentView: View {
     init() {
         _deck = State(initialValue: allDares.shuffled())
         _usedCards = State(initialValue: [])
+        _playerNames = State(initialValue: [])
     }
     
     var body: some View {
@@ -271,20 +303,7 @@ struct ContentView: View {
             } else if !deck.isEmpty {
                 VStack {
                     // Score display
-                    HStack {
-                        Text("\(players[currentPlayerIndex].name)'s Turn")
-                            .font(.title2)
-                            .foregroundColor(.white)
-                        
-                        Spacer()
-                        
-                        Button("Scores") {
-                            showingScoreboard = true
-                        }
-                        .foregroundColor(.white)
-                    }
-                    .padding(.horizontal, 30)
-                    .padding(.top, 20)
+                    playerTurnView
                     
                     Spacer()
                     
@@ -305,71 +324,186 @@ struct ContentView: View {
     
     // Player setup view
     var playerSetupView: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 30) {
             Text("Player Setup")
-                .font(.largeTitle)
-                .fontWeight(.bold)
-                .foregroundColor(.white)
+                .font(.system(size: 36, weight: .bold))
+                .foregroundColor(DareColors.textPrimary)
+                .padding(.top, 50)
             
             if currentPlayerSetupIndex == 0 {
-                // Number of players selection
-                Stepper("Number of Players: \(numberOfPlayers)", value: $numberOfPlayers, in: 2...10)
-                    .foregroundColor(.white)
-                    .padding()
-                
-                Button("Next") {
-                    currentPlayerSetupIndex += 1
-                }
-                .font(.headline)
-                .foregroundColor(.black)
-                .padding()
-                .frame(maxWidth: .infinity)
-                .background(Color.white)
-                .cornerRadius(10)
-                .padding(.horizontal, 40)
-            } else {
-                // Player name input
-                Text("Enter Player \(currentPlayerSetupIndex)'s Name")
-                    .foregroundColor(.white)
-                
-                TextField("Player Name", text: $tempPlayerName)
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-                    .padding(.horizontal, 40)
-                
-                Button(currentPlayerSetupIndex == numberOfPlayers ? "Start Game" : "Next Player") {
-                    players.append(Player(name: tempPlayerName))
-                    tempPlayerName = ""
+                VStack(spacing: 30) {
+                    Text("How many players?")
+                        .font(.title2)
+                        .foregroundColor(DareColors.textSecondary)
                     
-                    if currentPlayerSetupIndex == numberOfPlayers {
-                        showPlayerSetup = false
-                    } else {
-                        currentPlayerSetupIndex += 1
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 16) {
+                            ForEach(2...5, id: \.self) { number in
+                                Button(action: {
+                                    selectNumberOfPlayers(number)
+                                }) {
+                                    ZStack {
+                                        Circle()
+                                            .fill(numberOfPlayers == number ? DareColors.accent : DareColors.cardBackground)
+                                            .frame(width: 60, height: 60)
+                                            .shadow(color: DareColors.accent.opacity(0.3), radius: 10)
+                                        
+                                        Text("\(number)")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(DareColors.textPrimary)
+                                    }
+                                }
+                            }
+                            
+                            Button(action: {
+                                showingPlayerPicker = true
+                            }) {
+                                ZStack {
+                                    Circle()
+                                        .fill(DareColors.accent)
+                                        .frame(width: 60, height: 60)
+                                        .shadow(color: DareColors.accent.opacity(0.3), radius: 10)
+                                    
+                                    Image(systemName: "plus")
+                                        .font(.system(size: 24, weight: .bold))
+                                        .foregroundColor(DareColors.textPrimary)
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 20)
                     }
                 }
-                .font(.headline)
-                .foregroundColor(.black)
+                .sheet(isPresented: $showingPlayerPicker) {
+                    customPlayerPickerView
+                }
+            } else {
+                // New player names input view
+                ScrollView {
+                    VStack(spacing: 20) {
+                        Text("Enter Player Names")
+                            .font(.title2)
+                            .foregroundColor(DareColors.textSecondary)
+                        
+                        ForEach(0..<numberOfPlayers, id: \.self) { index in
+                            TextField("Player \(index + 1)", text: binding(for: index))
+                                .textFieldStyle(CustomTextFieldStyle())
+                                .padding(.horizontal, 40)
+                        }
+                        
+                        Button(action: startGame) {
+                            Text("Start Game")
+                                .font(.headline)
+                                .foregroundColor(.black)
+                                .padding()
+                                .frame(maxWidth: .infinity)
+                                .background(Color.white)
+                                .cornerRadius(10)
+                                .padding(.horizontal, 40)
+                        }
+                        .disabled(playerNames.contains { $0.isEmpty })
+                        .padding(.top, 20)
+                    }
+                    .padding(.vertical, 20)
+                }
+            }
+        }
+    }
+    
+    // Helper function to create bindings for player names
+    private func binding(for index: Int) -> Binding<String> {
+        if index >= playerNames.count {
+            playerNames.append("")
+        }
+        return Binding(
+            get: { self.playerNames[index] },
+            set: { self.playerNames[index] = $0 }
+        )
+    }
+    
+    // Custom text field style
+    struct CustomTextFieldStyle: TextFieldStyle {
+        func _body(configuration: TextField<Self._Label>) -> some View {
+            configuration
                 .padding()
-                .frame(maxWidth: .infinity)
                 .background(Color.white)
                 .cornerRadius(10)
-                .padding(.horizontal, 40)
-                .disabled(tempPlayerName.isEmpty)
+                .font(.system(size: 18))
+        }
+    }
+    
+    // Function to start the game with all players
+    private func startGame() {
+        players = playerNames.map { Player(name: $0) }
+        showPlayerSetup = false
+    }
+    
+    // Update custom player picker view
+    var customPlayerPickerView: some View {
+        NavigationView {
+            ZStack {
+                DareColors.background.edgesIgnoringSafeArea(.all)
+                
+                VStack(spacing: 20) {
+                    Text("Select Number of Players")
+                        .font(.title2)
+                        .foregroundColor(DareColors.textPrimary)
+                        .padding(.top, 20)
+                    
+                    Picker("", selection: $numberOfPlayers) {
+                        ForEach(6...20, id: \.self) { number in
+                            Text("\(number)")
+                                .font(.system(size: 24, weight: .medium))
+                                .foregroundColor(DareColors.textPrimary)
+                                .tag(number)
+                        }
+                    }
+                    .pickerStyle(.wheel)
+                    .frame(height: 200)
+                }
+                .padding()
+            }
+            .preferredColorScheme(.dark)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") {
+                        selectNumberOfPlayers(numberOfPlayers)
+                        showingPlayerPicker = false
+                    }
+                    .font(.headline)
+                    .foregroundColor(DareColors.accent)
+                }
+                
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Cancel") {
+                        showingPlayerPicker = false
+                    }
+                    .font(.headline)
+                    .foregroundColor(DareColors.textSecondary)
+                }
+            }
+        }
+        .presentationDetents([.height(350)])
+        .onAppear {
+            // Set initial value to 6 when picker opens
+            if numberOfPlayers < 6 {
+                numberOfPlayers = 6
             }
         }
     }
     
     // Extracted card view to keep card and content moving together
     private func cardView(for card: DareCard) -> some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 24) {
             // Card
-            RoundedRectangle(cornerRadius: 15)
-                .fill(Color(red: 0.15, green: 0.15, blue: 0.15))
+            RoundedRectangle(cornerRadius: 20)
+                .fill(DareColors.cardBackground)
                 .overlay(
                     VStack(spacing: 10) {
                         // Challenge text
                         Text(card.challenge)
                             .font(.system(size: 32, weight: .bold))
-                            .foregroundColor(.white)
+                            .foregroundColor(DareColors.textPrimary)
                             .multilineTextAlignment(.leading)
                             .lineLimit(nil)
                             .minimumScaleFactor(0.5)
@@ -379,46 +513,40 @@ struct ContentView: View {
                         
                         Spacer()
                         
-                        HStack {
-                            // Do You Dare text
-                            Text("Do You Dare?")
-                                .font(.system(size: 24, weight: .bold))
-                                .foregroundColor(.white)
-                            
-                            Spacer()
-                            
-                            // Points number
-                            Text("\(card.points)")
-                                .font(.system(size: 24, weight: .bold))
-                                .foregroundColor(.white)
-                        }
-                        .padding(.horizontal, 30)
-                        .padding(.bottom, 40)
+                        // Only "Do You Dare?" text, no points
+                        Text("Do You Dare?")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundColor(DareColors.accent)
+                            .padding(.horizontal, 30)
+                            .padding(.bottom, 40)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 )
                 .frame(width: 300, height: 450)
-                .shadow(color: .white.opacity(0.1), radius: 10)
+                .shadow(color: DareColors.accent.opacity(0.2), radius: 15, x: 0, y: 5)
             
-            // Choice buttons - now permanently visible
-            HStack(spacing: 30) {
+            // Choice buttons
+            HStack(spacing: 20) {
                 Button(action: { challengeCompleted(true) }) {
                     Text("Completed")
-                        .font(.headline)
-                        .foregroundColor(.black)
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(DareColors.textPrimary)
                         .padding()
-                        .frame(width: 130)
-                        .background(Color.green)
-                        .cornerRadius(10)
+                        .frame(width: 140)
+                        .background(DareColors.success)
+                        .cornerRadius(15)
+                        .shadow(color: DareColors.success.opacity(0.3), radius: 10, x: 0, y: 5)
                 }
                 
                 Button(action: { challengeCompleted(false) }) {
                     Text("Skip (+\(card.points))")
-                        .font(.headline)
-                        .foregroundColor(.black)
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(DareColors.textPrimary)
                         .padding()
-                        .frame(width: 130)
-                        .background(Color.red)
-                        .cornerRadius(10)
+                        .frame(width: 140)
+                        .background(DareColors.warning)
+                        .cornerRadius(15)
+                        .shadow(color: DareColors.warning.opacity(0.3), radius: 10, x: 0, y: 5)
                 }
             }
         }
@@ -476,66 +604,100 @@ struct ContentView: View {
         .transition(.opacity)
     }
     
-    // Add scoreboard view
+    // Update the player turn display
+    var playerTurnView: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(players[currentPlayerIndex].name)'s Turn")
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundColor(DareColors.textPrimary)
+                
+                Text("\(players[currentPlayerIndex].points) points")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundColor(DareColors.textSecondary)
+            }
+            
+            Spacer()
+            
+            Button(action: { showingScoreboard = true }) {
+                Image(systemName: "list.bullet")
+                    .font(.system(size: 24))
+                    .foregroundColor(DareColors.accent)
+                    .padding(12)
+                    .background(DareColors.cardBackground)
+                    .clipShape(Circle())
+            }
+        }
+        .padding(.horizontal, 30)
+        .padding(.top, 20)
+    }
+    
+    // Update the scoreboard view
     var scoreboardView: some View {
         NavigationView {
-            List {
-                ForEach(players.sorted { $0.points < $1.points }) { player in
-                    HStack {
-                        Text(player.name)
-                        Spacer()
-                        Text("\(player.points) points")
+            ZStack {
+                DareColors.background.edgesIgnoringSafeArea(.all)
+                
+                List {
+                    ForEach(players.sorted { $0.points < $1.points }) { player in
+                        HStack {
+                            Text(player.name)
+                                .font(.system(size: 18, weight: .medium))
+                            Spacer()
+                            Text("\(player.points) points")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundColor(DareColors.accent)
+                        }
+                        .listRowBackground(DareColors.cardBackground)
+                        .foregroundColor(DareColors.textPrimary)
                     }
                 }
+                .listStyle(PlainListStyle())
             }
             .navigationTitle("Scoreboard")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarBackground(DareColors.background, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
         }
     }
     
-    // Add game over view
+    // Update the game over view
     var gameOverView: some View {
-        VStack(spacing: 30) {
-            Text("Game Over!")
-                .font(.largeTitle)
-                .fontWeight(.bold)
-                .foregroundColor(.white)
+        ZStack {
+            DareColors.background.edgesIgnoringSafeArea(.all)
             
-            if let loser = losingPlayer {
-                Text("\(loser.name)")
-                    .font(.title)
-                    .foregroundColor(.white)
-                
-                Text("LOSER!")
-                    .font(.system(size: 48, weight: .black))
-                    .foregroundColor(.red)
-            }
-            
-            VStack(spacing: 20) {
-                Button(action: {
-                    restartGameWithSamePlayers()
-                }) {
-                    Text("Play Again (Same Players)")
-                        .font(.headline)
-                        .foregroundColor(.black)
-                        .padding()
-                        .frame(maxWidth: .infinity)
-                        .background(Color.white)
-                        .cornerRadius(10)
+            VStack(spacing: 40) {
+                VStack(spacing: 20) {
+                    Text("Game Over!")
+                        .font(.system(size: 48, weight: .black))
+                        .foregroundColor(DareColors.textPrimary)
+                    
+                    if let loser = losingPlayer {
+                        Text("\(loser.name)")
+                            .font(.system(size: 36, weight: .bold))
+                            .foregroundColor(DareColors.textPrimary)
+                        
+                        Text("LOSER!")
+                            .font(.system(size: 64, weight: .black))
+                            .foregroundColor(DareColors.warning)
+                            .shadow(color: DareColors.warning.opacity(0.5), radius: 10)
+                    }
                 }
                 
-                Button(action: {
-                    restartGameWithNewPlayers()
-                }) {
-                    Text("New Game (New Players)")
-                        .font(.headline)
-                        .foregroundColor(.black)
-                        .padding()
-                        .frame(maxWidth: .infinity)
-                        .background(Color.white)
-                        .cornerRadius(10)
+                VStack(spacing: 16) {
+                    Button(action: { restartGameWithSamePlayers() }) {
+                        Text("Play Again (Same Players)")
+                            .buttonStyle()
+                    }
+                    
+                    Button(action: { restartGameWithNewPlayers() }) {
+                        Text("New Game (New Players)")
+                            .buttonStyle()
+                    }
                 }
+                .padding(.horizontal, 40)
             }
-            .padding(.horizontal, 40)
         }
     }
     
@@ -584,5 +746,12 @@ struct ContentView: View {
         
         // Move to next player and card
         nextCard()
+    }
+    
+    // Update the function that handles number selection
+    private func selectNumberOfPlayers(_ count: Int) {
+        numberOfPlayers = count
+        playerNames = Array(repeating: "", count: count)  // Initialize array with empty strings
+        currentPlayerSetupIndex += 1
     }
 }
