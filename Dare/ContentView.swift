@@ -545,27 +545,26 @@ struct ContentView: View {
                     VStack(spacing: 10) {
                         // Challenge text
                         Text(card.challenge)
-                            .font(.system(size: 32, weight: .bold))
+                            .font(.system(size: 36, weight: .bold))
                             .foregroundColor(DareColors.textPrimary)
                             .multilineTextAlignment(.leading)
                             .lineLimit(nil)
                             .minimumScaleFactor(0.5)
-                            .padding(.horizontal, 30)
-                            .padding(.top, 40)
-                            .frame(maxWidth: 280, alignment: .leading)
+                            .padding(.horizontal, 40)
+                            .padding(.top, 50)
+                            .frame(maxWidth: 320, alignment: .leading)
                         
                         Spacer()
                         
-                        // Only "Do You Dare?" text, no points
                         Text("Do You Dare?")
-                            .font(.system(size: 24, weight: .bold))
+                            .font(.system(size: 28, weight: .bold))
                             .foregroundColor(DareColors.accent)
-                            .padding(.horizontal, 30)
-                            .padding(.bottom, 40)
+                            .padding(.horizontal, 40)
+                            .padding(.bottom, 50)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 )
-                .frame(width: 300, height: 450)
+                .frame(width: 340, height: 500)
                 .shadow(color: DareColors.accent.opacity(0.2), radius: 15, x: 0, y: 5)
             
             // Choice buttons
@@ -617,34 +616,70 @@ struct ContentView: View {
     
     // How to Play Screen
     var howToPlayView: some View {
-        VStack(spacing: 20) {
-            Text("How to Play Dare")
-                .font(.largeTitle)
-                .fontWeight(.bold)
+        VStack(spacing: 30) {
+            Text("How to Play")
+                .font(.system(size: 40, weight: .bold))
                 .foregroundColor(.white)
             
-            Text("There are three levels of cards: Easy (1 point), Medium (2 points), and Hard (3 points). Each card has a challenge. You can either complete the challenge or take the points. The first player to reach 30 points loses!")
-                .font(.body)
-                .foregroundColor(.white)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
+            VStack(alignment: .leading, spacing: 20) {
+                Text("Game Rules:")
+                    .font(.title2)
+                    .fontWeight(.bold)
+                    .foregroundColor(DareColors.accent)
+                
+                VStack(alignment: .leading, spacing: 15) {
+                    BulletPoint("Each player takes turns attempting dares")
+                    
+                    BulletPoint("When it's your turn, you can either complete the dare or skip it")
+                    
+                    BulletPoint("If you skip a dare, you get penalty points based on the dare's difficulty")
+                    
+                    BulletPoint("Easy dares: 1 point")
+                    BulletPoint("Medium dares: 2 points")
+                    BulletPoint("Hard dares: 3 points")
+                    
+                    BulletPoint("First player to reach 30 points LOSES!")
+                }
+            }
+            .padding(.horizontal, 40)
+            
+            Spacer()
             
             Button(action: {
                 withAnimation {
                     showHowToPlay = false
                 }
             }) {
-                Text("Start Game")
-                    .font(.headline)
+                Text("Let's Play!")
+                    .font(.system(size: 20, weight: .bold))
                     .foregroundColor(.black)
                     .padding()
                     .frame(maxWidth: .infinity)
-                    .background(Color.white)
-                    .cornerRadius(10)
+                    .background(DareColors.accent)
+                    .cornerRadius(15)
                     .padding(.horizontal, 40)
             }
         }
-        .transition(.opacity)
+        .padding(.top, 50)
+    }
+    
+    // Helper view for bullet points
+    private struct BulletPoint: View {
+        let text: String
+        
+        init(_ text: String) {
+            self.text = text
+        }
+        
+        var body: some View {
+            HStack(alignment: .top) {
+                Text("•")
+                    .foregroundColor(DareColors.accent)
+                Text(text)
+            }
+            .font(.system(size: 18))
+            .foregroundColor(.white)
+        }
     }
     
     // Update the player turn display
