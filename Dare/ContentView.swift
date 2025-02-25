@@ -33,6 +33,11 @@ struct ContentView: View {
     // New states for challenge completion
     @State private var showingScoreboard = false
     
+    // New states for game over
+    @State private var showGameOver = false
+    @State private var losingPlayer: Player?
+    @State private var showRestartOptions = false
+    
     // Sample deck of dares (your prompts)
     let allDares: [DareCard] = [
         // First Base (1 point) - Original
@@ -261,6 +266,8 @@ struct ContentView: View {
                 playerSetupView
             } else if showHowToPlay {
                 howToPlayView
+            } else if showGameOver {
+                gameOverView
             } else if !deck.isEmpty {
                 VStack {
                     // Score display
@@ -485,11 +492,94 @@ struct ContentView: View {
         }
     }
     
-    // Add function to handle challenge completion
+    // Add game over view
+    var gameOverView: some View {
+        VStack(spacing: 30) {
+            Text("Game Over!")
+                .font(.largeTitle)
+                .fontWeight(.bold)
+                .foregroundColor(.white)
+            
+            if let loser = losingPlayer {
+                Text("\(loser.name)")
+                    .font(.title)
+                    .foregroundColor(.white)
+                
+                Text("LOSER!")
+                    .font(.system(size: 48, weight: .black))
+                    .foregroundColor(.red)
+            }
+            
+            VStack(spacing: 20) {
+                Button(action: {
+                    restartGameWithSamePlayers()
+                }) {
+                    Text("Play Again (Same Players)")
+                        .font(.headline)
+                        .foregroundColor(.black)
+                        .padding()
+                        .frame(maxWidth: .infinity)
+                        .background(Color.white)
+                        .cornerRadius(10)
+                }
+                
+                Button(action: {
+                    restartGameWithNewPlayers()
+                }) {
+                    Text("New Game (New Players)")
+                        .font(.headline)
+                        .foregroundColor(.black)
+                        .padding()
+                        .frame(maxWidth: .infinity)
+                        .background(Color.white)
+                        .cornerRadius(10)
+                }
+            }
+            .padding(.horizontal, 40)
+        }
+    }
+    
+    // Add restart functions
+    func restartGameWithSamePlayers() {
+        // Reset game state but keep players
+        for i in 0..<players.count {
+            players[i].points = 0
+        }
+        currentPlayerIndex = 0
+        deck = allDares.shuffled()
+        usedCards.removeAll()
+        showGameOver = false
+        showHowToPlay = true
+        losingPlayer = nil
+    }
+    
+    func restartGameWithNewPlayers() {
+        // Reset everything
+        players = []
+        currentPlayerIndex = 0
+        deck = allDares.shuffled()
+        usedCards.removeAll()
+        showGameOver = false
+        showPlayerSetup = true
+        showHowToPlay = false
+        numberOfPlayers = 2
+        currentPlayerSetupIndex = 0
+        tempPlayerName = ""
+        losingPlayer = nil
+    }
+    
+    // Update challengeCompleted function to check for game over
     func challengeCompleted(_ completed: Bool) {
         if !completed {
             // Add points if challenge was skipped
             players[currentPlayerIndex].points += deck[currentCardIndex].points
+            
+            // Check if current player has lost
+            if players[currentPlayerIndex].points >= 30 {
+                losingPlayer = players[currentPlayerIndex]
+                showGameOver = true
+                return
+            }
         }
         
         // Move to next player and card
