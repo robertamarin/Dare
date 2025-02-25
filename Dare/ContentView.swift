@@ -8,13 +8,28 @@ struct DareCard: Identifiable {
     let category: String
 }
 
+// Add this struct at the top with the other structs
+struct Player: Identifiable {
+    let id = UUID()
+    let name: String
+    var points: Int = 0
+}
+
 // Main View
 struct ContentView: View {
     @State private var currentCardIndex = 0
     @State private var deck: [DareCard] = []
-    @State private var usedCards: Set<UUID> = []  // Track used cards
+    @State private var usedCards: Set<UUID> = []
     @State private var offset = CGSize.zero
-    @State private var showHowToPlay = true // Show How to Play on start
+    @State private var showHowToPlay = true
+    
+    // New states for player management
+    @State private var players: [Player] = []
+    @State private var currentPlayerIndex = 0
+    @State private var showPlayerSetup = true
+    @State private var numberOfPlayers = 2
+    @State private var tempPlayerName = ""
+    @State private var currentPlayerSetupIndex = 0
     
     // Sample deck of dares (your prompts)
     let allDares: [DareCard] = [
@@ -52,7 +67,7 @@ struct ContentView: View {
         
         // First Base (1 point) - New
         DareCard(challenge: "Hop on one foot for 30 seconds.", points: 1, category: "First Base"),
-        DareCard(challenge: "Make up a short rap about the room you’re in.", points: 1, category: "First Base"),
+        DareCard(challenge: "Make up a short rap about the room you're in.", points: 1, category: "First Base"),
         DareCard(challenge: "Spin around 10 times and try to walk in a straight line.", points: 1, category: "First Base"),
         DareCard(challenge: "Pretend to be a robot for one minute.", points: 1, category: "First Base"),
         DareCard(challenge: "Whistle a tune for 20 seconds.", points: 1, category: "First Base"),
@@ -73,9 +88,9 @@ struct ContentView: View {
         DareCard(challenge: "Stand on one leg and recite your favorite movie line.", points: 1, category: "First Base"),
         DareCard(challenge: "Hum a song until someone guesses it.", points: 1, category: "First Base"),
         DareCard(challenge: "Pretend to be a mime for 30 seconds.", points: 1, category: "First Base"),
-        DareCard(challenge: "Do a dramatic reading of a random object’s label.", points: 1, category: "First Base"),
+        DareCard(challenge: "Do a dramatic reading of a random object's label.", points: 1, category: "First Base"),
         DareCard(challenge: "Pretend to be a pirate for one minute.", points: 1, category: "First Base"),
-        DareCard(challenge: "Name five things you’d bring to a deserted island.", points: 1, category: "First Base"),
+        DareCard(challenge: "Name five things you'd bring to a deserted island.", points: 1, category: "First Base"),
         DareCard(challenge: "Do a slow-motion run across the room.", points: 1, category: "First Base"),
         DareCard(challenge: "Pretend to cast a magic spell with sound effects.", points: 1, category: "First Base"),
         DareCard(challenge: "Make up a cheer and perform it.", points: 1, category: "First Base"),
@@ -131,25 +146,25 @@ struct ContentView: View {
         DareCard(challenge: "Let the player to your right write a silly word on your forehead.", points: 2, category: "Second Base"),
         DareCard(challenge: "Do a staring contest with the player to your right.", points: 2, category: "Second Base"),
         DareCard(challenge: "Wear a towel as a cape for the rest of the game.", points: 2, category: "Second Base"),
-        DareCard(challenge: "Share the weirdest thing you’ve ever eaten.", points: 2, category: "Second Base"),
+        DareCard(challenge: "Share the weirdest thing you've ever eaten.", points: 2, category: "Second Base"),
         DareCard(challenge: "Let the player to your right tie your shoelaces together for one round.", points: 2, category: "Second Base"),
         DareCard(challenge: "Do a freestyle dance while holding a cup of water.", points: 2, category: "Second Base"),
-        DareCard(challenge: "Pretend to be the player to your right’s pet for one minute.", points: 2, category: "Second Base"),
+        DareCard(challenge: "Pretend to be the player to your right's pet for one minute.", points: 2, category: "Second Base"),
         DareCard(challenge: "Reveal the last thing you searched online.", points: 2, category: "Second Base"),
         DareCard(challenge: "Let the player to your right put an ice cube down your back.", points: 2, category: "Second Base"),
         DareCard(challenge: "Wear a pillowcase as a shirt for the next round.", points: 2, category: "Second Base"),
         DareCard(challenge: "Do a silent disco dance for 30 seconds.", points: 2, category: "Second Base"),
         DareCard(challenge: "Let the player to your right wrap you in toilet paper.", points: 2, category: "Second Base"),
-        DareCard(challenge: "Share the most ridiculous lie you’ve told.", points: 2, category: "Second Base"),
+        DareCard(challenge: "Share the most ridiculous lie you've told.", points: 2, category: "Second Base"),
         DareCard(challenge: "Hold a spoon on your nose for one minute.", points: 2, category: "Second Base"),
         DareCard(challenge: "Let the player to your right draw a mustache on you with a washable marker.", points: 2, category: "Second Base"),
         DareCard(challenge: "Sing a duet with the player to your right using made-up lyrics.", points: 2, category: "Second Base"),
         DareCard(challenge: "Wear a blanket as a dress for the next round.", points: 2, category: "Second Base"),
         DareCard(challenge: "Let the player to your right feed you a spoonful of peanut butter.", points: 2, category: "Second Base"),
-        DareCard(challenge: "Pretend to be a waiter and take the group’s imaginary orders.", points: 2, category: "Second Base"),
+        DareCard(challenge: "Pretend to be a waiter and take the group's imaginary orders.", points: 2, category: "Second Base"),
         DareCard(challenge: "Do 15 burpees.", points: 2, category: "Second Base"),
         DareCard(challenge: "Let the player to your right put a silly sticker on your face.", points: 2, category: "Second Base"),
-        DareCard(challenge: "Share the strangest dream you’ve ever had.", points: 2, category: "Second Base"),
+        DareCard(challenge: "Share the strangest dream you've ever had.", points: 2, category: "Second Base"),
         DareCard(challenge: "Wear a pair of socks as mittens for the next three turns.", points: 2, category: "Second Base"),
         DareCard(challenge: "Let the player to your right spin you around five times.", points: 2, category: "Second Base"),
         DareCard(challenge: "Perform a puppet show with your hands for 30 seconds.", points: 2, category: "Second Base"),
@@ -198,34 +213,34 @@ struct ContentView: View {
         DareCard(challenge: "Give the player to your right a piggyback ride across the room.", points: 3, category: "Third Base"),
         DareCard(challenge: "Wear only a towel for the next two rounds.", points: 3, category: "Third Base"),
         DareCard(challenge: "Let the player to your right blindfold you and guide you around the room.", points: 3, category: "Third Base"),
-        DareCard(challenge: "Share the wildest thing you’ve done on a dare.", points: 3, category: "Third Base"),
+        DareCard(challenge: "Share the wildest thing you've done on a dare.", points: 3, category: "Third Base"),
         DareCard(challenge: "Slow dance with the player to your right for 30 seconds.", points: 3, category: "Third Base"),
         DareCard(challenge: "Let the player to your right put lipstick on you blindfolded.", points: 3, category: "Third Base"),
         DareCard(challenge: "Reveal your celebrity crush and why.", points: 3, category: "Third Base"),
         DareCard(challenge: "Let the player to your right spray you with perfume or cologne.", points: 3, category: "Third Base"),
         DareCard(challenge: "Perform a dramatic love confession to the player to your right.", points: 3, category: "Third Base"),
-        DareCard(challenge: "Wear the player to your right’s jacket for the rest of the game.", points: 3, category: "Third Base"),
-        DareCard(challenge: "Share the most scandalous rumor you’ve heard.", points: 3, category: "Third Base"),
+        DareCard(challenge: "Wear the player to your right's jacket for the rest of the game.", points: 3, category: "Third Base"),
+        DareCard(challenge: "Share the most scandalous rumor you've heard.", points: 3, category: "Third Base"),
         DareCard(challenge: "Let the player to your right drizzle honey on your hand and lick it off.", points: 3, category: "Third Base"),
         DareCard(challenge: "Do a dramatic runway walk in your underwear.", points: 3, category: "Third Base"),
         DareCard(challenge: "Let the player to your right tie your hands together for one round.", points: 3, category: "Third Base"),
-        DareCard(challenge: "Share the naughtiest thought you’ve had today.", points: 3, category: "Third Base"),
+        DareCard(challenge: "Share the naughtiest thought you've had today.", points: 3, category: "Third Base"),
         DareCard(challenge: "Let the player to your right smear chocolate on your cheek.", points: 3, category: "Third Base"),
         DareCard(challenge: "Blindfold yourself and let the player to your right whisper a secret in your ear.", points: 3, category: "Third Base"),
         DareCard(challenge: "Wear a bedsheet as a toga for the next three rounds.", points: 3, category: "Third Base"),
         DareCard(challenge: "Let the player to your right feed you a piece of fruit seductively.", points: 3, category: "Third Base"),
-        DareCard(challenge: "Share the most adventurous place you’ve wanted to get intimate.", points: 3, category: "Third Base"),
+        DareCard(challenge: "Share the most adventurous place you've wanted to get intimate.", points: 3, category: "Third Base"),
         DareCard(challenge: "Let the player to your right paint your nails.", points: 3, category: "Third Base"),
         DareCard(challenge: "Do a dramatic tango dip with the player to your right.", points: 3, category: "Third Base"),
         DareCard(challenge: "Reveal the last spicy message you sent someone.", points: 3, category: "Third Base"),
         DareCard(challenge: "Let the player to your right put a temporary tattoo on your arm.", points: 3, category: "Third Base"),
         DareCard(challenge: "Wear a scarf blindfolded for the next two rounds.", points: 3, category: "Third Base"),
         DareCard(challenge: "Let the player to your right trace a word on your back for you to guess.", points: 3, category: "Third Base"),
-        DareCard(challenge: "Share the wildest thing you’ve done in public.", points: 3, category: "Third Base"),
+        DareCard(challenge: "Share the wildest thing you've done in public.", points: 3, category: "Third Base"),
         DareCard(challenge: "Let the player to your right wrap you in a blanket and carry you five steps.", points: 3, category: "Third Base"),
         DareCard(challenge: "Perform a flirty wink and hair flip at the player to your right.", points: 3, category: "Third Base"),
         DareCard(challenge: "Let the player to your right pour a small cup of water down your shirt.", points: 3, category: "Third Base"),
-        DareCard(challenge: "Share the most daring outfit you’ve worn.", points: 3, category: "Third Base"),
+        DareCard(challenge: "Share the most daring outfit you've worn.", points: 3, category: "Third Base"),
         DareCard(challenge: "Let the player to your right give you a temporary marker tattoo on your leg.", points: 3, category: "Third Base"),
         DareCard(challenge: "Blindfold yourself and guess the scent the player to your right holds up.", points: 3, category: "Third Base"),
         DareCard(challenge: "Wear socks over your shoes for the rest of the game.", points: 3, category: "Third Base"),
@@ -240,43 +255,83 @@ struct ContentView: View {
         ZStack {
             Color.black.edgesIgnoringSafeArea(.all)
             
-            if showHowToPlay {
-                // How to Play Screen
-                VStack(spacing: 20) {
-                    Text("How to Play Dare")
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-                        .foregroundColor(.white)
-                    
-                    Text("There are three levels of cards: Easy (1 point), Medium (2 points), and Hard (3 points). Each card has a challenge. You can either complete the challenge or take the points. The first player to reach 30 points loses!")
-                        .font(.body)
-                        .foregroundColor(.white)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 40)
-                    
-                    Button(action: {
-                        withAnimation {
-                            showHowToPlay = false
-                        }
-                    }) {
-                        Text("Start Game")
-                            .font(.headline)
-                            .foregroundColor(.black)
-                            .padding()
-                            .frame(maxWidth: .infinity)
-                            .background(Color.white)
-                            .cornerRadius(10)
-                            .padding(.horizontal, 40)
-                    }
-                }
-                .transition(.opacity)
+            if showPlayerSetup {
+                playerSetupView
+            } else if showHowToPlay {
+                howToPlayView
             } else if !deck.isEmpty {
-                // Static content stays in place
-                cardView(for: deck[currentCardIndex])
+                VStack {
+                    // Current player display
+                    Text("\(players[currentPlayerIndex].name)'s Turn")
+                        .font(.title2)
+                        .foregroundColor(.white)
+                        .padding(.top, 20)
+                    
+                    Spacer()
+                    
+                    cardView(for: deck[currentCardIndex])
+                    
+                    Spacer()
+                }
             } else {
                 Text("Deck Empty! Restart?")
                     .font(.title)
                     .foregroundColor(.white)
+            }
+        }
+    }
+    
+    // Player setup view
+    var playerSetupView: some View {
+        VStack(spacing: 20) {
+            Text("Player Setup")
+                .font(.largeTitle)
+                .fontWeight(.bold)
+                .foregroundColor(.white)
+            
+            if currentPlayerSetupIndex == 0 {
+                // Number of players selection
+                Stepper("Number of Players: \(numberOfPlayers)", value: $numberOfPlayers, in: 2...10)
+                    .foregroundColor(.white)
+                    .padding()
+                
+                Button("Next") {
+                    currentPlayerSetupIndex += 1
+                }
+                .font(.headline)
+                .foregroundColor(.black)
+                .padding()
+                .frame(maxWidth: .infinity)
+                .background(Color.white)
+                .cornerRadius(10)
+                .padding(.horizontal, 40)
+            } else {
+                // Player name input
+                Text("Enter Player \(currentPlayerSetupIndex)'s Name")
+                    .foregroundColor(.white)
+                
+                TextField("Player Name", text: $tempPlayerName)
+                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                    .padding(.horizontal, 40)
+                
+                Button(currentPlayerSetupIndex == numberOfPlayers ? "Start Game" : "Next Player") {
+                    players.append(Player(name: tempPlayerName))
+                    tempPlayerName = ""
+                    
+                    if currentPlayerSetupIndex == numberOfPlayers {
+                        showPlayerSetup = false
+                    } else {
+                        currentPlayerSetupIndex += 1
+                    }
+                }
+                .font(.headline)
+                .foregroundColor(.black)
+                .padding()
+                .frame(maxWidth: .infinity)
+                .background(Color.white)
+                .cornerRadius(10)
+                .padding(.horizontal, 40)
+                .disabled(tempPlayerName.isEmpty)
             }
         }
     }
@@ -348,18 +403,15 @@ struct ContentView: View {
             )
     }
     
-    // Updated nextCard function to handle deck management
+    // Update nextCard function to handle player turns
     func nextCard() {
-        // Add current card to used cards
         usedCards.insert(deck[currentCardIndex].id)
         
-        // If we've used all cards, reset and reshuffle
         if usedCards.count >= deck.count {
             usedCards.removeAll()
             deck.shuffle()
             currentCardIndex = 0
         } else {
-            // Find next unused card
             var nextIndex = (currentCardIndex + 1) % deck.count
             while usedCards.contains(deck[nextIndex].id) {
                 nextIndex = (nextIndex + 1) % deck.count
@@ -367,6 +419,41 @@ struct ContentView: View {
             currentCardIndex = nextIndex
         }
         
+        // Move to next player
+        currentPlayerIndex = (currentPlayerIndex + 1) % players.count
+        
         offset = .zero
+    }
+    
+    // How to Play Screen
+    var howToPlayView: some View {
+        VStack(spacing: 20) {
+            Text("How to Play Dare")
+                .font(.largeTitle)
+                .fontWeight(.bold)
+                .foregroundColor(.white)
+            
+            Text("There are three levels of cards: Easy (1 point), Medium (2 points), and Hard (3 points). Each card has a challenge. You can either complete the challenge or take the points. The first player to reach 30 points loses!")
+                .font(.body)
+                .foregroundColor(.white)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 40)
+            
+            Button(action: {
+                withAnimation {
+                    showHowToPlay = false
+                }
+            }) {
+                Text("Start Game")
+                    .font(.headline)
+                    .foregroundColor(.black)
+                    .padding()
+                    .frame(maxWidth: .infinity)
+                    .background(Color.white)
+                    .cornerRadius(10)
+                    .padding(.horizontal, 40)
+            }
+        }
+        .transition(.opacity)
     }
 }
