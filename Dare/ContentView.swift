@@ -40,6 +40,20 @@ extension Text {
     }
 }
 
+// Add this extension outside of ContentView
+extension View {
+    func placeholder<Content: View>(
+        when shouldShow: Bool,
+        alignment: Alignment = .leading,
+        @ViewBuilder placeholder: () -> Content) -> some View {
+
+        ZStack(alignment: alignment) {
+            placeholder().opacity(shouldShow ? 1 : 0)
+            self
+        }
+    }
+}
+
 // Main View
 struct ContentView: View {
     @State private var currentCardIndex = 0
@@ -325,10 +339,28 @@ struct ContentView: View {
     // Player setup view
     var playerSetupView: some View {
         VStack(spacing: 30) {
-            Text("Player Setup")
-                .font(.system(size: 36, weight: .bold))
-                .foregroundColor(DareColors.textPrimary)
-                .padding(.top, 50)
+            HStack {
+                if currentPlayerSetupIndex > 0 {
+                    Button(action: {
+                        currentPlayerSetupIndex -= 1
+                        playerNames = []  // Clear names when going back
+                    }) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundColor(DareColors.accent)
+                    }
+                    .padding(.leading, 20)
+                }
+                
+                Spacer()
+                
+                Text("Player Setup")
+                    .font(.system(size: 36, weight: .bold))
+                    .foregroundColor(DareColors.textPrimary)
+                
+                Spacer()
+            }
+            .padding(.top, 50)
             
             if currentPlayerSetupIndex == 0 {
                 VStack(spacing: 30) {
@@ -388,6 +420,8 @@ struct ContentView: View {
                             TextField("Player \(index + 1)", text: binding(for: index))
                                 .textFieldStyle(CustomTextFieldStyle())
                                 .padding(.horizontal, 40)
+                                .foregroundColor(.black)
+                                .tint(.blue)
                         }
                         
                         Button(action: startGame) {
@@ -420,7 +454,14 @@ struct ContentView: View {
         )
     }
     
-    // Custom text field style
+    // Helper function to convert number to ordinal text
+    private func ordinalNumber(_ num: Int) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .spellOut
+        return formatter.string(from: NSNumber(value: num))?.capitalized ?? "\(num)"
+    }
+    
+    // Simple CustomTextFieldStyle
     struct CustomTextFieldStyle: TextFieldStyle {
         func _body(configuration: TextField<Self._Label>) -> some View {
             configuration
@@ -428,6 +469,8 @@ struct ContentView: View {
                 .background(Color.white)
                 .cornerRadius(10)
                 .font(.system(size: 18))
+                .foregroundColor(.black)
+                .accentColor(.blue)
         }
     }
     
@@ -638,21 +681,53 @@ struct ContentView: View {
             ZStack {
                 DareColors.background.edgesIgnoringSafeArea(.all)
                 
-                List {
-                    ForEach(players.sorted { $0.points < $1.points }) { player in
-                        HStack {
-                            Text(player.name)
-                                .font(.system(size: 18, weight: .medium))
-                            Spacer()
-                            Text("\(player.points) points")
-                                .font(.system(size: 18, weight: .semibold))
-                                .foregroundColor(DareColors.accent)
+                VStack {
+                    List {
+                        ForEach(players.sorted { $0.points < $1.points }) { player in
+                            HStack {
+                                Text(player.name)
+                                    .font(.system(size: 18, weight: .medium))
+                                Spacer()
+                                Text("\(player.points) points")
+                                    .font(.system(size: 18, weight: .semibold))
+                                    .foregroundColor(DareColors.accent)
+                            }
+                            .listRowBackground(DareColors.cardBackground)
+                            .foregroundColor(DareColors.textPrimary)
                         }
-                        .listRowBackground(DareColors.cardBackground)
-                        .foregroundColor(DareColors.textPrimary)
                     }
+                    .listStyle(PlainListStyle())
+                    
+                    // Add restart buttons at the bottom
+                    VStack(spacing: 16) {
+                        Button(action: {
+                            restartGameWithSamePlayers()
+                            showingScoreboard = false
+                        }) {
+                            Text("Restart (Same Players)")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(DareColors.textPrimary)
+                                .padding()
+                                .frame(maxWidth: .infinity)
+                                .background(DareColors.accent)
+                                .cornerRadius(10)
+                        }
+                        
+                        Button(action: {
+                            restartGameWithNewPlayers()
+                            showingScoreboard = false
+                        }) {
+                            Text("New Game (New Players)")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(DareColors.textPrimary)
+                                .padding()
+                                .frame(maxWidth: .infinity)
+                                .background(DareColors.cardBackground)
+                                .cornerRadius(10)
+                        }
+                    }
+                    .padding()
                 }
-                .listStyle(PlainListStyle())
             }
             .navigationTitle("Scoreboard")
             .navigationBarTitleDisplayMode(.inline)
