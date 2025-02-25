@@ -12,7 +12,7 @@ struct DareCard: Identifiable {
 struct Player: Identifiable {
     let id = UUID()
     let name: String
-    var points: Int = 0
+    var points: Int = 0 // Points accumulate if challenges are declined
 }
 
 // Main View
@@ -20,7 +20,6 @@ struct ContentView: View {
     @State private var currentCardIndex = 0
     @State private var deck: [DareCard] = []
     @State private var usedCards: Set<UUID> = []
-    @State private var offset = CGSize.zero
     @State private var showHowToPlay = true
     
     // New states for player management
@@ -30,6 +29,9 @@ struct ContentView: View {
     @State private var numberOfPlayers = 2
     @State private var tempPlayerName = ""
     @State private var currentPlayerSetupIndex = 0
+    
+    // New states for challenge completion
+    @State private var showingScoreboard = false
     
     // Sample deck of dares (your prompts)
     let allDares: [DareCard] = [
@@ -261,17 +263,30 @@ struct ContentView: View {
                 howToPlayView
             } else if !deck.isEmpty {
                 VStack {
-                    // Current player display
-                    Text("\(players[currentPlayerIndex].name)'s Turn")
-                        .font(.title2)
+                    // Score display
+                    HStack {
+                        Text("\(players[currentPlayerIndex].name)'s Turn")
+                            .font(.title2)
+                            .foregroundColor(.white)
+                        
+                        Spacer()
+                        
+                        Button("Scores") {
+                            showingScoreboard = true
+                        }
                         .foregroundColor(.white)
-                        .padding(.top, 20)
+                    }
+                    .padding(.horizontal, 30)
+                    .padding(.top, 20)
                     
                     Spacer()
                     
                     cardView(for: deck[currentCardIndex])
                     
                     Spacer()
+                }
+                .sheet(isPresented: $showingScoreboard) {
+                    scoreboardView
                 }
             } else {
                 Text("Deck Empty! Restart?")
@@ -338,69 +353,68 @@ struct ContentView: View {
     
     // Extracted card view to keep card and content moving together
     private func cardView(for card: DareCard) -> some View {
-        let cardContent = VStack(spacing: 10) {
-            // Challenge text
-            Text(card.challenge)
-                .font(.system(size: 32, weight: .bold))
-                .foregroundColor(.white)
-                .multilineTextAlignment(.leading)
-                .lineLimit(nil)
-                .minimumScaleFactor(0.5)
-                .padding(.horizontal, 30)
-                .padding(.top, 40)
-                .frame(maxWidth: 280, alignment: .leading)
-            
-            Spacer()
-            
-            HStack {
-                // Do You Dare text
-                Text("Do You Dare?")
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(.white)
-                
-                Spacer()
-                
-                // Points number (moved to right)
-                Text("\(card.points)")
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(.white)
-            }
-            .padding(.horizontal, 30)
-            .padding(.bottom, 40)
-        }
-        
-        return RoundedRectangle(cornerRadius: 15)
-            .fill(Color(red: 0.15, green: 0.15, blue: 0.15))
-            .overlay(cardContent)
-            .frame(width: 300, height: 450)
-            .shadow(color: .white.opacity(0.1), radius: 10)
-            .offset(offset)
-            .rotationEffect(.degrees(Double(offset.width) * 0.05))
-            .gesture(
-                DragGesture()
-                    .onChanged { gesture in
-                        offset = gesture.translation
-                    }
-                    .onEnded { gesture in
-                        let width = gesture.translation.width
+        VStack(spacing: 20) {
+            // Card
+            RoundedRectangle(cornerRadius: 15)
+                .fill(Color(red: 0.15, green: 0.15, blue: 0.15))
+                .overlay(
+                    VStack(spacing: 10) {
+                        // Challenge text
+                        Text(card.challenge)
+                            .font(.system(size: 32, weight: .bold))
+                            .foregroundColor(.white)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(nil)
+                            .minimumScaleFactor(0.5)
+                            .padding(.horizontal, 30)
+                            .padding(.top, 40)
+                            .frame(maxWidth: 280, alignment: .leading)
                         
-                        if abs(width) > 100 {
-                            withAnimation(.easeOut(duration: 0.2)) {
-                                offset = CGSize(
-                                    width: width > 0 ? 500 : -500,
-                                    height: 0
-                                )
-                            }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                                nextCard()
-                            }
-                        } else {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                offset = .zero
-                            }
+                        Spacer()
+                        
+                        HStack {
+                            // Do You Dare text
+                            Text("Do You Dare?")
+                                .font(.system(size: 24, weight: .bold))
+                                .foregroundColor(.white)
+                            
+                            Spacer()
+                            
+                            // Points number
+                            Text("\(card.points)")
+                                .font(.system(size: 24, weight: .bold))
+                                .foregroundColor(.white)
                         }
+                        .padding(.horizontal, 30)
+                        .padding(.bottom, 40)
                     }
-            )
+                )
+                .frame(width: 300, height: 450)
+                .shadow(color: .white.opacity(0.1), radius: 10)
+            
+            // Choice buttons - now permanently visible
+            HStack(spacing: 30) {
+                Button(action: { challengeCompleted(true) }) {
+                    Text("Completed")
+                        .font(.headline)
+                        .foregroundColor(.black)
+                        .padding()
+                        .frame(width: 130)
+                        .background(Color.green)
+                        .cornerRadius(10)
+                }
+                
+                Button(action: { challengeCompleted(false) }) {
+                    Text("Skip (+\(card.points))")
+                        .font(.headline)
+                        .foregroundColor(.black)
+                        .padding()
+                        .frame(width: 130)
+                        .background(Color.red)
+                        .cornerRadius(10)
+                }
+            }
+        }
     }
     
     // Update nextCard function to handle player turns
@@ -421,8 +435,6 @@ struct ContentView: View {
         
         // Move to next player
         currentPlayerIndex = (currentPlayerIndex + 1) % players.count
-        
-        offset = .zero
     }
     
     // How to Play Screen
@@ -455,5 +467,32 @@ struct ContentView: View {
             }
         }
         .transition(.opacity)
+    }
+    
+    // Add scoreboard view
+    var scoreboardView: some View {
+        NavigationView {
+            List {
+                ForEach(players.sorted { $0.points < $1.points }) { player in
+                    HStack {
+                        Text(player.name)
+                        Spacer()
+                        Text("\(player.points) points")
+                    }
+                }
+            }
+            .navigationTitle("Scoreboard")
+        }
+    }
+    
+    // Add function to handle challenge completion
+    func challengeCompleted(_ completed: Bool) {
+        if !completed {
+            // Add points if challenge was skipped
+            players[currentPlayerIndex].points += deck[currentCardIndex].points
+        }
+        
+        // Move to next player and card
+        nextCard()
     }
 }
