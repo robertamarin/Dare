@@ -17,24 +17,28 @@ struct Player: Identifiable {
 
 // Add these color constants at the top
 struct DareColors {
-    static let background = Color(red: 0.06, green: 0.06, blue: 0.08) // Softer black
-    static let cardBackground = Color(red: 0.12, green: 0.12, blue: 0.15).opacity(0.95) // Slightly transparent
-    static let accent = Color(red: 0.45, green: 0.45, blue: 0.95) // Soft purple-blue
-    static let success = Color(red: 0.3, green: 0.7, blue: 0.4).opacity(0.9) // Muted green
-    static let warning = Color(red: 0.95, green: 0.4, blue: 0.4).opacity(0.9) // Muted red
-    static let textPrimary = Color.white.opacity(0.95)
-    static let textSecondary = Color.white.opacity(0.7)
-    static let familyDeckColor = Color(red: 0.3, green: 0.7, blue: 0.4)
-    static let nsfwDeckColor = Color(red: 0.9, green: 0.3, blue: 0.3)
-    static let firstBase = Color(red: 0.3, green: 0.7, blue: 0.4).opacity(0.8) // Green
-    static let secondBase = Color(red: 0.9, green: 0.6, blue: 0.2).opacity(0.8) // Orange
-    static let thirdBase = Color(red: 0.9, green: 0.3, blue: 0.3).opacity(0.8) // Red
-    static let shadowColor = Color(.systemGray4)
-    static let overlayColor = Color(.systemGray6)
-    static let groupedBackground = Color(.systemGroupedBackground)
-    static let elevatedBackground = Color(.secondarySystemGroupedBackground)
-    static let extraSpicyColor = Color(red: 0.9, green: 0.3, blue: 0.3).opacity(0.8) // Red
-    static let truthColor = Color(.systemOrange) // Or any color you prefer for truths
+    // Primary Colors
+    static let background = Color(red: 0.06, green: 0.06, blue: 0.08)
+    static let cardBackground = Color(red: 0.12, green: 0.12, blue: 0.14)
+    static let accent = Color(red: 0.35, green: 0.76, blue: 0.88)
+    
+    // Text Colors
+    static let textPrimary = Color.white // Increased contrast from opacity 0.95
+    static let textSecondary = Color.white.opacity(0.7) // Softened secondary text
+    
+    // Deck Colors - Softened for better visual harmony
+    static let familyDeckColor = Color(red: 0.4, green: 0.8, blue: 0.6).opacity(0.9)
+    static let nsfwDeckColor = Color(red: 0.9, green: 0.3, blue: 0.3).opacity(0.8)
+    static let extraSpicyColor = Color(red: 0.95, green: 0.4, blue: 0.2).opacity(0.8)
+    static let truthColor = Color(red: 0.4, green: 0.6, blue: 0.95).opacity(0.9)
+    
+    // Status Colors
+    static let success = Color(red: 0.3, green: 0.85, blue: 0.5).opacity(0.9)
+    static let warning = Color(red: 0.95, green: 0.4, blue: 0.4).opacity(0.8)
+    
+    // Shadow and Overlay Colors
+    static let shadowColor = Color.black.opacity(0.2)
+    static let overlayBackground = Color.black.opacity(0.7)
 }
 
 // Move the extension outside of ContentView
@@ -477,9 +481,9 @@ struct ContentView: View {
     // Helper function for card point colors
     private func getColorForPoints(_ points: Int) -> Color {
         switch points {
-        case 1: return DareColors.firstBase
-        case 2: return DareColors.secondBase
-        case 3: return DareColors.thirdBase
+        case 1: return DareColors.familyDeckColor
+        case 2: return DareColors.nsfwDeckColor
+        case 3: return DareColors.extraSpicyColor
         default: return DareColors.accent
         }
     }
@@ -920,7 +924,6 @@ struct DeckCard: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 12) {
-                // Image area
                 RoundedRectangle(cornerRadius: 18)
                     .fill(color.opacity(0.15))
                     .frame(height: 160)
@@ -929,9 +932,8 @@ struct DeckCard: View {
                             .font(.system(size: 40))
                             .foregroundColor(color)
                     )
-                    .contentShape(Rectangle()) // This helps with animation
+                    .contentShape(Rectangle())
                 
-                // Text area
                 VStack(spacing: 4) {
                     Text(title)
                         .font(.system(size: 16, weight: .bold))
@@ -951,7 +953,7 @@ struct DeckCard: View {
                 RoundedRectangle(cornerRadius: 18)
                     .stroke(color.opacity(0.3), lineWidth: 1)
             )
-            .shadow(color: color.opacity(0.1), radius: 8, x: 0, y: 4)
+            .shadow(color: color.opacity(0.15), radius: 8, x: 0, y: 4)
         }
         .buttonStyle(PlainButtonStyle())
         .scaleEffect(isPressed ? 0.95 : 1.0)
