@@ -1,7 +1,10 @@
 // Collection of truth challenges
 struct TruthChallenges {
+    // Note: 'points' represents difficulty (1 = easy, 2 = medium, 3 = hard).
+    // When skipped, points are reversed in game logic: easy (1) = 3 points, medium (2) = 2 points, hard (3) = 1 point.
     static let dares: [DareCard] = [
-        // Easy (1 point) - 34 challenges
+        // Easy (1 point difficulty) - 34 challenges
+        // Skipping these awards 3 points
         DareCard(challenge: "What's the most embarrassing thing you've done in public?", points: 1, category: "Easy"),
         DareCard(challenge: "What's your biggest pet peeve?", points: 1, category: "Easy"),
         DareCard(challenge: "What's the worst gift you've ever received?", points: 1, category: "Easy"),
@@ -37,7 +40,8 @@ struct TruthChallenges {
         DareCard(challenge: "What's the funniest thing you’ve done while half-asleep?", points: 1, category: "Easy"),
         DareCard(challenge: "What's the most embarrassing thing you’ve liked on social media?", points: 1, category: "Easy"),
 
-        // Medium (2 points) - 33 challenges
+        // Medium (2 point difficulty) - 33 challenges
+        // Skipping these awards 2 points
         DareCard(challenge: "What's the biggest lie you’ve ever told?", points: 2, category: "Medium"),
         DareCard(challenge: "What's your biggest regret?", points: 2, category: "Medium"),
         DareCard(challenge: "What's the meanest thing you’ve ever done?", points: 2, category: "Medium"),
@@ -72,7 +76,8 @@ struct TruthChallenges {
         DareCard(challenge: "What's the most embarrassing thing you’ve done in a group chat?", points: 2, category: "Medium"),
         DareCard(challenge: "What's the weirdest thing you’ve kept as a memento?", points: 2, category: "Medium"),
 
-        // Hard (3 points) - 33 challenges
+        // Hard (3 point difficulty) - 33 challenges
+        // Skipping these awards 1 point
         DareCard(challenge: "What's your deepest secret that no one knows?", points: 3, category: "Hard"),
         DareCard(challenge: "What's the worst thing you’ve ever done that you got away with?", points: 3, category: "Hard"),
         DareCard(challenge: "What's something you’ve never told your parents?", points: 3, category: "Hard"),

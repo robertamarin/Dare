@@ -1,7 +1,10 @@
 // Collection of extra spicy challenges (18+ only)
 struct EvenAdultierChallenges {
+    // Note: 'points' represents difficulty (1 = First Base/Easy, 2 = Second Base/Medium, 3 = Third Base/Hard).
+    // When skipped, points are reversed in game logic: First Base (1) = 3 points, Second Base (2) = 2 points, Third Base (3) = 1 point.
     static let dares: [DareCard] = [
-        // First Base (1 point) - 34 challenges
+        // First Base (1 point difficulty) - 34 challenges
+        // Skipping these awards 3 points
         DareCard(challenge: "Give your most seductive wink to the player across from you", points: 1, category: "First Base"),
         DareCard(challenge: "Strut across the room like you’re on a risqué runway", points: 1, category: "First Base"),
         DareCard(challenge: "Whisper a flirty compliment to the player on your left", points: 1, category: "First Base"),
@@ -37,7 +40,8 @@ struct EvenAdultierChallenges {
         DareCard(challenge: "Give a sultry hair toss and a sly smile", points: 1, category: "First Base"),
         DareCard(challenge: "Say 'Come here, big boy/girl' in a husky voice", points: 1, category: "First Base"),
 
-        // Second Base (2 points) - 33 challenges
+        // Second Base (2 point difficulty) - 33 challenges
+        // Skipping these awards 2 points
         DareCard(challenge: "Give a slow, sensual shoulder massage to the player of your choice", points: 2, category: "Second Base"),
         DareCard(challenge: "Perform your most irresistible dance move on the nearest player", points: 2, category: "Second Base"),
         DareCard(challenge: "Trail your fingers lightly down the arm of the player to your right", points: 2, category: "Second Base"),
@@ -72,7 +76,8 @@ struct EvenAdultierChallenges {
         DareCard(challenge: "Perform a sultry crawl across the floor to another player", points: 2, category: "Second Base"),
         DareCard(challenge: "Let the player to your left draw a flirty word on your arm with their finger", points: 2, category: "Second Base"),
 
-        // Third Base (3 points) - 33 challenges
+        // Third Base (3 point difficulty) - 33 challenges
+        // Skipping these awards 1 point
         DareCard(challenge: "Describe in vivid detail your wildest bedroom fantasy", points: 3, category: "Third Base"),
         DareCard(challenge: "Share your most scandalous hookup story with the group", points: 3, category: "Third Base"),
         DareCard(challenge: "Remove your shirt and play the next round topless", points: 3, category: "Third Base"),

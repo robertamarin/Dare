@@ -1,7 +1,10 @@
 // Collection of NSFW challenges
 struct NSFWChallenges {
+    // Note: 'points' represents difficulty (1 = First Base/Easy, 2 = Second Base/Medium, 3 = Third Base/Hard).
+    // When skipped, points are reversed in game logic: First Base (1) = 3 points, Second Base (2) = 2 points, Third Base (3) = 1 point.
     static let dares: [DareCard] = [
-               // First Base (1 point) - Original
+        // First Base (1 point difficulty) - Original
+        // Skipping these awards 3 points
         DareCard(challenge: "Sing a song in a funny voice.", points: 1, category: "First Base"),
         DareCard(challenge: "Do 10 push-ups.", points: 1, category: "First Base"),
         DareCard(challenge: "Tell a joke.", points: 1, category: "First Base"),
@@ -33,7 +36,8 @@ struct NSFWChallenges {
         DareCard(challenge: "Recite a famous quote.", points: 1, category: "First Base"),
         DareCard(challenge: "Wear a pair of earmuffs for the next round.", points: 1, category: "First Base"),
         
-        // First Base (1 point) - New
+        // First Base (1 point difficulty) - New
+        // Skipping these awards 3 points
         DareCard(challenge: "Hop on one foot for 30 seconds.", points: 1, category: "First Base"),
         DareCard(challenge: "Make up a short rap about the room you're in.", points: 1, category: "First Base"),
         DareCard(challenge: "Spin around 10 times and try to walk in a straight line.", points: 1, category: "First Base"),
@@ -65,7 +69,8 @@ struct NSFWChallenges {
         DareCard(challenge: "Pretend to be a detective solving a silly crime.", points: 1, category: "First Base"),
         DareCard(challenge: "Sing the chorus of a song in a whisper.", points: 1, category: "First Base"),
         
-        // Second Base (2 points) - Original
+        // Second Base (2 point difficulty) - Original
+        // Skipping these awards 2 points
         DareCard(challenge: "Call a friend and sing 'Happy Birthday.'", points: 2, category: "Second Base"),
         DareCard(challenge: "Let the player to your left draw on your face with a marker.", points: 2, category: "Second Base"),
         DareCard(challenge: "Wear a blindfold for the next 3 turns.", points: 2, category: "Second Base"),
@@ -102,7 +107,8 @@ struct NSFWChallenges {
         DareCard(challenge: "Wear a pair of sunglasses for the rest of the game.", points: 2, category: "Second Base"),
         DareCard(challenge: "Do a dance move with the player to your left.", points: 2, category: "Second Base"),
         
-        // Second Base (2 points) - New
+        // Second Base (2 point difficulty) - New
+        // Skipping these awards 2 points
         DareCard(challenge: "Eat a slice of lemon without making a face.", points: 2, category: "Second Base"),
         DareCard(challenge: "Let the player to your right tickle you for 15 seconds.", points: 2, category: "Second Base"),
         DareCard(challenge: "Wear your shirt backward for the next three rounds.", points: 2, category: "Second Base"),
@@ -139,7 +145,8 @@ struct NSFWChallenges {
         DareCard(challenge: "Let the player to your right pour a cup of cold water on your head.", points: 2, category: "Second Base"),
         DareCard(challenge: "Wear a paper bag as a hat for the next round.", points: 2, category: "Second Base"),
         
-        // Third Base (3 points) - Original
+        // Third Base (3 point difficulty) - Original
+        // Skipping these awards 1 point
         DareCard(challenge: "Give a lap dance to the player to your left.", points: 3, category: "Third Base"),
         DareCard(challenge: "Kiss the player to your left.", points: 3, category: "Third Base"),
         DareCard(challenge: "Remove an article of clothing.", points: 3, category: "Third Base"),
@@ -176,7 +183,8 @@ struct NSFWChallenges {
         DareCard(challenge: "Let the player to your left give you a sensual massage.", points: 3, category: "Third Base"),
         DareCard(challenge: "Share your most risqué fantasy with the group.", points: 3, category: "Third Base"),
         
-        // Third Base (3 points) - New
+        // Third Base (3 point difficulty) - New
+        // Skipping these awards 1 point
         DareCard(challenge: "Let the player to your right pour a handful of whipped cream on your face.", points: 3, category: "Third Base"),
         DareCard(challenge: "Give the player to your right a piggyback ride across the room.", points: 3, category: "Third Base"),
         DareCard(challenge: "Wear only a towel for the next two rounds.", points: 3, category: "Third Base"),
@@ -213,4 +221,4 @@ struct NSFWChallenges {
         DareCard(challenge: "Blindfold yourself and guess the scent the player to your right holds up.", points: 3, category: "Third Base"),
         DareCard(challenge: "Wear socks over your shoes for the rest of the game.", points: 3, category: "Third Base"),
     ]
-} 
+}

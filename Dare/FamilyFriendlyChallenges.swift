@@ -1,7 +1,10 @@
 // Collection of family-friendly challenges
 struct FamilyFriendlyChallenges {
+    // Note: 'points' represents difficulty (1 = Easy, 2 = Medium, 3 = Hard).
+    // When skipped, points are reversed in game logic: Easy (1) = 3 points, Medium (2) = 2 points, Hard (3) = 1 point.
     static let dares: [DareCard] = [
-        // Easy (1 point) - 34 challenges
+        // Easy (1 point difficulty) - 34 challenges
+        // Skipping these awards 3 points
         DareCard(challenge: "Do 10 jumping jacks", points: 1, category: "Easy"),
         DareCard(challenge: "Make a funny face and hold it for 30 seconds", points: 1, category: "Easy"),
         DareCard(challenge: "Sing your favorite Disney song", points: 1, category: "Easy"),
@@ -37,7 +40,8 @@ struct FamilyFriendlyChallenges {
         DareCard(challenge: "Pretend to be a wind-up toy winding down", points: 1, category: "Easy"),
         DareCard(challenge: "Snap your fingers 10 times", points: 1, category: "Easy"),
 
-        // Medium (2 points) - 33 challenges
+        // Medium (2 point difficulty) - 33 challenges
+        // Skipping these awards 2 points
         DareCard(challenge: "Create and perform a superhero catchphrase", points: 2, category: "Medium"),
         DareCard(challenge: "Wrap yourself in toilet paper like a mummy", points: 2, category: "Medium"),
         DareCard(challenge: "Make up a commercial for your favorite food", points: 2, category: "Medium"),
@@ -72,7 +76,8 @@ struct FamilyFriendlyChallenges {
         DareCard(challenge: "Pretend to sneeze dramatically for 20 seconds", points: 2, category: "Medium"),
         DareCard(challenge: "Create a short poem about a sock", points: 2, category: "Medium"),
 
-        // Hard (3 points) - 33 challenges
+        // Hard (3 point difficulty) - 33 challenges
+        // Skipping these awards 1 point
         DareCard(challenge: "Perform a magic trick for the group", points: 3, category: "Hard"),
         DareCard(challenge: "Create a song about the person to your right", points: 3, category: "Hard"),
         DareCard(challenge: "Do the worm (or attempt to)", points: 3, category: "Hard"),
