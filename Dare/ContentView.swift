@@ -346,6 +346,11 @@ struct ContentView: View {
             }
         }
         .presentationDetents([.height(350)])
+        .onAppear {
+            if numberOfPlayers < 6 {
+                numberOfPlayers = 6
+            }
+        }
     }
     
     // Add the gameView property
@@ -794,9 +799,11 @@ struct ContentView: View {
     
     // Update the function that handles number selection
     private func selectNumberOfPlayers(_ count: Int) {
-        numberOfPlayers = count
-        playerNames = Array(repeating: "", count: count)  // Reset player names array with new size
-        showPlayerPicker = false  // Close the picker
+        withAnimation {  // Add animation for smooth transition
+            numberOfPlayers = count
+            playerNames = Array(repeating: "", count: count)
+        }
+        showPlayerPicker = false
     }
     
     // Add deck selection view
