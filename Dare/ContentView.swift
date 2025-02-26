@@ -54,6 +54,26 @@ extension View {
     }
 }
 
+// Add at the top with other structs
+enum DeckType {
+    case familyFriendly
+    case nsfw
+    
+    var title: String {
+        switch self {
+        case .familyFriendly: return "Family Friendly"
+        case .nsfw: return "NSFW 18+"
+        }
+    }
+    
+    var description: String {
+        switch self {
+        case .familyFriendly: return "Fun challenges suitable for all ages"
+        case .nsfw: return "Adult content - players must be 18+"
+        }
+    }
+}
+
 // Main View
 struct ContentView: View {
     @State private var currentCardIndex = 0
@@ -84,8 +104,12 @@ struct ContentView: View {
     // Add this state to track all player names at once
     @State private var playerNames: [String] = []
     
+    // Add new state for deck selection
+    @State private var showDeckSelection = true
+    @State private var selectedDeck: DeckType?
+    
     init() {
-        _deck = State(initialValue: NSFWChallenges.dares.shuffled())
+        _deck = State(initialValue: [])
         _usedCards = State(initialValue: [])
         _playerNames = State(initialValue: [])
     }
@@ -94,7 +118,9 @@ struct ContentView: View {
         ZStack {
             Color.black.edgesIgnoringSafeArea(.all)
             
-            if showPlayerSetup {
+            if showDeckSelection {
+                deckSelectionView
+            } else if showPlayerSetup {
                 playerSetupView
             } else if showHowToPlay {
                 howToPlayView
@@ -649,5 +675,77 @@ struct ContentView: View {
         numberOfPlayers = count
         playerNames = Array(repeating: "", count: count)  // Initialize array with empty strings
         currentPlayerSetupIndex += 1
+    }
+    
+    // Add deck selection view
+    var deckSelectionView: some View {
+        VStack(spacing: 30) {
+            Text("Select Game Mode")
+                .font(.system(size: 36, weight: .bold))
+                .foregroundColor(DareColors.textPrimary)
+                .padding(.top, 50)
+            
+            Spacer()
+            
+            VStack(spacing: 20) {
+                // Family Friendly Button
+                Button(action: {
+                    selectedDeck = .familyFriendly
+                    deck = FamilyFriendlyChallenges.dares.shuffled()
+                    showDeckSelection = false
+                    showPlayerSetup = true
+                }) {
+                    DeckSelectionCard(
+                        title: DeckType.familyFriendly.title,
+                        description: DeckType.familyFriendly.description,
+                        color: Color.green
+                    )
+                }
+                
+                // NSFW Button
+                Button(action: {
+                    selectedDeck = .nsfw
+                    deck = NSFWChallenges.dares.shuffled()
+                    showDeckSelection = false
+                    showPlayerSetup = true
+                }) {
+                    DeckSelectionCard(
+                        title: DeckType.nsfw.title,
+                        description: DeckType.nsfw.description,
+                        color: Color.red
+                    )
+                }
+            }
+            .padding(.horizontal, 30)
+            
+            Spacer()
+        }
+    }
+}
+
+// Add this struct inside ContentView
+struct DeckSelectionCard: View {
+    let title: String
+    let description: String
+    let color: Color
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.system(size: 24, weight: .bold))
+                .foregroundColor(DareColors.textPrimary)
+            
+            Text(description)
+                .font(.system(size: 16))
+                .foregroundColor(DareColors.textPrimary.opacity(0.8))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .background(color.opacity(0.3))
+        .cornerRadius(15)
+        .overlay(
+            RoundedRectangle(cornerRadius: 15)
+                .stroke(color, lineWidth: 2)
+        )
     }
 }

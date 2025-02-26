@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		05091BCC2D6EC06000300B41 /* NSFWChallenges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05091BCB2D6EC06000300B41 /* NSFWChallenges.swift */; };
+		05091BCE2D6EC0EA00300B41 /* FamilyFriendlyChallenges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05091BCD2D6EC0EA00300B41 /* FamilyFriendlyChallenges.swift */; };
 		055A49F52D6D9EAF00542E98 /* DareApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 055A49F42D6D9EAF00542E98 /* DareApp.swift */; };
 		055A49F72D6D9EAF00542E98 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 055A49F62D6D9EAF00542E98 /* ContentView.swift */; };
 		055A49F92D6D9EB300542E98 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 055A49F82D6D9EB300542E98 /* Assets.xcassets */; };
@@ -36,6 +37,7 @@
 
 /* Begin PBXFileReference section */
 		05091BCB2D6EC06000300B41 /* NSFWChallenges.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NSFWChallenges.swift; sourceTree = "<group>"; };
+		05091BCD2D6EC0EA00300B41 /* FamilyFriendlyChallenges.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FamilyFriendlyChallenges.swift; sourceTree = "<group>"; };
 		055A49F12D6D9EAF00542E98 /* Dare.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Dare.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		055A49F42D6D9EAF00542E98 /* DareApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DareApp.swift; sourceTree = "<group>"; };
 		055A49F62D6D9EAF00542E98 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -99,6 +101,7 @@
 				055A49F42D6D9EAF00542E98 /* DareApp.swift */,
 				055A49F62D6D9EAF00542E98 /* ContentView.swift */,
 				05091BCB2D6EC06000300B41 /* NSFWChallenges.swift */,
+				05091BCD2D6EC0EA00300B41 /* FamilyFriendlyChallenges.swift */,
 				055A49F82D6D9EB300542E98 /* Assets.xcassets */,
 				055A49FA2D6D9EB300542E98 /* Preview Content */,
 			);
@@ -262,6 +265,7 @@
 			files = (
 				055A49F72D6D9EAF00542E98 /* ContentView.swift in Sources */,
 				055A49F52D6D9EAF00542E98 /* DareApp.swift in Sources */,
+				05091BCE2D6EC0EA00300B41 /* FamilyFriendlyChallenges.swift in Sources */,
 				05091BCC2D6EC06000300B41 /* NSFWChallenges.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
