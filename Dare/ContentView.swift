@@ -924,8 +924,9 @@ struct ContentView: View {
                             DeckCard(
                                 title: "Truths Only",
                                 subtitle: "No Dares",
-                                image: "questionmark.circle.fill",
-                                color: DareColors.truthColor
+                                image: "Truthsonly",
+                                color: DareColors.truthColor,
+                                isCustomImage: true
                             ) {
                                 selectedDeck = .truthsOnly
                                 usedCards.removeAll()
