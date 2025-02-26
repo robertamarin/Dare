@@ -797,13 +797,13 @@ struct ContentView: View {
                                         Circle()
                                             .fill(numberOfPlayers == number ? DareColors.accent : DareColors.cardBackground)
                                             .frame(width: 60, height: 60)
-                                            .shadow(color: DareColors.accent.opacity(0.3), radius: 10)
                                         
                                         Text("\(number)")
                                             .font(.system(size: 24, weight: .bold))
                                             .foregroundColor(numberOfPlayers == number ? .white : DareColors.textPrimary)
                                     }
                                 }
+                                .shadow(color: numberOfPlayers == number ? DareColors.accent.opacity(0.3) : Color.clear, radius: 8)
                             }
                             
                             // Add Player button
@@ -814,21 +814,24 @@ struct ContentView: View {
                                     Circle()
                                         .fill(DareColors.accent)
                                         .frame(width: 60, height: 60)
-                                        .shadow(color: DareColors.accent.opacity(0.3), radius: 10)
-                                    
+                                        
                                     Image(systemName: "plus")
                                         .font(.system(size: 24, weight: .bold))
                                         .foregroundColor(.white)
                                 }
                             }
+                            .shadow(color: DareColors.accent.opacity(0.3), radius: 8)
                         }
                         .padding(.horizontal, 24)
+                        .padding(.vertical, 8) // Add padding to prevent bottom cutoff
                     }
+                    .padding(.bottom, 8) // Extra padding to ensure no cutoff
                 }
+                .transition(.opacity.combined(with: .move(edge: .top)))
                 
                 // Game Selection
                 VStack(spacing: 16) {
-                    Text("Select Your Challenge")
+                    Text("Select Challenge Deck")  // Updated to match style
                         .font(.system(size: 24, weight: .bold))
                         .foregroundColor(DareColors.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -903,11 +906,13 @@ struct ContentView: View {
                     .animation(.spring(response: 0.3, dampingFraction: 0.7), value: numberOfPlayers)
                 }
                 .padding(.horizontal, 20)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                
+                Spacer()
             }
-            
-            Spacer()
+            .padding(.top, 20)
+            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: showDeckSelection)
         }
-        .padding(.top, 20)
         
         // Player Count Picker Sheet
         .sheet(isPresented: $showPlayerPicker) {
