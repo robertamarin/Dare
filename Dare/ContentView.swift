@@ -447,7 +447,7 @@ struct ContentView: View {
                             HStack {
                                 Text("Skip")
                                     .font(.system(size: 18, weight: .medium))
-                                Text("(+\(card.points) points)")
+                                Text("(+\(card.points) strikes)")
                                     .font(.system(size: 16, weight: .medium))
                             }
                             .foregroundColor(.white)
@@ -603,7 +603,7 @@ struct ContentView: View {
                     .font(.system(size: 28, weight: .bold))
                     .foregroundColor(DareColors.textPrimary)
                 
-                Text("\(players[currentPlayerIndex].points) points")
+                Text("\(players[currentPlayerIndex].points) strikes")
                     .font(.system(size: 18, weight: .medium))
                     .foregroundColor(DareColors.textSecondary)
             }
@@ -636,7 +636,7 @@ struct ContentView: View {
                                 Text(player.name)
                                     .font(.system(size: 18, weight: .medium))
                                 Spacer()
-                                Text("\(player.points) points")
+                                Text("\(player.points) strikes")
                                     .font(.system(size: 18, weight: .semibold))
                                     .foregroundColor(DareColors.accent)
                             }
