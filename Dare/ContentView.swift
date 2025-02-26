@@ -983,12 +983,12 @@ struct DeckCard: View {
                     .overlay(
                         Group {
                             if isCustomImage {
-                                // Use scaledToFit to maintain aspect ratio and fill the space
                                 Image(image)
                                     .resizable()
-                                    .scaledToFill() // Changed from scaledToFill to maintain aspect ratio
-                                    .frame(width: UIScreen.main.bounds.width/2 - 28, height: 160) // Ensure it fills the height
-                                    .clipShape(RoundedRectangle(cornerRadius: 18)) // Clip to match the card's rounded corners
+                                    .scaledToFit()
+                                    .frame(width: UIScreen.main.bounds.width/2 - 80)
+                                    .frame(height: 120)
+                                    .padding(.vertical, 20)
                             } else {
                                 Image(systemName: image)
                                     .font(.system(size: 40))
