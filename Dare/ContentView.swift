@@ -331,7 +331,6 @@ struct ContentView: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Done") {
                         selectNumberOfPlayers(numberOfPlayers)
-                        showingPlayerPicker = false
                     }
                     .font(.headline)
                     .foregroundColor(DareColors.accent)
@@ -339,7 +338,7 @@ struct ContentView: View {
                 
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Cancel") {
-                        showingPlayerPicker = false
+                        showPlayerPicker = false
                     }
                     .font(.headline)
                     .foregroundColor(DareColors.textSecondary)
@@ -347,12 +346,6 @@ struct ContentView: View {
             }
         }
         .presentationDetents([.height(350)])
-        .onAppear {
-            // Set initial value to 6 when picker opens
-            if numberOfPlayers < 6 {
-                numberOfPlayers = 6
-            }
-        }
     }
     
     // Add the gameView property
@@ -802,8 +795,8 @@ struct ContentView: View {
     // Update the function that handles number selection
     private func selectNumberOfPlayers(_ count: Int) {
         numberOfPlayers = count
-        playerNames = Array(repeating: "", count: count)  // Initialize array with empty strings
-        currentPlayerSetupIndex += 1
+        playerNames = Array(repeating: "", count: count)  // Reset player names array with new size
+        showPlayerPicker = false  // Close the picker
     }
     
     // Add deck selection view
@@ -952,6 +945,9 @@ struct ContentView: View {
             Spacer()
         }
         .padding(.top, 20)
+        .sheet(isPresented: $showPlayerPicker) {
+            customPlayerPickerView
+        }
     }
 }
 
