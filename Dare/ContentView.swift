@@ -787,59 +787,54 @@ struct ContentView: View {
     // Add deck selection view
     var deckSelectionView: some View {
         ZStack {
-            DareColors.groupedBackground
+            DareColors.background  // Use consistent background
                 .ignoresSafeArea()
             
-            VStack(spacing: 40) {
-                // Header
-                VStack(spacing: 16) {
-                    Text("Choose Your Game")
-                        .font(.system(size: 36, weight: .bold))
-                        .foregroundColor(DareColors.textPrimary)
-                    
-                    Text("Select a deck to begin playing")
-                        .font(.system(size: 18))
-                        .foregroundColor(DareColors.textSecondary)
-                }
-                .padding(.top, 60)
+            VStack(spacing: 24) {
+                // Header with proper contrast
+                Text("Choose Your Game")
+                    .font(.system(size: 32, weight: .bold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 20)
+                    .foregroundColor(DareColors.textPrimary)
                 
-                Spacer()
-                
-                // Deck options
-                VStack(spacing: 25) {
+                // Just the two available decks
+                LazyVGrid(columns: [
+                    GridItem(.flexible()),
+                    GridItem(.flexible())
+                ], spacing: 16) {
                     // Family Friendly Deck
-                    DeckButton(
+                    DeckCard(
                         title: "Family Friendly",
-                        subtitle: "Fun for Everyone",
-                        description: "Perfect for parties and family gatherings. Clean, fun challenges suitable for all ages.",
-                        icon: "person.3.fill",
+                        subtitle: "All Ages",
+                        image: "person.3.fill",
                         color: DareColors.familyDeckColor
                     ) {
                         selectedDeck = .familyFriendly
                         deck = FamilyFriendlyChallenges.dares.shuffled()
                         withAnimation {
                             showDeckSelection = false
-                            showPlayerSetup = true
+                            showHowToPlay = true
                         }
                     }
                     
                     // NSFW Deck
-                    DeckButton(
-                        title: "NSFW 18+",
-                        subtitle: "Adults Only",
-                        description: "Spicy challenges for adult players. Must be 18 or older to play this version.",
-                        icon: "exclamationmark.triangle.fill",
+                    DeckCard(
+                        title: "Adults Only",
+                        subtitle: "NSFW 18+",
+                        image: "flame.fill",
                         color: DareColors.nsfwDeckColor
                     ) {
                         selectedDeck = .nsfw
                         deck = NSFWChallenges.dares.shuffled()
                         withAnimation {
                             showDeckSelection = false
-                            showPlayerSetup = true
+                            showHowToPlay = true
                         }
                     }
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 20)
                 
                 Spacer()
             }
@@ -847,12 +842,10 @@ struct ContentView: View {
     }
 }
 
-// Updated deck selection button
-struct DeckButton: View {
+struct DeckCard: View {
     let title: String
     let subtitle: String
-    let description: String
-    let icon: String
+    let image: String
     let color: Color
     let action: () -> Void
     
@@ -860,45 +853,42 @@ struct DeckButton: View {
     
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 16) {
-                // Header
-                HStack(spacing: 12) {
-                    Image(systemName: icon)
-                        .font(.system(size: 24, weight: .semibold))
-                        .foregroundColor(color)
-                        .frame(width: 32, height: 32)
-                    
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(title)
-                            .font(.system(size: 22, weight: .bold))
-                            .foregroundColor(DareColors.textPrimary)
-                        
-                        Text(subtitle)
-                            .font(.system(size: 16))
+            VStack(spacing: 12) {
+                // Image area
+                RoundedRectangle(cornerRadius: 18)
+                    .fill(color.opacity(0.15))
+                    .frame(height: 160)
+                    .overlay(
+                        Image(systemName: image)
+                            .font(.system(size: 40))
                             .foregroundColor(color)
-                    }
-                }
+                    )
                 
-                // Description
-                Text(description)
-                    .font(.system(size: 16))
-                    .foregroundColor(DareColors.textSecondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+                // Text area
+                VStack(spacing: 4) {
+                    Text(title)
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(DareColors.textPrimary)
+                        .lineLimit(1)
+                    
+                    Text(subtitle)
+                        .font(.system(size: 14))
+                        .foregroundColor(color) // Use deck color for better visibility
+                        .lineLimit(1)
+                }
+                .padding(.bottom, 8)
             }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(DareColors.elevatedBackground)
-            .cornerRadius(16)
+            .background(DareColors.cardBackground)
+            .cornerRadius(18)
             .overlay(
-                RoundedRectangle(cornerRadius: 16)
+                RoundedRectangle(cornerRadius: 18)
                     .stroke(color.opacity(0.3), lineWidth: 1)
             )
             .shadow(color: color.opacity(0.1), radius: 8, x: 0, y: 4)
-            .scaleEffect(isPressed ? 0.98 : 1.0)
-            .animation(.spring(response: 0.3), value: isPressed)
         }
         .buttonStyle(PlainButtonStyle())
+        .scaleEffect(isPressed ? 0.95 : 1.0)
+        .animation(.spring(response: 0.3), value: isPressed)
         .pressEvents(onPress: { isPressed = true },
                     onRelease: { isPressed = false })
     }
