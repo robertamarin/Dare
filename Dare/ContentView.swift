@@ -34,6 +34,7 @@ struct DareColors {
     static let groupedBackground = Color(.systemGroupedBackground)
     static let elevatedBackground = Color(.secondarySystemGroupedBackground)
     static let extraSpicyColor = Color(red: 0.9, green: 0.3, blue: 0.3).opacity(0.8) // Red
+    static let truthColor = Color(.systemOrange) // Or any color you prefer for truths
 }
 
 // Move the extension outside of ContentView
@@ -69,12 +70,14 @@ enum DeckType {
     case familyFriendly
     case nsfw
     case evenAdultier
+    case truthsOnly
     
     var title: String {
         switch self {
         case .familyFriendly: return "Family Friendly"
         case .nsfw: return "Adults Only"
         case .evenAdultier: return "Even Adultier"
+        case .truthsOnly: return "Truths Only"
         }
     }
     
@@ -83,6 +86,7 @@ enum DeckType {
         case .familyFriendly: return "Fun challenges suitable for all ages"
         case .nsfw: return "Adult content - players must be 18+"
         case .evenAdultier: return "Extra spicy challenges - 18+ only"
+        case .truthsOnly: return "No dares, just revealing questions"
         }
     }
 }
@@ -738,8 +742,10 @@ struct ContentView: View {
             deck = FamilyFriendlyChallenges.dares.shuffled()
         } else if selectedDeck == .nsfw {
             deck = NSFWChallenges.dares.shuffled()
-        } else {
+        } else if selectedDeck == .evenAdultier {
             deck = EvenAdultierChallenges.dares.shuffled()
+        } else {
+            deck = TruthChallenges.dares.shuffled()
         }
         
         usedCards.removeAll()
@@ -847,6 +853,21 @@ struct ContentView: View {
                     ) {
                         selectedDeck = .evenAdultier
                         deck = EvenAdultierChallenges.dares.shuffled()
+                        withAnimation {
+                            showDeckSelection = false
+                            showHowToPlay = true
+                        }
+                    }
+                    
+                    // Truths Only Deck
+                    DeckCard(
+                        title: "Truths Only",
+                        subtitle: "No Dares",
+                        image: "questionmark.circle.fill",
+                        color: DareColors.truthColor
+                    ) {
+                        selectedDeck = .truthsOnly
+                        deck = TruthChallenges.dares.shuffled()
                         withAnimation {
                             showDeckSelection = false
                             showHowToPlay = true
