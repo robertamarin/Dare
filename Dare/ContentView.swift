@@ -222,8 +222,8 @@ struct ContentView: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         ForEach(0..<numberOfPlayers, id: \.self) { index in
-                            TextField("Player \(index + 1)", text: Binding(
-                                get: { 
+                            TextField("", text: Binding(
+                                get: {
                                     if index < playerNames.count {
                                         return playerNames[index]
                                     }
@@ -236,7 +236,18 @@ struct ContentView: View {
                                     playerNames[index] = newValue
                                 }
                             ))
-                            .textFieldStyle(RoundedBorderTextFieldStyle())
+                            .placeholder(when: playerNames.count <= index || playerNames[index].isEmpty) {
+                                Text("Player \(index + 1)")
+                                    .foregroundColor(.gray) // Dark gray for placeholder readability
+                            }
+                            .padding(12)
+                            .background(Color.white) // Lighter background
+                            .cornerRadius(10)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10)
+                                    .stroke(DareColors.accent, lineWidth: 2) // Blue ring
+                            )
+                            .foregroundColor(.black) // Text color
                             .font(.system(size: 18))
                             .padding(.horizontal, 40)
                         }
@@ -245,7 +256,6 @@ struct ContentView: View {
                 }
                 
                 Button(action: {
-                    // Filter out any empty names
                     players = playerNames
                         .filter { !$0.isEmpty }
                         .map { Player(name: $0) }
