@@ -26,15 +26,15 @@ struct DareColors {
     static let textPrimary = Color.white // Revert to white for deck selection
     static let textSecondary = Color.white.opacity(0.7) // Revert to white for deck selection
     
-    // Deck Colors - Updated to off-white
-    static let familyDeckColor = Color(red: 0.95, green: 0.95, blue: 0.97).opacity(0.9)  // Off-white
-    static let nsfwDeckColor = Color(red: 0.95, green: 0.95, blue: 0.97).opacity(0.9)    // Off-white
-    static let extraSpicyColor = Color(red: 0.95, green: 0.95, blue: 0.97).opacity(0.9)  // Off-white
-    static let truthColor = Color(red: 0.95, green: 0.95, blue: 0.97).opacity(0.9)       // Off-white
+    // Deck Colors - Updated to lighter greys
+    static let familyDeckColor = Color(red: 0.25, green: 0.25, blue: 0.3).opacity(0.9)  // Light grey
+    static let nsfwDeckColor = Color(red: 0.25, green: 0.25, blue: 0.3).opacity(0.9)    // Light grey
+    static let extraSpicyColor = Color(red: 0.25, green: 0.25, blue: 0.3).opacity(0.9)  // Light grey
+    static let truthColor = Color(red: 0.25, green: 0.25, blue: 0.3).opacity(0.9)       // Light grey
     
     // Status Colors
     static let success = Color(red: 0.3, green: 0.85, blue: 0.5).opacity(0.9)
-    static let warning = Color(red: 0.95, green: 0.4, blue: 0.4).opacity(0.8)
+    static let warning = Color(red: 0.85, green: 0.2, blue: 0.2).opacity(0.9) // Darker red
     
     // Shadow and Overlay Colors
     static let shadowColor = Color.black.opacity(0.2)
@@ -529,23 +529,19 @@ struct ContentView: View {
                     
                     // Rules content with improved spacing and styling
                     VStack(alignment: .leading, spacing: 30) {
-                        Text("Take turns attempting dares")
+                        Text("Take turns attempting challenge or skip")
                             .font(.system(size: 24, weight: .medium))
                             .foregroundColor(DareColors.challengeTextPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.top, 30)
                         
-                        Text("Complete the dare or skip it")
-                            .font(.system(size: 24, weight: .medium))
-                            .foregroundColor(DareColors.challengeTextPrimary)
-                        
                         VStack(alignment: .leading, spacing: 16) {
-                            Text("Skipping adds penalty points:")
+                            Text("Skipping adds strikes:")
                                 .font(.system(size: 24, weight: .medium))
                                 .foregroundColor(DareColors.challengeTextPrimary)
                             
                             VStack(alignment: .leading, spacing: 12) {
-                                ForEach(["Easy: 1 point", "Medium: 2 points", "Hard: 3 points"], id: \.self) { text in
+                                ForEach(["Easy: 1 strike", "Medium: 2 strikes", "Hard: 3 strikes"], id: \.self) { text in
                                     HStack(spacing: 12) {
                                         Circle()
                                             .fill(DareColors.accent.opacity(0.2))
@@ -559,28 +555,36 @@ struct ContentView: View {
                             .padding(.leading, 4)
                         }
                         
-                        Text("First to 30 points LOSES!")
-                            .font(.system(size: 28, weight: .bold))
-                            .foregroundColor(DareColors.warning)
-                            .padding(.top, 10)
+                        // Center the losing text
+                        VStack(spacing: 4) {
+                            Text("First to 30 Strikes")
+                                .font(.system(size: 28, weight: .bold))
+                                .foregroundColor(DareColors.challengeTextPrimary)
+                            
+                            Text("LOSES!")
+                                .font(.system(size: 38, weight: .black))
+                                .foregroundColor(DareColors.warning)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 20)
                     }
                     .padding(.horizontal, 25)
-                    
-                    Spacer()
-                    
+            
+            Spacer()
+            
                     // Let's Play button
-                    Button(action: {
-                        withAnimation {
-                            showHowToPlay = false
-                        }
-                    }) {
-                        Text("Let's Play!")
+            Button(action: {
+                withAnimation {
+                    showHowToPlay = false
+                }
+            }) {
+                Text("Let's Play!")
                             .font(.system(size: 18, weight: .bold))
                             .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity)
                             .frame(height: 50)
-                            .background(DareColors.accent)
-                            .cornerRadius(15)
+                    .background(DareColors.accent)
+                    .cornerRadius(15)
                     }
                     .padding(.horizontal, 25)
                     .padding(.bottom, 25)
@@ -789,7 +793,7 @@ struct ContentView: View {
     // Update the function that handles number selection
     private func selectNumberOfPlayers(_ count: Int) {
         withAnimation {  // Add animation for smooth transition
-            numberOfPlayers = count
+        numberOfPlayers = count
             playerNames = Array(repeating: "", count: count)
         }
         showPlayerPicker = false
@@ -862,7 +866,7 @@ struct ContentView: View {
                         GridItem(.flexible())
                     ], spacing: 16) {
                         Group {
-                            // Family Friendly Deck
+                            // Family Friendly Deck (Top Left)
                             DeckCard(
                                 title: "Family Friendly",
                                 subtitle: "All Ages",
@@ -880,7 +884,25 @@ struct ContentView: View {
                                 }
                             }
                             
-                            // NSFW Deck
+                            // Truths Only Deck (Top Right)
+                            DeckCard(
+                                title: "Truths Only",
+                                subtitle: "No Dares",
+                                image: "Truthsonly",
+                                color: DareColors.truthColor,
+                                isCustomImage: true
+                            ) {
+                                selectedDeck = .truthsOnly
+                                usedCards.removeAll()
+                                currentCardIndex = 0
+                                deck = TruthChallenges.dares.shuffled()
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                    showDeckSelection = false
+                                    showPlayerSetup = true
+                                }
+                            }
+                            
+                            // NSFW Deck (Bottom Left)
                             DeckCard(
                                 title: "Adults Only",
                                 subtitle: "NSFW 18+",
@@ -898,7 +920,7 @@ struct ContentView: View {
                                 }
                             }
                             
-                            // Even Adultier Deck
+                            // Even Adultier Deck (Bottom Right)
                             DeckCard(
                                 title: "Even Adultier",
                                 subtitle: "Extra Spicy 18+",
@@ -910,24 +932,6 @@ struct ContentView: View {
                                 usedCards.removeAll()
                                 currentCardIndex = 0
                                 deck = EvenAdultierChallenges.dares.shuffled()
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    showDeckSelection = false
-                                    showPlayerSetup = true
-                                }
-                            }
-                            
-                            // Truths Only Deck
-                            DeckCard(
-                                title: "Truths Only",
-                                subtitle: "No Dares",
-                                image: "Truthsonly",
-                                color: DareColors.truthColor,
-                                isCustomImage: true
-                            ) {
-                                selectedDeck = .truthsOnly
-                                usedCards.removeAll()
-                                currentCardIndex = 0
-                                deck = TruthChallenges.dares.shuffled()
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                                     showDeckSelection = false
                                     showPlayerSetup = true
@@ -958,7 +962,7 @@ struct DeckCard: View {
     let action: () -> Void
     let isCustomImage: Bool
     
-   init(title: String, subtitle: String, image: String, color: Color, isCustomImage: Bool = false, action: @escaping () -> Void) {
+    init(title: String, subtitle: String, image: String, color: Color, isCustomImage: Bool = false, action: @escaping () -> Void) {
         self.title = title
         self.subtitle = subtitle
         self.image = image
@@ -973,7 +977,7 @@ struct DeckCard: View {
         Button(action: action) {
             VStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 18)
-                    .fill(color.opacity(0.15))
+                    .fill(Color(red: 0.85, green: 0.85, blue: 0.85)) // Lighter grey background
                     .frame(height: 160)
                     .overlay(
                         Group {
@@ -998,26 +1002,30 @@ struct DeckCard: View {
                 VStack(spacing: 4) {
                     Text(title)
                         .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(DareColors.textPrimary)
+                        .foregroundColor(.black) // Kept black for contrast
                         .lineLimit(1)
                     
                     Text(subtitle)
                         .font(.system(size: 14))
-                        .foregroundColor(color)
+                        .foregroundColor(.gray) // Adjusted to standard gray for readability
                         .lineLimit(1)
                 }
                 .padding(.bottom, 8)
             }
-            .background(DareColors.cardBackground)
+            .background(Color(red: 0.85, green: 0.85, blue: 0.85)) // Matching lighter grey
             .cornerRadius(18)
             .overlay(
                 RoundedRectangle(cornerRadius: 18)
-                    .stroke(color.opacity(0.3), lineWidth: 1)
+                    .stroke(color.opacity(0.5), lineWidth: 1) // Slightly increased opacity for visibility
             )
-            .shadow(color: color.opacity(0.15), radius: 8, x: 0, y: 4)
+            .shadow(color: color.opacity(0.2), radius: 8, x: 0, y: 4)
         }
         .buttonStyle(PlainButtonStyle())
         .scaleEffect(isPressed ? 0.95 : 1.0)
         .animation(.spring(response: 0.3), value: isPressed)
+        .pressEvents(
+            onPress: { isPressed = true },
+            onRelease: { isPressed = false }
+        )
     }
 }
