@@ -28,8 +28,8 @@ struct DareColors {
     
     // Deck Colors - Softened for better visual harmony
     static let familyDeckColor = Color(red: 0.4, green: 0.8, blue: 0.6).opacity(0.9)
-    static let nsfwDeckColor = Color(red: 0.9, green: 0.3, blue: 0.3).opacity(0.8)
-    static let extraSpicyColor = Color(red: 0.95, green: 0.4, blue: 0.2).opacity(0.8)
+    static let nsfwDeckColor = Color(red: 0.7, green: 0.7, blue: 0.75).opacity(0.9)
+    static let extraSpicyColor = Color(red: 0.75, green: 0.75, blue: 0.8).opacity(0.9)
     static let truthColor = Color(red: 0.4, green: 0.6, blue: 0.95).opacity(0.9)
     
     // Status Colors
@@ -888,8 +888,9 @@ struct ContentView: View {
                             DeckCard(
                                 title: "Adults Only",
                                 subtitle: "NSFW 18+",
-                                image: "flame.fill",
-                                color: DareColors.nsfwDeckColor
+                                image: "AdultDeck",
+                                color: DareColors.nsfwDeckColor,
+                                isCustomImage: true
                             ) {
                                 selectedDeck = .nsfw
                                 usedCards.removeAll()
@@ -982,15 +983,17 @@ struct DeckCard: View {
                                 Image(image)
                                     .resizable()
                                     .scaledToFit()
-                                    .frame(width: UIScreen.main.bounds.width/2 - 80)
-                                    .frame(height: 120)
-                                    .padding(.vertical, 20)
+                                    .frame(width: UIScreen.main.bounds.width/2 - 40)
+                                    .frame(height: 140)
+                                    .padding(.vertical, 10)
                             } else {
                                 Image(systemName: image)
-                                    .font(.system(size: 40))
+                                    .font(.system(size: 80))
+                                    .foregroundColor(color)
+                                    .frame(height: 120)
+                                    .padding(.vertical, 20)
                             }
                         }
-                        .foregroundColor(color)
                     )
                     .contentShape(Rectangle())
                 
