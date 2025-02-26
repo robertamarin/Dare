@@ -411,20 +411,15 @@ struct ContentView: View {
                     HStack {
                         Text(card.category)
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(getColorForPoints(card.points))
+                            .foregroundColor(DareColors.textSecondary)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
                             .background(
                                 Capsule()
-                                    .fill(getColorForPoints(card.points).opacity(0.15))
+                                    .fill(DareColors.textSecondary.opacity(0.15))
                             )
                         
                         Spacer()
-                        
-                        // Points
-                        Text("\(card.points) pt")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(getColorForPoints(card.points))
                     }
                     .padding(.horizontal, 25)
                     .padding(.top, 25)
@@ -476,16 +471,6 @@ struct ContentView: View {
             .frame(width: 340, height: 500)
         }
         .padding(.horizontal, 20)
-    }
-    
-    // Helper function for card point colors
-    private func getColorForPoints(_ points: Int) -> Color {
-        switch points {
-        case 1: return DareColors.familyDeckColor
-        case 2: return DareColors.nsfwDeckColor
-        case 3: return DareColors.extraSpicyColor
-        default: return DareColors.accent
-        }
     }
     
     // Update nextCard function
