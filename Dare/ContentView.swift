@@ -33,6 +33,7 @@ struct DareColors {
     static let overlayColor = Color(.systemGray6)
     static let groupedBackground = Color(.systemGroupedBackground)
     static let elevatedBackground = Color(.secondarySystemGroupedBackground)
+    static let extraSpicyColor = Color(red: 0.9, green: 0.3, blue: 0.3).opacity(0.8) // Red
 }
 
 // Move the extension outside of ContentView
@@ -67,11 +68,13 @@ extension View {
 enum DeckType {
     case familyFriendly
     case nsfw
+    case evenAdultier
     
     var title: String {
         switch self {
         case .familyFriendly: return "Family Friendly"
-        case .nsfw: return "NSFW 18+"
+        case .nsfw: return "Adults Only"
+        case .evenAdultier: return "Even Adultier"
         }
     }
     
@@ -79,6 +82,7 @@ enum DeckType {
         switch self {
         case .familyFriendly: return "Fun challenges suitable for all ages"
         case .nsfw: return "Adult content - players must be 18+"
+        case .evenAdultier: return "Extra spicy challenges - 18+ only"
         }
     }
 }
@@ -732,8 +736,10 @@ struct ContentView: View {
         // Keep same deck type but reshuffle
         if selectedDeck == .familyFriendly {
             deck = FamilyFriendlyChallenges.dares.shuffled()
-        } else {
+        } else if selectedDeck == .nsfw {
             deck = NSFWChallenges.dares.shuffled()
+        } else {
+            deck = EvenAdultierChallenges.dares.shuffled()
         }
         
         usedCards.removeAll()
@@ -787,11 +793,10 @@ struct ContentView: View {
     // Add deck selection view
     var deckSelectionView: some View {
         ZStack {
-            DareColors.background  // Use consistent background
+            DareColors.background
                 .ignoresSafeArea()
             
             VStack(spacing: 24) {
-                // Header with proper contrast
                 Text("Choose Your Game")
                     .font(.system(size: 32, weight: .bold))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -799,7 +804,6 @@ struct ContentView: View {
                     .padding(.top, 20)
                     .foregroundColor(DareColors.textPrimary)
                 
-                // Just the two available decks
                 LazyVGrid(columns: [
                     GridItem(.flexible()),
                     GridItem(.flexible())
@@ -828,6 +832,21 @@ struct ContentView: View {
                     ) {
                         selectedDeck = .nsfw
                         deck = NSFWChallenges.dares.shuffled()
+                        withAnimation {
+                            showDeckSelection = false
+                            showHowToPlay = true
+                        }
+                    }
+                    
+                    // Even Adultier Deck
+                    DeckCard(
+                        title: "Even Adultier",
+                        subtitle: "Extra Spicy 18+",
+                        image: "flame.circle.fill",
+                        color: DareColors.extraSpicyColor
+                    ) {
+                        selectedDeck = .evenAdultier
+                        deck = EvenAdultierChallenges.dares.shuffled()
                         withAnimation {
                             showDeckSelection = false
                             showHowToPlay = true

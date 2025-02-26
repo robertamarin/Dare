@@ -33,4 +33,7 @@ struct DareColors {
     // Backgrounds
     static let groupedBackground = Color(.systemGroupedBackground)
     static let elevatedBackground = Color(.secondarySystemGroupedBackground)
+    
+    // New color for the extra spicy deck
+    static let extraSpicyColor = Color(.systemPurple)
 } 
