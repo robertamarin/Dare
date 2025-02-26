@@ -906,8 +906,9 @@ struct ContentView: View {
                             DeckCard(
                                 title: "Even Adultier",
                                 subtitle: "Extra Spicy 18+",
-                                image: "flame.circle.fill",
-                                color: DareColors.extraSpicyColor
+                                image: "Spicy",
+                                color: DareColors.extraSpicyColor,
+                                isCustomImage: true
                             ) {
                                 selectedDeck = .evenAdultier
                                 usedCards.removeAll()
