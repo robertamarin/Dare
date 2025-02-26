@@ -1,7 +1,7 @@
 // Collection of family-friendly challenges
 struct FamilyFriendlyChallenges {
     static let dares: [DareCard] = [
-        // Easy (1 point)
+        // Easy (1 point) - 34 challenges
         DareCard(challenge: "Do 10 jumping jacks", points: 1, category: "Easy"),
         DareCard(challenge: "Make a funny face and hold it for 30 seconds", points: 1, category: "Easy"),
         DareCard(challenge: "Sing your favorite Disney song", points: 1, category: "Easy"),
@@ -12,8 +12,32 @@ struct FamilyFriendlyChallenges {
         DareCard(challenge: "Pretend to be a robot for one minute", points: 1, category: "Easy"),
         DareCard(challenge: "Do a silly dance", points: 1, category: "Easy"),
         DareCard(challenge: "Balance a book on your head and walk across the room", points: 1, category: "Easy"),
-        
-        // Medium (2 points)
+        DareCard(challenge: "Spin around 5 times and try to walk in a straight line", points: 1, category: "Easy"),
+        DareCard(challenge: "Say 'bubblegum' 10 times fast", points: 1, category: "Easy"),
+        DareCard(challenge: "Pretend to be a superhero flying around the room", points: 1, category: "Easy"),
+        DareCard(challenge: "Name 5 fruits in 10 seconds", points: 1, category: "Easy"),
+        DareCard(challenge: "Wiggle your ears (or try to)", points: 1, category: "Easy"),
+        DareCard(challenge: "Bark like a dog for 15 seconds", points: 1, category: "Easy"),
+        DareCard(challenge: "Draw a smiley face in the air with your finger", points: 1, category: "Easy"),
+        DareCard(challenge: "Pat your head and rub your tummy at the same time", points: 1, category: "Easy"),
+        DareCard(challenge: "Pretend to ride a horse around the room", points: 1, category: "Easy"),
+        DareCard(challenge: "Count backwards from 20 while clapping", points: 1, category: "Easy"),
+        DareCard(challenge: "Make a sound like a car engine", points: 1, category: "Easy"),
+        DareCard(challenge: "Pretend to be a cat napping for 20 seconds", points: 1, category: "Easy"),
+        DareCard(challenge: "Whistle a tune (or hum if you can’t whistle)", points: 1, category: "Easy"),
+        DareCard(challenge: "Walk backwards across the room", points: 1, category: "Easy"),
+        DareCard(challenge: "Say the alphabet as fast as you can", points: 1, category: "Easy"),
+        DareCard(challenge: "Pretend to blow up a giant balloon", points: 1, category: "Easy"),
+        DareCard(challenge: "Do your best pirate laugh", points: 1, category: "Easy"),
+        DareCard(challenge: "Wave with both hands for 20 seconds", points: 1, category: "Easy"),
+        DareCard(challenge: "Pretend to be a marching band leader", points: 1, category: "Easy"),
+        DareCard(challenge: "Make a silly handshake and show it to someone", points: 1, category: "Easy"),
+        DareCard(challenge: "Pretend to swim across the room", points: 1, category: "Easy"),
+        DareCard(challenge: "Roar like a lion", points: 1, category: "Easy"),
+        DareCard(challenge: "Pretend to be a wind-up toy winding down", points: 1, category: "Easy"),
+        DareCard(challenge: "Snap your fingers 10 times", points: 1, category: "Easy"),
+
+        // Medium (2 points) - 33 challenges
         DareCard(challenge: "Create and perform a superhero catchphrase", points: 2, category: "Medium"),
         DareCard(challenge: "Wrap yourself in toilet paper like a mummy", points: 2, category: "Medium"),
         DareCard(challenge: "Make up a commercial for your favorite food", points: 2, category: "Medium"),
@@ -24,8 +48,31 @@ struct FamilyFriendlyChallenges {
         DareCard(challenge: "Make a hat using only newspaper", points: 2, category: "Medium"),
         DareCard(challenge: "Speak in rhymes for the next two rounds", points: 2, category: "Medium"),
         DareCard(challenge: "Give a weather report while doing jumping jacks", points: 2, category: "Medium"),
-        
-        // Hard (3 points)
+        DareCard(challenge: "Pretend to host a cooking show for one minute", points: 2, category: "Medium"),
+        DareCard(challenge: "Invent a secret code and teach it to the group", points: 2, category: "Medium"),
+        DareCard(challenge: "Act like a detective solving a mystery", points: 2, category: "Medium"),
+        DareCard(challenge: "Build a mini tower with cups in one minute", points: 2, category: "Medium"),
+        DareCard(challenge: "Perform a puppet show with your hands", points: 2, category: "Medium"),
+        DareCard(challenge: "Sing a song in a funny voice", points: 2, category: "Medium"),
+        DareCard(challenge: "Pretend to be a news anchor reporting a silly story", points: 2, category: "Medium"),
+        DareCard(challenge: "Make up a riddle and see if the group can solve it", points: 2, category: "Medium"),
+        DareCard(challenge: "Act like a monkey for one minute", points: 2, category: "Medium"),
+        DareCard(challenge: "Draw a picture with your eyes closed", points: 2, category: "Medium"),
+        DareCard(challenge: "Pretend to be an astronaut walking on the moon", points: 2, category: "Medium"),
+        DareCard(challenge: "Create a cheer for your favorite color", points: 2, category: "Medium"),
+        DareCard(challenge: "Talk like a baby for one minute", points: 2, category: "Medium"),
+        DareCard(challenge: "Make a paper airplane and fly it across the room", points: 2, category: "Medium"),
+        DareCard(challenge: "Pretend to be a game show host for one round", points: 2, category: "Medium"),
+        DareCard(challenge: "Do a dramatic reading of a nursery rhyme", points: 2, category: "Medium"),
+        DareCard(challenge: "Act out brushing a dragon’s teeth", points: 2, category: "Medium"),
+        DareCard(challenge: "Invent a funny walk and show it off", points: 2, category: "Medium"),
+        DareCard(challenge: "Pretend to be a time traveler explaining the future", points: 2, category: "Medium"),
+        DareCard(challenge: "Make up a jingle for a made-up product", points: 2, category: "Medium"),
+        DareCard(challenge: "Act like a teacher giving a silly lesson", points: 2, category: "Medium"),
+        DareCard(challenge: "Pretend to sneeze dramatically for 20 seconds", points: 2, category: "Medium"),
+        DareCard(challenge: "Create a short poem about a sock", points: 2, category: "Medium"),
+
+        // Hard (3 points) - 33 challenges
         DareCard(challenge: "Perform a magic trick for the group", points: 3, category: "Hard"),
         DareCard(challenge: "Create a song about the person to your right", points: 3, category: "Hard"),
         DareCard(challenge: "Do the worm (or attempt to)", points: 3, category: "Hard"),
@@ -35,6 +82,29 @@ struct FamilyFriendlyChallenges {
         DareCard(challenge: "Create and perform a one-minute comedy routine", points: 3, category: "Hard"),
         DareCard(challenge: "Lead the group in a silly workout routine", points: 3, category: "Hard"),
         DareCard(challenge: "Juggle three items of the group's choosing", points: 3, category: "Hard"),
-        DareCard(challenge: "Make up and perform a short musical about your day", points: 3, category: "Hard")
+        DareCard(challenge: "Make up and perform a short musical about your day", points: 3, category: "Hard"),
+        DareCard(challenge: "Do 20 push-ups while singing a song", points: 3, category: "Hard"),
+        DareCard(challenge: "Act out a scene as both a hero and a villain", points: 3, category: "Hard"),
+        DareCard(challenge: "Create a rap battle between two imaginary characters", points: 3, category: "Hard"),
+        DareCard(challenge: "Balance on one foot with your eyes closed for 30 seconds", points: 3, category: "Hard"),
+        DareCard(challenge: "Pretend to be a circus ringmaster leading a show", points: 3, category: "Hard"),
+        DareCard(challenge: "Make up a fairy tale and tell it dramatically", points: 3, category: "Hard"),
+        DareCard(challenge: "Do a cartwheel (or try your best)", points: 3, category: "Hard"),
+        DareCard(challenge: "Act like a robot malfunctioning for one minute", points: 3, category: "Hard"),
+        DareCard(challenge: "Create and perform a mime routine", points: 3, category: "Hard"),
+        DareCard(challenge: "Sing the chorus of a song backwards", points: 3, category: "Hard"),
+        DareCard(challenge: "Pretend to direct a movie scene with the group as actors", points: 3, category: "Hard"),
+        DareCard(challenge: "Do a dramatic slow-motion run across the room", points: 3, category: "Hard"),
+        DareCard(challenge: "Invent a game and explain the rules to everyone", points: 3, category: "Hard"),
+        DareCard(challenge: "Act out waking up as a superhero", points: 3, category: "Hard"),
+        DareCard(challenge: "Perform a one-minute skit about a talking pet", points: 3, category: "Hard"),
+        DareCard(challenge: "Recite a tongue twister 5 times without messing up", points: 3, category: "Hard"),
+        DareCard(challenge: "Pretend to be a mad scientist showing off an invention", points: 3, category: "Hard"),
+        DareCard(challenge: "Do a dramatic monologue as a pirate captain", points: 3, category: "Hard"),
+        DareCard(challenge: "Create a chant and get the group to join in", points: 3, category: "Hard"),
+        DareCard(challenge: "Act out a day in the life of a penguin", points: 3, category: "Hard"),
+        DareCard(challenge: "Perform a shadow puppet show with your hands", points: 3, category: "Hard"),
+        DareCard(challenge: "Make up a ghost story and tell it spookily", points: 3, category: "Hard"),
+        DareCard(challenge: "Do a one-minute impersonation of a famous person", points: 3, category: "Hard")
     ]
-} 
+}

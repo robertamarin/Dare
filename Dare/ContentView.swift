@@ -440,17 +440,15 @@ struct ContentView: View {
                     .foregroundColor(DareColors.accent)
                 
                 VStack(alignment: .leading, spacing: 15) {
-                    BulletPoint("Each player takes turns attempting dares")
-                    
-                    BulletPoint("When it's your turn, you can either complete the dare or skip it")
-                    
-                    BulletPoint("If you skip a dare, you get penalty points based on the dare's difficulty")
-                    
-                    BulletPoint("Easy dares: 1 point")
-                    BulletPoint("Medium dares: 2 points")
-                    BulletPoint("Hard dares: 3 points")
-                    
-                    BulletPoint("First player to reach 30 points LOSES!")
+                    Group {
+                        BulletPoint("Each player takes turns attempting dares")
+                        BulletPoint("When it's your turn, you can either complete the dare or skip it")
+                        BulletPoint("If you skip a dare, you get penalty points based on the dare's difficulty")
+                        BulletPoint("Easy dares: 1 point")
+                        BulletPoint("Medium dares: 2 points")
+                        BulletPoint("Hard dares: 3 points")
+                        BulletPoint("First player to reach 30 points LOSES!")
+                    }
                 }
             }
             .padding(.horizontal, 40)
@@ -473,6 +471,8 @@ struct ContentView: View {
             }
         }
         .padding(.top, 50)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)  // Ensure full size
+        .background(DareColors.background)  // Add background
     }
     
     // Helper view for bullet points
@@ -545,13 +545,13 @@ struct ContentView: View {
                     }
                     .listStyle(PlainListStyle())
                     
-                    // Add restart buttons at the bottom
+                    // Update restart buttons
                     VStack(spacing: 16) {
                         Button(action: {
                             restartGameWithSamePlayers()
                             showingScoreboard = false
                         }) {
-                            Text("Restart (Same Players)")
+                            Text("Restart (Same Players & Deck)")
                                 .font(.system(size: 16, weight: .bold))
                                 .foregroundColor(DareColors.textPrimary)
                                 .padding()
@@ -564,7 +564,7 @@ struct ContentView: View {
                             restartGameWithNewPlayers()
                             showingScoreboard = false
                         }) {
-                            Text("New Game (New Players)")
+                            Text("New Game (Choose Deck)")
                                 .font(.system(size: 16, weight: .bold))
                                 .foregroundColor(DareColors.textPrimary)
                                 .padding()
@@ -623,14 +623,21 @@ struct ContentView: View {
         }
     }
     
-    // Add restart functions
+    // Update restart functions
     func restartGameWithSamePlayers() {
         // Reset game state but keep players
         for i in 0..<players.count {
             players[i].points = 0
         }
         currentPlayerIndex = 0
-        deck = NSFWChallenges.dares.shuffled()
+        
+        // Keep same deck type but reshuffle
+        if selectedDeck == .familyFriendly {
+            deck = FamilyFriendlyChallenges.dares.shuffled()
+        } else {
+            deck = NSFWChallenges.dares.shuffled()
+        }
+        
         usedCards.removeAll()
         showGameOver = false
         showHowToPlay = true
@@ -641,15 +648,17 @@ struct ContentView: View {
         // Reset everything
         players = []
         currentPlayerIndex = 0
-        deck = NSFWChallenges.dares.shuffled()
+        deck = []  // Clear deck
         usedCards.removeAll()
         showGameOver = false
-        showPlayerSetup = true
+        showDeckSelection = true  // Show deck selection first
+        showPlayerSetup = false
         showHowToPlay = false
         numberOfPlayers = 2
         currentPlayerSetupIndex = 0
         tempPlayerName = ""
         losingPlayer = nil
+        selectedDeck = nil  // Clear selected deck
     }
     
     // Update challengeCompleted function to check for game over
