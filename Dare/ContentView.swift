@@ -17,13 +17,22 @@ struct Player: Identifiable {
 
 // Add these color constants at the top
 struct DareColors {
-    static let background = Color.black
-    static let cardBackground = Color(red: 0.12, green: 0.12, blue: 0.14)
-    static let accent = Color(red: 0.0, green: 0.7, blue: 1.0) // Clean blue accent
-    static let success = Color(red: 0.2, green: 0.8, blue: 0.4)
-    static let warning = Color(red: 0.9, green: 0.3, blue: 0.3)
-    static let textPrimary = Color.white
+    static let background = Color(red: 0.06, green: 0.06, blue: 0.08) // Softer black
+    static let cardBackground = Color(red: 0.12, green: 0.12, blue: 0.15).opacity(0.95) // Slightly transparent
+    static let accent = Color(red: 0.45, green: 0.45, blue: 0.95) // Soft purple-blue
+    static let success = Color(red: 0.3, green: 0.7, blue: 0.4).opacity(0.9) // Muted green
+    static let warning = Color(red: 0.95, green: 0.4, blue: 0.4).opacity(0.9) // Muted red
+    static let textPrimary = Color.white.opacity(0.95)
     static let textSecondary = Color.white.opacity(0.7)
+    static let familyDeckColor = Color(red: 0.3, green: 0.7, blue: 0.4)
+    static let nsfwDeckColor = Color(red: 0.9, green: 0.3, blue: 0.3)
+    static let firstBase = Color(red: 0.3, green: 0.7, blue: 0.4).opacity(0.8) // Green
+    static let secondBase = Color(red: 0.9, green: 0.6, blue: 0.2).opacity(0.8) // Orange
+    static let thirdBase = Color(red: 0.9, green: 0.3, blue: 0.3).opacity(0.8) // Red
+    static let shadowColor = Color(.systemGray4)
+    static let overlayColor = Color(.systemGray6)
+    static let groupedBackground = Color(.systemGroupedBackground)
+    static let elevatedBackground = Color(.secondarySystemGroupedBackground)
 }
 
 // Move the extension outside of ContentView
@@ -74,6 +83,17 @@ enum DeckType {
     }
 }
 
+// Add this extension for press events
+extension View {
+    func pressEvents(onPress: @escaping () -> Void, onRelease: @escaping () -> Void) -> some View {
+        self.simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in onPress() }
+                .onEnded { _ in onRelease() }
+        )
+    }
+}
+
 // Main View
 struct ContentView: View {
     @State private var currentCardIndex = 0
@@ -108,6 +128,11 @@ struct ContentView: View {
     @State private var showDeckSelection = true
     @State private var selectedDeck: DeckType?
     
+    // Add new states for animations
+    @State private var cardRotation: Double = 0
+    @State private var showPointAnimation = false
+    @State private var animatedPoints = 0
+    
     init() {
         _deck = State(initialValue: [])
         _usedCards = State(initialValue: [])
@@ -116,36 +141,35 @@ struct ContentView: View {
     
     var body: some View {
         ZStack {
-            Color.black.edgesIgnoringSafeArea(.all)
+            // Animated background gradient
+            LinearGradient(
+                gradient: Gradient(colors: [
+                    DareColors.background,
+                    Color(red: 0.1, green: 0.1, blue: 0.15)
+                ]),
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .edgesIgnoringSafeArea(.all)
+            .animation(.easeInOut(duration: 2).repeatForever(), value: cardRotation)
             
             if showDeckSelection {
                 deckSelectionView
+                    .transition(.move(edge: .leading))
             } else if showPlayerSetup {
                 playerSetupView
+                    .transition(.move(edge: .trailing))
             } else if showHowToPlay {
                 howToPlayView
-            } else if showGameOver {
-                gameOverView
-            } else if !deck.isEmpty {
-                VStack {
-                    // Score display
-                    playerTurnView
-                    
-                    Spacer()
-                    
-                    cardView(for: deck[currentCardIndex])
-                    
-                    Spacer()
-                }
-                .sheet(isPresented: $showingScoreboard) {
-                    scoreboardView
-                }
+                    .transition(.opacity)
             } else {
-                Text("Deck Empty! Restart?")
-                    .font(.title)
-                    .foregroundColor(.white)
+                gameView
+                    .transition(.opacity)
             }
         }
+        .animation(.easeInOut, value: showDeckSelection)
+        .animation(.easeInOut, value: showPlayerSetup)
+        .animation(.easeInOut, value: showHowToPlay)
     }
     
     // Player setup view
@@ -347,62 +371,136 @@ struct ContentView: View {
         }
     }
     
-    // Extracted card view to keep card and content moving together
+    // Add the gameView property
+    var gameView: some View {
+        VStack {
+            // Score display
+            playerTurnView
+            
+            Spacer()
+            
+            if showGameOver {
+                gameOverView
+            } else if !deck.isEmpty {
+                cardView(for: deck[currentCardIndex])
+                    .rotation3DEffect(.degrees(cardRotation), axis: (x: 0, y: 1, z: 0))
+                    .animation(.spring(), value: cardRotation)
+            } else {
+                Text("Deck Empty! Restart?")
+                    .font(.title)
+                    .foregroundColor(.white)
+            }
+            
+            Spacer()
+        }
+        .sheet(isPresented: $showingScoreboard) {
+            scoreboardView
+        }
+    }
+    
+    // Update cardView to include animations
     private func cardView(for card: DareCard) -> some View {
         VStack(spacing: 24) {
-            // Card
-            RoundedRectangle(cornerRadius: 20)
-                .fill(DareColors.cardBackground)
-                .overlay(
-                    VStack(spacing: 10) {
-                        // Challenge text
-                        Text(card.challenge)
-                            .font(.system(size: 36, weight: .bold))
-                            .foregroundColor(DareColors.textPrimary)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(nil)
-                            .minimumScaleFactor(0.5)
-                            .padding(.horizontal, 40)
-                            .padding(.top, 50)
-                            .frame(maxWidth: 320, alignment: .leading)
+            // Modern card design
+            ZStack {
+                // Card background with subtle gradient
+                RoundedRectangle(cornerRadius: 25)
+                    .fill(DareColors.cardBackground)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 25)
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        DareColors.cardBackground,
+                                        DareColors.cardBackground.opacity(0.95)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                    )
+                    .shadow(color: DareColors.shadowColor.opacity(0.1), radius: 15, x: 0, y: 5)
+                
+                // Card content
+                VStack(spacing: 20) {
+                    // Category indicator
+                    HStack {
+                        Text(card.category)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(getColorForPoints(card.points))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule()
+                                    .fill(getColorForPoints(card.points).opacity(0.15))
+                            )
                         
                         Spacer()
                         
-                        Text("Do You Dare?")
-                            .font(.system(size: 28, weight: .bold))
-                            .foregroundColor(DareColors.accent)
-                            .padding(.horizontal, 40)
-                            .padding(.bottom, 50)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        // Points
+                        Text("\(card.points) pt")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(getColorForPoints(card.points))
                     }
-                )
-                .frame(width: 340, height: 500)
-                .shadow(color: DareColors.accent.opacity(0.2), radius: 15, x: 0, y: 5)
-            
-            // Choice buttons
-            HStack(spacing: 20) {
-                Button(action: { challengeCompleted(true) }) {
-                    Text("Completed")
-                        .font(.system(size: 18, weight: .bold))
+                    .padding(.horizontal, 25)
+                    .padding(.top, 25)
+                    
+                    // Challenge text
+                    Text(card.challenge)
+                        .font(.system(size: 28, weight: .bold))
                         .foregroundColor(DareColors.textPrimary)
-                        .padding()
-                        .frame(width: 140)
-                        .background(DareColors.success)
-                        .cornerRadius(15)
-                        .shadow(color: DareColors.success.opacity(0.3), radius: 10, x: 0, y: 5)
-                }
-                
-                Button(action: { challengeCompleted(false) }) {
-                    Text("Skip (+\(card.points))")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(DareColors.textPrimary)
-                        .padding()
-                        .frame(width: 140)
-                        .background(DareColors.warning)
-                        .cornerRadius(15)
-                        .shadow(color: DareColors.warning.opacity(0.3), radius: 10, x: 0, y: 5)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 25)
+                        .padding(.vertical, 30)
+                    
+                    Spacer()
+                    
+                    // Action buttons
+                    VStack(spacing: 12) {
+                        Button(action: { challengeCompleted(true) }) {
+                            Text("Complete")
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundColor(DareColors.background) // Contrast with button color
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 50)
+                                .background(DareColors.success)
+                                .cornerRadius(15)
+                        }
+                        
+                        Button(action: { challengeCompleted(false) }) {
+                            HStack {
+                                Text("Skip")
+                                    .font(.system(size: 18, weight: .medium))
+                                Text("(+\(card.points) points)")
+                                    .font(.system(size: 16, weight: .medium))
+                            }
+                            .foregroundColor(DareColors.warning)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 50)
+                            .background(DareColors.cardBackground)
+                            .cornerRadius(15)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 15)
+                                    .stroke(DareColors.warning.opacity(0.5), lineWidth: 1.5)
+                            )
+                        }
+                    }
+                    .padding(.horizontal, 25)
+                    .padding(.bottom, 25)
                 }
             }
+            .frame(width: 340, height: 500)
+        }
+        .padding(.horizontal, 20)
+    }
+    
+    // Helper function for card point colors
+    private func getColorForPoints(_ points: Int) -> Color {
+        switch points {
+        case 1: return DareColors.firstBase
+        case 2: return DareColors.secondBase
+        case 3: return DareColors.thirdBase
+        default: return DareColors.accent
         }
     }
     
@@ -688,73 +786,120 @@ struct ContentView: View {
     
     // Add deck selection view
     var deckSelectionView: some View {
-        VStack(spacing: 30) {
-            Text("Select Game Mode")
-                .font(.system(size: 36, weight: .bold))
-                .foregroundColor(DareColors.textPrimary)
-                .padding(.top, 50)
+        ZStack {
+            DareColors.groupedBackground
+                .ignoresSafeArea()
             
-            Spacer()
-            
-            VStack(spacing: 20) {
-                // Family Friendly Button
-                Button(action: {
-                    selectedDeck = .familyFriendly
-                    deck = FamilyFriendlyChallenges.dares.shuffled()
-                    showDeckSelection = false
-                    showPlayerSetup = true
-                }) {
-                    DeckSelectionCard(
-                        title: DeckType.familyFriendly.title,
-                        description: DeckType.familyFriendly.description,
-                        color: Color.green
-                    )
+            VStack(spacing: 40) {
+                // Header
+                VStack(spacing: 16) {
+                    Text("Choose Your Game")
+                        .font(.system(size: 36, weight: .bold))
+                        .foregroundColor(DareColors.textPrimary)
+                    
+                    Text("Select a deck to begin playing")
+                        .font(.system(size: 18))
+                        .foregroundColor(DareColors.textSecondary)
                 }
+                .padding(.top, 60)
                 
-                // NSFW Button
-                Button(action: {
-                    selectedDeck = .nsfw
-                    deck = NSFWChallenges.dares.shuffled()
-                    showDeckSelection = false
-                    showPlayerSetup = true
-                }) {
-                    DeckSelectionCard(
-                        title: DeckType.nsfw.title,
-                        description: DeckType.nsfw.description,
-                        color: Color.red
-                    )
+                Spacer()
+                
+                // Deck options
+                VStack(spacing: 25) {
+                    // Family Friendly Deck
+                    DeckButton(
+                        title: "Family Friendly",
+                        subtitle: "Fun for Everyone",
+                        description: "Perfect for parties and family gatherings. Clean, fun challenges suitable for all ages.",
+                        icon: "person.3.fill",
+                        color: DareColors.familyDeckColor
+                    ) {
+                        selectedDeck = .familyFriendly
+                        deck = FamilyFriendlyChallenges.dares.shuffled()
+                        withAnimation {
+                            showDeckSelection = false
+                            showPlayerSetup = true
+                        }
+                    }
+                    
+                    // NSFW Deck
+                    DeckButton(
+                        title: "NSFW 18+",
+                        subtitle: "Adults Only",
+                        description: "Spicy challenges for adult players. Must be 18 or older to play this version.",
+                        icon: "exclamationmark.triangle.fill",
+                        color: DareColors.nsfwDeckColor
+                    ) {
+                        selectedDeck = .nsfw
+                        deck = NSFWChallenges.dares.shuffled()
+                        withAnimation {
+                            showDeckSelection = false
+                            showPlayerSetup = true
+                        }
+                    }
                 }
+                .padding(.horizontal, 24)
+                
+                Spacer()
             }
-            .padding(.horizontal, 30)
-            
-            Spacer()
         }
     }
 }
 
-// Add this struct inside ContentView
-struct DeckSelectionCard: View {
+// Updated deck selection button
+struct DeckButton: View {
     let title: String
+    let subtitle: String
     let description: String
+    let icon: String
     let color: Color
+    let action: () -> Void
+    
+    @State private var isPressed = false
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.system(size: 24, weight: .bold))
-                .foregroundColor(DareColors.textPrimary)
-            
-            Text(description)
-                .font(.system(size: 16))
-                .foregroundColor(DareColors.textPrimary.opacity(0.8))
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 16) {
+                // Header
+                HStack(spacing: 12) {
+                    Image(systemName: icon)
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundColor(color)
+                        .frame(width: 32, height: 32)
+                    
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(title)
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundColor(DareColors.textPrimary)
+                        
+                        Text(subtitle)
+                            .font(.system(size: 16))
+                            .foregroundColor(color)
+                    }
+                }
+                
+                // Description
+                Text(description)
+                    .font(.system(size: 16))
+                    .foregroundColor(DareColors.textSecondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(DareColors.elevatedBackground)
+            .cornerRadius(16)
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(color.opacity(0.3), lineWidth: 1)
+            )
+            .shadow(color: color.opacity(0.1), radius: 8, x: 0, y: 4)
+            .scaleEffect(isPressed ? 0.98 : 1.0)
+            .animation(.spring(response: 0.3), value: isPressed)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .background(color.opacity(0.3))
-        .cornerRadius(15)
-        .overlay(
-            RoundedRectangle(cornerRadius: 15)
-                .stroke(color, lineWidth: 2)
-        )
+        .buttonStyle(PlainButtonStyle())
+        .pressEvents(onPress: { isPressed = true },
+                    onRelease: { isPressed = false })
     }
 }
