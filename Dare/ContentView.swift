@@ -520,7 +520,7 @@ struct ContentView: View {
                     .shadow(color: DareColors.shadowColor.opacity(0.1), radius: 15, x: 0, y: 5)
                 
                 // Card content
-                VStack(spacing: 20) {
+                VStack(spacing: 0) {
                     // Header
                     HStack {
                         Text("HOW TO PLAY")
@@ -538,12 +538,13 @@ struct ContentView: View {
                     .padding(.top, 25)
                     
                     // Rules content
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 35) { // Increased spacing between sections
                         Text("Take turns attempting dares")
                             .font(.system(size: 20, weight: .medium))
                             .foregroundColor(DareColors.textPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 25)
+                            .padding(.top, 40) // Increased top padding
                         
                         Text("Complete the dare or skip it")
                             .font(.system(size: 20, weight: .medium))
@@ -551,12 +552,12 @@ struct ContentView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 25)
                         
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 16) { // Increased spacing
                             Text("Skipping adds penalty points:")
                                 .font(.system(size: 20, weight: .medium))
                                 .foregroundColor(DareColors.textPrimary)
                             
-                            VStack(alignment: .leading, spacing: 6) {
+                            VStack(alignment: .leading, spacing: 12) { // Increased spacing
                                 Text("• Easy: 1 point")
                                     .font(.system(size: 18))
                                     .foregroundColor(DareColors.textSecondary)
@@ -567,6 +568,7 @@ struct ContentView: View {
                                     .font(.system(size: 18))
                                     .foregroundColor(DareColors.textSecondary)
                             }
+                            .padding(.leading, 10) // Added left padding for bullet points
                         }
                         .padding(.horizontal, 25)
                         
@@ -576,7 +578,8 @@ struct ContentView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 25)
                     }
-                    .padding(.vertical, 10)
+                    
+                    Spacer()
                     
                     // Let's Play button
                     Button(action: {
@@ -874,8 +877,9 @@ struct ContentView: View {
                             DeckCard(
                                 title: "Family Friendly",
                                 subtitle: "All Ages",
-                                image: "person.3.fill",
-                                color: DareColors.familyDeckColor
+                                image: "Family",
+                                color: DareColors.familyDeckColor,
+                                isCustomImage: true
                             ) {
                                 selectedDeck = .familyFriendly
                                 usedCards.removeAll()
@@ -957,6 +961,16 @@ struct DeckCard: View {
     let image: String
     let color: Color
     let action: () -> Void
+    let isCustomImage: Bool
+    
+   init(title: String, subtitle: String, image: String, color: Color, isCustomImage: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.subtitle = subtitle
+        self.image = image
+        self.color = color
+        self.isCustomImage = isCustomImage
+        self.action = action
+    }
     
     @State private var isPressed = false
     
@@ -967,9 +981,20 @@ struct DeckCard: View {
                     .fill(color.opacity(0.15))
                     .frame(height: 160)
                     .overlay(
-                        Image(systemName: image)
-                            .font(.system(size: 40))
-                            .foregroundColor(color)
+                        Group {
+                            if isCustomImage {
+                                // Use scaledToFit to maintain aspect ratio and fill the space
+                                Image(image)
+                                    .resizable()
+                                    .scaledToFill() // Changed from scaledToFill to maintain aspect ratio
+                                    .frame(width: UIScreen.main.bounds.width/2 - 28, height: 160) // Ensure it fills the height
+                                    .clipShape(RoundedRectangle(cornerRadius: 18)) // Clip to match the card's rounded corners
+                            } else {
+                                Image(systemName: image)
+                                    .font(.system(size: 40))
+                            }
+                        }
+                        .foregroundColor(color)
                     )
                     .contentShape(Rectangle())
                 
