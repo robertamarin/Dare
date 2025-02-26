@@ -468,7 +468,7 @@ struct ContentView: View {
                     .padding(.bottom, 25)
                 }
             }
-            .frame(width: 340, height: 500)
+            .frame(width: 360, height: 580)
         }
         .padding(.horizontal, 20)
     }
@@ -498,70 +498,107 @@ struct ContentView: View {
     
     // How to Play Screen
     var howToPlayView: some View {
-        VStack(spacing: 30) {
-            Text("How to Play")
-                .font(.system(size: 40, weight: .bold))
-                .foregroundColor(.white)
-            
-            VStack(alignment: .leading, spacing: 20) {
-                Text("Game Rules:")
-                    .font(.title2)
-                    .fontWeight(.bold)
-                    .foregroundColor(DareColors.accent)
+        VStack {
+            // Card design
+            ZStack {
+                // Card background with subtle gradient
+                RoundedRectangle(cornerRadius: 25)
+                    .fill(DareColors.cardBackground)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 25)
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        DareColors.cardBackground,
+                                        DareColors.cardBackground.opacity(0.95)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                    )
+                    .shadow(color: DareColors.shadowColor.opacity(0.1), radius: 15, x: 0, y: 5)
                 
-                VStack(alignment: .leading, spacing: 15) {
-                    Group {
-                        BulletPoint("Each player takes turns attempting dares")
-                        BulletPoint("When it's your turn, you can either complete the dare or skip it")
-                        BulletPoint("If you skip a dare, you get penalty points based on the dare's difficulty")
-                        BulletPoint("Easy dares: 1 point")
-                        BulletPoint("Medium dares: 2 points")
-                        BulletPoint("Hard dares: 3 points")
-                        BulletPoint("First player to reach 30 points LOSES!")
+                // Card content
+                VStack(spacing: 20) {
+                    // Header
+                    HStack {
+                        Text("HOW TO PLAY")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(DareColors.textSecondary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule()
+                                    .fill(DareColors.textSecondary.opacity(0.15))
+                            )
+                        Spacer()
                     }
+                    .padding(.horizontal, 25)
+                    .padding(.top, 25)
+                    
+                    // Rules content
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Take turns attempting dares")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundColor(DareColors.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 25)
+                        
+                        Text("Complete the dare or skip it")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundColor(DareColors.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 25)
+                        
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Skipping adds penalty points:")
+                                .font(.system(size: 20, weight: .medium))
+                                .foregroundColor(DareColors.textPrimary)
+                            
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("• Easy: 1 point")
+                                    .font(.system(size: 18))
+                                    .foregroundColor(DareColors.textSecondary)
+                                Text("• Medium: 2 points")
+                                    .font(.system(size: 18))
+                                    .foregroundColor(DareColors.textSecondary)
+                                Text("• Hard: 3 points")
+                                    .font(.system(size: 18))
+                                    .foregroundColor(DareColors.textSecondary)
+                            }
+                        }
+                        .padding(.horizontal, 25)
+                        
+                        Text("First to 30 points LOSES!")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundColor(DareColors.warning)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 25)
+                    }
+                    .padding(.vertical, 10)
+                    
+                    // Let's Play button
+                    Button(action: {
+                        withAnimation {
+                            showHowToPlay = false
+                        }
+                    }) {
+                        Text("Let's Play!")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundColor(DareColors.background)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 50)
+                            .background(DareColors.accent)
+                            .cornerRadius(15)
+                    }
+                    .padding(.horizontal, 25)
+                    .padding(.bottom, 25)
                 }
             }
-            .padding(.horizontal, 40)
-            
-            Spacer()
-            
-            Button(action: {
-                withAnimation {
-                    showHowToPlay = false
-                }
-            }) {
-                Text("Let's Play!")
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(.black)
-                    .padding()
-                    .frame(maxWidth: .infinity)
-                    .background(DareColors.accent)
-                    .cornerRadius(15)
-                    .padding(.horizontal, 40)
-            }
+            .frame(width: 360, height: 580)
         }
-        .padding(.top, 50)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)  // Ensure full size
-        .background(DareColors.background)  // Add background
-    }
-    
-    // Helper view for bullet points
-    private struct BulletPoint: View {
-        let text: String
-        
-        init(_ text: String) {
-            self.text = text
-        }
-        
-        var body: some View {
-            HStack(alignment: .top) {
-                Text("•")
-                    .foregroundColor(DareColors.accent)
-                Text(text)
-            }
-            .font(.system(size: 18))
-            .foregroundColor(.white)
-        }
+        .padding(.horizontal, 20)
     }
     
     // Update the player turn display
