@@ -141,6 +141,9 @@ struct ContentView: View {
     @State private var showPointAnimation = false
     @State private var animatedPoints = 0
     
+    // Add this state variable
+    @State private var showPlayerPicker = false
+    
     init() {
         _deck = State(initialValue: [])
         _usedCards = State(initialValue: [])
@@ -182,107 +185,76 @@ struct ContentView: View {
     
     // Player setup view
     var playerSetupView: some View {
-        VStack(spacing: 30) {
-            HStack {
-                if currentPlayerSetupIndex > 0 {
+        ZStack {
+            DareColors.background
+                .ignoresSafeArea()
+            
+            VStack(spacing: 24) {
+                // Header
+                HStack {
                     Button(action: {
-                        currentPlayerSetupIndex -= 1
-                        playerNames = []  // Clear names when going back
+                        showPlayerSetup = false
+                        showDeckSelection = true
                     }) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 24, weight: .bold))
-                            .foregroundColor(DareColors.accent)
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.left")
+                            Text("Back")
+                        }
+                        .foregroundColor(DareColors.accent)
+                        .padding()
                     }
-                    .padding(.leading, 20)
+                    Spacer()
                 }
                 
-                Spacer()
-                
-                Text("Player Setup")
-                    .font(.system(size: 36, weight: .bold))
+                Text("Enter Player Names")
+                    .font(.system(size: 32, weight: .bold))
                     .foregroundColor(DareColors.textPrimary)
                 
-                Spacer()
-            }
-            .padding(.top, 50)
-            
-            if currentPlayerSetupIndex == 0 {
-                VStack(spacing: 30) {
-                    Text("How many players?")
-                        .font(.title2)
-                        .foregroundColor(DareColors.textSecondary)
-                    
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 16) {
-                            ForEach(2...5, id: \.self) { number in
-                                Button(action: {
-                                    selectNumberOfPlayers(number)
-                                }) {
-                                    ZStack {
-                                        Circle()
-                                            .fill(numberOfPlayers == number ? DareColors.accent : DareColors.cardBackground)
-                                            .frame(width: 60, height: 60)
-                                            .shadow(color: DareColors.accent.opacity(0.3), radius: 10)
-                                        
-                                        Text("\(number)")
-                                            .font(.system(size: 24, weight: .bold))
-                                            .foregroundColor(DareColors.textPrimary)
-                                    }
-                                }
-                            }
-                            
-                            Button(action: {
-                                showingPlayerPicker = true
-                            }) {
-                                ZStack {
-                                    Circle()
-                                        .fill(DareColors.accent)
-                                        .frame(width: 60, height: 60)
-                                        .shadow(color: DareColors.accent.opacity(0.3), radius: 10)
-                                    
-                                    Image(systemName: "plus")
-                                        .font(.system(size: 24, weight: .bold))
-                                        .foregroundColor(DareColors.textPrimary)
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 20)
-                    }
-                }
-                .sheet(isPresented: $showingPlayerPicker) {
-                    customPlayerPickerView
-                }
-            } else {
-                // New player names input view
                 ScrollView {
-                    VStack(spacing: 20) {
-                        Text("Enter Player Names")
-                            .font(.title2)
-                            .foregroundColor(DareColors.textSecondary)
-                        
+                    VStack(spacing: 16) {
                         ForEach(0..<numberOfPlayers, id: \.self) { index in
-                            TextField("Player \(index + 1)", text: binding(for: index))
-                                .textFieldStyle(CustomTextFieldStyle())
-                                .padding(.horizontal, 40)
-                                .foregroundColor(.black)
-                                .tint(.blue)
+                            TextField("Player \(index + 1)", text: Binding(
+                                get: { 
+                                    if index < playerNames.count {
+                                        return playerNames[index]
+                                    }
+                                    return ""
+                                },
+                                set: { newValue in
+                                    while playerNames.count <= index {
+                                        playerNames.append("")
+                                    }
+                                    playerNames[index] = newValue
+                                }
+                            ))
+                            .textFieldStyle(RoundedBorderTextFieldStyle())
+                            .font(.system(size: 18))
+                            .padding(.horizontal, 40)
                         }
-                        
-                        Button(action: startGame) {
-                            Text("Start Game")
-                                .font(.headline)
-                                .foregroundColor(.black)
-                                .padding()
-                                .frame(maxWidth: .infinity)
-                                .background(Color.white)
-                                .cornerRadius(10)
-                                .padding(.horizontal, 40)
-                        }
-                        .disabled(playerNames.contains { $0.isEmpty })
-                        .padding(.top, 20)
                     }
                     .padding(.vertical, 20)
                 }
+                
+                Button(action: {
+                    // Filter out any empty names
+                    players = playerNames
+                        .filter { !$0.isEmpty }
+                        .map { Player(name: $0) }
+                    
+                    showPlayerSetup = false
+                    showHowToPlay = true
+                }) {
+                    Text("Start Game")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 50)
+                        .background(playerNames.filter { !$0.isEmpty }.count >= 2 ? DareColors.accent : DareColors.accent.opacity(0.5))
+                        .cornerRadius(25)
+                }
+                .disabled(playerNames.filter { !$0.isEmpty }.count < 2)
+                .padding(.horizontal, 40)
+                .padding(.bottom, 30)
             }
         }
     }
@@ -802,82 +774,173 @@ struct ContentView: View {
             DareColors.background
                 .ignoresSafeArea()
             
-            VStack(spacing: 24) {
-                Text("Choose Your Game")
-                    .font(.system(size: 32, weight: .bold))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 20)
-                    .foregroundColor(DareColors.textPrimary)
-                
-                LazyVGrid(columns: [
-                    GridItem(.flexible()),
-                    GridItem(.flexible())
-                ], spacing: 16) {
-                    // Family Friendly Deck
-                    DeckCard(
-                        title: "Family Friendly",
-                        subtitle: "All Ages",
-                        image: "person.3.fill",
-                        color: DareColors.familyDeckColor
-                    ) {
-                        selectedDeck = .familyFriendly
-                        deck = FamilyFriendlyChallenges.dares.shuffled()
-                        withAnimation {
-                            showDeckSelection = false
-                            showHowToPlay = true
-                        }
-                    }
+            VStack(spacing: 32) {
+                // Player Count Selection
+                VStack(spacing: 16) {
+                    Text("Select Number of Players")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundColor(DareColors.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 24)
                     
-                    // NSFW Deck
-                    DeckCard(
-                        title: "Adults Only",
-                        subtitle: "NSFW 18+",
-                        image: "flame.fill",
-                        color: DareColors.nsfwDeckColor
-                    ) {
-                        selectedDeck = .nsfw
-                        deck = NSFWChallenges.dares.shuffled()
-                        withAnimation {
-                            showDeckSelection = false
-                            showHowToPlay = true
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 16) {
+                            ForEach(2...5, id: \.self) { number in
+                                Button(action: {
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        numberOfPlayers = number
+                                        playerNames = []
+                                        currentPlayerSetupIndex = 0
+                                    }
+                                }) {
+                                    ZStack {
+                                        Circle()
+                                            .fill(numberOfPlayers == number ? DareColors.accent : DareColors.cardBackground)
+                                            .frame(width: 60, height: 60)
+                                            .shadow(color: DareColors.accent.opacity(0.3), radius: 10)
+                                        
+                                        Text("\(number)")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(numberOfPlayers == number ? .white : DareColors.textPrimary)
+                                    }
+                                }
+                            }
+                            
+                            // Add Player button
+                            Button(action: {
+                                showPlayerPicker = true
+                            }) {
+                                ZStack {
+                                    Circle()
+                                        .fill(DareColors.accent)
+                                        .frame(width: 60, height: 60)
+                                        .shadow(color: DareColors.accent.opacity(0.3), radius: 10)
+                                    
+                                    Image(systemName: "plus")
+                                        .font(.system(size: 24, weight: .bold))
+                                        .foregroundColor(.white)
+                                }
+                            }
                         }
-                    }
-                    
-                    // Even Adultier Deck
-                    DeckCard(
-                        title: "Even Adultier",
-                        subtitle: "Extra Spicy 18+",
-                        image: "flame.circle.fill",
-                        color: DareColors.extraSpicyColor
-                    ) {
-                        selectedDeck = .evenAdultier
-                        deck = EvenAdultierChallenges.dares.shuffled()
-                        withAnimation {
-                            showDeckSelection = false
-                            showHowToPlay = true
-                        }
-                    }
-                    
-                    // Truths Only Deck
-                    DeckCard(
-                        title: "Truths Only",
-                        subtitle: "No Dares",
-                        image: "questionmark.circle.fill",
-                        color: DareColors.truthColor
-                    ) {
-                        selectedDeck = .truthsOnly
-                        deck = TruthChallenges.dares.shuffled()
-                        withAnimation {
-                            showDeckSelection = false
-                            showHowToPlay = true
-                        }
+                        .padding(.horizontal, 24)
                     }
                 }
-                .padding(.horizontal, 20)
                 
-                Spacer()
+                // Game Selection
+                VStack(spacing: 16) {
+                    Text("Select Your Challenge")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundColor(DareColors.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 24)
+                    
+                    LazyVGrid(columns: [
+                        GridItem(.flexible()),
+                        GridItem(.flexible())
+                    ], spacing: 16) {
+                        // Family Friendly Deck
+                        DeckCard(
+                            title: "Family Friendly",
+                            subtitle: "All Ages",
+                            image: "person.3.fill",
+                            color: DareColors.familyDeckColor
+                        ) {
+                            selectedDeck = .familyFriendly
+                            deck = FamilyFriendlyChallenges.dares.shuffled()
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                showDeckSelection = false
+                                showPlayerSetup = true
+                            }
+                        }
+                        
+                        // NSFW Deck
+                        DeckCard(
+                            title: "Adults Only",
+                            subtitle: "NSFW 18+",
+                            image: "flame.fill",
+                            color: DareColors.nsfwDeckColor
+                        ) {
+                            selectedDeck = .nsfw
+                            deck = NSFWChallenges.dares.shuffled()
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                showDeckSelection = false
+                                showPlayerSetup = true
+                            }
+                        }
+                        
+                        // Even Adultier Deck
+                        DeckCard(
+                            title: "Even Adultier",
+                            subtitle: "Extra Spicy 18+",
+                            image: "flame.circle.fill",
+                            color: DareColors.extraSpicyColor
+                        ) {
+                            selectedDeck = .evenAdultier
+                            deck = EvenAdultierChallenges.dares.shuffled()
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                showDeckSelection = false
+                                showPlayerSetup = true
+                            }
+                        }
+                        
+                        // Truths Only Deck
+                        DeckCard(
+                            title: "Truths Only",
+                            subtitle: "No Dares",
+                            image: "questionmark.circle.fill",
+                            color: DareColors.truthColor
+                        ) {
+                            selectedDeck = .truthsOnly
+                            deck = TruthChallenges.dares.shuffled()
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                showDeckSelection = false
+                                showPlayerSetup = true
+                            }
+                        }
+                    }
+                    .disabled(numberOfPlayers < 2)
+                    .opacity(numberOfPlayers < 2 ? 0.5 : 1)
+                    .animation(.spring(response: 0.3, dampingFraction: 0.7), value: numberOfPlayers)
+                }
+                .padding(.horizontal, 20)
             }
+            
+            Spacer()
+        }
+        .padding(.top, 20)
+        
+        // Player Count Picker Sheet
+        .sheet(isPresented: $showPlayerPicker) {
+            VStack {
+                Text("Select Players")
+                    .font(.system(size: 20, weight: .bold))
+                    .padding()
+                
+                Picker("Number of Players", selection: $numberOfPlayers) {
+                    ForEach(6...20, id: \.self) { number in
+                        Text("\(number) Players")
+                            .tag(number)
+                    }
+                }
+                .pickerStyle(.wheel)
+                
+                Button(action: {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                        playerNames = []
+                        currentPlayerSetupIndex = 0
+                        showPlayerPicker = false
+                    }
+                }) {
+                    Text("Confirm")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(width: 200, height: 50)
+                        .background(DareColors.accent)
+                        .cornerRadius(25)
+                }
+                .padding(.bottom, 30)
+            }
+            .presentationDetents([.height(300)])
         }
     }
 }
