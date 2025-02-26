@@ -488,15 +488,18 @@ struct ContentView: View {
         }
     }
     
-    // Update nextCard function to handle player turns
+    // Update nextCard function
     func nextCard() {
+        // Add current card to used cards
         usedCards.insert(deck[currentCardIndex].id)
         
+        // If we've used all cards, reset and reshuffle
         if usedCards.count >= deck.count {
             usedCards.removeAll()
             deck.shuffle()
             currentCardIndex = 0
         } else {
+            // Find next unused card
             var nextIndex = (currentCardIndex + 1) % deck.count
             while usedCards.contains(deck[nextIndex].id) {
                 nextIndex = (nextIndex + 1) % deck.count
@@ -713,18 +716,24 @@ struct ContentView: View {
         }
         currentPlayerIndex = 0
         
-        // Keep same deck type but reshuffle
-        if selectedDeck == .familyFriendly {
+        // Reset and reshuffle deck
+        usedCards.removeAll()
+        currentCardIndex = 0
+        
+        // Keep same deck type but completely reshuffle
+        switch selectedDeck {
+        case .familyFriendly:
             deck = FamilyFriendlyChallenges.dares.shuffled()
-        } else if selectedDeck == .nsfw {
+        case .nsfw:
             deck = NSFWChallenges.dares.shuffled()
-        } else if selectedDeck == .evenAdultier {
+        case .evenAdultier:
             deck = EvenAdultierChallenges.dares.shuffled()
-        } else {
+        case .truthsOnly:
             deck = TruthChallenges.dares.shuffled()
+        default:
+            deck = []
         }
         
-        usedCards.removeAll()
         showGameOver = false
         showHowToPlay = true
         losingPlayer = nil
@@ -847,6 +856,8 @@ struct ContentView: View {
                                 color: DareColors.familyDeckColor
                             ) {
                                 selectedDeck = .familyFriendly
+                                usedCards.removeAll()
+                                currentCardIndex = 0
                                 deck = FamilyFriendlyChallenges.dares.shuffled()
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                                     showDeckSelection = false
@@ -862,6 +873,8 @@ struct ContentView: View {
                                 color: DareColors.nsfwDeckColor
                             ) {
                                 selectedDeck = .nsfw
+                                usedCards.removeAll()
+                                currentCardIndex = 0
                                 deck = NSFWChallenges.dares.shuffled()
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                                     showDeckSelection = false
@@ -877,6 +890,8 @@ struct ContentView: View {
                                 color: DareColors.extraSpicyColor
                             ) {
                                 selectedDeck = .evenAdultier
+                                usedCards.removeAll()
+                                currentCardIndex = 0
                                 deck = EvenAdultierChallenges.dares.shuffled()
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                                     showDeckSelection = false
@@ -892,6 +907,8 @@ struct ContentView: View {
                                 color: DareColors.truthColor
                             ) {
                                 selectedDeck = .truthsOnly
+                                usedCards.removeAll()
+                                currentCardIndex = 0
                                 deck = TruthChallenges.dares.shuffled()
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                                     showDeckSelection = false
