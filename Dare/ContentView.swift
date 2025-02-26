@@ -19,12 +19,12 @@ struct Player: Identifiable {
 struct DareColors {
     // Primary Colors
     static let background = Color(red: 0.06, green: 0.06, blue: 0.08)
-    static let cardBackground = Color(red: 0.12, green: 0.12, blue: 0.14)
+    static let cardBackground = Color(red: 0.12, green: 0.12, blue: 0.14) // Revert to dark for deck selection
     static let accent = Color(red: 0.35, green: 0.76, blue: 0.88)
     
     // Text Colors
-    static let textPrimary = Color.white // Increased contrast from opacity 0.95
-    static let textSecondary = Color.white.opacity(0.7) // Softened secondary text
+    static let textPrimary = Color.white // Revert to white for deck selection
+    static let textSecondary = Color.white.opacity(0.7) // Revert to white for deck selection
     
     // Deck Colors - Updated to off-white
     static let familyDeckColor = Color(red: 0.95, green: 0.95, blue: 0.97).opacity(0.9)  // Off-white
@@ -39,6 +39,11 @@ struct DareColors {
     // Shadow and Overlay Colors
     static let shadowColor = Color.black.opacity(0.2)
     static let overlayBackground = Color.black.opacity(0.7)
+    
+    // Add new colors for challenge cards
+    static let challengeCardBackground = Color.white
+    static let challengeTextPrimary = Color(red: 0.2, green: 0.2, blue: 0.25)
+    static let challengeTextSecondary = Color(red: 0.4, green: 0.4, blue: 0.45)
 }
 
 // Move the extension outside of ContentView
@@ -383,38 +388,34 @@ struct ContentView: View {
     // Update cardView to include animations
     private func cardView(for card: DareCard) -> some View {
         VStack(spacing: 24) {
-            // Modern card design
             ZStack {
-                // Card background with subtle gradient
                 RoundedRectangle(cornerRadius: 25)
-                    .fill(DareColors.cardBackground)
+                    .fill(DareColors.challengeCardBackground)
                     .overlay(
                         RoundedRectangle(cornerRadius: 25)
                             .fill(
                                 LinearGradient(
                                     colors: [
-                                        DareColors.cardBackground,
-                                        DareColors.cardBackground.opacity(0.95)
+                                        Color.white,
+                                        Color(white: 0.98)
                                     ],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
                             )
                     )
-                    .shadow(color: DareColors.shadowColor.opacity(0.1), radius: 15, x: 0, y: 5)
+                    .shadow(color: Color.black.opacity(0.1), radius: 15, x: 0, y: 5)
                 
-                // Card content
                 VStack(spacing: 20) {
-                    // Category indicator
                     HStack {
                         Text(card.category)
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(DareColors.textSecondary)
+                            .foregroundColor(DareColors.challengeTextSecondary)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
                             .background(
                                 Capsule()
-                                    .fill(DareColors.textSecondary.opacity(0.15))
+                                    .fill(DareColors.challengeTextSecondary.opacity(0.15))
                             )
                         
                         Spacer()
@@ -422,22 +423,20 @@ struct ContentView: View {
                     .padding(.horizontal, 25)
                     .padding(.top, 25)
                     
-                    // Challenge text
                     Text(card.challenge)
                         .font(.system(size: 28, weight: .bold))
-                        .foregroundColor(DareColors.textPrimary)
+                        .foregroundColor(DareColors.challengeTextPrimary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 25)
                         .padding(.vertical, 30)
                     
                     Spacer()
                     
-                    // Action buttons
                     VStack(spacing: 12) {
                         Button(action: { challengeCompleted(true) }) {
                             Text("Complete")
                                 .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(DareColors.background) // Contrast with button color
+                                .foregroundColor(DareColors.background)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 50)
                                 .background(DareColors.success)
@@ -451,15 +450,11 @@ struct ContentView: View {
                                 Text("(+\(card.points) points)")
                                     .font(.system(size: 16, weight: .medium))
                             }
-                            .foregroundColor(DareColors.warning)
+                            .foregroundColor(.white)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
-                            .background(DareColors.cardBackground)
+                            .background(Color(red: 0.95, green: 0.3, blue: 0.3))
                             .cornerRadius(15)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 15)
-                                    .stroke(DareColors.warning.opacity(0.5), lineWidth: 1.5)
-                            )
                         }
                     }
                     .padding(.horizontal, 25)
@@ -497,85 +492,79 @@ struct ContentView: View {
     // How to Play Screen
     var howToPlayView: some View {
         VStack {
-            // Card design
             ZStack {
-                // Card background with subtle gradient
                 RoundedRectangle(cornerRadius: 25)
-                    .fill(DareColors.cardBackground)
+                    .fill(DareColors.challengeCardBackground)
                     .overlay(
                         RoundedRectangle(cornerRadius: 25)
                             .fill(
                                 LinearGradient(
                                     colors: [
-                                        DareColors.cardBackground,
-                                        DareColors.cardBackground.opacity(0.95)
+                                        Color.white,
+                                        Color(white: 0.98)
                                     ],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
                             )
                     )
-                    .shadow(color: DareColors.shadowColor.opacity(0.1), radius: 15, x: 0, y: 5)
+                    .shadow(color: Color.black.opacity(0.1), radius: 15, x: 0, y: 5)
                 
-                // Card content
                 VStack(spacing: 0) {
                     // Header
                     HStack {
                         Text("HOW TO PLAY")
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(DareColors.textSecondary)
+                            .foregroundColor(DareColors.challengeTextSecondary)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
                             .background(
                                 Capsule()
-                                    .fill(DareColors.textSecondary.opacity(0.15))
+                                    .fill(DareColors.challengeTextSecondary.opacity(0.15))
                             )
                         Spacer()
                     }
                     .padding(.horizontal, 25)
                     .padding(.top, 25)
                     
-                    // Rules content
-                    VStack(alignment: .leading, spacing: 35) { // Increased spacing between sections
+                    // Rules content with improved spacing and styling
+                    VStack(alignment: .leading, spacing: 30) {
                         Text("Take turns attempting dares")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundColor(DareColors.textPrimary)
+                            .font(.system(size: 24, weight: .medium))
+                            .foregroundColor(DareColors.challengeTextPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 25)
-                            .padding(.top, 40) // Increased top padding
+                            .padding(.top, 30)
                         
                         Text("Complete the dare or skip it")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundColor(DareColors.textPrimary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 25)
+                            .font(.system(size: 24, weight: .medium))
+                            .foregroundColor(DareColors.challengeTextPrimary)
                         
-                        VStack(alignment: .leading, spacing: 16) { // Increased spacing
+                        VStack(alignment: .leading, spacing: 16) {
                             Text("Skipping adds penalty points:")
-                                .font(.system(size: 20, weight: .medium))
-                                .foregroundColor(DareColors.textPrimary)
+                                .font(.system(size: 24, weight: .medium))
+                                .foregroundColor(DareColors.challengeTextPrimary)
                             
-                            VStack(alignment: .leading, spacing: 12) { // Increased spacing
-                                Text("• Easy: 1 point")
-                                    .font(.system(size: 18))
-                                    .foregroundColor(DareColors.textSecondary)
-                                Text("• Medium: 2 points")
-                                    .font(.system(size: 18))
-                                    .foregroundColor(DareColors.textSecondary)
-                                Text("• Hard: 3 points")
-                                    .font(.system(size: 18))
-                                    .foregroundColor(DareColors.textSecondary)
+                            VStack(alignment: .leading, spacing: 12) {
+                                ForEach(["Easy: 1 point", "Medium: 2 points", "Hard: 3 points"], id: \.self) { text in
+                                    HStack(spacing: 12) {
+                                        Circle()
+                                            .fill(DareColors.accent.opacity(0.2))
+                                            .frame(width: 8, height: 8)
+                                        Text(text)
+                                            .font(.system(size: 20))
+                                            .foregroundColor(DareColors.challengeTextSecondary)
+                                    }
+                                }
                             }
-                            .padding(.leading, 10) // Added left padding for bullet points
+                            .padding(.leading, 4)
                         }
-                        .padding(.horizontal, 25)
                         
                         Text("First to 30 points LOSES!")
-                            .font(.system(size: 24, weight: .bold))
+                            .font(.system(size: 28, weight: .bold))
                             .foregroundColor(DareColors.warning)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 25)
+                            .padding(.top, 10)
                     }
+                    .padding(.horizontal, 25)
                     
                     Spacer()
                     
@@ -587,7 +576,7 @@ struct ContentView: View {
                     }) {
                         Text("Let's Play!")
                             .font(.system(size: 18, weight: .bold))
-                            .foregroundColor(DareColors.background)
+                            .foregroundColor(.white)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
                             .background(DareColors.accent)
