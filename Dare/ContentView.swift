@@ -26,11 +26,11 @@ struct DareColors {
     static let textPrimary = Color.white // Increased contrast from opacity 0.95
     static let textSecondary = Color.white.opacity(0.7) // Softened secondary text
     
-    // Deck Colors - Softened for better visual harmony
-    static let familyDeckColor = Color(red: 0.4, green: 0.8, blue: 0.6).opacity(0.9)
-    static let nsfwDeckColor = Color(red: 0.7, green: 0.7, blue: 0.75).opacity(0.9)
-    static let extraSpicyColor = Color(red: 0.75, green: 0.75, blue: 0.8).opacity(0.9)
-    static let truthColor = Color(red: 0.4, green: 0.6, blue: 0.95).opacity(0.9)
+    // Deck Colors - Updated to off-white
+    static let familyDeckColor = Color(red: 0.95, green: 0.95, blue: 0.97).opacity(0.9)  // Off-white
+    static let nsfwDeckColor = Color(red: 0.95, green: 0.95, blue: 0.97).opacity(0.9)    // Off-white
+    static let extraSpicyColor = Color(red: 0.95, green: 0.95, blue: 0.97).opacity(0.9)  // Off-white
+    static let truthColor = Color(red: 0.95, green: 0.95, blue: 0.97).opacity(0.9)       // Off-white
     
     // Status Colors
     static let success = Color(red: 0.3, green: 0.85, blue: 0.5).opacity(0.9)
