@@ -59,7 +59,6 @@ extension View {
     }
 }
 
-// Modified DeckType enum
 enum DeckType {
     case familyFriendly
     case nsfw
@@ -104,7 +103,6 @@ extension View {
         )
     }
 }
-
 
 struct ContentView: View {
     @State private var currentCardIndex = 0
@@ -338,9 +336,34 @@ struct ContentView: View {
                 .edgesIgnoringSafeArea(.all)
             
             VStack {
-                if selectedDeck?.isChallengeDeck ?? true {
-                    playerTurnView
+                // Always show a header with the button, conditionally show player info
+                HStack {
+                    if selectedDeck?.isChallengeDeck ?? true {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(players[currentPlayerIndex].name)'s Turn")
+                                .font(.system(size: 28, weight: .bold))
+                                .foregroundColor(DareColors.textPrimary)
+                            Text("\(players[currentPlayerIndex].points) strikes")
+                                .font(.system(size: 18, weight: .medium))
+                                .foregroundColor(DareColors.textSecondary)
+                        }
+                    } else {
+                        Spacer() // Push the button to the right for 21 Questions
+                    }
+                    
+                    Spacer()
+                    
+                    Button(action: { showingScoreboard = true }) {
+                        Image(systemName: selectedDeck == .questions21 ? "list.bullet" : "list.bullet")
+                            .font(.system(size: 24))
+                            .foregroundColor(DareColors.accent)
+                            .padding(12)
+                            .background(DareColors.cardBackground)
+                            .clipShape(Circle())
+                    }
                 }
+                .padding(.horizontal, 30)
+                .padding(.top, 20)
                 
                 Spacer()
                 
@@ -368,12 +391,18 @@ struct ContentView: View {
                         .font(.title)
                         .foregroundColor(DareColors.textPrimary)
                     
-                    Button(action: { restartGameWithSamePlayers() }) {
+                    Button(action: {
+                        restartGameWithSamePlayers()
+                        showingScoreboard = false
+                    }) {
                         Text("Restart Game")
                             .buttonStyle()
                     }
                     
-                    Button(action: { restartGameWithNewPlayers() }) {
+                    Button(action: {
+                        restartGameWithNewPlayers()
+                        showingScoreboard = false
+                    }) {
                         Text("New Game")
                             .buttonStyle()
                     }
