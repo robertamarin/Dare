@@ -1,17 +1,17 @@
 {
   "images" : [
     {
-      "filename" : "Untitled (501 x 480 px) (501 x 480 px) (334 x 320 px) (167 x 160 px).png",
+      "filename" : "Untitled (501 x 480 px) (501 x 480 px) (334 x 320 px) (167 x 160 px)(1).png",
       "idiom" : "universal",
       "scale" : "1x"
     },
     {
-      "filename" : "Untitled (501 x 480 px) (501 x 480 px) (334 x 320 px).png",
+      "filename" : "Untitled (501 x 480 px) (501 x 480 px) (334 x 320 px) (167 x 160 px) (334 x 320 px).png",
       "idiom" : "universal",
       "scale" : "2x"
     },
     {
-      "filename" : "Untitled (501 x 480 px) (501 x 480 px)(1).png",
+      "filename" : "Untitled (501 x 480 px) (501 x 480 px) (334 x 320 px) (167 x 160 px) (334 x 320 px) (501 x 480 px).png",
       "idiom" : "universal",
       "scale" : "3x"
     }
