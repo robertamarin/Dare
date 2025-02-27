@@ -814,12 +814,14 @@ struct ContentView: View {
                 .ignoresSafeArea()
             
             VStack(spacing: 32) {
-                // Title Image (DareDaddy) centered above player selection
+                // Title Image (DareDaddy) centered, 10% smaller within existing 400x100 frame
                 Image("DareDaddy")
                     .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: 200) // Adjust width as needed for your image size
+                    .scaledToFit() // Ensures the entire logo fits without cropping
+                    .frame(width: 360, height: 90) // 10% smaller (400 * 0.9 = 360, 100 * 0.9 = 90)
+                    .clipped()
                     .padding(.top, 20)
+         
                 
                 // Static Player Count Selection
                 VStack(spacing: 16) {
