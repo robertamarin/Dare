@@ -43,7 +43,7 @@ extension Text {
             .frame(maxWidth: .infinity)
             .background(DareColors.accent)
             .cornerRadius(15)
-            .shadow(color: DareColors.accent.opacity(0.3), radius: 10, x: 0, y: 5)
+            .shadow(color: DareColors.shadowColor, radius: 10, x: 0, y: 5)
     }
 }
 
@@ -128,16 +128,8 @@ struct ContentView: View {
     
     var body: some View {
         ZStack {
-            LinearGradient(
-                gradient: Gradient(colors: [
-                    DareColors.background,
-                    Color(red: 0.1, green: 0.1, blue: 0.15)
-                ]),
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .edgesIgnoringSafeArea(.all)
-            .animation(.easeInOut(duration: 2).repeatForever(), value: cardRotation)
+            DareColors.background // Use a solid background color for consistency
+                .edgesIgnoringSafeArea(.all)
             
             if showDeckSelection {
                 deckSelectionView
@@ -202,16 +194,16 @@ struct ContentView: View {
                             ))
                             .placeholder(when: playerNames.count <= index || playerNames[index].isEmpty) {
                                 Text("Player \(index + 1)")
-                                    .foregroundColor(.gray)
+                                    .foregroundColor(DareColors.textSecondary)
                             }
                             .padding(12)
-                            .background(Color.white)
+                            .background(DareColors.cardBackground)
                             .cornerRadius(10)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10)
                                     .stroke(DareColors.accent, lineWidth: 2)
                             )
-                            .foregroundColor(.black)
+                            .foregroundColor(DareColors.textPrimary)
                             .font(.system(size: 18))
                             .padding(.horizontal, 40)
                         }
@@ -234,12 +226,7 @@ struct ContentView: View {
                     showHowToPlay = true
                 }) {
                     Text("Start Game")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                        .background(DareColors.accent)
-                        .cornerRadius(25)
+                        .buttonStyle()
                 }
                 .padding(.horizontal, 40)
                 .padding(.bottom, 30)
@@ -267,11 +254,11 @@ struct ContentView: View {
         func _body(configuration: TextField<Self._Label>) -> some View {
             configuration
                 .padding()
-                .background(Color.white)
+                .background(DareColors.cardBackground)
                 .cornerRadius(10)
                 .font(.system(size: 18))
-                .foregroundColor(.black)
-                .accentColor(.blue)
+                .foregroundColor(DareColors.textPrimary)
+                .accentColor(DareColors.accent)
         }
     }
     
@@ -301,6 +288,7 @@ struct ContentView: View {
                     }
                     .pickerStyle(.wheel)
                     .frame(height: 200)
+                    .foregroundColor(DareColors.textPrimary)
                 }
                 .padding()
             }
@@ -333,24 +321,29 @@ struct ContentView: View {
     }
     
     var gameView: some View {
-        VStack {
-            playerTurnView
+        ZStack {
+            DareColors.background // Consistent background for game view
+                .edgesIgnoringSafeArea(.all)
             
-            Spacer()
-            
-            if showGameOver {
-                gameOverView
-            } else if !deck.isEmpty {
-                cardView(for: deck[currentCardIndex])
-                    .rotation3DEffect(.degrees(cardRotation), axis: (x: 0, y: 1, z: 0))
-                    .animation(.spring(), value: cardRotation)
-            } else {
-                Text("Deck Empty! Restart?")
-                    .font(.title)
-                    .foregroundColor(.white)
+            VStack {
+                playerTurnView
+                
+                Spacer()
+                
+                if showGameOver {
+                    gameOverView
+                } else if !deck.isEmpty {
+                    cardView(for: deck[currentCardIndex])
+                        .rotation3DEffect(.degrees(cardRotation), axis: (x: 0, y: 1, z: 0))
+                        .animation(.spring(), value: cardRotation)
+                } else {
+                    Text("Deck Empty! Restart?")
+                        .font(.title)
+                        .foregroundColor(DareColors.textPrimary)
+                }
+                
+                Spacer()
             }
-            
-            Spacer()
         }
         .sheet(isPresented: $showingScoreboard) {
             scoreboardView
@@ -375,7 +368,7 @@ struct ContentView: View {
                                 )
                             )
                     )
-                    .shadow(color: Color.black.opacity(0.1), radius: 15, x: 0, y: 5)
+                    .shadow(color: DareColors.shadowColor, radius: 15, x: 0, y: 5)
                 
                 VStack(spacing: 20) {
                     HStack {
@@ -406,26 +399,23 @@ struct ContentView: View {
                     VStack(spacing: 12) {
                         Button(action: { challengeCompleted(true) }) {
                             Text("Complete")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(DareColors.background)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 50)
-                                .background(DareColors.success)
-                                .cornerRadius(15)
+                                .buttonStyle()
                         }
                         
                         Button(action: { challengeCompleted(false) }) {
                             HStack {
                                 Text("Skip")
                                     .font(.system(size: 18, weight: .medium))
+                                    .foregroundColor(DareColors.textPrimary)
                                 Text("(+\(card.points) strikes)")
                                     .font(.system(size: 16, weight: .medium))
+                                    .foregroundColor(DareColors.textPrimary)
                             }
-                            .foregroundColor(.white)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
-                            .background(Color(red: 0.95, green: 0.3, blue: 0.3))
+                            .background(DareColors.warning)
                             .cornerRadius(15)
+                            .shadow(color: DareColors.shadowColor, radius: 10, x: 0, y: 5)
                         }
                     }
                     .padding(.horizontal, 25)
@@ -456,103 +446,103 @@ struct ContentView: View {
     }
     
     var howToPlayView: some View {
-        VStack {
-            ZStack {
-                RoundedRectangle(cornerRadius: 25)
-                    .fill(DareColors.challengeCardBackground)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 25)
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white,
-                                        Color(white: 0.98)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
+        ZStack {
+            DareColors.background // Consistent background
+                .edgesIgnoringSafeArea(.all)
+            
+            VStack {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 25)
+                        .fill(DareColors.challengeCardBackground)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 25)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [
+                                            Color.white,
+                                            Color(white: 0.98)
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
                                 )
-                            )
-                    )
-                    .shadow(color: Color.black.opacity(0.1), radius: 15, x: 0, y: 5)
-                
-                VStack(spacing: 0) {
-                    HStack {
-                        Text("HOW TO PLAY")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(DareColors.challengeTextSecondary)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(
-                                Capsule()
-                                    .fill(DareColors.challengeTextSecondary.opacity(0.15))
-                            )
-                        Spacer()
-                    }
-                    .padding(.horizontal, 25)
-                    .padding(.top, 25)
+                        )
+                        .shadow(color: DareColors.shadowColor, radius: 15, x: 0, y: 5)
                     
-                    VStack(alignment: .center, spacing: 30) {
-                        Text("Take turns attempting challenge or skip")
-                            .font(.system(size: 24, weight: .medium))
-                            .foregroundColor(DareColors.challengeTextPrimary)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .padding(.top, 30)
+                    VStack(spacing: 0) {
+                        HStack {
+                            Text("HOW TO PLAY")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(DareColors.challengeTextSecondary)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(
+                                    Capsule()
+                                        .fill(DareColors.challengeTextSecondary.opacity(0.15))
+                                )
+                            Spacer()
+                        }
+                        .padding(.horizontal, 25)
+                        .padding(.top, 25)
                         
-                        VStack(alignment: .center, spacing: 16) {
-                            Text("Skipping adds strikes:")
+                        VStack(alignment: .center, spacing: 30) {
+                            Text("Take turns attempting challenge or skip")
                                 .font(.system(size: 24, weight: .medium))
                                 .foregroundColor(DareColors.challengeTextPrimary)
+                                .frame(maxWidth: .infinity, alignment: .center)
+                                .padding(.top, 30)
                             
-                            VStack(alignment: .center, spacing: 12) {
-                                ForEach(["Easy: 3 strikes", "Medium: 2 strikes", "Hard: 1 strike"], id: \.self) { text in
-                                    HStack(spacing: 12) {
-                                        Circle()
-                                            .fill(DareColors.accent.opacity(0.2))
-                                            .frame(width: 8, height: 8)
-                                        Text(text)
-                                            .font(.system(size: 20))
-                                            .foregroundColor(DareColors.challengeTextSecondary)
+                            VStack(alignment: .center, spacing: 16) {
+                                Text("Skipping adds strikes:")
+                                    .font(.system(size: 24, weight: .medium))
+                                    .foregroundColor(DareColors.challengeTextPrimary)
+                                
+                                VStack(alignment: .center, spacing: 12) {
+                                    ForEach(["Easy: 3 strikes", "Medium: 2 strikes", "Hard: 1 strike"], id: \.self) { text in
+                                        HStack(spacing: 12) {
+                                            Circle()
+                                                .fill(DareColors.accent.opacity(0.2))
+                                                .frame(width: 8, height: 8)
+                                            Text(text)
+                                                .font(.system(size: 20))
+                                                .foregroundColor(DareColors.challengeTextSecondary)
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .center)
                                     }
-                                    .frame(maxWidth: .infinity, alignment: .center)
                                 }
                             }
-                        }
-                        
-                        VStack(spacing: 4) {
-                            Text("First to 10 Strikes")
-                                .font(.system(size: 28, weight: .bold))
-                                .foregroundColor(DareColors.challengeTextPrimary)
-                            Text("LOSES!")
-                                .font(.system(size: 48, weight: .black))
-                                .foregroundColor(DareColors.warning)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 20)
-                    }
-                    .padding(.horizontal, 25)
-                    
-                    Spacer()
-                    
-                    Button(action: {
-                        withAnimation {
-                            showHowToPlay = false
-                        }
-                    }) {
-                        Text("Let's Play!")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundColor(.white)
+                            
+                            VStack(spacing: 4) {
+                                Text("First to 10 Strikes")
+                                    .font(.system(size: 28, weight: .bold))
+                                    .foregroundColor(DareColors.challengeTextPrimary)
+                                Text("LOSES!")
+                                    .font(.system(size: 48, weight: .black))
+                                    .foregroundColor(DareColors.warning)
+                            }
                             .frame(maxWidth: .infinity)
-                            .frame(height: 50)
-                            .background(DareColors.accent)
-                            .cornerRadius(15)
+                            .padding(.top, 20)
+                        }
+                        .padding(.horizontal, 25)
+                        
+                        Spacer()
+                        
+                        Button(action: {
+                            withAnimation {
+                                showHowToPlay = false
+                            }
+                        }) {
+                            Text("Let's Play!")
+                                .buttonStyle()
+                        }
+                        .padding(.horizontal, 25)
+                        .padding(.bottom, 25)
                     }
-                    .padding(.horizontal, 25)
-                    .padding(.bottom, 25)
                 }
+                .frame(width: 360, height: 580)
             }
-            .frame(width: 360, height: 580)
+            .padding(.horizontal, 20)
         }
-        .padding(.horizontal, 20)
     }
     
     var playerTurnView: some View {
@@ -610,12 +600,7 @@ struct ContentView: View {
                             showingScoreboard = false
                         }) {
                             Text("Restart (Same Players & Deck)")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundColor(DareColors.textPrimary)
-                                .padding()
-                                .frame(maxWidth: .infinity)
-                                .background(DareColors.accent)
-                                .cornerRadius(10)
+                                .buttonStyle()
                         }
                         
                         Button(action: {
@@ -623,12 +608,7 @@ struct ContentView: View {
                             showingScoreboard = false
                         }) {
                             Text("New Game (Choose Deck)")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundColor(DareColors.textPrimary)
-                                .padding()
-                                .frame(maxWidth: .infinity)
-                                .background(DareColors.cardBackground)
-                                .cornerRadius(10)
+                                .buttonStyle()
                         }
                     }
                     .padding()
@@ -660,7 +640,7 @@ struct ContentView: View {
                         Text("LOSER!")
                             .font(.system(size: 64, weight: .black))
                             .foregroundColor(DareColors.warning)
-                            .shadow(color: DareColors.warning.opacity(0.5), radius: 10)
+                            .shadow(color: DareColors.shadowColor, radius: 10) // Use shadowColor for consistency
                     }
                 }
                 
@@ -781,10 +761,10 @@ struct ContentView: View {
                                     
                                     Text("\(number)")
                                         .font(.system(size: 24, weight: .bold))
-                                        .foregroundColor(numberOfPlayers == number ? .white : DareColors.textPrimary)
+                                        .foregroundColor(numberOfPlayers == number ? DareColors.textPrimary : DareColors.textSecondary)
                                 }
                             }
-                            .shadow(color: numberOfPlayers == number ? DareColors.accent.opacity(0.3) : Color.clear, radius: 8)
+                            .shadow(color: DareColors.shadowColor, radius: 8) // Use shadowColor for consistency
                         }
                         
                         Button(action: {
@@ -797,10 +777,10 @@ struct ContentView: View {
                                 
                                 Image(systemName: "plus")
                                     .font(.system(size: 24, weight: .bold))
-                                    .foregroundColor(.white)
+                                    .foregroundColor(DareColors.textPrimary)
                             }
                         }
-                        .shadow(color: DareColors.accent.opacity(0.3), radius: 8)
+                        .shadow(color: DareColors.shadowColor, radius: 8) // Use shadowColor for consistency
                     }
                     .padding(.horizontal, 24)
                 }
@@ -940,24 +920,24 @@ struct ContentView: View {
                     VStack(spacing: 4) {
                         Text(title)
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(.black)
+                            .foregroundColor(DareColors.textPrimary) // Changed from .black for dark theme
                             .lineLimit(1)
                         
                         Text(subtitle)
                             .font(.system(size: 14))
-                            .foregroundColor(.gray)
+                            .foregroundColor(DareColors.textSecondary) // Changed from .gray for dark theme
                             .lineLimit(1)
                     }
                     .padding(.bottom, 8)
                 }
                 .padding(10)
-                .background(isPressed ? Color.gray.opacity(0.3) : Color(red: 0.85, green: 0.85, blue: 0.85))
+                .background(isPressed ? DareColors.cardBackground.opacity(0.7) : DareColors.cardBackground) // Use cardBackground for consistency
                 .cornerRadius(18)
                 .overlay(
                     RoundedRectangle(cornerRadius: 18)
                         .stroke(color.opacity(0.5), lineWidth: 1)
                 )
-                .shadow(color: color.opacity(0.2), radius: 8, x: 0, y: 4)
+                .shadow(color: DareColors.shadowColor, radius: 8, x: 0, y: 4) // Use shadowColor for consistency
             }
             .buttonStyle(PlainButtonStyle())
             .scaleEffect(isPressed ? 0.95 : 1.0)
@@ -993,6 +973,4 @@ struct ContentView: View {
         }
     }
 }
-
-
 
