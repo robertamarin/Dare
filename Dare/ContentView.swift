@@ -1006,7 +1006,7 @@ struct ContentView: View {
                         DeckCard(
                             title: "21 Questions",
                             subtitle: "Questions Only",
-                            image: "Spicy",
+                            image: "Questions",
                             color: DareColors.familyDeckColor,
                             isCustomImage: true
                         ) {
@@ -1023,7 +1023,7 @@ struct ContentView: View {
                         DeckCard(
                             title: "Task Master",
                             subtitle: "Tasks Only",
-                            image: "Spicy",
+                            image: "Tasks",
                             color: DareColors.familyDeckColor,
                             isCustomImage: true
                         ) {
