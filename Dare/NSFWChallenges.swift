@@ -72,9 +72,8 @@ struct NSFWChallenges {
         DareCard(challenge: "Let the player to your left draw on your face with a marker.", points: 2, category: "Second Base"),
         DareCard(challenge: "Wear a blindfold for the next 3 turns.", points: 2, category: "Second Base"),
         DareCard(challenge: "Eat a spoonful of hot sauce.", points: 2, category: "Second Base"),
-        DareCard(challenge: "Do a handstand against the wall.", points: 2, category: "Second Base"),
+
         DareCard(challenge: "Let the player to your left style your hair.", points: 2, category: "Second Base"),
-        DareCard(challenge: "Wear a funny hat for the rest of the game.", points: 2, category: "Second Base"),
         DareCard(challenge: "Share your most recent text message.", points: 2, category: "Second Base"),
         DareCard(challenge: "Do 20 squats.", points: 2, category: "Second Base"),
         DareCard(challenge: "Tell a secret about yourself.", points: 2, category: "Second Base"),

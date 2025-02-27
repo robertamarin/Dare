@@ -91,7 +91,6 @@ struct FamilyFriendlyChallenges {
         DareCard(challenge: "Balance on one foot with your eyes closed for 30 seconds", points: 1, category: "Hard"),
         DareCard(challenge: "Pretend to be a circus ringmaster leading a show", points: 1, category: "Hard"),
         DareCard(challenge: "Make up a fairy tale and tell it dramatically", points: 1, category: "Hard"),
-        DareCard(challenge: "Do a cartwheel (or try your best)", points: 1, category: "Hard"),
         DareCard(challenge: "Act like a robot malfunctioning for one minute", points: 1, category: "Hard"),
         DareCard(challenge: "Create and perform a mime routine", points: 1, category: "Hard"),
         DareCard(challenge: "Sing the chorus of a song backwards", points: 1, category: "Hard"),
