@@ -256,9 +256,17 @@ struct ContentView: View {
                 }
                 
                 Button(action: {
+                    // Default to "Player 1", "Player 2" if names are empty
                     players = playerNames
-                        .filter { !$0.isEmpty }
-                        .map { Player(name: $0) }
+                        .enumerated()
+                        .map { index, name in
+                            Player(name: name.isEmpty ? "Player \(index + 1)" : name)
+                        }
+                    
+                    // Ensure there are at least two players
+                    if players.count < 2 {
+                        players = (0..<2).map { Player(name: "Player \($0 + 1)") }
+                    }
                     
                     showPlayerSetup = false
                     showHowToPlay = true
@@ -268,10 +276,9 @@ struct ContentView: View {
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 50)
-                        .background(playerNames.filter { !$0.isEmpty }.count >= 2 ? DareColors.accent : DareColors.accent.opacity(0.5))
+                        .background(DareColors.accent)
                         .cornerRadius(25)
                 }
-                .disabled(playerNames.filter { !$0.isEmpty }.count < 2)
                 .padding(.horizontal, 40)
                 .padding(.bottom, 30)
             }
