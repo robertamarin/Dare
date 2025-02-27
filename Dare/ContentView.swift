@@ -65,6 +65,7 @@ enum DeckType {
     case evenAdultier
     case questions21
     case taskMaster
+    case truthsOnly
     
     var title: String {
         switch self {
@@ -73,6 +74,7 @@ enum DeckType {
         case .evenAdultier: return "Even Adultier"
         case .questions21: return "21 Questions"
         case .taskMaster: return "Task Master"
+        case .truthsOnly: return "Truths Only"
         }
     }
     
@@ -83,12 +85,13 @@ enum DeckType {
         case .evenAdultier: return "Extra spicy challenges - 18+ only"
         case .questions21: return "Get to know each other with questions"
         case .taskMaster: return "Challenges involving strangers"
+        case .truthsOnly: return "No dares, just revealing questions"
         }
     }
     
     var isChallengeDeck: Bool {
         switch self {
-        case .familyFriendly, .nsfw, .evenAdultier, .taskMaster: return true
+        case .familyFriendly, .nsfw, .evenAdultier, .taskMaster, .truthsOnly: return true
         case .questions21: return false
         }
     }
@@ -103,6 +106,7 @@ extension View {
         )
     }
 }
+
 
 struct ContentView: View {
     @State private var currentCardIndex = 0
@@ -348,13 +352,13 @@ struct ContentView: View {
                                 .foregroundColor(DareColors.textSecondary)
                         }
                     } else {
-                        Spacer() // Push the button to the right for 21 Questions
+                        Spacer() // Push the button to the right for non-challenge decks
                     }
                     
                     Spacer()
                     
                     Button(action: { showingScoreboard = true }) {
-                        Image(systemName: selectedDeck == .questions21 ? "list.bullet" : "list.bullet")
+                        Image(systemName: "list.bullet")
                             .font(.system(size: 24))
                             .foregroundColor(DareColors.accent)
                             .padding(12)
@@ -792,6 +796,8 @@ struct ContentView: View {
             deck = QuestionsChallenges.dares.shuffled()
         case .taskMaster:
             deck = TaskMasterChallenges.dares.shuffled()
+        case .truthsOnly:
+            deck = TruthChallenges.dares.shuffled()
         default:
             deck = []
         }
@@ -964,16 +970,16 @@ struct ContentView: View {
                                 }
                                 
                                 DeckCard(
-                                    title: "Task Master",
-                                    subtitle: "Tasks Only",
-                                    image: "Spicy",
-                                    color: DareColors.familyDeckColor,
+                                    title: "Truths Only",
+                                    subtitle: "No Dares",
+                                    image: "Truthsonly",
+                                    color: DareColors.truthColor,
                                     isCustomImage: true
                                 ) {
-                                    selectedDeck = .taskMaster
+                                    selectedDeck = .truthsOnly
                                     usedCards.removeAll()
                                     currentCardIndex = 0
-                                    deck = TaskMasterChallenges.dares.shuffled()
+                                    deck = TruthChallenges.dares.shuffled()
                                     withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                                         showDeckSelection = false
                                         showPlayerSetup = true
@@ -992,7 +998,7 @@ struct ContentView: View {
                         .foregroundColor(DareColors.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 24)
-
+                    
                     LazyVGrid(columns: [
                         GridItem(.flexible(), spacing: 20),
                         GridItem(.flexible(), spacing: 20)
@@ -1013,7 +1019,26 @@ struct ContentView: View {
                                 showPlayerSetup = true
                             }
                         }
+                        
+                        DeckCard(
+                            title: "Task Master",
+                            subtitle: "Tasks Only",
+                            image: "Spicy",
+                            color: DareColors.familyDeckColor,
+                            isCustomImage: true
+                        ) {
+                            selectedDeck = .taskMaster
+                            usedCards.removeAll()
+                            currentCardIndex = 0
+                            deck = TaskMasterChallenges.dares.shuffled()
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                showDeckSelection = false
+                                showPlayerSetup = true
+                            }
+                        }
                     }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 20)
                     
                     Spacer()
                 }
