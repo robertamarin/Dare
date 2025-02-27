@@ -59,18 +59,21 @@ extension View {
     }
 }
 
+// Modified DeckType enum
 enum DeckType {
     case familyFriendly
     case nsfw
     case evenAdultier
-    case truthsOnly
+    case questions21
+    case taskMaster
     
     var title: String {
         switch self {
         case .familyFriendly: return "Family Friendly"
         case .nsfw: return "Adults Only"
         case .evenAdultier: return "Even Adultier"
-        case .truthsOnly: return "Truths Only"
+        case .questions21: return "21 Questions"
+        case .taskMaster: return "Task Master"
         }
     }
     
@@ -79,7 +82,15 @@ enum DeckType {
         case .familyFriendly: return "Fun challenges suitable for all ages"
         case .nsfw: return "Adult content - players must be 18+"
         case .evenAdultier: return "Extra spicy challenges - 18+ only"
-        case .truthsOnly: return "No dares, just revealing questions"
+        case .questions21: return "Get to know each other with questions"
+        case .taskMaster: return "Challenges involving strangers"
+        }
+    }
+    
+    var isChallengeDeck: Bool {
+        switch self {
+        case .familyFriendly, .nsfw, .evenAdultier, .taskMaster: return true
+        case .questions21: return false
         }
     }
 }
@@ -93,6 +104,7 @@ extension View {
         )
     }
 }
+
 
 struct ContentView: View {
     @State private var currentCardIndex = 0
@@ -128,7 +140,7 @@ struct ContentView: View {
     
     var body: some View {
         ZStack {
-            DareColors.background // Use a solid background color for consistency
+            DareColors.background
                 .edgesIgnoringSafeArea(.all)
             
             if showDeckSelection {
@@ -322,11 +334,13 @@ struct ContentView: View {
     
     var gameView: some View {
         ZStack {
-            DareColors.background // Consistent background for game view
+            DareColors.background
                 .edgesIgnoringSafeArea(.all)
             
             VStack {
-                playerTurnView
+                if selectedDeck?.isChallengeDeck ?? true {
+                    playerTurnView
+                }
                 
                 Spacer()
                 
@@ -346,7 +360,26 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $showingScoreboard) {
-            scoreboardView
+            if selectedDeck?.isChallengeDeck ?? true {
+                scoreboardView
+            } else {
+                VStack(spacing: 16) {
+                    Text("Game Options")
+                        .font(.title)
+                        .foregroundColor(DareColors.textPrimary)
+                    
+                    Button(action: { restartGameWithSamePlayers() }) {
+                        Text("Restart Game")
+                            .buttonStyle()
+                    }
+                    
+                    Button(action: { restartGameWithNewPlayers() }) {
+                        Text("New Game")
+                            .buttonStyle()
+                    }
+                }
+                .padding()
+            }
         }
     }
     
@@ -381,7 +414,6 @@ struct ContentView: View {
                                 Capsule()
                                     .fill(DareColors.challengeTextSecondary.opacity(0.15))
                             )
-                        
                         Spacer()
                     }
                     .padding(.horizontal, 25)
@@ -396,30 +428,38 @@ struct ContentView: View {
                     
                     Spacer()
                     
-                    VStack(spacing: 12) {
-                        Button(action: { challengeCompleted(true) }) {
-                            Text("Complete")
+                    if selectedDeck == .questions21 {
+                        Button(action: { nextCard() }) {
+                            Text("Next Question")
                                 .buttonStyle()
                         }
-                        
-                        Button(action: { challengeCompleted(false) }) {
-                            HStack {
-                                Text("Skip")
-                                    .font(.system(size: 18, weight: .medium))
-                                    .foregroundColor(DareColors.textPrimary)
-                                Text("(+\(card.points) strikes)")
-                                    .font(.system(size: 16, weight: .medium))
-                                    .foregroundColor(DareColors.textPrimary)
+                        .padding(.horizontal, 25)
+                        .padding(.bottom, 25)
+                    } else {
+                        VStack(spacing: 12) {
+                            Button(action: { challengeCompleted(true) }) {
+                                Text("Complete")
+                                    .buttonStyle()
                             }
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 50)
-                            .background(DareColors.warning)
-                            .cornerRadius(15)
-                            .shadow(color: DareColors.shadowColor, radius: 10, x: 0, y: 5)
+                            Button(action: { challengeCompleted(false) }) {
+                                HStack {
+                                    Text("Skip")
+                                        .font(.system(size: 18, weight: .medium))
+                                        .foregroundColor(DareColors.textPrimary)
+                                    Text("(+\(card.points) strikes)")
+                                        .font(.system(size: 16, weight: .medium))
+                                        .foregroundColor(DareColors.textPrimary)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 50)
+                                .background(DareColors.warning)
+                                .cornerRadius(15)
+                                .shadow(color: DareColors.shadowColor, radius: 10, x: 0, y: 5)
+                            }
                         }
+                        .padding(.horizontal, 25)
+                        .padding(.bottom, 25)
                     }
-                    .padding(.horizontal, 25)
-                    .padding(.bottom, 25)
                 }
             }
             .frame(width: 360, height: 580)
@@ -442,12 +482,14 @@ struct ContentView: View {
             currentCardIndex = nextIndex
         }
         
-        currentPlayerIndex = (currentPlayerIndex + 1) % players.count
+        if selectedDeck?.isChallengeDeck ?? true {
+            currentPlayerIndex = (currentPlayerIndex + 1) % players.count
+        }
     }
     
     var howToPlayView: some View {
         ZStack {
-            DareColors.background // Consistent background
+            DareColors.background
                 .edgesIgnoringSafeArea(.all)
             
             VStack {
@@ -486,19 +528,21 @@ struct ContentView: View {
                         .padding(.top, 25)
                         
                         VStack(alignment: .center, spacing: 30) {
-                            Text("Take turns attempting challenge or skip")
-                                .font(.system(size: 24, weight: .medium))
-                                .foregroundColor(DareColors.challengeTextPrimary)
-                                .frame(maxWidth: .infinity, alignment: .center)
-                                .padding(.top, 30)
-                            
-                            VStack(alignment: .center, spacing: 16) {
-                                Text("Skipping adds strikes:")
+                            if selectedDeck == .questions21 {
+                                Text("Take turns asking questions to get to know each other. Press 'Next Question' to continue!")
                                     .font(.system(size: 24, weight: .medium))
                                     .foregroundColor(DareColors.challengeTextPrimary)
+                                    .frame(maxWidth: .infinity, alignment: .center)
+                                    .padding(.top, 30)
+                            } else if selectedDeck == .taskMaster {
+                                Text("Complete challenges involving strangers! Skip to add strikes:")
+                                    .font(.system(size: 24, weight: .medium))
+                                    .foregroundColor(DareColors.challengeTextPrimary)
+                                    .frame(maxWidth: .infinity, alignment: .center)
+                                    .padding(.top, 30)
                                 
                                 VStack(alignment: .center, spacing: 12) {
-                                    ForEach(["Easy: 3 strikes", "Medium: 2 strikes", "Hard: 1 strike"], id: \.self) { text in
+                                    ForEach(["Easy: 1 strike", "Medium: 2 strikes", "Hard: 3 strikes"], id: \.self) { text in
                                         HStack(spacing: 12) {
                                             Circle()
                                                 .fill(DareColors.accent.opacity(0.2))
@@ -510,18 +554,55 @@ struct ContentView: View {
                                         .frame(maxWidth: .infinity, alignment: .center)
                                     }
                                 }
-                            }
-                            
-                            VStack(spacing: 4) {
-                                Text("First to 10 Strikes")
-                                    .font(.system(size: 28, weight: .bold))
+                                
+                                VStack(spacing: 4) {
+                                    Text("First to 10 Strikes")
+                                        .font(.system(size: 28, weight: .bold))
+                                        .foregroundColor(DareColors.challengeTextPrimary)
+                                    Text("LOSES!")
+                                        .font(.system(size: 48, weight: .black))
+                                        .foregroundColor(DareColors.warning)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 20)
+                            } else {
+                                Text("Take turns attempting challenges or skip")
+                                    .font(.system(size: 24, weight: .medium))
                                     .foregroundColor(DareColors.challengeTextPrimary)
-                                Text("LOSES!")
-                                    .font(.system(size: 48, weight: .black))
-                                    .foregroundColor(DareColors.warning)
+                                    .frame(maxWidth: .infinity, alignment: .center)
+                                    .padding(.top, 30)
+                                
+                                VStack(alignment: .center, spacing: 16) {
+                                    Text("Skipping adds strikes:")
+                                        .font(.system(size: 24, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextPrimary)
+                                    
+                                    VStack(alignment: .center, spacing: 12) {
+                                        ForEach(["Easy: 1 strike", "Medium: 2 strikes", "Hard: 3 strikes"], id: \.self) { text in
+                                            HStack(spacing: 12) {
+                                                Circle()
+                                                    .fill(DareColors.accent.opacity(0.2))
+                                                    .frame(width: 8, height: 8)
+                                                Text(text)
+                                                    .font(.system(size: 20))
+                                                    .foregroundColor(DareColors.challengeTextSecondary)
+                                            }
+                                            .frame(maxWidth: .infinity, alignment: .center)
+                                        }
+                                    }
+                                }
+                                
+                                VStack(spacing: 4) {
+                                    Text("First to 10 Strikes")
+                                        .font(.system(size: 28, weight: .bold))
+                                        .foregroundColor(DareColors.challengeTextPrimary)
+                                    Text("LOSES!")
+                                        .font(.system(size: 48, weight: .black))
+                                        .foregroundColor(DareColors.warning)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 20)
                             }
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 20)
                         }
                         .padding(.horizontal, 25)
                         
@@ -640,7 +721,7 @@ struct ContentView: View {
                         Text("LOSER!")
                             .font(.system(size: 64, weight: .black))
                             .foregroundColor(DareColors.warning)
-                            .shadow(color: DareColors.shadowColor, radius: 10) // Use shadowColor for consistency
+                            .shadow(color: DareColors.shadowColor, radius: 10)
                     }
                 }
                 
@@ -662,8 +743,10 @@ struct ContentView: View {
     
     func restartGameWithSamePlayers() {
         audioPlayer?.stop()
-        for i in 0..<players.count {
-            players[i].points = 0
+        if selectedDeck?.isChallengeDeck ?? true {
+            for i in 0..<players.count {
+                players[i].points = 0
+            }
         }
         currentPlayerIndex = 0
         usedCards.removeAll()
@@ -676,8 +759,10 @@ struct ContentView: View {
             deck = NSFWChallenges.dares.shuffled()
         case .evenAdultier:
             deck = EvenAdultierChallenges.dares.shuffled()
-        case .truthsOnly:
-            deck = TruthChallenges.dares.shuffled()
+        case .questions21:
+            deck = QuestionsChallenges.dares.shuffled()
+        case .taskMaster:
+            deck = TaskMasterChallenges.dares.shuffled()
         default:
             deck = []
         }
@@ -732,7 +817,7 @@ struct ContentView: View {
             DareColors.background
                 .ignoresSafeArea()
             
-            ScrollView { // Wrap the entire content in a ScrollView to make everything scrollable
+            ScrollView {
                 VStack(spacing: 32) {
                     Image("DareDaddy")
                         .resizable()
@@ -765,7 +850,7 @@ struct ContentView: View {
                                             .foregroundColor(numberOfPlayers == number ? DareColors.textPrimary : DareColors.textSecondary)
                                     }
                                 }
-                                .shadow(color: DareColors.shadowColor, radius: 8) // Use shadowColor for consistency
+                                .shadow(color: DareColors.shadowColor, radius: 8)
                             }
                             
                             Button(action: {
@@ -781,7 +866,7 @@ struct ContentView: View {
                                         .foregroundColor(DareColors.textPrimary)
                                 }
                             }
-                            .shadow(color: DareColors.shadowColor, radius: 8) // Use shadowColor for consistency
+                            .shadow(color: DareColors.shadowColor, radius: 8)
                         }
                         .padding(.horizontal, 24)
                     }
@@ -796,7 +881,7 @@ struct ContentView: View {
                         LazyVGrid(columns: [
                             GridItem(.flexible(), spacing: 20),
                             GridItem(.flexible(), spacing: 20)
-                        ], spacing: 40) { // Increased spacing for taller content
+                        ], spacing: 40) {
                             Group {
                                 DeckCard(
                                     title: "Family Friendly",
@@ -809,23 +894,6 @@ struct ContentView: View {
                                     usedCards.removeAll()
                                     currentCardIndex = 0
                                     deck = FamilyFriendlyChallenges.dares.shuffled()
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                        showDeckSelection = false
-                                        showPlayerSetup = true
-                                    }
-                                }
-                                
-                                DeckCard(
-                                    title: "Truths Only",
-                                    subtitle: "No Dares",
-                                    image: "Truthsonly",
-                                    color: DareColors.truthColor,
-                                    isCustomImage: true
-                                ) {
-                                    selectedDeck = .truthsOnly
-                                    usedCards.removeAll()
-                                    currentCardIndex = 0
-                                    deck = TruthChallenges.dares.shuffled()
                                     withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                                         showDeckSelection = false
                                         showPlayerSetup = true
@@ -867,30 +935,13 @@ struct ContentView: View {
                                 }
                                 
                                 DeckCard(
-                                    title: "21 Questions",
-                                    subtitle: "Questions Only",
-                                    image: "Spicy",
-                                    color: DareColors.familyDeckColor,
-                                    isCustomImage: true
-                                ) {
-                                    selectedDeck = .truthsOnly
-                                    usedCards.removeAll()
-                                    currentCardIndex = 0
-                                    deck = QuestionsChallenges.dares.shuffled()
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                        showDeckSelection = false
-                                        showPlayerSetup = true
-                                    }
-                                }
-                                
-                                DeckCard(
                                     title: "Task Master",
                                     subtitle: "Tasks Only",
                                     image: "Spicy",
                                     color: DareColors.familyDeckColor,
                                     isCustomImage: true
                                 ) {
-                                    selectedDeck = .evenAdultier
+                                    selectedDeck = .taskMaster
                                     usedCards.removeAll()
                                     currentCardIndex = 0
                                     deck = TaskMasterChallenges.dares.shuffled()
@@ -907,7 +958,35 @@ struct ContentView: View {
                         .padding(.vertical, 20)
                     }
                     
-                    Spacer() // Push content to the top, allowing all content to scroll
+                    Text("Select Other Games")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundColor(DareColors.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 24)
+
+                    LazyVGrid(columns: [
+                        GridItem(.flexible(), spacing: 20),
+                        GridItem(.flexible(), spacing: 20)
+                    ], spacing: 40) {
+                        DeckCard(
+                            title: "21 Questions",
+                            subtitle: "Questions Only",
+                            image: "Spicy",
+                            color: DareColors.familyDeckColor,
+                            isCustomImage: true
+                        ) {
+                            selectedDeck = .questions21
+                            usedCards.removeAll()
+                            currentCardIndex = 0
+                            deck = QuestionsChallenges.dares.shuffled()
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                showDeckSelection = false
+                                showPlayerSetup = true
+                            }
+                        }
+                    }
+                    
+                    Spacer()
                 }
                 .padding(.top, 20)
             }
@@ -943,16 +1022,16 @@ struct ContentView: View {
                         Image(image)
                             .resizable()
                             .scaledToFit()
-                            .frame(width: UIScreen.main.bounds.width/2 - 40, height: 140) // Match existing card dimensions
+                            .frame(width: UIScreen.main.bounds.width/2 - 40, height: 140)
                             .padding(.vertical, 10)
-                            .allowsHitTesting(false) // Prevent this image from blocking scrolling
+                            .allowsHitTesting(false)
                     } else {
                         Image(systemName: image)
                             .font(.system(size: 80))
                             .foregroundColor(color)
                             .frame(height: 120)
                             .padding(.vertical, 20)
-                            .allowsHitTesting(false) // Prevent this image from blocking scrolling
+                            .allowsHitTesting(false)
                     }
                     
                     VStack(spacing: 4) {
@@ -967,7 +1046,7 @@ struct ContentView: View {
                             .lineLimit(1)
                     }
                     .padding(.bottom, 8)
-                    .allowsHitTesting(false) // Prevent text from blocking scrolling
+                    .allowsHitTesting(false)
                 }
                 .padding(10)
                 .background(isPressed ? Color.gray.opacity(1.0) : Color(red: 0.85, green: 0.85, blue: 0.85))
@@ -977,18 +1056,17 @@ struct ContentView: View {
                         .stroke(color.opacity(0.5), lineWidth: 1)
                 )
                 .shadow(color: DareColors.shadowColor, radius: 8, x: 0, y: 4)
-                .contentShape(Rectangle()) // Ensure the entire card area is tappable
+                .contentShape(Rectangle())
                 .highPriorityGesture(
                     TapGesture()
                         .onEnded { _ in
-                            action() // Trigger the button action only on tap
+                            action()
                         }
-                ) // Use highPriorityGesture to allow scrolling through the card
+                )
             }
             .buttonStyle(PlainButtonStyle())
             .scaleEffect(isPressed ? 0.95 : 1.0)
             .animation(.spring(response: 0.3), value: isPressed)
-            // Removed simultaneousGesture to prevent interference with ScrollView
         }
     }
     
