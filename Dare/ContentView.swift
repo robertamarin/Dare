@@ -920,24 +920,24 @@ struct ContentView: View {
                     VStack(spacing: 4) {
                         Text(title)
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(DareColors.textPrimary) // Changed from .black for dark theme
+                            .foregroundColor(.black) // Reverted to original color
                             .lineLimit(1)
                         
                         Text(subtitle)
                             .font(.system(size: 14))
-                            .foregroundColor(DareColors.textSecondary) // Changed from .gray for dark theme
+                            .foregroundColor(.gray) // Reverted to original color
                             .lineLimit(1)
                     }
                     .padding(.bottom, 8)
                 }
                 .padding(10)
-                .background(isPressed ? DareColors.cardBackground.opacity(0.7) : DareColors.cardBackground) // Use cardBackground for consistency
+                .background(isPressed ? Color.gray.opacity(0.3) : Color(red: 0.85, green: 0.85, blue: 0.85)) // Reverted to previous color
                 .cornerRadius(18)
                 .overlay(
                     RoundedRectangle(cornerRadius: 18)
                         .stroke(color.opacity(0.5), lineWidth: 1)
                 )
-                .shadow(color: DareColors.shadowColor, radius: 8, x: 0, y: 4) // Use shadowColor for consistency
+                .shadow(color: DareColors.shadowColor, radius: 8, x: 0, y: 4)
             }
             .buttonStyle(PlainButtonStyle())
             .scaleEffect(isPressed ? 0.95 : 1.0)
