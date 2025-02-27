@@ -597,9 +597,9 @@ struct ContentView: View {
                                             .foregroundColor(DareColors.challengeTextSecondary)
                                         
                                         ForEach([
-                                            "Easy: 1",
+                                            "Easy: 3",
                                             "Medium: 2",
-                                            "Hard: 3"
+                                            "Hard: 1"
                                         ], id: \.self) { text in
                                             HStack(spacing: 10) {
                                                 Circle()
@@ -643,7 +643,11 @@ struct ContentView: View {
                                         .foregroundColor(DareColors.challengeTextPrimary)
                                     
                                     VStack(alignment: .center, spacing: 12) {
-                                        ForEach(["Easy: 1 strike", "Medium: 2 strikes", "Hard: 3 strikes"], id: \.self) { text in
+                                        ForEach([
+                                            "Easy: 3 strikes",
+                                            "Medium: 2 strikes",
+                                            "Hard: 1 strike"
+                                        ], id: \.self) { text in
                                             HStack(spacing: 12) {
                                                 Circle()
                                                     .fill(DareColors.accent.opacity(0.2))
