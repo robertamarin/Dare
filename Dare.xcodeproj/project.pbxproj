@@ -18,6 +18,7 @@
 		055A4A062D6D9EB300542E98 /* DareTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 055A4A052D6D9EB300542E98 /* DareTests.swift */; };
 		055A4A102D6D9EB300542E98 /* DareUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 055A4A0F2D6D9EB300542E98 /* DareUITests.swift */; };
 		055A4A122D6D9EB300542E98 /* DareUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 055A4A112D6D9EB300542E98 /* DareUITestsLaunchTests.swift */; };
+		05724A7B2D7052F900D41740 /* loserSound.wav in Resources */ = {isa = PBXBuildFile; fileRef = 05724A7A2D7052F800D41740 /* loserSound.wav */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -52,6 +53,7 @@
 		055A4A0B2D6D9EB300542E98 /* DareUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DareUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		055A4A0F2D6D9EB300542E98 /* DareUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DareUITests.swift; sourceTree = "<group>"; };
 		055A4A112D6D9EB300542E98 /* DareUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DareUITestsLaunchTests.swift; sourceTree = "<group>"; };
+		05724A7A2D7052F800D41740 /* loserSound.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = loserSound.wav; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -108,6 +110,7 @@
 				05091BCF2D6EC98C00300B41 /* EvenAdultierChallenges.swift */,
 				05091BCB2D6EC06000300B41 /* NSFWChallenges.swift */,
 				05091BCD2D6EC0EA00300B41 /* FamilyFriendlyChallenges.swift */,
+				05724A7A2D7052F800D41740 /* loserSound.wav */,
 				055A49F82D6D9EB300542E98 /* Assets.xcassets */,
 				055A49FA2D6D9EB300542E98 /* Preview Content */,
 			);
@@ -243,6 +246,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				05724A7B2D7052F900D41740 /* loserSound.wav in Resources */,
 				055A49FC2D6D9EB300542E98 /* Preview Assets.xcassets in Resources */,
 				055A49F92D6D9EB300542E98 /* Assets.xcassets in Resources */,
 			);

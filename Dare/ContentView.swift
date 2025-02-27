@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 
 // Data structure for a Dare card
 struct DareCard: Identifiable {
@@ -8,45 +9,31 @@ struct DareCard: Identifiable {
     let category: String
 }
 
-// Add this struct at the top with the other structs
 struct Player: Identifiable {
     let id = UUID()
     let name: String
-    var points: Int = 0 // Points accumulate if challenges are declined
+    var points: Int = 0
 }
 
-// Add these color constants at the top
 struct DareColors {
-    // Primary Colors
     static let background = Color(red: 0.06, green: 0.06, blue: 0.08)
-    static let cardBackground = Color(red: 0.12, green: 0.12, blue: 0.14) // Revert to dark for deck selection
+    static let cardBackground = Color(red: 0.12, green: 0.12, blue: 0.14)
     static let accent = Color(red: 0.35, green: 0.76, blue: 0.88)
-    
-    // Text Colors
-    static let textPrimary = Color.white // Revert to white for deck selection
-    static let textSecondary = Color.white.opacity(0.7) // Revert to white for deck selection
-    
-    // Deck Colors - Updated to lighter greys
-    static let familyDeckColor = Color(red: 0.25, green: 0.25, blue: 0.3).opacity(0.9)  // Light grey
-    static let nsfwDeckColor = Color(red: 0.25, green: 0.25, blue: 0.3).opacity(0.9)    // Light grey
-    static let extraSpicyColor = Color(red: 0.25, green: 0.25, blue: 0.3).opacity(0.9)  // Light grey
-    static let truthColor = Color(red: 0.25, green: 0.25, blue: 0.3).opacity(0.9)       // Light grey
-    
-    // Status Colors
+    static let textPrimary = Color.white
+    static let textSecondary = Color.white.opacity(0.7)
+    static let familyDeckColor = Color(red: 0.25, green: 0.25, blue: 0.3).opacity(0.9)
+    static let nsfwDeckColor = Color(red: 0.25, green: 0.25, blue: 0.3).opacity(0.9)
+    static let extraSpicyColor = Color(red: 0.25, green: 0.25, blue: 0.3).opacity(0.9)
+    static let truthColor = Color(red: 0.25, green: 0.25, blue: 0.3).opacity(0.9)
     static let success = Color(red: 0.3, green: 0.85, blue: 0.5).opacity(0.9)
-    static let warning = Color(red: 0.85, green: 0.2, blue: 0.2).opacity(0.9) // Darker red
-    
-    // Shadow and Overlay Colors
+    static let warning = Color(red: 0.85, green: 0.2, blue: 0.2).opacity(0.9)
     static let shadowColor = Color.black.opacity(0.2)
     static let overlayBackground = Color.black.opacity(0.7)
-    
-    // Add new colors for challenge cards
     static let challengeCardBackground = Color.white
     static let challengeTextPrimary = Color(red: 0.2, green: 0.2, blue: 0.25)
     static let challengeTextSecondary = Color(red: 0.4, green: 0.4, blue: 0.45)
 }
 
-// Move the extension outside of ContentView
 extension Text {
     func buttonStyle() -> some View {
         self
@@ -60,13 +47,11 @@ extension Text {
     }
 }
 
-// Add this extension outside of ContentView
 extension View {
     func placeholder<Content: View>(
         when shouldShow: Bool,
         alignment: Alignment = .leading,
         @ViewBuilder placeholder: () -> Content) -> some View {
-
         ZStack(alignment: alignment) {
             placeholder().opacity(shouldShow ? 1 : 0)
             self
@@ -74,7 +59,6 @@ extension View {
     }
 }
 
-// Add at the top with other structs
 enum DeckType {
     case familyFriendly
     case nsfw
@@ -100,7 +84,6 @@ enum DeckType {
     }
 }
 
-// Add this extension for press events
 extension View {
     func pressEvents(onPress: @escaping () -> Void, onRelease: @escaping () -> Void) -> some View {
         self.simultaneousGesture(
@@ -111,47 +94,31 @@ extension View {
     }
 }
 
-// Main View
 struct ContentView: View {
     @State private var currentCardIndex = 0
     @State private var deck: [DareCard] = []
     @State private var usedCards: Set<UUID> = []
     @State private var offset = CGSize.zero
     @State private var showHowToPlay = true
-    
-    // New states for player management
     @State private var players: [Player] = []
     @State private var currentPlayerIndex = 0
     @State private var showPlayerSetup = true
     @State private var numberOfPlayers = 2
     @State private var tempPlayerName = ""
     @State private var currentPlayerSetupIndex = 0
-    
-    // New states for challenge completion
     @State private var showingScoreboard = false
-    
-    // New states for game over
     @State private var showGameOver = false
     @State private var losingPlayer: Player?
     @State private var showRestartOptions = false
-    
-    // Add new state for custom player count picker
     @State private var showingPlayerPicker = false
-    
-    // Add this state to track all player names at once
     @State private var playerNames: [String] = []
-    
-    // Add new state for deck selection
     @State private var showDeckSelection = true
     @State private var selectedDeck: DeckType?
-    
-    // Add new states for animations
     @State private var cardRotation: Double = 0
     @State private var showPointAnimation = false
     @State private var animatedPoints = 0
-    
-    // Add this state variable
     @State private var showPlayerPicker = false
+    @State private var audioPlayer: AVAudioPlayer?
     
     init() {
         _deck = State(initialValue: [])
@@ -161,7 +128,6 @@ struct ContentView: View {
     
     var body: some View {
         ZStack {
-            // Animated background gradient
             LinearGradient(
                 gradient: Gradient(colors: [
                     DareColors.background,
@@ -192,14 +158,12 @@ struct ContentView: View {
         .animation(.easeInOut, value: showHowToPlay)
     }
     
-    // Player setup view
     var playerSetupView: some View {
         ZStack {
             DareColors.background
                 .ignoresSafeArea()
             
             VStack(spacing: 24) {
-                // Header
                 HStack {
                     Button(action: {
                         showPlayerSetup = false
@@ -238,16 +202,16 @@ struct ContentView: View {
                             ))
                             .placeholder(when: playerNames.count <= index || playerNames[index].isEmpty) {
                                 Text("Player \(index + 1)")
-                                    .foregroundColor(.gray) // Dark gray for placeholder readability
+                                    .foregroundColor(.gray)
                             }
                             .padding(12)
-                            .background(Color.white) // Lighter background
+                            .background(Color.white)
                             .cornerRadius(10)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10)
-                                    .stroke(DareColors.accent, lineWidth: 2) // Blue ring
+                                    .stroke(DareColors.accent, lineWidth: 2)
                             )
-                            .foregroundColor(.black) // Text color
+                            .foregroundColor(.black)
                             .font(.system(size: 18))
                             .padding(.horizontal, 40)
                         }
@@ -256,14 +220,12 @@ struct ContentView: View {
                 }
                 
                 Button(action: {
-                    // Default to "Player 1", "Player 2" if names are empty
                     players = playerNames
                         .enumerated()
                         .map { index, name in
                             Player(name: name.isEmpty ? "Player \(index + 1)" : name)
                         }
                     
-                    // Ensure there are at least two players
                     if players.count < 2 {
                         players = (0..<2).map { Player(name: "Player \($0 + 1)") }
                     }
@@ -285,7 +247,6 @@ struct ContentView: View {
         }
     }
     
-    // Helper function to create bindings for player names
     private func binding(for index: Int) -> Binding<String> {
         if index >= playerNames.count {
             playerNames.append("")
@@ -296,14 +257,12 @@ struct ContentView: View {
         )
     }
     
-    // Helper function to convert number to ordinal text
     private func ordinalNumber(_ num: Int) -> String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .spellOut
         return formatter.string(from: NSNumber(value: num))?.capitalized ?? "\(num)"
     }
     
-    // Simple CustomTextFieldStyle
     struct CustomTextFieldStyle: TextFieldStyle {
         func _body(configuration: TextField<Self._Label>) -> some View {
             configuration
@@ -316,13 +275,11 @@ struct ContentView: View {
         }
     }
     
-    // Function to start the game with all players
     private func startGame() {
         players = playerNames.map { Player(name: $0) }
         showPlayerSetup = false
     }
     
-    // Update custom player picker view
     var customPlayerPickerView: some View {
         NavigationView {
             ZStack {
@@ -375,10 +332,8 @@ struct ContentView: View {
         }
     }
     
-    // Add the gameView property
     var gameView: some View {
         VStack {
-            // Score display
             playerTurnView
             
             Spacer()
@@ -402,7 +357,6 @@ struct ContentView: View {
         }
     }
     
-    // Update cardView to include animations
     private func cardView(for card: DareCard) -> some View {
         VStack(spacing: 24) {
             ZStack {
@@ -483,18 +437,14 @@ struct ContentView: View {
         .padding(.horizontal, 20)
     }
     
-    // Update nextCard function
     func nextCard() {
-        // Add current card to used cards
         usedCards.insert(deck[currentCardIndex].id)
         
-        // If we've used all cards, reset and reshuffle
         if usedCards.count >= deck.count {
             usedCards.removeAll()
             deck.shuffle()
             currentCardIndex = 0
         } else {
-            // Find next unused card
             var nextIndex = (currentCardIndex + 1) % deck.count
             while usedCards.contains(deck[nextIndex].id) {
                 nextIndex = (nextIndex + 1) % deck.count
@@ -502,7 +452,6 @@ struct ContentView: View {
             currentCardIndex = nextIndex
         }
         
-        // Move to next player
         currentPlayerIndex = (currentPlayerIndex + 1) % players.count
     }
     
@@ -527,7 +476,6 @@ struct ContentView: View {
                     .shadow(color: Color.black.opacity(0.1), radius: 15, x: 0, y: 5)
                 
                 VStack(spacing: 0) {
-                    // Header (left-aligned)
                     HStack {
                         Text("HOW TO PLAY")
                             .font(.system(size: 14, weight: .semibold))
@@ -538,17 +486,16 @@ struct ContentView: View {
                                 Capsule()
                                     .fill(DareColors.challengeTextSecondary.opacity(0.15))
                             )
-                        Spacer() // Pushes "HOW TO PLAY" to the left
+                        Spacer()
                     }
                     .padding(.horizontal, 25)
                     .padding(.top, 25)
                     
-                    // Rules content, centered
                     VStack(alignment: .center, spacing: 30) {
                         Text("Take turns attempting challenge or skip")
                             .font(.system(size: 24, weight: .medium))
                             .foregroundColor(DareColors.challengeTextPrimary)
-                            .frame(maxWidth: .infinity, alignment: .center) // Center the text
+                            .frame(maxWidth: .infinity, alignment: .center)
                             .padding(.top, 30)
                         
                         VStack(alignment: .center, spacing: 16) {
@@ -566,18 +513,17 @@ struct ContentView: View {
                                             .font(.system(size: 20))
                                             .foregroundColor(DareColors.challengeTextSecondary)
                                     }
-                                    .frame(maxWidth: .infinity, alignment: .center) // Center each bullet
+                                    .frame(maxWidth: .infinity, alignment: .center)
                                 }
                             }
                         }
                         
-                        // Center the losing text, with "LOSES!" bigger
                         VStack(spacing: 4) {
                             Text("First to 10 Strikes")
                                 .font(.system(size: 28, weight: .bold))
                                 .foregroundColor(DareColors.challengeTextPrimary)
                             Text("LOSES!")
-                                .font(.system(size: 48, weight: .black)) // Increased from 38 to 48 for bigger text
+                                .font(.system(size: 48, weight: .black))
                                 .foregroundColor(DareColors.warning)
                         }
                         .frame(maxWidth: .infinity)
@@ -587,7 +533,6 @@ struct ContentView: View {
                     
                     Spacer()
                     
-                    // Let's Play button (centered)
                     Button(action: {
                         withAnimation {
                             showHowToPlay = false
@@ -610,7 +555,6 @@ struct ContentView: View {
         .padding(.horizontal, 20)
     }
     
-    // Update the player turn display
     var playerTurnView: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
@@ -638,7 +582,6 @@ struct ContentView: View {
         .padding(.top, 20)
     }
     
-    // Update the scoreboard view
     var scoreboardView: some View {
         NavigationView {
             ZStack {
@@ -661,7 +604,6 @@ struct ContentView: View {
                     }
                     .listStyle(PlainListStyle())
                     
-                    // Update restart buttons
                     VStack(spacing: 16) {
                         Button(action: {
                             restartGameWithSamePlayers()
@@ -700,7 +642,6 @@ struct ContentView: View {
         }
     }
     
-    // Update the game over view
     var gameOverView: some View {
         ZStack {
             DareColors.background.edgesIgnoringSafeArea(.all)
@@ -739,19 +680,15 @@ struct ContentView: View {
         }
     }
     
-    // Update restart functions
     func restartGameWithSamePlayers() {
-        // Reset game state but keep players
+        audioPlayer?.stop()
         for i in 0..<players.count {
             players[i].points = 0
         }
         currentPlayerIndex = 0
-        
-        // Reset and reshuffle deck
         usedCards.removeAll()
         currentCardIndex = 0
         
-        // Keep same deck type but completely reshuffle
         switch selectedDeck {
         case .familyFriendly:
             deck = FamilyFriendlyChallenges.dares.shuffled()
@@ -771,66 +708,58 @@ struct ContentView: View {
     }
     
     func restartGameWithNewPlayers() {
-        // Reset everything
+        audioPlayer?.stop()
         players = []
         currentPlayerIndex = 0
-        deck = []  // Clear deck
+        deck = []
         usedCards.removeAll()
         showGameOver = false
-        showDeckSelection = true  // Show deck selection first
+        showDeckSelection = true
         showPlayerSetup = false
         showHowToPlay = false
         numberOfPlayers = 2
         currentPlayerSetupIndex = 0
         tempPlayerName = ""
         losingPlayer = nil
-        selectedDeck = nil  // Clear selected deck
+        selectedDeck = nil
     }
     
-    // Update challengeCompleted function to check for game over
     func challengeCompleted(_ completed: Bool) {
         if !completed {
-            // Add points if challenge was skipped
             players[currentPlayerIndex].points += deck[currentCardIndex].points
             
-            // Check if current player has lost
             if players[currentPlayerIndex].points >= 10 {
                 losingPlayer = players[currentPlayerIndex]
                 showGameOver = true
+                playLoserSound()
                 return
             }
         }
         
-        // Move to next player and card
         nextCard()
     }
     
-    // Update the function that handles number selection
     private func selectNumberOfPlayers(_ count: Int) {
-        withAnimation {  // Add animation for smooth transition
+        withAnimation {
             numberOfPlayers = count
             playerNames = Array(repeating: "", count: count)
         }
         showPlayerPicker = false
     }
     
-    // Add deck selection view
     var deckSelectionView: some View {
         ZStack {
             DareColors.background
                 .ignoresSafeArea()
             
             VStack(spacing: 32) {
-                // Title Image (DareDaddy) centered, 10% smaller within existing 400x100 frame
                 Image("DareDaddy")
                     .resizable()
-                    .scaledToFit() // Ensures the entire logo fits without cropping
-                    .frame(width: 360, height: 90) // 10% smaller (400 * 0.9 = 360, 100 * 0.9 = 90)
+                    .scaledToFit()
+                    .frame(width: 360, height: 90)
                     .clipped()
                     .padding(.top, 20)
-         
                 
-                // Static Player Count Selection
                 VStack(spacing: 16) {
                     Text("Select Number of Players")
                         .font(.system(size: 24, weight: .bold))
@@ -858,7 +787,6 @@ struct ContentView: View {
                             .shadow(color: numberOfPlayers == number ? DareColors.accent.opacity(0.3) : Color.clear, radius: 8)
                         }
                         
-                        // Add Player button
                         Button(action: {
                             showPlayerPicker = true
                         }) {
@@ -877,7 +805,6 @@ struct ContentView: View {
                     .padding(.horizontal, 24)
                 }
                 
-                // Game Selection
                 VStack(spacing: 16) {
                     Text("Select Challenge Deck")
                         .font(.system(size: 24, weight: .bold))
@@ -890,7 +817,6 @@ struct ContentView: View {
                         GridItem(.flexible(), spacing: 20)
                     ], spacing: 20) {
                         Group {
-                            // Family Friendly Deck (Top Left)
                             DeckCard(
                                 title: "Family Friendly",
                                 subtitle: "All Ages",
@@ -908,7 +834,6 @@ struct ContentView: View {
                                 }
                             }
                             
-                            // Truths Only Deck (Top Right)
                             DeckCard(
                                 title: "Truths Only",
                                 subtitle: "No Dares",
@@ -926,7 +851,6 @@ struct ContentView: View {
                                 }
                             }
                             
-                            // NSFW Deck (Bottom Left)
                             DeckCard(
                                 title: "Adults Only",
                                 subtitle: "NSFW 18+",
@@ -944,7 +868,6 @@ struct ContentView: View {
                                 }
                             }
                             
-                            // Even Adultier Deck (Bottom Right)
                             DeckCard(
                                 title: "Even Adultier",
                                 subtitle: "Extra Spicy 18+",
@@ -1051,4 +974,25 @@ struct ContentView: View {
             .contentShape(Rectangle())
         }
     }
+    
+    func playLoserSound() {
+        guard let url = Bundle.main.url(forResource: "loserSound", withExtension: "wav") else {
+            print("Could not find loserSound.wav in bundle")
+            return
+        }
+        
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+            try AVAudioSession.sharedInstance().setActive(true)
+            
+            audioPlayer = try AVAudioPlayer(contentsOf: url)
+            audioPlayer?.prepareToPlay()
+            audioPlayer?.play()
+        } catch {
+            print("Error playing sound: \(error.localizedDescription)")
+        }
+    }
 }
+
+
+
