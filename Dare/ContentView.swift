@@ -576,7 +576,7 @@ struct ContentView: View {
                                         .padding(.top, 25)
                                     
                                     Text("Tackle wild stranger challenges!")
-                                        .font(.system(size: 18, weight: .medium))
+                                        .font(.system(size: 17, weight: .medium))
                                         .foregroundColor(DareColors.challengeTextSecondary)
                                         .multilineTextAlignment(.center)
 
@@ -1015,77 +1015,62 @@ struct ContentView: View {
                                         showPlayerSetup = true
                                     }
                                 }
-                                
-//                                DeckCard(
-//                                    title: "Truths Only",
-//                                    subtitle: "No Dares",
-//                                    image: "Truthsonly",
-//                                    color: DareColors.truthColor,
-//                                    isCustomImage: true
-//                                ) {
-//                                    selectedDeck = .truthsOnly
-//                                    usedCards.removeAll()
-//                                    currentCardIndex = 0
-//                                    deck = TruthChallenges.dares.shuffled()
-//                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-//                                        showDeckSelection = false
-//                                        showPlayerSetup = true
-//                                    }
-//                                }
                             }
                             .disabled(numberOfPlayers < 2)
                             .opacity(numberOfPlayers < 2 ? 0.5 : 1)
                         }
                         .padding(.horizontal, 20)
-                        .padding(.vertical, 20)
+                        .padding(.vertical, 10)
                     }
                     
-                    Text("Select Other Games")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundColor(DareColors.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 24)
-                    
-                    LazyVGrid(columns: [
-                        GridItem(.flexible(), spacing: 20),
-                        GridItem(.flexible(), spacing: 20)
-                    ], spacing: 40) {
-                        DeckCard(
-                            title: "Curious Questions",
-                            subtitle: "Questions Only",
-                            image: "Questions",
-                            color: DareColors.familyDeckColor,
-                            isCustomImage: true
-                        ) {
-                            selectedDeck = .questions21
-                            usedCards.removeAll()
-                            currentCardIndex = 0
-                            deck = QuestionsChallenges.dares.shuffled()
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                showDeckSelection = false
-                                showPlayerSetup = true
-                            }
-                        }
+                    VStack(spacing: 16) {  // Adjusted spacing from implicit to explicit 16
+                        Text("Select Other Games")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundColor(DareColors.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 24)
                         
-                        DeckCard(
-                            title: "Task Master",
-                            subtitle: "Tasks Only",
-                            image: "Task",
-                            color: DareColors.familyDeckColor,
-                            isCustomImage: true
-                        ) {
-                            selectedDeck = .taskMaster
-                            usedCards.removeAll()
-                            currentCardIndex = 0
-                            deck = TaskMasterChallenges.dares.shuffled()
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                showDeckSelection = false
-                                showPlayerSetup = true
+                        LazyVGrid(columns: [
+                            GridItem(.flexible(), spacing: 20),
+                            GridItem(.flexible(), spacing: 20)
+                        ], spacing: 20) {  // Reduced from 40 to 20
+                            DeckCard(
+                                title: "Curious Questions",
+                                subtitle: "Questions Only",
+                                image: "Questions",
+                                color: DareColors.familyDeckColor,
+                                isCustomImage: true
+                            ) {
+                                selectedDeck = .questions21
+                                usedCards.removeAll()
+                                currentCardIndex = 0
+                                deck = QuestionsChallenges.dares.shuffled()
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                    showDeckSelection = false
+                                    showPlayerSetup = true
+                                }
+                            }
+                            
+                            DeckCard(
+                                title: "Task Master",
+                                subtitle: "Tasks Only",
+                                image: "Task",
+                                color: DareColors.familyDeckColor,
+                                isCustomImage: true
+                            ) {
+                                selectedDeck = .taskMaster
+                                usedCards.removeAll()
+                                currentCardIndex = 0
+                                deck = TaskMasterChallenges.dares.shuffled()
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                    showDeckSelection = false
+                                    showPlayerSetup = true
+                                }
                             }
                         }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 10)  // Reduced from 20 to 10
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 20)
                     
                     Spacer()
                 }
