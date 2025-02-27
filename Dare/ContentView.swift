@@ -499,7 +499,6 @@ struct ContentView: View {
         currentPlayerIndex = (currentPlayerIndex + 1) % players.count
     }
     
-    // How to Play Screen
     var howToPlayView: some View {
         VStack {
             ZStack {
@@ -521,7 +520,7 @@ struct ContentView: View {
                     .shadow(color: Color.black.opacity(0.1), radius: 15, x: 0, y: 5)
                 
                 VStack(spacing: 0) {
-                    // Header
+                    // Header (left-aligned)
                     HStack {
                         Text("HOW TO PLAY")
                             .font(.system(size: 14, weight: .semibold))
@@ -532,26 +531,26 @@ struct ContentView: View {
                                 Capsule()
                                     .fill(DareColors.challengeTextSecondary.opacity(0.15))
                             )
-                        Spacer()
+                        Spacer() // Pushes "HOW TO PLAY" to the left
                     }
                     .padding(.horizontal, 25)
                     .padding(.top, 25)
                     
-                    // Rules content with improved spacing and styling
-                    VStack(alignment: .leading, spacing: 30) {
+                    // Rules content, centered
+                    VStack(alignment: .center, spacing: 30) {
                         Text("Take turns attempting challenge or skip")
                             .font(.system(size: 24, weight: .medium))
                             .foregroundColor(DareColors.challengeTextPrimary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(maxWidth: .infinity, alignment: .center) // Center the text
                             .padding(.top, 30)
                         
-                        VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .center, spacing: 16) {
                             Text("Skipping adds strikes:")
                                 .font(.system(size: 24, weight: .medium))
                                 .foregroundColor(DareColors.challengeTextPrimary)
                             
-                            VStack(alignment: .leading, spacing: 12) {
-                                ForEach(["Easy: 3 strike", "Medium: 2 strikes", "Hard: 1 strikes"], id: \.self) { text in
+                            VStack(alignment: .center, spacing: 12) {
+                                ForEach(["Easy: 3 strikes", "Medium: 2 strikes", "Hard: 1 strike"], id: \.self) { text in
                                     HStack(spacing: 12) {
                                         Circle()
                                             .fill(DareColors.accent.opacity(0.2))
@@ -560,41 +559,40 @@ struct ContentView: View {
                                             .font(.system(size: 20))
                                             .foregroundColor(DareColors.challengeTextSecondary)
                                     }
+                                    .frame(maxWidth: .infinity, alignment: .center) // Center each bullet
                                 }
                             }
-                            .padding(.leading, 4)
                         }
                         
-                        // Center the losing text
+                        // Center the losing text, with "LOSES!" bigger
                         VStack(spacing: 4) {
                             Text("First to 30 Strikes")
                                 .font(.system(size: 28, weight: .bold))
                                 .foregroundColor(DareColors.challengeTextPrimary)
-                            
                             Text("LOSES!")
-                                .font(.system(size: 38, weight: .black))
+                                .font(.system(size: 48, weight: .black)) // Increased from 38 to 48 for bigger text
                                 .foregroundColor(DareColors.warning)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.top, 20)
                     }
                     .padding(.horizontal, 25)
-            
-            Spacer()
-            
-                    // Let's Play button
-            Button(action: {
-                withAnimation {
-                    showHowToPlay = false
-                }
-            }) {
-                Text("Let's Play!")
+                    
+                    Spacer()
+                    
+                    // Let's Play button (centered)
+                    Button(action: {
+                        withAnimation {
+                            showHowToPlay = false
+                        }
+                    }) {
+                        Text("Let's Play!")
                             .font(.system(size: 18, weight: .bold))
                             .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
+                            .frame(maxWidth: .infinity)
                             .frame(height: 50)
-                    .background(DareColors.accent)
-                    .cornerRadius(15)
+                            .background(DareColors.accent)
+                            .cornerRadius(15)
                     }
                     .padding(.horizontal, 25)
                     .padding(.bottom, 25)
@@ -987,7 +985,7 @@ struct DeckCard: View {
         Button(action: action) {
             VStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 18)
-                    .fill(Color(red: 0.85, green: 0.85, blue: 0.85)) // Lighter grey background
+                    .fill(Color(red: 0.85, green: 0.85, blue: 0.85)) // Light grey background
                     .frame(height: 160)
                     .overlay(
                         Group {
@@ -1007,35 +1005,40 @@ struct DeckCard: View {
                             }
                         }
                     )
-                    .contentShape(Rectangle())
                 
                 VStack(spacing: 4) {
                     Text(title)
                         .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(.black) // Kept black for contrast
+                        .foregroundColor(.black) // Keep black for contrast
                         .lineLimit(1)
                     
                     Text(subtitle)
                         .font(.system(size: 14))
-                        .foregroundColor(.gray) // Adjusted to standard gray for readability
+                        .foregroundColor(.gray) // Standard gray for readability
                         .lineLimit(1)
                 }
                 .padding(.bottom, 8)
             }
-            .background(Color(red: 0.85, green: 0.85, blue: 0.85)) // Matching lighter grey
+            .background(Color(red: 0.85, green: 0.85, blue: 0.85)) // Consistent light grey
             .cornerRadius(18)
             .overlay(
                 RoundedRectangle(cornerRadius: 18)
-                    .stroke(color.opacity(0.5), lineWidth: 1) // Slightly increased opacity for visibility
+                    .stroke(color.opacity(0.5), lineWidth: 1) // Blue border
             )
             .shadow(color: color.opacity(0.2), radius: 8, x: 0, y: 4)
         }
-        .buttonStyle(PlainButtonStyle())
-        .scaleEffect(isPressed ? 0.95 : 1.0)
+        .buttonStyle(PlainButtonStyle()) // Prevents iOS default button effects
+        .scaleEffect(isPressed ? 0.95 : 1.0) // Subtle shrink for press feedback
         .animation(.spring(response: 0.3), value: isPressed)
-        .pressEvents(
-            onPress: { isPressed = true },
-            onRelease: { isPressed = false }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    isPressed = true
+                }
+                .onEnded { _ in
+                    isPressed = false
+                }
         )
+        .contentShape(Rectangle()) // Defines the entire card as tappable
     }
 }
