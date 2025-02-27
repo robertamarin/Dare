@@ -732,148 +732,185 @@ struct ContentView: View {
             DareColors.background
                 .ignoresSafeArea()
             
-            VStack(spacing: 32) {
-                Image("DareDaddy")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 360, height: 90)
-                    .clipped()
-                    .padding(.top, 20)
-                
-                VStack(spacing: 16) {
-                    Text("Select Number of Players")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundColor(DareColors.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 24)
+            ScrollView { // Wrap the entire content in a ScrollView to make everything scrollable
+                VStack(spacing: 32) {
+                    Image("DareDaddy")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 360, height: 90)
+                        .clipped()
+                        .padding(.top, 20)
                     
-                    HStack(spacing: 16) {
-                        ForEach(2...5, id: \.self) { number in
+                    VStack(spacing: 16) {
+                        Text("Select Number of Players")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundColor(DareColors.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 24)
+                        
+                        HStack(spacing: 16) {
+                            ForEach(2...5, id: \.self) { number in
+                                Button(action: {
+                                    numberOfPlayers = number
+                                    playerNames = []
+                                    currentPlayerSetupIndex = 0
+                                }) {
+                                    ZStack {
+                                        Circle()
+                                            .fill(numberOfPlayers == number ? DareColors.accent : DareColors.cardBackground)
+                                            .frame(width: 60, height: 60)
+                                        
+                                        Text("\(number)")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(numberOfPlayers == number ? DareColors.textPrimary : DareColors.textSecondary)
+                                    }
+                                }
+                                .shadow(color: DareColors.shadowColor, radius: 8) // Use shadowColor for consistency
+                            }
+                            
                             Button(action: {
-                                numberOfPlayers = number
-                                playerNames = []
-                                currentPlayerSetupIndex = 0
+                                showPlayerPicker = true
                             }) {
                                 ZStack {
                                     Circle()
-                                        .fill(numberOfPlayers == number ? DareColors.accent : DareColors.cardBackground)
+                                        .fill(DareColors.accent)
                                         .frame(width: 60, height: 60)
                                     
-                                    Text("\(number)")
+                                    Image(systemName: "plus")
                                         .font(.system(size: 24, weight: .bold))
-                                        .foregroundColor(numberOfPlayers == number ? DareColors.textPrimary : DareColors.textSecondary)
+                                        .foregroundColor(DareColors.textPrimary)
                                 }
                             }
                             .shadow(color: DareColors.shadowColor, radius: 8) // Use shadowColor for consistency
                         }
-                        
-                        Button(action: {
-                            showPlayerPicker = true
-                        }) {
-                            ZStack {
-                                Circle()
-                                    .fill(DareColors.accent)
-                                    .frame(width: 60, height: 60)
-                                
-                                Image(systemName: "plus")
-                                    .font(.system(size: 24, weight: .bold))
-                                    .foregroundColor(DareColors.textPrimary)
-                            }
-                        }
-                        .shadow(color: DareColors.shadowColor, radius: 8) // Use shadowColor for consistency
-                    }
-                    .padding(.horizontal, 24)
-                }
-                
-                VStack(spacing: 16) {
-                    Text("Select Challenge Deck")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundColor(DareColors.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 24)
-                    
-                    LazyVGrid(columns: [
-                        GridItem(.flexible(), spacing: 20),
-                        GridItem(.flexible(), spacing: 20)
-                    ], spacing: 20) {
-                        Group {
-                            DeckCard(
-                                title: "Family Friendly",
-                                subtitle: "All Ages",
-                                image: "Family",
-                                color: DareColors.familyDeckColor,
-                                isCustomImage: true
-                            ) {
-                                selectedDeck = .familyFriendly
-                                usedCards.removeAll()
-                                currentCardIndex = 0
-                                deck = FamilyFriendlyChallenges.dares.shuffled()
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    showDeckSelection = false
-                                    showPlayerSetup = true
-                                }
-                            }
-                            
-                            DeckCard(
-                                title: "Truths Only",
-                                subtitle: "No Dares",
-                                image: "Truthsonly",
-                                color: DareColors.truthColor,
-                                isCustomImage: true
-                            ) {
-                                selectedDeck = .truthsOnly
-                                usedCards.removeAll()
-                                currentCardIndex = 0
-                                deck = TruthChallenges.dares.shuffled()
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    showDeckSelection = false
-                                    showPlayerSetup = true
-                                }
-                            }
-                            
-                            DeckCard(
-                                title: "Adults Only",
-                                subtitle: "NSFW 18+",
-                                image: "AdultDeck",
-                                color: DareColors.nsfwDeckColor,
-                                isCustomImage: true
-                            ) {
-                                selectedDeck = .nsfw
-                                usedCards.removeAll()
-                                currentCardIndex = 0
-                                deck = NSFWChallenges.dares.shuffled()
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    showDeckSelection = false
-                                    showPlayerSetup = true
-                                }
-                            }
-                            
-                            DeckCard(
-                                title: "Even Adultier",
-                                subtitle: "Extra Spicy 18+",
-                                image: "Spicy",
-                                color: DareColors.extraSpicyColor,
-                                isCustomImage: true
-                            ) {
-                                selectedDeck = .evenAdultier
-                                usedCards.removeAll()
-                                currentCardIndex = 0
-                                deck = EvenAdultierChallenges.dares.shuffled()
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    showDeckSelection = false
-                                    showPlayerSetup = true
-                                }
-                            }
-                        }
-                        .disabled(numberOfPlayers < 2)
-                        .opacity(numberOfPlayers < 2 ? 0.5 : 1)
                     }
-                    .padding(.horizontal, 20)
+                    
+                    VStack(spacing: 16) {
+                        Text("Select Challenge Deck")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundColor(DareColors.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 24)
+                        
+                        LazyVGrid(columns: [
+                            GridItem(.flexible(), spacing: 20),
+                            GridItem(.flexible(), spacing: 20)
+                        ], spacing: 40) { // Increased spacing for taller content
+                            Group {
+                                DeckCard(
+                                    title: "Family Friendly",
+                                    subtitle: "All Ages",
+                                    image: "Family",
+                                    color: DareColors.familyDeckColor,
+                                    isCustomImage: true
+                                ) {
+                                    selectedDeck = .familyFriendly
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = FamilyFriendlyChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                                
+                                DeckCard(
+                                    title: "Truths Only",
+                                    subtitle: "No Dares",
+                                    image: "Truthsonly",
+                                    color: DareColors.truthColor,
+                                    isCustomImage: true
+                                ) {
+                                    selectedDeck = .truthsOnly
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = TruthChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                                
+                                DeckCard(
+                                    title: "Adults Only",
+                                    subtitle: "NSFW 18+",
+                                    image: "AdultDeck",
+                                    color: DareColors.nsfwDeckColor,
+                                    isCustomImage: true
+                                ) {
+                                    selectedDeck = .nsfw
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = NSFWChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                                
+                                DeckCard(
+                                    title: "Even Adultier",
+                                    subtitle: "Extra Spicy 18+",
+                                    image: "Spicy",
+                                    color: DareColors.extraSpicyColor,
+                                    isCustomImage: true
+                                ) {
+                                    selectedDeck = .evenAdultier
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = EvenAdultierChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                                
+                                DeckCard(
+                                    title: "21 Questions",
+                                    subtitle: "Questions Only",
+                                    image: "Spicy",
+                                    color: DareColors.familyDeckColor,
+                                    isCustomImage: true
+                                ) {
+                                    selectedDeck = .truthsOnly
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = QuestionsChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                                
+                                DeckCard(
+                                    title: "Task Master",
+                                    subtitle: "Tasks Only",
+                                    image: "Spicy",
+                                    color: DareColors.familyDeckColor,
+                                    isCustomImage: true
+                                ) {
+                                    selectedDeck = .evenAdultier
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = TaskMasterChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                            }
+                            .disabled(numberOfPlayers < 2)
+                            .opacity(numberOfPlayers < 2 ? 0.5 : 1)
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 20)
+                    }
+                    
+                    Spacer() // Push content to the top, allowing all content to scroll
                 }
-                
-                Spacer()
+                .padding(.top, 20)
             }
-            .padding(.top, 20)
             .sheet(isPresented: $showPlayerPicker) {
                 customPlayerPickerView
             }
@@ -906,15 +943,16 @@ struct ContentView: View {
                         Image(image)
                             .resizable()
                             .scaledToFit()
-                            .frame(width: UIScreen.main.bounds.width/2 - 40)
-                            .frame(height: 140)
+                            .frame(width: UIScreen.main.bounds.width/2 - 40, height: 140) // Match existing card dimensions
                             .padding(.vertical, 10)
+                            .allowsHitTesting(false) // Prevent this image from blocking scrolling
                     } else {
                         Image(systemName: image)
                             .font(.system(size: 80))
                             .foregroundColor(color)
                             .frame(height: 120)
                             .padding(.vertical, 20)
+                            .allowsHitTesting(false) // Prevent this image from blocking scrolling
                     }
                     
                     VStack(spacing: 4) {
@@ -929,6 +967,7 @@ struct ContentView: View {
                             .lineLimit(1)
                     }
                     .padding(.bottom, 8)
+                    .allowsHitTesting(false) // Prevent text from blocking scrolling
                 }
                 .padding(10)
                 .background(isPressed ? Color.gray.opacity(1.0) : Color(red: 0.85, green: 0.85, blue: 0.85))
@@ -938,20 +977,18 @@ struct ContentView: View {
                         .stroke(color.opacity(0.5), lineWidth: 1)
                 )
                 .shadow(color: DareColors.shadowColor, radius: 8, x: 0, y: 4)
+                .contentShape(Rectangle()) // Ensure the entire card area is tappable
+                .highPriorityGesture(
+                    TapGesture()
+                        .onEnded { _ in
+                            action() // Trigger the button action only on tap
+                        }
+                ) // Use highPriorityGesture to allow scrolling through the card
             }
             .buttonStyle(PlainButtonStyle())
             .scaleEffect(isPressed ? 0.95 : 1.0)
             .animation(.spring(response: 0.3), value: isPressed)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        isPressed = true
-                    }
-                    .onEnded { _ in
-                        isPressed = false
-                    }
-            )
-            .contentShape(Rectangle())
+            // Removed simultaneousGesture to prevent interference with ScrollView
         }
     }
     
@@ -973,4 +1010,3 @@ struct ContentView: View {
         }
     }
 }
-

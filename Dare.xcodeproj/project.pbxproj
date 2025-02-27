@@ -19,6 +19,8 @@
 		055A4A102D6D9EB300542E98 /* DareUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 055A4A0F2D6D9EB300542E98 /* DareUITests.swift */; };
 		055A4A122D6D9EB300542E98 /* DareUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 055A4A112D6D9EB300542E98 /* DareUITestsLaunchTests.swift */; };
 		05724A7B2D7052F900D41740 /* loserSound.wav in Resources */ = {isa = PBXBuildFile; fileRef = 05724A7A2D7052F800D41740 /* loserSound.wav */; };
+		05724A812D70D97000D41740 /* 21QuestionsChallenges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05724A802D70D97000D41740 /* 21QuestionsChallenges.swift */; };
+		05724A832D70D98200D41740 /* TaskMasterChallenges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05724A822D70D98100D41740 /* TaskMasterChallenges.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -54,6 +56,8 @@
 		055A4A0F2D6D9EB300542E98 /* DareUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DareUITests.swift; sourceTree = "<group>"; };
 		055A4A112D6D9EB300542E98 /* DareUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DareUITestsLaunchTests.swift; sourceTree = "<group>"; };
 		05724A7A2D7052F800D41740 /* loserSound.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = loserSound.wav; sourceTree = "<group>"; };
+		05724A802D70D97000D41740 /* 21QuestionsChallenges.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = 21QuestionsChallenges.swift; sourceTree = "<group>"; };
+		05724A822D70D98100D41740 /* TaskMasterChallenges.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TaskMasterChallenges.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -106,6 +110,8 @@
 			children = (
 				055A49F42D6D9EAF00542E98 /* DareApp.swift */,
 				055A49F62D6D9EAF00542E98 /* ContentView.swift */,
+				05724A822D70D98100D41740 /* TaskMasterChallenges.swift */,
+				05724A802D70D97000D41740 /* 21QuestionsChallenges.swift */,
 				05091BD12D6ECA8D00300B41 /* TruthChallenges.swift */,
 				05091BCF2D6EC98C00300B41 /* EvenAdultierChallenges.swift */,
 				05091BCB2D6EC06000300B41 /* NSFWChallenges.swift */,
@@ -275,9 +281,11 @@
 			files = (
 				055A49F72D6D9EAF00542E98 /* ContentView.swift in Sources */,
 				05091BD02D6EC98C00300B41 /* EvenAdultierChallenges.swift in Sources */,
+				05724A832D70D98200D41740 /* TaskMasterChallenges.swift in Sources */,
 				055A49F52D6D9EAF00542E98 /* DareApp.swift in Sources */,
 				05091BCE2D6EC0EA00300B41 /* FamilyFriendlyChallenges.swift in Sources */,
 				05091BCC2D6EC06000300B41 /* NSFWChallenges.swift in Sources */,
+				05724A812D70D97000D41740 /* 21QuestionsChallenges.swift in Sources */,
 				05091BD22D6ECA8E00300B41 /* TruthChallenges.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
