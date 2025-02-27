@@ -886,9 +886,9 @@ struct ContentView: View {
                         .padding(.horizontal, 24)
                     
                     LazyVGrid(columns: [
-                        GridItem(.flexible()),
-                        GridItem(.flexible())
-                    ], spacing: 16) {
+                        GridItem(.flexible(), spacing: 20),
+                        GridItem(.flexible(), spacing: 20)
+                    ], spacing: 20) {
                         Group {
                             // Family Friendly Deck (Top Left)
                             DeckCard(
@@ -999,51 +999,45 @@ struct ContentView: View {
         var body: some View {
             Button(action: action) {
                 VStack(spacing: 12) {
-                    RoundedRectangle(cornerRadius: 18)
-                        .fill(Color(red: 0.85, green: 0.85, blue: 0.85)) // Light grey background
-                        .frame(height: 160)
-                        .overlay(
-                            Group {
-                                if isCustomImage {
-                                    Image(image)
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(width: UIScreen.main.bounds.width/2 - 40)
-                                        .frame(height: 140)
-                                        .padding(.vertical, 10)
-                                } else {
-                                    Image(systemName: image)
-                                        .font(.system(size: 80))
-                                        .foregroundColor(color)
-                                        .frame(height: 120)
-                                        .padding(.vertical, 20)
-                                }
-                            }
-                        )
+                    if isCustomImage {
+                        Image(image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: UIScreen.main.bounds.width/2 - 40)
+                            .frame(height: 140)
+                            .padding(.vertical, 10)
+                    } else {
+                        Image(systemName: image)
+                            .font(.system(size: 80))
+                            .foregroundColor(color)
+                            .frame(height: 120)
+                            .padding(.vertical, 20)
+                    }
                     
                     VStack(spacing: 4) {
                         Text(title)
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(.black) // Keep black for contrast
+                            .foregroundColor(.black)
                             .lineLimit(1)
                         
                         Text(subtitle)
                             .font(.system(size: 14))
-                            .foregroundColor(.gray) // Standard gray for readability
+                            .foregroundColor(.gray)
                             .lineLimit(1)
                     }
                     .padding(.bottom, 8)
                 }
-                .background(Color(red: 0.85, green: 0.85, blue: 0.85)) // Consistent light grey
+                .padding(10)
+                .background(isPressed ? Color.gray.opacity(0.3) : Color(red: 0.85, green: 0.85, blue: 0.85))
                 .cornerRadius(18)
                 .overlay(
                     RoundedRectangle(cornerRadius: 18)
-                        .stroke(color.opacity(0.5), lineWidth: 1) // Blue border
+                        .stroke(color.opacity(0.5), lineWidth: 1)
                 )
                 .shadow(color: color.opacity(0.2), radius: 8, x: 0, y: 4)
             }
-            .buttonStyle(PlainButtonStyle()) // Prevents iOS default button effects
-            .scaleEffect(isPressed ? 0.95 : 1.0) // Subtle shrink for press feedback
+            .buttonStyle(PlainButtonStyle())
+            .scaleEffect(isPressed ? 0.95 : 1.0)
             .animation(.spring(response: 0.3), value: isPressed)
             .simultaneousGesture(
                 DragGesture(minimumDistance: 0)
@@ -1054,7 +1048,7 @@ struct ContentView: View {
                         isPressed = false
                     }
             )
-            .contentShape(Rectangle()) // Defines the entire card as tappable
+            .contentShape(Rectangle())
         }
     }
 }
