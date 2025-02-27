@@ -573,7 +573,7 @@ struct ContentView: View {
                         
                         // Center the losing text, with "LOSES!" bigger
                         VStack(spacing: 4) {
-                            Text("First to 30 Strikes")
+                            Text("First to 10 Strikes")
                                 .font(.system(size: 28, weight: .bold))
                                 .foregroundColor(DareColors.challengeTextPrimary)
                             Text("LOSES!")
@@ -794,7 +794,7 @@ struct ContentView: View {
             players[currentPlayerIndex].points += deck[currentCardIndex].points
             
             // Check if current player has lost
-            if players[currentPlayerIndex].points >= 30 {
+            if players[currentPlayerIndex].points >= 10 {
                 losingPlayer = players[currentPlayerIndex]
                 showGameOver = true
                 return
