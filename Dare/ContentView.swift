@@ -920,18 +920,18 @@ struct ContentView: View {
                     VStack(spacing: 4) {
                         Text(title)
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(.black) // Reverted to original color
+                            .foregroundColor(.black)
                             .lineLimit(1)
                         
                         Text(subtitle)
                             .font(.system(size: 14))
-                            .foregroundColor(.gray) // Reverted to original color
+                            .foregroundColor(.gray)
                             .lineLimit(1)
                     }
                     .padding(.bottom, 8)
                 }
                 .padding(10)
-                .background(isPressed ? Color.gray.opacity(0.3) : Color(red: 0.85, green: 0.85, blue: 0.85)) // Reverted to previous color
+                .background(isPressed ? Color.gray.opacity(1.0) : Color(red: 0.85, green: 0.85, blue: 0.85))
                 .cornerRadius(18)
                 .overlay(
                     RoundedRectangle(cornerRadius: 18)
