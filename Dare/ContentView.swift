@@ -801,7 +801,7 @@ struct ContentView: View {
     // Update the function that handles number selection
     private func selectNumberOfPlayers(_ count: Int) {
         withAnimation {  // Add animation for smooth transition
-        numberOfPlayers = count
+            numberOfPlayers = count
             playerNames = Array(repeating: "", count: count)
         }
         showPlayerPicker = false
@@ -814,6 +814,13 @@ struct ContentView: View {
                 .ignoresSafeArea()
             
             VStack(spacing: 32) {
+                // Title Image (DareDaddy) centered above player selection
+                Image("DareDaddy")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: 200) // Adjust width as needed for your image size
+                    .padding(.top, 20)
+                
                 // Static Player Count Selection
                 VStack(spacing: 16) {
                     Text("Select Number of Players")
@@ -951,94 +958,94 @@ struct ContentView: View {
                     }
                     .padding(.horizontal, 20)
                 }
-            }
-            
-            Spacer()
-        }
-        .padding(.top, 20)
-        .sheet(isPresented: $showPlayerPicker) {
-            customPlayerPickerView
-        }
-    }
-}
-
-struct DeckCard: View {
-    let title: String
-    let subtitle: String
-    let image: String
-    let color: Color
-    let action: () -> Void
-    let isCustomImage: Bool
-    
-    init(title: String, subtitle: String, image: String, color: Color, isCustomImage: Bool = false, action: @escaping () -> Void) {
-        self.title = title
-        self.subtitle = subtitle
-        self.image = image
-        self.color = color
-        self.isCustomImage = isCustomImage
-        self.action = action
-    }
-    
-    @State private var isPressed = false
-    
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 18)
-                    .fill(Color(red: 0.85, green: 0.85, blue: 0.85)) // Light grey background
-                    .frame(height: 160)
-                    .overlay(
-                        Group {
-                            if isCustomImage {
-                                Image(image)
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: UIScreen.main.bounds.width/2 - 40)
-                                    .frame(height: 140)
-                                    .padding(.vertical, 10)
-                            } else {
-                                Image(systemName: image)
-                                    .font(.system(size: 80))
-                                    .foregroundColor(color)
-                                    .frame(height: 120)
-                                    .padding(.vertical, 20)
-                            }
-                        }
-                    )
                 
-                VStack(spacing: 4) {
-                    Text(title)
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(.black) // Keep black for contrast
-                        .lineLimit(1)
-                    
-                    Text(subtitle)
-                        .font(.system(size: 14))
-                        .foregroundColor(.gray) // Standard gray for readability
-                        .lineLimit(1)
-                }
-                .padding(.bottom, 8)
+                Spacer()
             }
-            .background(Color(red: 0.85, green: 0.85, blue: 0.85)) // Consistent light grey
-            .cornerRadius(18)
-            .overlay(
-                RoundedRectangle(cornerRadius: 18)
-                    .stroke(color.opacity(0.5), lineWidth: 1) // Blue border
-            )
-            .shadow(color: color.opacity(0.2), radius: 8, x: 0, y: 4)
+            .padding(.top, 20)
+            .sheet(isPresented: $showPlayerPicker) {
+                customPlayerPickerView
+            }
         }
-        .buttonStyle(PlainButtonStyle()) // Prevents iOS default button effects
-        .scaleEffect(isPressed ? 0.95 : 1.0) // Subtle shrink for press feedback
-        .animation(.spring(response: 0.3), value: isPressed)
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    isPressed = true
+    }
+    
+    struct DeckCard: View {
+        let title: String
+        let subtitle: String
+        let image: String
+        let color: Color
+        let action: () -> Void
+        let isCustomImage: Bool
+        
+        init(title: String, subtitle: String, image: String, color: Color, isCustomImage: Bool = false, action: @escaping () -> Void) {
+            self.title = title
+            self.subtitle = subtitle
+            self.image = image
+            self.color = color
+            self.isCustomImage = isCustomImage
+            self.action = action
+        }
+        
+        @State private var isPressed = false
+        
+        var body: some View {
+            Button(action: action) {
+                VStack(spacing: 12) {
+                    RoundedRectangle(cornerRadius: 18)
+                        .fill(Color(red: 0.85, green: 0.85, blue: 0.85)) // Light grey background
+                        .frame(height: 160)
+                        .overlay(
+                            Group {
+                                if isCustomImage {
+                                    Image(image)
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(width: UIScreen.main.bounds.width/2 - 40)
+                                        .frame(height: 140)
+                                        .padding(.vertical, 10)
+                                } else {
+                                    Image(systemName: image)
+                                        .font(.system(size: 80))
+                                        .foregroundColor(color)
+                                        .frame(height: 120)
+                                        .padding(.vertical, 20)
+                                }
+                            }
+                        )
+                    
+                    VStack(spacing: 4) {
+                        Text(title)
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(.black) // Keep black for contrast
+                            .lineLimit(1)
+                        
+                        Text(subtitle)
+                            .font(.system(size: 14))
+                            .foregroundColor(.gray) // Standard gray for readability
+                            .lineLimit(1)
+                    }
+                    .padding(.bottom, 8)
                 }
-                .onEnded { _ in
-                    isPressed = false
-                }
-        )
-        .contentShape(Rectangle()) // Defines the entire card as tappable
+                .background(Color(red: 0.85, green: 0.85, blue: 0.85)) // Consistent light grey
+                .cornerRadius(18)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18)
+                        .stroke(color.opacity(0.5), lineWidth: 1) // Blue border
+                )
+                .shadow(color: color.opacity(0.2), radius: 8, x: 0, y: 4)
+            }
+            .buttonStyle(PlainButtonStyle()) // Prevents iOS default button effects
+            .scaleEffect(isPressed ? 0.95 : 1.0) // Subtle shrink for press feedback
+            .animation(.spring(response: 0.3), value: isPressed)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        isPressed = true
+                    }
+                    .onEnded { _ in
+                        isPressed = false
+                    }
+            )
+            .contentShape(Rectangle()) // Defines the entire card as tappable
+        }
     }
 }
