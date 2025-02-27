@@ -560,7 +560,7 @@ struct ContentView: View {
                         .padding(.horizontal, 25)
                         .padding(.top, 25)
                         
-                        VStack(alignment: .center, spacing: 30) {
+                        VStack(alignment: .center, spacing: 20) {
                             if selectedDeck == .questions21 {
                                 Text("Take turns asking questions to get to know each other. Press 'Next Question' to continue!")
                                     .font(.system(size: 24, weight: .medium))
@@ -568,36 +568,68 @@ struct ContentView: View {
                                     .frame(maxWidth: .infinity, alignment: .center)
                                     .padding(.top, 30)
                             } else if selectedDeck == .taskMaster {
-                                Text("Complete challenges involving strangers! Skip to add strikes:")
-                                    .font(.system(size: 24, weight: .medium))
-                                    .foregroundColor(DareColors.challengeTextPrimary)
-                                    .frame(maxWidth: .infinity, alignment: .center)
-                                    .padding(.top, 30)
-                                
-                                VStack(alignment: .center, spacing: 12) {
-                                    ForEach(["Easy: 1 strike", "Medium: 2 strikes", "Hard: 3 strikes"], id: \.self) { text in
-                                        HStack(spacing: 12) {
-                                            Circle()
-                                                .fill(DareColors.accent.opacity(0.2))
-                                                .frame(width: 8, height: 8)
-                                            Text(text)
-                                                .font(.system(size: 20))
-                                                .foregroundColor(DareColors.challengeTextSecondary)
-                                        }
-                                        .frame(maxWidth: .infinity, alignment: .center)
-                                    }
-                                }
-                                
-                                VStack(spacing: 4) {
-                                    Text("First to 10 Strikes")
-                                        .font(.system(size: 28, weight: .bold))
+                                VStack(alignment: .center, spacing: 14) {
+                                    // Title and Intro
+                                    Text("Task Master")
+                                        .font(.system(size: 30, weight: .bold))
                                         .foregroundColor(DareColors.challengeTextPrimary)
-                                    Text("LOSES!")
-                                        .font(.system(size: 48, weight: .black))
-                                        .foregroundColor(DareColors.warning)
+                                        .padding(.top, 25)
+                                    
+                                    Text("Tackle wild stranger challenges!")
+                                        .font(.system(size: 18, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary)
+                                        .multilineTextAlignment(.center)
+
+                                    // Rules Section (No Bullets)
+                                    VStack(alignment: .center, spacing: 10) {
+                                        Text("Complete tasks to score!")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("Skip/fail = strikes.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                    }
+
+                                    // Strikes Breakdown
+                                    VStack(alignment: .center, spacing: 8) {
+                                        Text("Strikes:")
+                                            .font(.system(size: 18, weight: .semibold))
+                                            .foregroundColor(DareColors.challengeTextSecondary)
+                                        
+                                        ForEach([
+                                            "Easy: 1",
+                                            "Medium: 2",
+                                            "Hard: 3"
+                                        ], id: \.self) { text in
+                                            HStack(spacing: 10) {
+                                                Circle()
+                                                    .fill(DareColors.accent.opacity(0.3))
+                                                    .frame(width: 6, height: 6)
+                                                Text(text)
+                                                    .font(.system(size: 16))
+                                                    .foregroundColor(DareColors.challengeTextPrimary)
+                                            }
+                                        }
+                                    }
+
+                                    // Win/Lose Condition
+                                    VStack(spacing: 6) {
+                                        Text("First to 10 Strikes")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("LOSES!")
+                                            .font(.system(size: 40, weight: .black))
+                                            .foregroundColor(DareColors.warning)
+                                    }
+                                    .padding(.top, 12)
+
+                                    // Bonus Tip
+                                    Text("No telling it’s a game!")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
+                                        .italic()
                                 }
-                                .frame(maxWidth: .infinity)
-                                .padding(.top, 20)
+                                .padding(.horizontal, 25)
                             } else {
                                 Text("Take turns attempting challenges or skip")
                                     .font(.system(size: 24, weight: .medium))
@@ -916,7 +948,7 @@ struct ContentView: View {
                         LazyVGrid(columns: [
                             GridItem(.flexible(), spacing: 20),
                             GridItem(.flexible(), spacing: 20)
-                        ], spacing: 40) {
+                        ], spacing: 20) {
                             Group {
                                 DeckCard(
                                     title: "Family Friendly",
@@ -934,7 +966,22 @@ struct ContentView: View {
                                         showPlayerSetup = true
                                     }
                                 }
-                                
+                                DeckCard(
+                                    title: "Truths Only",
+                                    subtitle: "No Dares",
+                                    image: "Truthsonly",
+                                    color: DareColors.truthColor,
+                                    isCustomImage: true
+                                ) {
+                                    selectedDeck = .truthsOnly
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = TruthChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
                                 DeckCard(
                                     title: "Adults Only",
                                     subtitle: "NSFW 18+",
@@ -969,22 +1016,22 @@ struct ContentView: View {
                                     }
                                 }
                                 
-                                DeckCard(
-                                    title: "Truths Only",
-                                    subtitle: "No Dares",
-                                    image: "Truthsonly",
-                                    color: DareColors.truthColor,
-                                    isCustomImage: true
-                                ) {
-                                    selectedDeck = .truthsOnly
-                                    usedCards.removeAll()
-                                    currentCardIndex = 0
-                                    deck = TruthChallenges.dares.shuffled()
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                        showDeckSelection = false
-                                        showPlayerSetup = true
-                                    }
-                                }
+//                                DeckCard(
+//                                    title: "Truths Only",
+//                                    subtitle: "No Dares",
+//                                    image: "Truthsonly",
+//                                    color: DareColors.truthColor,
+//                                    isCustomImage: true
+//                                ) {
+//                                    selectedDeck = .truthsOnly
+//                                    usedCards.removeAll()
+//                                    currentCardIndex = 0
+//                                    deck = TruthChallenges.dares.shuffled()
+//                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+//                                        showDeckSelection = false
+//                                        showPlayerSetup = true
+//                                    }
+//                                }
                             }
                             .disabled(numberOfPlayers < 2)
                             .opacity(numberOfPlayers < 2 ? 0.5 : 1)
@@ -1004,7 +1051,7 @@ struct ContentView: View {
                         GridItem(.flexible(), spacing: 20)
                     ], spacing: 40) {
                         DeckCard(
-                            title: "21 Questions",
+                            title: "Curious Questions",
                             subtitle: "Questions Only",
                             image: "Questions",
                             color: DareColors.familyDeckColor,
@@ -1023,7 +1070,7 @@ struct ContentView: View {
                         DeckCard(
                             title: "Task Master",
                             subtitle: "Tasks Only",
-                            image: "Tasks",
+                            image: "Task",
                             color: DareColors.familyDeckColor,
                             isCustomImage: true
                         ) {
