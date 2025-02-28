@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFoundation
+import UIKit
 
 // Data structure for a Dare card
 struct DareCard: Identifiable {
@@ -172,6 +173,7 @@ struct ContentView: View {
             VStack(spacing: 24) {
                 HStack {
                     Button(action: {
+                        triggerHapticFeedback()
                         showPlayerSetup = false
                         showDeckSelection = true
                     }) {
@@ -226,6 +228,7 @@ struct ContentView: View {
                 }
                 
                 Button(action: {
+                    triggerHapticFeedback()
                     players = playerNames
                         .enumerated()
                         .map { index, name in
@@ -357,7 +360,10 @@ struct ContentView: View {
                     
                     Spacer()
                     
-                    Button(action: { showingScoreboard = true }) {
+                    Button(action: {
+                        triggerHapticFeedback()
+                        showingScoreboard = true
+                    }) {
                         Image(systemName: "list.bullet")
                             .font(.system(size: 24))
                             .foregroundColor(DareColors.accent)
@@ -396,6 +402,7 @@ struct ContentView: View {
                         .foregroundColor(DareColors.textPrimary)
                     
                     Button(action: {
+                        triggerHapticFeedback()
                         restartGameWithSamePlayers()
                         showingScoreboard = false
                     }) {
@@ -404,6 +411,7 @@ struct ContentView: View {
                     }
                     
                     Button(action: {
+                        triggerHapticFeedback()
                         restartGameWithNewPlayers()
                         showingScoreboard = false
                     }) {
@@ -624,7 +632,7 @@ struct ContentView: View {
                                     .padding(.top, 12)
 
                                     // Bonus Tip
-                                    Text("No telling it’s a game!")
+                                    Text("No telling it's a game!")
                                         .font(.system(size: 14, weight: .medium))
                                         .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
                                         .italic()
@@ -678,6 +686,7 @@ struct ContentView: View {
                         Spacer()
                         
                         Button(action: {
+                            triggerHapticFeedback()
                             withAnimation {
                                 showHowToPlay = false
                             }
@@ -709,7 +718,10 @@ struct ContentView: View {
             
             Spacer()
             
-            Button(action: { showingScoreboard = true }) {
+            Button(action: {
+                triggerHapticFeedback()
+                showingScoreboard = true
+            }) {
                 Image(systemName: "list.bullet")
                     .font(.system(size: 24))
                     .foregroundColor(DareColors.accent)
@@ -746,6 +758,7 @@ struct ContentView: View {
                     
                     VStack(spacing: 16) {
                         Button(action: {
+                            triggerHapticFeedback()
                             restartGameWithSamePlayers()
                             showingScoreboard = false
                         }) {
@@ -754,6 +767,7 @@ struct ContentView: View {
                         }
                         
                         Button(action: {
+                            triggerHapticFeedback()
                             restartGameWithNewPlayers()
                             showingScoreboard = false
                         }) {
@@ -795,12 +809,18 @@ struct ContentView: View {
                 }
                 
                 VStack(spacing: 16) {
-                    Button(action: { restartGameWithSamePlayers() }) {
+                    Button(action: {
+                        triggerHapticFeedback()
+                        restartGameWithSamePlayers()
+                    }) {
                         Text("Play Again (Same Players)")
                             .buttonStyle()
                     }
                     
-                    Button(action: { restartGameWithNewPlayers() }) {
+                    Button(action: {
+                        triggerHapticFeedback()
+                        restartGameWithNewPlayers()
+                    }) {
                         Text("New Game (New Players)")
                             .buttonStyle()
                     }
@@ -907,6 +927,7 @@ struct ContentView: View {
                         HStack(spacing: 16) {
                             ForEach(2...5, id: \.self) { number in
                                 Button(action: {
+                                    triggerHapticFeedback()
                                     numberOfPlayers = number
                                     playerNames = []
                                     currentPlayerSetupIndex = 0
@@ -925,6 +946,7 @@ struct ContentView: View {
                             }
                             
                             Button(action: {
+                                triggerHapticFeedback()
                                 showPlayerPicker = true
                             }) {
                                 ZStack {
@@ -961,6 +983,7 @@ struct ContentView: View {
                                     color: DareColors.familyDeckColor,
                                     isCustomImage: true
                                 ) {
+                                    triggerHapticFeedback()
                                     selectedDeck = .familyFriendly
                                     usedCards.removeAll()
                                     currentCardIndex = 0
@@ -977,6 +1000,7 @@ struct ContentView: View {
                                     color: DareColors.truthColor,
                                     isCustomImage: true
                                 ) {
+                                    triggerHapticFeedback()
                                     selectedDeck = .truthsOnly
                                     usedCards.removeAll()
                                     currentCardIndex = 0
@@ -993,6 +1017,7 @@ struct ContentView: View {
                                     color: DareColors.nsfwDeckColor,
                                     isCustomImage: true
                                 ) {
+                                    triggerHapticFeedback()
                                     selectedDeck = .nsfw
                                     usedCards.removeAll()
                                     currentCardIndex = 0
@@ -1010,6 +1035,7 @@ struct ContentView: View {
                                     color: DareColors.extraSpicyColor,
                                     isCustomImage: true
                                 ) {
+                                    triggerHapticFeedback()
                                     selectedDeck = .evenAdultier
                                     usedCards.removeAll()
                                     currentCardIndex = 0
@@ -1045,6 +1071,7 @@ struct ContentView: View {
                                 color: DareColors.familyDeckColor,
                                 isCustomImage: true
                             ) {
+                                triggerHapticFeedback()
                                 selectedDeck = .questions21
                                 usedCards.removeAll()
                                 currentCardIndex = 0
@@ -1062,6 +1089,7 @@ struct ContentView: View {
                                 color: DareColors.familyDeckColor,
                                 isCustomImage: true
                             ) {
+                                triggerHapticFeedback()
                                 selectedDeck = .taskMaster
                                 usedCards.removeAll()
                                 currentCardIndex = 0
@@ -1176,5 +1204,10 @@ struct ContentView: View {
         } catch {
             print("Error playing sound: \(error.localizedDescription)")
         }
+    }
+    
+    func triggerHapticFeedback() {
+        let generator = UIImpactFeedbackGenerator(style: .medium)
+        generator.impactOccurred()
     }
 }
