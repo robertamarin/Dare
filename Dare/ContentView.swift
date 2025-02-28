@@ -1115,7 +1115,7 @@ struct ContentView: View {
                             DeckCard(
                                 title: "Never Have I Ever",
                                 subtitle: "Reveal Secrets",
-                                image: "Spicy",
+                                image: "Never",
                                 color: DareColors.familyDeckColor,
                                 isCustomImage: true
                             ) {
