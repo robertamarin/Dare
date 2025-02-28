@@ -478,11 +478,17 @@ struct ContentView: View {
                         .padding(.bottom, 25)
                     } else {
                         VStack(spacing: 12) {
-                            Button(action: { challengeCompleted(true) }) {
+                            Button(action: {
+                                triggerHapticFeedback()
+                                challengeCompleted(true)
+                            }) {
                                 Text("Complete")
                                     .buttonStyle()
                             }
-                            Button(action: { challengeCompleted(false) }) {
+                            Button(action: {
+                                triggerHapticFeedback()
+                                challengeCompleted(false)
+                            }) {
                                 HStack {
                                     Text("Skip")
                                         .font(.system(size: 18, weight: .medium))
