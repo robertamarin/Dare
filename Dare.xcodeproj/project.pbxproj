@@ -12,6 +12,7 @@
 		05091BD02D6EC98C00300B41 /* EvenAdultierChallenges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05091BCF2D6EC98C00300B41 /* EvenAdultierChallenges.swift */; };
 		05091BD22D6ECA8E00300B41 /* TruthChallenges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05091BD12D6ECA8D00300B41 /* TruthChallenges.swift */; };
 		0558BB132D713B5200693276 /* NeverHaveIEverChallenges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0558BB122D713B5200693276 /* NeverHaveIEverChallenges.swift */; };
+		0558BB152D716A3300693276 /* Start.wav in Resources */ = {isa = PBXBuildFile; fileRef = 0558BB142D716A3200693276 /* Start.wav */; };
 		055A49F52D6D9EAF00542E98 /* DareApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 055A49F42D6D9EAF00542E98 /* DareApp.swift */; };
 		055A49F72D6D9EAF00542E98 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 055A49F62D6D9EAF00542E98 /* ContentView.swift */; };
 		055A49F92D6D9EB300542E98 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 055A49F82D6D9EB300542E98 /* Assets.xcassets */; };
@@ -47,6 +48,7 @@
 		05091BCF2D6EC98C00300B41 /* EvenAdultierChallenges.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EvenAdultierChallenges.swift; sourceTree = "<group>"; };
 		05091BD12D6ECA8D00300B41 /* TruthChallenges.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TruthChallenges.swift; sourceTree = "<group>"; };
 		0558BB122D713B5200693276 /* NeverHaveIEverChallenges.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NeverHaveIEverChallenges.swift; sourceTree = "<group>"; };
+		0558BB142D716A3200693276 /* Start.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Start.wav; sourceTree = "<group>"; };
 		055A49F12D6D9EAF00542E98 /* Dare.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Dare.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		055A49F42D6D9EAF00542E98 /* DareApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DareApp.swift; sourceTree = "<group>"; };
 		055A49F62D6D9EAF00542E98 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -119,6 +121,7 @@
 				05091BCF2D6EC98C00300B41 /* EvenAdultierChallenges.swift */,
 				05091BCB2D6EC06000300B41 /* NSFWChallenges.swift */,
 				05091BCD2D6EC0EA00300B41 /* FamilyFriendlyChallenges.swift */,
+				0558BB142D716A3200693276 /* Start.wav */,
 				05724A7A2D7052F800D41740 /* loserSound.wav */,
 				055A49F82D6D9EB300542E98 /* Assets.xcassets */,
 				055A49FA2D6D9EB300542E98 /* Preview Content */,
@@ -258,6 +261,7 @@
 				05724A7B2D7052F900D41740 /* loserSound.wav in Resources */,
 				055A49FC2D6D9EB300542E98 /* Preview Assets.xcassets in Resources */,
 				055A49F92D6D9EB300542E98 /* Assets.xcassets in Resources */,
+				0558BB152D716A3300693276 /* Start.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

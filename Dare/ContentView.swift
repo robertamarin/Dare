@@ -686,59 +686,6 @@ struct ContentView: View {
                                 }
                                 .padding(.horizontal, 25)
                                 
-                            case .evenAdultier:
-                                // Even Adultier
-                                VStack(alignment: .center, spacing: 14) {
-                                    Text("Even Adultier")
-                                        .font(.system(size: 30, weight: .bold))
-                                        .foregroundColor(DareColors.challengeTextPrimary)
-                                        .padding(.top, 25)
-                                    
-                                    Text("Extra spicy dares for the bold!")
-                                        .font(.system(size: 17, weight: .medium))
-                                        .foregroundColor(DareColors.challengeTextSecondary)
-                                        .multilineTextAlignment(.center)
-                                    
-                                    VStack(alignment: .center, spacing: 10) {
-                                        Text("Take turns picking a challenge.")
-                                            .font(.system(size: 18))
-                                            .foregroundColor(DareColors.challengeTextPrimary)
-                                        Text("Complete it or skip for strikes:")
-                                            .font(.system(size: 18))
-                                            .foregroundColor(DareColors.challengeTextPrimary)
-                                        VStack(alignment: .center, spacing: 4) {
-                                            Text("Easy = 3")
-                                                .font(.system(size: 16))
-                                                .foregroundColor(DareColors.challengeTextPrimary)
-                                            Text("Medium = 2")
-                                                .font(.system(size: 16))
-                                                .foregroundColor(DareColors.challengeTextPrimary)
-                                            Text("Hard = 1")
-                                                .font(.system(size: 16))
-                                                .foregroundColor(DareColors.challengeTextPrimary)
-                                        }
-                                        Text("Press 'Complete' or 'Skip' to move on.")
-                                            .font(.system(size: 18))
-                                            .foregroundColor(DareColors.challengeTextPrimary)
-                                    }
-                                    
-                                    VStack(spacing: 6) {
-                                        Text("First to 10 Strikes")
-                                            .font(.system(size: 24, weight: .bold))
-                                            .foregroundColor(DareColors.challengeTextPrimary)
-                                        Text("LOSES!")
-                                            .font(.system(size: 40, weight: .black))
-                                            .foregroundColor(DareColors.warning)
-                                    }
-                                    .padding(.top, 12)
-                                    
-                                    Text("Brace for blushing!")
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
-                                        .italic()
-                                }
-                                .padding(.horizontal, 25)
-                                
                             case .questions21:
                                 // Curious Questions (21 Questions)
                                 VStack(alignment: .center, spacing: 14) {
@@ -772,112 +719,6 @@ struct ContentView: View {
                                     .padding(.top, 12)
                                     
                                     Text("Perfect for spilling tea!")
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
-                                        .italic()
-                                }
-                                .padding(.horizontal, 25)
-                                
-                            case .taskMaster:
-                                // Task Master
-                                VStack(alignment: .center, spacing: 14) {
-                                    Text("Task Master")
-                                        .font(.system(size: 30, weight: .bold))
-                                        .foregroundColor(DareColors.challengeTextPrimary)
-                                        .padding(.top, 25)
-                                    
-                                    Text("Tackle wild stranger challenges!")
-                                        .font(.system(size: 17, weight: .medium))
-                                        .foregroundColor(DareColors.challengeTextSecondary)
-                                        .multilineTextAlignment(.center)
-                                    
-                                    VStack(alignment: .center, spacing: 10) {
-                                        Text("Take turns picking a task.")
-                                            .font(.system(size: 18))
-                                            .foregroundColor(DareColors.challengeTextPrimary)
-                                        Text("Complete it or skip for strikes:")
-                                            .font(.system(size: 18))
-                                            .foregroundColor(DareColors.challengeTextPrimary)
-                                        VStack(alignment: .center, spacing: 4) {
-                                            Text("Easy = 3")
-                                                .font(.system(size: 16))
-                                                .foregroundColor(DareColors.challengeTextPrimary)
-                                            Text("Medium = 2")
-                                                .font(.system(size: 16))
-                                                .foregroundColor(DareColors.challengeTextPrimary)
-                                            Text("Hard = 1")
-                                                .font(.system(size: 16))
-                                                .foregroundColor(DareColors.challengeTextPrimary)
-                                        }
-                                        Text("Press 'Complete' or 'Skip' to move on.")
-                                            .font(.system(size: 18))
-                                            .foregroundColor(DareColors.challengeTextPrimary)
-                                    }
-                                    
-                                    VStack(spacing: 6) {
-                                        Text("First to 10 Strikes")
-                                            .font(.system(size: 24, weight: .bold))
-                                            .foregroundColor(DareColors.challengeTextPrimary)
-                                        Text("LOSES!")
-                                            .font(.system(size: 40, weight: .black))
-                                            .foregroundColor(DareColors.warning)
-                                    }
-                                    .padding(.top, 12)
-                                    
-                                    Text("Don’t spill it’s a game!")
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
-                                        .italic()
-                                }
-                                .padding(.horizontal, 25)
-                                
-                            case .truthsOnly:
-                                // Truths Only
-                                VStack(alignment: .center, spacing: 14) {
-                                    Text("Truths Only")
-                                        .font(.system(size: 30, weight: .bold))
-                                        .foregroundColor(DareColors.challengeTextPrimary)
-                                        .padding(.top, 25)
-                                    
-                                    Text("No dares, just raw honesty!")
-                                        .font(.system(size: 17, weight: .medium))
-                                        .foregroundColor(DareColors.challengeTextSecondary)
-                                        .multilineTextAlignment(.center)
-                                    
-                                    VStack(alignment: .center, spacing: 10) {
-                                        Text("Take turns picking a truth.")
-                                            .font(.system(size: 18))
-                                            .foregroundColor(DareColors.challengeTextPrimary)
-                                        Text("Answer or skip for strikes:")
-                                            .font(.system(size: 18))
-                                            .foregroundColor(DareColors.challengeTextPrimary)
-                                        VStack(alignment: .center, spacing: 4) {
-                                            Text("Easy = 3")
-                                                .font(.system(size: 16))
-                                                .foregroundColor(DareColors.challengeTextPrimary)
-                                            Text("Medium = 2")
-                                                .font(.system(size: 16))
-                                                .foregroundColor(DareColors.challengeTextPrimary)
-                                            Text("Hard = 1")
-                                                .font(.system(size: 16))
-                                                .foregroundColor(DareColors.challengeTextPrimary)
-                                        }
-                                        Text("Press 'Complete' or 'Skip' to move on.")
-                                            .font(.system(size: 18))
-                                            .foregroundColor(DareColors.challengeTextPrimary)
-                                    }
-                                    
-                                    VStack(spacing: 6) {
-                                        Text("First to 10 Strikes")
-                                            .font(.system(size: 24, weight: .bold))
-                                            .foregroundColor(DareColors.challengeTextPrimary)
-                                        Text("LOSES!")
-                                            .font(.system(size: 40, weight: .black))
-                                            .foregroundColor(DareColors.warning)
-                                    }
-                                    .padding(.top, 12)
-                                    
-                                    Text("Truth hurts—bring it!")
                                         .font(.system(size: 14, weight: .medium))
                                         .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
                                         .italic()
@@ -930,7 +771,7 @@ struct ContentView: View {
                                 .padding(.horizontal, 25)
                                 
                             default:
-                                // Fallback (shouldn’t occur, but included for safety)
+                                // Fallback (for .evenAdultier, .taskMaster, .truthsOnly, etc.)
                                 Text("Select a deck to see how to play!")
                                     .font(.system(size: 24, weight: .medium))
                                     .foregroundColor(DareColors.challengeTextPrimary)
@@ -943,6 +784,7 @@ struct ContentView: View {
                         
                         Button(action: {
                             triggerHapticFeedback()
+                            playStartSound() // Plays "Start.wav" for all decks
                             withAnimation {
                                 showHowToPlay = false
                             }
@@ -958,6 +800,7 @@ struct ContentView: View {
             }
         }
     }
+
     
     var playerTurnView: some View {
         HStack {
@@ -1482,6 +1325,25 @@ struct ContentView: View {
             print("Error playing sound: \(error.localizedDescription)")
         }
     }
+    
+    func playStartSound() {
+        guard let url = Bundle.main.url(forResource: "Start", withExtension: "wav") else {
+            print("Could not find Start.wav in bundle")
+            return
+        }
+        
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+            try AVAudioSession.sharedInstance().setActive(true)
+            
+            audioPlayer = try AVAudioPlayer(contentsOf: url)
+            audioPlayer?.prepareToPlay()
+            audioPlayer?.play()
+        } catch {
+            print("Error playing start sound: \(error.localizedDescription)")
+        }
+    }
+    
     
     func triggerHapticFeedback() {
         let generator = UIImpactFeedbackGenerator(style: .medium)
