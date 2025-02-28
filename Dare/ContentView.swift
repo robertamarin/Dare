@@ -112,7 +112,6 @@ extension View {
     }
 }
 
-
 struct ContentView: View {
     @State private var currentCardIndex = 0
     @State private var deck: [DareCard] = []
@@ -167,6 +166,237 @@ struct ContentView: View {
         .animation(.easeInOut, value: showDeckSelection)
         .animation(.easeInOut, value: showPlayerSetup)
         .animation(.easeInOut, value: showHowToPlay)
+    }
+    
+    var deckSelectionView: some View {
+        ZStack {
+            DareColors.background
+                .ignoresSafeArea()
+            
+            ScrollView {
+                VStack(spacing: 32) {
+                    Image("DareDaddy")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 360, height: 90)
+                        .clipped()
+                        .padding(.top, 20)
+                    
+                    VStack(spacing: 16) {
+                        Text("Select Number of Players")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundColor(DareColors.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 24)
+                        
+                        HStack(spacing: 16) {
+                            ForEach(2...5, id: \.self) { number in
+                                Button(action: {
+                                    triggerHapticFeedback()
+                                    numberOfPlayers = number
+                                    playerNames = []
+                                    currentPlayerSetupIndex = 0
+                                }) {
+                                    ZStack {
+                                        Circle()
+                                            .fill(numberOfPlayers == number ? DareColors.accent : DareColors.cardBackground)
+                                            .frame(width: 60, height: 60)
+                                        
+                                        Text("\(number)")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(numberOfPlayers == number ? DareColors.textPrimary : DareColors.textSecondary)
+                                    }
+                                }
+                                .shadow(color: DareColors.shadowColor, radius: 8)
+                            }
+                            
+                            Button(action: {
+                                triggerHapticFeedback()
+                                showPlayerPicker = true
+                            }) {
+                                ZStack {
+                                    Circle()
+                                        .fill(DareColors.accent)
+                                        .frame(width: 60, height: 60)
+                                    
+                                    Image(systemName: "plus")
+                                        .font(.system(size: 24, weight: .bold))
+                                        .foregroundColor(DareColors.textPrimary)
+                                }
+                            }
+                            .shadow(color: DareColors.shadowColor, radius: 8)
+                        }
+                        .padding(.horizontal, 24)
+                    }
+                    
+                    VStack(spacing: 16) {
+                        Text("Select Challenge Deck")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundColor(DareColors.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 24)
+                        
+                        LazyVGrid(columns: [
+                            GridItem(.flexible(), spacing: 20),
+                            GridItem(.flexible(), spacing: 20)
+                        ], spacing: 20) {
+                            Group {
+                                DeckCard(
+                                    title: "Family Friendly",
+                                    subtitle: "All Ages",
+                                    image: "Family",
+                                    color: DareColors.familyDeckColor,
+                                    isCustomImage: true
+                                ) {
+                                    triggerHapticFeedback()
+                                    selectedDeck = .familyFriendly
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = FamilyFriendlyChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                                DeckCard(
+                                    title: "Truths Only",
+                                    subtitle: "No Dares",
+                                    image: "Truthsonly",
+                                    color: DareColors.truthColor,
+                                    isCustomImage: true
+                                ) {
+                                    triggerHapticFeedback()
+                                    selectedDeck = .truthsOnly
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = TruthChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                                DeckCard(
+                                    title: "Adults Only",
+                                    subtitle: "NSFW 18+",
+                                    image: "AdultDeck",
+                                    color: DareColors.nsfwDeckColor,
+                                    isCustomImage: true
+                                ) {
+                                    triggerHapticFeedback()
+                                    selectedDeck = .nsfw
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = NSFWChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                                
+                                DeckCard(
+                                    title: "Even Adultier",
+                                    subtitle: "Extra Spicy 18+",
+                                    image: "Spicy",
+                                    color: DareColors.extraSpicyColor,
+                                    isCustomImage: true
+                                ) {
+                                    triggerHapticFeedback()
+                                    selectedDeck = .evenAdultier
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = EvenAdultierChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                            }
+                            .disabled(numberOfPlayers < 2)
+                            .opacity(numberOfPlayers < 2 ? 0.5 : 1)
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 10)
+                    }
+                    
+                    VStack(spacing: 16) {
+                        Text("Select Other Games")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundColor(DareColors.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 24)
+                        
+                        LazyVGrid(columns: [
+                            GridItem(.flexible(), spacing: 20),
+                            GridItem(.flexible(), spacing: 20)
+                        ], spacing: 20) {
+                            DeckCard(
+                                title: "Curious Questions",
+                                subtitle: "Questions Only",
+                                image: "Questions",
+                                color: DareColors.familyDeckColor,
+                                isCustomImage: true
+                            ) {
+                                triggerHapticFeedback()
+                                selectedDeck = .questions21
+                                usedCards.removeAll()
+                                currentCardIndex = 0
+                                deck = QuestionsChallenges.dares.shuffled()
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                    showDeckSelection = false
+                                    showPlayerSetup = false
+                                    showHowToPlay = true
+                                }
+                            }
+                            
+                            DeckCard(
+                                title: "Task Master",
+                                subtitle: "Tasks Only",
+                                image: "Task",
+                                color: DareColors.familyDeckColor,
+                                isCustomImage: true
+                            ) {
+                                triggerHapticFeedback()
+                                selectedDeck = .taskMaster
+                                usedCards.removeAll()
+                                currentCardIndex = 0
+                                deck = TaskMasterChallenges.dares.shuffled()
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                    showDeckSelection = false
+                                    showPlayerSetup = true
+                                }
+                            }
+                            
+                            DeckCard(
+                                title: "Never Have I Ever",
+                                subtitle: "Reveal Secrets",
+                                image: "Never",
+                                color: DareColors.familyDeckColor,
+                                isCustomImage: true
+                            ) {
+                                triggerHapticFeedback()
+                                selectedDeck = .neverHaveIEver
+                                usedCards.removeAll()
+                                currentCardIndex = 0
+                                deck = NeverHaveIEverChallenges.dares.shuffled()
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                    showDeckSelection = false
+                                    showPlayerSetup = false
+                                    showHowToPlay = true
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 10)
+                    }
+                    
+                    Spacer()
+                }
+                .padding(.top, 20)
+            }
+            .sheet(isPresented: $showPlayerPicker) {
+                customPlayerPickerView
+            }
+        }
     }
     
     var playerSetupView: some View {
@@ -255,39 +485,6 @@ struct ContentView: View {
         }
     }
     
-    private func binding(for index: Int) -> Binding<String> {
-        if index >= playerNames.count {
-            playerNames.append("")
-        }
-        return Binding(
-            get: { self.playerNames[index] },
-            set: { self.playerNames[index] = $0 }
-        )
-    }
-    
-    private func ordinalNumber(_ num: Int) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .spellOut
-        return formatter.string(from: NSNumber(value: num))?.capitalized ?? "\(num)"
-    }
-    
-    struct CustomTextFieldStyle: TextFieldStyle {
-        func _body(configuration: TextField<Self._Label>) -> some View {
-            configuration
-                .padding()
-                .background(DareColors.cardBackground)
-                .cornerRadius(10)
-                .font(.system(size: 18))
-                .foregroundColor(DareColors.textPrimary)
-                .accentColor(DareColors.accent)
-        }
-    }
-    
-    private func startGame() {
-        players = playerNames.map { Player(name: $0) }
-        showPlayerSetup = false
-    }
-    
     var customPlayerPickerView: some View {
         NavigationView {
             ZStack {
@@ -347,7 +544,6 @@ struct ContentView: View {
                 .edgesIgnoringSafeArea(.all)
             
             VStack {
-                // Always show a header with the button, conditionally show player info
                 HStack {
                     if selectedDeck?.isChallengeDeck ?? true {
                         VStack(alignment: .leading, spacing: 4) {
@@ -359,7 +555,7 @@ struct ContentView: View {
                                 .foregroundColor(DareColors.textSecondary)
                         }
                     } else {
-                        Spacer() // Push the button to the right for non-challenge decks
+                        Spacer()
                     }
                     
                     Spacer()
@@ -518,26 +714,6 @@ struct ContentView: View {
         .padding(.horizontal, 20)
     }
     
-    func nextCard() {
-        usedCards.insert(deck[currentCardIndex].id)
-        
-        if usedCards.count >= deck.count {
-            usedCards.removeAll()
-            deck.shuffle()
-            currentCardIndex = 0
-        } else {
-            var nextIndex = (currentCardIndex + 1) % deck.count
-            while usedCards.contains(deck[nextIndex].id) {
-                nextIndex = (nextIndex + 1) % deck.count
-            }
-            currentCardIndex = nextIndex
-        }
-        
-        if selectedDeck?.isChallengeDeck ?? true {
-            currentPlayerIndex = (currentPlayerIndex + 1) % players.count
-        }
-    }
-    
     var howToPlayView: some View {
         ZStack {
             DareColors.background
@@ -685,7 +861,60 @@ struct ContentView: View {
                                         .italic()
                                 }
                                 .padding(.horizontal, 25)
-                                
+                            
+                            case .evenAdultier:
+                                // Even Adultier
+                                VStack(alignment: .center, spacing: 14) {
+                                    Text("Even Adultier")
+                                        .font(.system(size: 30, weight: .bold))
+                                        .foregroundColor(DareColors.challengeTextPrimary)
+                                        .padding(.top, 25)
+                                    
+                                    Text("Extra spicy dares for the bold!")
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary)
+                                        .multilineTextAlignment(.center)
+                                    
+                                    VStack(alignment: .center, spacing: 10) {
+                                        Text("Take turns picking a challenge.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("Complete it or skip for strikes:")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        VStack(alignment: .center, spacing: 4) {
+                                            Text("Easy = 3")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Medium = 2")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Hard = 1")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                        }
+                                        Text("Press 'Complete' or 'Skip' to move on.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                    }
+                                    
+                                    VStack(spacing: 6) {
+                                        Text("First to 10 Strikes")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("LOSES!")
+                                            .font(.system(size: 40, weight: .black))
+                                            .foregroundColor(DareColors.warning)
+                                    }
+                                    .padding(.top, 12)
+                                    
+                                    Text("Brace for blushing!")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
+                                        .italic()
+                                }
+                                .padding(.horizontal, 25)
+                            
                             case .questions21:
                                 // Curious Questions (21 Questions)
                                 VStack(alignment: .center, spacing: 14) {
@@ -724,7 +953,113 @@ struct ContentView: View {
                                         .italic()
                                 }
                                 .padding(.horizontal, 25)
-                                
+                            
+                            case .taskMaster:
+                                // Task Master
+                                VStack(alignment: .center, spacing: 14) {
+                                    Text("Task Master")
+                                        .font(.system(size: 30, weight: .bold))
+                                        .foregroundColor(DareColors.challengeTextPrimary)
+                                        .padding(.top, 25)
+                                    
+                                    Text("Tackle wild stranger challenges!")
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary)
+                                        .multilineTextAlignment(.center)
+                                    
+                                    VStack(alignment: .center, spacing: 10) {
+                                        Text("Take turns picking a task.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("Complete it or skip for strikes:")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        VStack(alignment: .center, spacing: 4) {
+                                            Text("Easy = 3")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Medium = 2")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Hard = 1")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                        }
+                                        Text("Press 'Complete' or 'Skip' to move on.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                    }
+                                    
+                                    VStack(spacing: 6) {
+                                        Text("First to 10 Strikes")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("LOSES!")
+                                            .font(.system(size: 40, weight: .black))
+                                            .foregroundColor(DareColors.warning)
+                                    }
+                                    .padding(.top, 12)
+                                    
+                                    Text("Don’t spill it’s a game!")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
+                                        .italic()
+                                }
+                                .padding(.horizontal, 25)
+                            
+                            case .truthsOnly:
+                                // Truths Only
+                                VStack(alignment: .center, spacing: 14) {
+                                    Text("Truths Only")
+                                        .font(.system(size: 30, weight: .bold))
+                                        .foregroundColor(DareColors.challengeTextPrimary)
+                                        .padding(.top, 25)
+                                    
+                                    Text("No dares, just raw honesty!")
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary)
+                                        .multilineTextAlignment(.center)
+                                    
+                                    VStack(alignment: .center, spacing: 10) {
+                                        Text("Take turns picking a truth.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("Answer or skip for strikes:")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        VStack(alignment: .center, spacing: 4) {
+                                            Text("Easy = 3")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Medium = 2")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Hard = 1")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                        }
+                                        Text("Press 'Complete' or 'Skip' to move on.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                    }
+                                    
+                                    VStack(spacing: 6) {
+                                        Text("First to 10 Strikes")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("LOSES!")
+                                            .font(.system(size: 40, weight: .black))
+                                            .foregroundColor(DareColors.warning)
+                                    }
+                                    .padding(.top, 12)
+                                    
+                                    Text("Truth hurts—bring it!")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
+                                        .italic()
+                                }
+                                .padding(.horizontal, 25)
+                            
                             case .neverHaveIEver:
                                 // Never Have I Ever
                                 VStack(alignment: .center, spacing: 14) {
@@ -769,9 +1104,9 @@ struct ContentView: View {
                                         .italic()
                                 }
                                 .padding(.horizontal, 25)
-                                
+                            
                             default:
-                                // Fallback (for .evenAdultier, .taskMaster, .truthsOnly, etc.)
+                                // Fallback (only if selectedDeck is nil or invalid)
                                 Text("Select a deck to see how to play!")
                                     .font(.system(size: 24, weight: .medium))
                                     .foregroundColor(DareColors.challengeTextPrimary)
@@ -784,7 +1119,7 @@ struct ContentView: View {
                         
                         Button(action: {
                             triggerHapticFeedback()
-                            playStartSound() // Plays "Start.wav" for all decks
+                            playStartSound()
                             withAnimation {
                                 showHowToPlay = false
                             }
@@ -800,36 +1135,49 @@ struct ContentView: View {
             }
         }
     }
-
     
-    var playerTurnView: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("\(players[currentPlayerIndex].name)'s Turn")
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundColor(DareColors.textPrimary)
+    var gameOverView: some View {
+        ZStack {
+            DareColors.background.edgesIgnoringSafeArea(.all)
+            
+            VStack(spacing: 40) {
+                VStack(spacing: 20) {
+                    Text("Game Over!")
+                        .font(.system(size: 48, weight: .black))
+                        .foregroundColor(DareColors.textPrimary)
+                    
+                    if let loser = losingPlayer {
+                        Text("\(loser.name)")
+                            .font(.system(size: 36, weight: .bold))
+                            .foregroundColor(DareColors.textPrimary)
+                        
+                        Text("LOSER!")
+                            .font(.system(size: 64, weight: .black))
+                            .foregroundColor(DareColors.warning)
+                            .shadow(color: DareColors.shadowColor, radius: 10)
+                    }
+                }
                 
-                Text("\(players[currentPlayerIndex].points) strikes")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundColor(DareColors.textSecondary)
-            }
-            
-            Spacer()
-            
-            Button(action: {
-                triggerHapticFeedback()
-                showingScoreboard = true
-            }) {
-                Image(systemName: "list.bullet")
-                    .font(.system(size: 24))
-                    .foregroundColor(DareColors.accent)
-                    .padding(12)
-                    .background(DareColors.cardBackground)
-                    .clipShape(Circle())
+                VStack(spacing: 16) {
+                    Button(action: {
+                        triggerHapticFeedback()
+                        restartGameWithSamePlayers()
+                    }) {
+                        Text("Play Again (Same Players)")
+                            .buttonStyle()
+                    }
+                    
+                    Button(action: {
+                        triggerHapticFeedback()
+                        restartGameWithNewPlayers()
+                    }) {
+                        Text("New Game (New Players)")
+                            .buttonStyle()
+                    }
+                }
+                .padding(.horizontal, 40)
             }
         }
-        .padding(.horizontal, 30)
-        .padding(.top, 20)
     }
     
     var scoreboardView: some View {
@@ -881,356 +1229,6 @@ struct ContentView: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbarBackground(DareColors.background, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
-        }
-    }
-    
-    var gameOverView: some View {
-        ZStack {
-            DareColors.background.edgesIgnoringSafeArea(.all)
-            
-            VStack(spacing: 40) {
-                VStack(spacing: 20) {
-                    Text("Game Over!")
-                        .font(.system(size: 48, weight: .black))
-                        .foregroundColor(DareColors.textPrimary)
-                    
-                    if let loser = losingPlayer {
-                        Text("\(loser.name)")
-                            .font(.system(size: 36, weight: .bold))
-                            .foregroundColor(DareColors.textPrimary)
-                        
-                        Text("LOSER!")
-                            .font(.system(size: 64, weight: .black))
-                            .foregroundColor(DareColors.warning)
-                            .shadow(color: DareColors.shadowColor, radius: 10)
-                    }
-                }
-                
-                VStack(spacing: 16) {
-                    Button(action: {
-                        triggerHapticFeedback()
-                        restartGameWithSamePlayers()
-                    }) {
-                        Text("Play Again (Same Players)")
-                            .buttonStyle()
-                    }
-                    
-                    Button(action: {
-                        triggerHapticFeedback()
-                        restartGameWithNewPlayers()
-                    }) {
-                        Text("New Game (New Players)")
-                            .buttonStyle()
-                    }
-                }
-                .padding(.horizontal, 40)
-            }
-        }
-    }
-    
-    func restartGameWithSamePlayers() {
-        audioPlayer?.stop()
-        if selectedDeck?.isChallengeDeck ?? true {
-            for i in 0..<players.count {
-                players[i].points = 0
-            }
-        }
-        currentPlayerIndex = 0
-        usedCards.removeAll()
-        currentCardIndex = 0
-        
-        switch selectedDeck {
-        case .familyFriendly:
-            deck = FamilyFriendlyChallenges.dares.shuffled()
-        case .nsfw:
-            deck = NSFWChallenges.dares.shuffled()
-        case .evenAdultier:
-            deck = EvenAdultierChallenges.dares.shuffled()
-        case .questions21:
-            deck = QuestionsChallenges.dares.shuffled()
-        case .taskMaster:
-            deck = TaskMasterChallenges.dares.shuffled()
-        case .truthsOnly:
-            deck = TruthChallenges.dares.shuffled()
-        case .neverHaveIEver:
-            deck = NeverHaveIEverChallenges.dares.shuffled()
-        default:
-            deck = []
-        }
-        
-        showGameOver = false
-        showHowToPlay = true
-        losingPlayer = nil
-    }
-    
-    func restartGameWithNewPlayers() {
-        audioPlayer?.stop()
-        players = []
-        currentPlayerIndex = 0
-        deck = []
-        usedCards.removeAll()
-        showGameOver = false
-        showDeckSelection = true
-        showPlayerSetup = false
-        showHowToPlay = false
-        numberOfPlayers = 2
-        currentPlayerSetupIndex = 0
-        tempPlayerName = ""
-        losingPlayer = nil
-        selectedDeck = nil
-    }
-    
-    func challengeCompleted(_ completed: Bool) {
-        if !completed {
-            players[currentPlayerIndex].points += deck[currentCardIndex].points
-            
-            if players[currentPlayerIndex].points >= 10 {
-                losingPlayer = players[currentPlayerIndex]
-                showGameOver = true
-                playLoserSound()
-                return
-            }
-        }
-        
-        nextCard()
-    }
-    
-    private func selectNumberOfPlayers(_ count: Int) {
-        withAnimation {
-            numberOfPlayers = count
-            playerNames = Array(repeating: "", count: count)
-        }
-        showPlayerPicker = false
-    }
-    
-    var deckSelectionView: some View {
-        ZStack {
-            DareColors.background
-                .ignoresSafeArea()
-            
-            ScrollView {
-                VStack(spacing: 32) {
-                    Image("DareDaddy")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 360, height: 90)
-                        .clipped()
-                        .padding(.top, 20)
-                    
-                    VStack(spacing: 16) {
-                        Text("Select Number of Players")
-                            .font(.system(size: 24, weight: .bold))
-                            .foregroundColor(DareColors.textPrimary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 24)
-                        
-                        HStack(spacing: 16) {
-                            ForEach(2...5, id: \.self) { number in
-                                Button(action: {
-                                    triggerHapticFeedback()
-                                    numberOfPlayers = number
-                                    playerNames = []
-                                    currentPlayerSetupIndex = 0
-                                }) {
-                                    ZStack {
-                                        Circle()
-                                            .fill(numberOfPlayers == number ? DareColors.accent : DareColors.cardBackground)
-                                            .frame(width: 60, height: 60)
-                                        
-                                        Text("\(number)")
-                                            .font(.system(size: 24, weight: .bold))
-                                            .foregroundColor(numberOfPlayers == number ? DareColors.textPrimary : DareColors.textSecondary)
-                                    }
-                                }
-                                .shadow(color: DareColors.shadowColor, radius: 8)
-                            }
-                            
-                            Button(action: {
-                                triggerHapticFeedback()
-                                showPlayerPicker = true
-                            }) {
-                                ZStack {
-                                    Circle()
-                                        .fill(DareColors.accent)
-                                        .frame(width: 60, height: 60)
-                                    
-                                    Image(systemName: "plus")
-                                        .font(.system(size: 24, weight: .bold))
-                                        .foregroundColor(DareColors.textPrimary)
-                                }
-                            }
-                            .shadow(color: DareColors.shadowColor, radius: 8)
-                        }
-                        .padding(.horizontal, 24)
-                    }
-                    
-                    VStack(spacing: 16) {
-                        Text("Select Challenge Deck")
-                            .font(.system(size: 24, weight: .bold))
-                            .foregroundColor(DareColors.textPrimary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 24)
-                        
-                        LazyVGrid(columns: [
-                            GridItem(.flexible(), spacing: 20),
-                            GridItem(.flexible(), spacing: 20)
-                        ], spacing: 20) {
-                            Group {
-                                DeckCard(
-                                    title: "Family Friendly",
-                                    subtitle: "All Ages",
-                                    image: "Family",
-                                    color: DareColors.familyDeckColor,
-                                    isCustomImage: true
-                                ) {
-                                    triggerHapticFeedback()
-                                    selectedDeck = .familyFriendly
-                                    usedCards.removeAll()
-                                    currentCardIndex = 0
-                                    deck = FamilyFriendlyChallenges.dares.shuffled()
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                        showDeckSelection = false
-                                        showPlayerSetup = true
-                                    }
-                                }
-                                DeckCard(
-                                    title: "Truths Only",
-                                    subtitle: "No Dares",
-                                    image: "Truthsonly",
-                                    color: DareColors.truthColor,
-                                    isCustomImage: true
-                                ) {
-                                    triggerHapticFeedback()
-                                    selectedDeck = .truthsOnly
-                                    usedCards.removeAll()
-                                    currentCardIndex = 0
-                                    deck = TruthChallenges.dares.shuffled()
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                        showDeckSelection = false
-                                        showPlayerSetup = true
-                                    }
-                                }
-                                DeckCard(
-                                    title: "Adults Only",
-                                    subtitle: "NSFW 18+",
-                                    image: "AdultDeck",
-                                    color: DareColors.nsfwDeckColor,
-                                    isCustomImage: true
-                                ) {
-                                    triggerHapticFeedback()
-                                    selectedDeck = .nsfw
-                                    usedCards.removeAll()
-                                    currentCardIndex = 0
-                                    deck = NSFWChallenges.dares.shuffled()
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                        showDeckSelection = false
-                                        showPlayerSetup = true
-                                    }
-                                }
-                                
-                                DeckCard(
-                                    title: "Even Adultier",
-                                    subtitle: "Extra Spicy 18+",
-                                    image: "Spicy",
-                                    color: DareColors.extraSpicyColor,
-                                    isCustomImage: true
-                                ) {
-                                    triggerHapticFeedback()
-                                    selectedDeck = .evenAdultier
-                                    usedCards.removeAll()
-                                    currentCardIndex = 0
-                                    deck = EvenAdultierChallenges.dares.shuffled()
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                        showDeckSelection = false
-                                        showPlayerSetup = true
-                                    }
-                                }
-                            }
-                            .disabled(numberOfPlayers < 2)
-                            .opacity(numberOfPlayers < 2 ? 0.5 : 1)
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 10)
-                    }
-                    
-                    VStack(spacing: 16) {  // Adjusted spacing from implicit to explicit 16
-                        Text("Select Other Games")
-                            .font(.system(size: 24, weight: .bold))
-                            .foregroundColor(DareColors.textPrimary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 24)
-                        
-                        LazyVGrid(columns: [
-                            GridItem(.flexible(), spacing: 20),
-                            GridItem(.flexible(), spacing: 20)
-                        ], spacing: 20) {  // Reduced from 40 to 20
-                            DeckCard(
-                                title: "Curious Questions",
-                                subtitle: "Questions Only",
-                                image: "Questions",
-                                color: DareColors.familyDeckColor,
-                                isCustomImage: true
-                            ) {
-                                triggerHapticFeedback()
-                                selectedDeck = .questions21
-                                usedCards.removeAll()
-                                currentCardIndex = 0
-                                deck = QuestionsChallenges.dares.shuffled()
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    showDeckSelection = false
-                                    showPlayerSetup = false
-                                    showHowToPlay = true
-                                }
-                            }
-                            
-                            DeckCard(
-                                title: "Task Master",
-                                subtitle: "Tasks Only",
-                                image: "Task",
-                                color: DareColors.familyDeckColor,
-                                isCustomImage: true
-                            ) {
-                                triggerHapticFeedback()
-                                selectedDeck = .taskMaster
-                                usedCards.removeAll()
-                                currentCardIndex = 0
-                                deck = TaskMasterChallenges.dares.shuffled()
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    showDeckSelection = false
-                                    showPlayerSetup = true
-                                }
-                            }
-                            
-                            DeckCard(
-                                title: "Never Have I Ever",
-                                subtitle: "Reveal Secrets",
-                                image: "Never",
-                                color: DareColors.familyDeckColor,
-                                isCustomImage: true
-                            ) {
-                                triggerHapticFeedback()
-                                selectedDeck = .neverHaveIEver
-                                usedCards.removeAll()
-                                currentCardIndex = 0
-                                deck = NeverHaveIEverChallenges.dares.shuffled()
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    showDeckSelection = false
-                                    showPlayerSetup = false
-                                    showHowToPlay = true
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 10)  // Reduced from 20 to 10
-                    }
-                    
-                    Spacer()
-                }
-                .padding(.top, 20)
-            }
-            .sheet(isPresented: $showPlayerPicker) {
-                customPlayerPickerView
-            }
         }
     }
     
@@ -1308,6 +1306,101 @@ struct ContentView: View {
         }
     }
     
+    func nextCard() {
+        usedCards.insert(deck[currentCardIndex].id)
+        
+        if usedCards.count >= deck.count {
+            usedCards.removeAll()
+            deck.shuffle()
+            currentCardIndex = 0
+        } else {
+            var nextIndex = (currentCardIndex + 1) % deck.count
+            while usedCards.contains(deck[nextIndex].id) {
+                nextIndex = (nextIndex + 1) % deck.count
+            }
+            currentCardIndex = nextIndex
+        }
+        
+        if selectedDeck?.isChallengeDeck ?? true {
+            currentPlayerIndex = (currentPlayerIndex + 1) % players.count
+        }
+    }
+    
+    func challengeCompleted(_ completed: Bool) {
+        if !completed {
+            players[currentPlayerIndex].points += deck[currentCardIndex].points
+            
+            if players[currentPlayerIndex].points >= 10 {
+                losingPlayer = players[currentPlayerIndex]
+                showGameOver = true
+                playLoserSound()
+                return
+            }
+        }
+        
+        nextCard()
+    }
+    
+    func restartGameWithSamePlayers() {
+        audioPlayer?.stop()
+        if selectedDeck?.isChallengeDeck ?? true {
+            for i in 0..<players.count {
+                players[i].points = 0
+            }
+        }
+        currentPlayerIndex = 0
+        usedCards.removeAll()
+        currentCardIndex = 0
+        
+        switch selectedDeck {
+        case .familyFriendly:
+            deck = FamilyFriendlyChallenges.dares.shuffled()
+        case .nsfw:
+            deck = NSFWChallenges.dares.shuffled()
+        case .evenAdultier:
+            deck = EvenAdultierChallenges.dares.shuffled()
+        case .questions21:
+            deck = QuestionsChallenges.dares.shuffled()
+        case .taskMaster:
+            deck = TaskMasterChallenges.dares.shuffled()
+        case .truthsOnly:
+            deck = TruthChallenges.dares.shuffled()
+        case .neverHaveIEver:
+            deck = NeverHaveIEverChallenges.dares.shuffled()
+        default:
+            deck = []
+        }
+        
+        showGameOver = false
+        showHowToPlay = true
+        losingPlayer = nil
+    }
+    
+    func restartGameWithNewPlayers() {
+        audioPlayer?.stop()
+        players = []
+        currentPlayerIndex = 0
+        deck = []
+        usedCards.removeAll()
+        showGameOver = false
+        showDeckSelection = true
+        showPlayerSetup = false
+        showHowToPlay = false
+        numberOfPlayers = 2
+        currentPlayerSetupIndex = 0
+        tempPlayerName = ""
+        losingPlayer = nil
+        selectedDeck = nil
+    }
+    
+    func selectNumberOfPlayers(_ count: Int) {
+        withAnimation {
+            numberOfPlayers = count
+            playerNames = Array(repeating: "", count: count)
+        }
+        showPlayerPicker = false
+    }
+    
     func playLoserSound() {
         guard let url = Bundle.main.url(forResource: "loserSound", withExtension: "wav") else {
             print("Could not find loserSound.wav in bundle")
@@ -1343,7 +1436,6 @@ struct ContentView: View {
             print("Error playing start sound: \(error.localizedDescription)")
         }
     }
-    
     
     func triggerHapticFeedback() {
         let generator = UIImpactFeedbackGenerator(style: .medium)
