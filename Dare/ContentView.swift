@@ -169,7 +169,7 @@ struct ContentView: View {
         .animation(.easeInOut, value: showHowToPlay)
     }
     
-    var playerSetupView: some View {
+    var playerSetupView: some View {amarin. 
         ZStack {
             DareColors.background
                 .ignoresSafeArea()
@@ -473,7 +473,7 @@ struct ContentView: View {
                     
                     Spacer()
                     
-                    if selectedDeck == .questions21 {
+                    if selectedDeck == .questions21 || selectedDeck == .neverHaveIEver {
                         Button(action: { nextCard() }) {
                             Text("Next Question")
                                 .buttonStyle()
@@ -708,9 +708,8 @@ struct ContentView: View {
                         .padding(.bottom, 25)
                     }
                 }
-                .frame(width: 360, height: 580)
             }
-            .padding(.horizontal, 20)
+            .frame(width: 360, height: 580)
         }
     }
     
