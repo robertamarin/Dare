@@ -169,7 +169,7 @@ struct ContentView: View {
         .animation(.easeInOut, value: showHowToPlay)
     }
     
-    var playerSetupView: some View {amarin. 
+    var playerSetupView: some View {
         ZStack {
             DareColors.background
                 .ignoresSafeArea()
