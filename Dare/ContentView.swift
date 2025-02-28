@@ -1127,7 +1127,8 @@ struct ContentView: View {
                                 deck = NeverHaveIEverChallenges.dares.shuffled()
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                                     showDeckSelection = false
-                                    showPlayerSetup = true
+                                    showPlayerSetup = false
+                                    showHowToPlay = true
                                 }
                             }
                         }
