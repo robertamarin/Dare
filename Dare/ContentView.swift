@@ -67,6 +67,7 @@ enum DeckType {
     case questions21
     case taskMaster
     case truthsOnly
+    case neverHaveIEver
     
     var title: String {
         switch self {
@@ -76,6 +77,7 @@ enum DeckType {
         case .questions21: return "21 Questions"
         case .taskMaster: return "Task Master"
         case .truthsOnly: return "Truths Only"
+        case .neverHaveIEver: return "Never Have I Ever"
         }
     }
     
@@ -87,6 +89,7 @@ enum DeckType {
         case .questions21: return "Get to know each other with questions"
         case .taskMaster: return "Challenges involving strangers"
         case .truthsOnly: return "No dares, just revealing questions"
+        case .neverHaveIEver: return "Reveal secrets about yourself"
         }
     }
     
@@ -94,6 +97,7 @@ enum DeckType {
         switch self {
         case .familyFriendly, .nsfw, .evenAdultier, .taskMaster, .truthsOnly: return true
         case .questions21: return false
+        case .neverHaveIEver: return false
         }
     }
 }
@@ -860,6 +864,8 @@ struct ContentView: View {
             deck = TaskMasterChallenges.dares.shuffled()
         case .truthsOnly:
             deck = TruthChallenges.dares.shuffled()
+        case .neverHaveIEver:
+            deck = NeverHaveIEverChallenges.dares.shuffled()
         default:
             deck = []
         }
@@ -1100,6 +1106,24 @@ struct ContentView: View {
                                 usedCards.removeAll()
                                 currentCardIndex = 0
                                 deck = TaskMasterChallenges.dares.shuffled()
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                    showDeckSelection = false
+                                    showPlayerSetup = true
+                                }
+                            }
+                            
+                            DeckCard(
+                                title: "Never Have I Ever",
+                                subtitle: "Reveal Secrets",
+                                image: "Spicy",
+                                color: DareColors.familyDeckColor,
+                                isCustomImage: true
+                            ) {
+                                triggerHapticFeedback()
+                                selectedDeck = .neverHaveIEver
+                                usedCards.removeAll()
+                                currentCardIndex = 0
+                                deck = NeverHaveIEverChallenges.dares.shuffled()
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                                     showDeckSelection = false
                                     showPlayerSetup = true
