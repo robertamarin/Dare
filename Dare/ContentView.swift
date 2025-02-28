@@ -579,7 +579,13 @@ struct ContentView: View {
                         .padding(.top, 25)
                         
                         VStack(alignment: .center, spacing: 20) {
-                            if selectedDeck == .questions21 {
+                            if selectedDeck == .neverHaveIEver {
+                                Text("Take turns revealing secrets about yourself. Press 'Next Question' to continue!")
+                                    .font(.system(size: 24, weight: .medium))
+                                    .foregroundColor(DareColors.challengeTextPrimary)
+                                    .frame(maxWidth: .infinity, alignment: .center)
+                                    .padding(.top, 30)
+                            } else if selectedDeck == .questions21 {
                                 Text("Take turns asking questions to get to know each other. Press 'Next Question' to continue!")
                                     .font(.system(size: 24, weight: .medium))
                                     .foregroundColor(DareColors.challengeTextPrimary)
