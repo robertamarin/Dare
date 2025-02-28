@@ -578,65 +578,44 @@ struct ContentView: View {
                         .padding(.horizontal, 25)
                         .padding(.top, 25)
                         
-                        VStack(alignment: .center, spacing: 20) {
-                            if selectedDeck == .neverHaveIEver {
-                                Text("Take turns revealing secrets about yourself. Press 'Next Question' to continue!")
-                                    .font(.system(size: 24, weight: .medium))
-                                    .foregroundColor(DareColors.challengeTextPrimary)
-                                    .frame(maxWidth: .infinity, alignment: .center)
-                                    .padding(.top, 30)
-                            } else if selectedDeck == .questions21 {
-                                Text("Take turns asking questions to get to know each other. Press 'Next Question' to continue!")
-                                    .font(.system(size: 24, weight: .medium))
-                                    .foregroundColor(DareColors.challengeTextPrimary)
-                                    .frame(maxWidth: .infinity, alignment: .center)
-                                    .padding(.top, 30)
-                            } else if selectedDeck == .taskMaster {
+                        VStack(alignment: .center, spacing: 14) {
+                            switch selectedDeck {
+                            case .familyFriendly:
+                                // Family Friendly
                                 VStack(alignment: .center, spacing: 14) {
-                                    // Title and Intro
-                                    Text("Task Master")
+                                    Text("Family Friendly")
                                         .font(.system(size: 30, weight: .bold))
                                         .foregroundColor(DareColors.challengeTextPrimary)
                                         .padding(.top, 25)
                                     
-                                    Text("Tackle wild stranger challenges!")
+                                    Text("Fun for all ages, no regrets!")
                                         .font(.system(size: 17, weight: .medium))
                                         .foregroundColor(DareColors.challengeTextSecondary)
                                         .multilineTextAlignment(.center)
-
-                                    // Rules Section (No Bullets)
+                                    
                                     VStack(alignment: .center, spacing: 10) {
-                                        Text("Complete tasks to score!")
+                                        Text("Take turns picking a challenge.")
                                             .font(.system(size: 18))
                                             .foregroundColor(DareColors.challengeTextPrimary)
-                                        Text("Skip/fail = strikes.")
+                                        Text("Complete it or skip for strikes:")
                                             .font(.system(size: 18))
                                             .foregroundColor(DareColors.challengeTextPrimary)
-                                    }
-
-                                    // Strikes Breakdown
-                                    VStack(alignment: .center, spacing: 8) {
-                                        Text("Strikes:")
-                                            .font(.system(size: 18, weight: .semibold))
-                                            .foregroundColor(DareColors.challengeTextSecondary)
-                                        
-                                        ForEach([
-                                            "Easy: 3",
-                                            "Medium: 2",
-                                            "Hard: 1"
-                                        ], id: \.self) { text in
-                                            HStack(spacing: 10) {
-                                                Circle()
-                                                    .fill(DareColors.accent.opacity(0.3))
-                                                    .frame(width: 6, height: 6)
-                                                Text(text)
-                                                    .font(.system(size: 16))
-                                                    .foregroundColor(DareColors.challengeTextPrimary)
-                                            }
+                                        VStack(alignment: .center, spacing: 4) {
+                                            Text("Easy = 3")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Medium = 2")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Hard = 1")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
                                         }
+                                        Text("Press 'Complete' or 'Skip' to move on.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
                                     }
-
-                                    // Win/Lose Condition
+                                    
                                     VStack(spacing: 6) {
                                         Text("First to 10 Strikes")
                                             .font(.system(size: 24, weight: .bold))
@@ -646,55 +625,316 @@ struct ContentView: View {
                                             .foregroundColor(DareColors.warning)
                                     }
                                     .padding(.top, 12)
-
-                                    // Bonus Tip
-                                    Text("No telling it's a game!")
+                                    
+                                    Text("Keep it silly, not spicy!")
                                         .font(.system(size: 14, weight: .medium))
                                         .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
                                         .italic()
                                 }
                                 .padding(.horizontal, 25)
-                            } else {
-                                Text("Take turns attempting challenges or skip")
+                                
+                            case .nsfw:
+                                // Adults Only (NSFW)
+                                VStack(alignment: .center, spacing: 14) {
+                                    Text("Adults Only")
+                                        .font(.system(size: 30, weight: .bold))
+                                        .foregroundColor(DareColors.challengeTextPrimary)
+                                        .padding(.top, 25)
+                                    
+                                    Text("Naughty fun for grown-ups!")
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary)
+                                        .multilineTextAlignment(.center)
+                                    
+                                    VStack(alignment: .center, spacing: 10) {
+                                        Text("Take turns picking a challenge.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("Complete it or skip for strikes:")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        VStack(alignment: .center, spacing: 4) {
+                                            Text("Easy = 3")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Medium = 2")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Hard = 1")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                        }
+                                        Text("Press 'Complete' or 'Skip' to move on.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                    }
+                                    
+                                    VStack(spacing: 6) {
+                                        Text("First to 10 Strikes")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("LOSES!")
+                                            .font(.system(size: 40, weight: .black))
+                                            .foregroundColor(DareColors.warning)
+                                    }
+                                    .padding(.top, 12)
+                                    
+                                    Text("18+ only—things get wild!")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
+                                        .italic()
+                                }
+                                .padding(.horizontal, 25)
+                                
+                            case .evenAdultier:
+                                // Even Adultier
+                                VStack(alignment: .center, spacing: 14) {
+                                    Text("Even Adultier")
+                                        .font(.system(size: 30, weight: .bold))
+                                        .foregroundColor(DareColors.challengeTextPrimary)
+                                        .padding(.top, 25)
+                                    
+                                    Text("Extra spicy dares for the bold!")
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary)
+                                        .multilineTextAlignment(.center)
+                                    
+                                    VStack(alignment: .center, spacing: 10) {
+                                        Text("Take turns picking a challenge.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("Complete it or skip for strikes:")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        VStack(alignment: .center, spacing: 4) {
+                                            Text("Easy = 3")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Medium = 2")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Hard = 1")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                        }
+                                        Text("Press 'Complete' or 'Skip' to move on.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                    }
+                                    
+                                    VStack(spacing: 6) {
+                                        Text("First to 10 Strikes")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("LOSES!")
+                                            .font(.system(size: 40, weight: .black))
+                                            .foregroundColor(DareColors.warning)
+                                    }
+                                    .padding(.top, 12)
+                                    
+                                    Text("Brace for blushing!")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
+                                        .italic()
+                                }
+                                .padding(.horizontal, 25)
+                                
+                            case .questions21:
+                                // Curious Questions (21 Questions)
+                                VStack(alignment: .center, spacing: 14) {
+                                    Text("Curious Questions")
+                                        .font(.system(size: 30, weight: .bold))
+                                        .foregroundColor(DareColors.challengeTextPrimary)
+                                        .padding(.top, 25)
+                                    
+                                    Text("Dig into each other’s secrets!")
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary)
+                                        .multilineTextAlignment(.center)
+                                    
+                                    VStack(alignment: .center, spacing: 10) {
+                                        Text("Take turns reading a question.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("Everyone answers honestly.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("Press 'Next Question' to continue.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                    }
+                                    
+                                    VStack(spacing: 6) {
+                                        Text("No Winners, Just Truths!")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(DareColors.accent)
+                                    }
+                                    .padding(.top, 12)
+                                    
+                                    Text("Perfect for spilling tea!")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
+                                        .italic()
+                                }
+                                .padding(.horizontal, 25)
+                                
+                            case .taskMaster:
+                                // Task Master
+                                VStack(alignment: .center, spacing: 14) {
+                                    Text("Task Master")
+                                        .font(.system(size: 30, weight: .bold))
+                                        .foregroundColor(DareColors.challengeTextPrimary)
+                                        .padding(.top, 25)
+                                    
+                                    Text("Tackle wild stranger challenges!")
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary)
+                                        .multilineTextAlignment(.center)
+                                    
+                                    VStack(alignment: .center, spacing: 10) {
+                                        Text("Take turns picking a task.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("Complete it or skip for strikes:")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        VStack(alignment: .center, spacing: 4) {
+                                            Text("Easy = 3")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Medium = 2")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Hard = 1")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                        }
+                                        Text("Press 'Complete' or 'Skip' to move on.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                    }
+                                    
+                                    VStack(spacing: 6) {
+                                        Text("First to 10 Strikes")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("LOSES!")
+                                            .font(.system(size: 40, weight: .black))
+                                            .foregroundColor(DareColors.warning)
+                                    }
+                                    .padding(.top, 12)
+                                    
+                                    Text("Don’t spill it’s a game!")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
+                                        .italic()
+                                }
+                                .padding(.horizontal, 25)
+                                
+                            case .truthsOnly:
+                                // Truths Only
+                                VStack(alignment: .center, spacing: 14) {
+                                    Text("Truths Only")
+                                        .font(.system(size: 30, weight: .bold))
+                                        .foregroundColor(DareColors.challengeTextPrimary)
+                                        .padding(.top, 25)
+                                    
+                                    Text("No dares, just raw honesty!")
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary)
+                                        .multilineTextAlignment(.center)
+                                    
+                                    VStack(alignment: .center, spacing: 10) {
+                                        Text("Take turns picking a truth.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("Answer or skip for strikes:")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        VStack(alignment: .center, spacing: 4) {
+                                            Text("Easy = 3")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Medium = 2")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Hard = 1")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                        }
+                                        Text("Press 'Complete' or 'Skip' to move on.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                    }
+                                    
+                                    VStack(spacing: 6) {
+                                        Text("First to 10 Strikes")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("LOSES!")
+                                            .font(.system(size: 40, weight: .black))
+                                            .foregroundColor(DareColors.warning)
+                                    }
+                                    .padding(.top, 12)
+                                    
+                                    Text("Truth hurts—bring it!")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
+                                        .italic()
+                                }
+                                .padding(.horizontal, 25)
+                                
+                            case .neverHaveIEver:
+                                // Never Have I Ever
+                                VStack(alignment: .center, spacing: 14) {
+                                    Text("Never Have I Ever")
+                                        .font(.system(size: 30, weight: .bold))
+                                        .foregroundColor(DareColors.challengeTextPrimary)
+                                        .padding(.top, 25)
+                                    
+                                    Text("Expose your past, one finger at a time!")
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary)
+                                        .multilineTextAlignment(.center)
+                                    
+                                    VStack(alignment: .center, spacing: 10) {
+                                        Text("Start with 5 fingers up.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("Take turns reading a card.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("Done it? Finger down!")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("Press 'Next Question' to go on.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                    }
+                                    
+                                    VStack(spacing: 6) {
+                                        Text("First to 0 Fingers")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("LOSES!")
+                                            .font(.system(size: 40, weight: .black))
+                                            .foregroundColor(DareColors.warning)
+                                    }
+                                    .padding(.top, 12)
+                                    
+                                    Text("Who’s the wildest?")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
+                                        .italic()
+                                }
+                                .padding(.horizontal, 25)
+                                
+                            default:
+                                // Fallback (shouldn’t occur, but included for safety)
+                                Text("Select a deck to see how to play!")
                                     .font(.system(size: 24, weight: .medium))
                                     .foregroundColor(DareColors.challengeTextPrimary)
-                                    .frame(maxWidth: .infinity, alignment: .center)
                                     .padding(.top, 30)
-                                
-                                VStack(alignment: .center, spacing: 16) {
-                                    Text("Skipping adds strikes:")
-                                        .font(.system(size: 24, weight: .medium))
-                                        .foregroundColor(DareColors.challengeTextPrimary)
-                                    
-                                    VStack(alignment: .center, spacing: 12) {
-                                        ForEach([
-                                            "Easy: 3 strikes",
-                                            "Medium: 2 strikes",
-                                            "Hard: 1 strike"
-                                        ], id: \.self) { text in
-                                            HStack(spacing: 12) {
-                                                Circle()
-                                                    .fill(DareColors.accent.opacity(0.2))
-                                                    .frame(width: 8, height: 8)
-                                                Text(text)
-                                                    .font(.system(size: 20))
-                                                    .foregroundColor(DareColors.challengeTextSecondary)
-                                            }
-                                            .frame(maxWidth: .infinity, alignment: .center)
-                                        }
-                                    }
-                                }
-                                
-                                VStack(spacing: 4) {
-                                    Text("First to 10 Strikes")
-                                        .font(.system(size: 28, weight: .bold))
-                                        .foregroundColor(DareColors.challengeTextPrimary)
-                                    Text("LOSES!")
-                                        .font(.system(size: 48, weight: .black))
-                                        .foregroundColor(DareColors.warning)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.top, 20)
                             }
                         }
                         .padding(.horizontal, 25)
@@ -714,8 +954,8 @@ struct ContentView: View {
                         .padding(.bottom, 25)
                     }
                 }
+                .frame(width: 360, height: 580)
             }
-            .frame(width: 360, height: 580)
         }
     }
     
