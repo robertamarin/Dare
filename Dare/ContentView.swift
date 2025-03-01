@@ -320,7 +320,7 @@ struct ContentView: View {
                                 DeckCard(
                                     title: "Girls Night",
                                     subtitle: "Fun Times",
-                                    image: "GirlsNight",
+                                    image: "Girls",
                                     color: DareColors.familyDeckColor,
                                     isCustomImage: true
                                 ) {
@@ -328,7 +328,7 @@ struct ContentView: View {
                                     selectedDeck = .girlsNight
                                     usedCards.removeAll()
                                     currentCardIndex = 0
-                                    deck = GirlsNightChallenges.dares.shuffled()
+                                    deck = ScandalousGirlsNightChallenges.dares.shuffled()
                                     withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                                         showDeckSelection = false
                                         showPlayerSetup = true
@@ -337,7 +337,7 @@ struct ContentView: View {
                                 DeckCard(
                                     title: "Guys Night",
                                     subtitle: "Exciting Dares",
-                                    image: "GuysNight",
+                                    image: "Guys",
                                     color: DareColors.familyDeckColor,
                                     isCustomImage: true
                                 ) {
@@ -345,7 +345,7 @@ struct ContentView: View {
                                     selectedDeck = .guysNight
                                     usedCards.removeAll()
                                     currentCardIndex = 0
-                                    deck = GuysNightChallenges.dares.shuffled()
+                                    deck = RecklessGuysNightChallenges.dares.shuffled()
                                     withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                                         showDeckSelection = false
                                         showPlayerSetup = true
@@ -1518,9 +1518,9 @@ struct ContentView: View {
         case .neverHaveIEver:
             deck = NeverHaveIEverChallenges.dares.shuffled()
         case .girlsNight:
-            deck = GirlsNightChallenges.dares.shuffled()
+            deck = ScandalousGirlsNightChallenges.dares.shuffled()
         case .guysNight:
-            deck = GuysNightChallenges.dares.shuffled()
+            deck = RecklessGuysNightChallenges.dares.shuffled()
         default:
             deck = []
         }
