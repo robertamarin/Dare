@@ -249,75 +249,6 @@ struct ContentView: View {
                         ], spacing: 20) {
                             Group {
                                 DeckCard(
-                                    title: "Family Friendly",
-                                    subtitle: "All Ages",
-                                    image: "Family",
-                                    color: DareColors.familyDeckColor,
-                                    isCustomImage: true
-                                ) {
-                                    triggerHapticFeedback()
-                                    selectedDeck = .familyFriendly
-                                    usedCards.removeAll()
-                                    currentCardIndex = 0
-                                    deck = FamilyFriendlyChallenges.dares.shuffled()
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                        showDeckSelection = false
-                                        showPlayerSetup = true
-                                    }
-                                }
-                                DeckCard(
-                                    title: "Truths Only",
-                                    subtitle: "No Dares",
-                                    image: "Truthsonly",
-                                    color: DareColors.truthColor,
-                                    isCustomImage: true
-                                ) {
-                                    triggerHapticFeedback()
-                                    selectedDeck = .truthsOnly
-                                    usedCards.removeAll()
-                                    currentCardIndex = 0
-                                    deck = TruthChallenges.dares.shuffled()
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                        showDeckSelection = false
-                                        showPlayerSetup = true
-                                    }
-                                }
-                                DeckCard(
-                                    title: "Adults Only",
-                                    subtitle: "NSFW",
-                                    image: "AdultDeck",
-                                    color: DareColors.nsfwDeckColor,
-                                    isCustomImage: true
-                                ) {
-                                    triggerHapticFeedback()
-                                    selectedDeck = .nsfw
-                                    usedCards.removeAll()
-                                    currentCardIndex = 0
-                                    deck = NSFWChallenges.dares.shuffled()
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                        showDeckSelection = false
-                                        showPlayerSetup = true
-                                    }
-                                }
-                                
-                                DeckCard(
-                                    title: "Even Adultier",
-                                    subtitle: "Extra Spicy",
-                                    image: "Spicy",
-                                    color: DareColors.extraSpicyColor,
-                                    isCustomImage: true
-                                ) {
-                                    triggerHapticFeedback()
-                                    selectedDeck = .evenAdultier
-                                    usedCards.removeAll()
-                                    currentCardIndex = 0
-                                    deck = EvenAdultierChallenges.dares.shuffled()
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                        showDeckSelection = false
-                                        showPlayerSetup = true
-                                    }
-                                }
-                                DeckCard(
                                     title: "Girls Night",
                                     subtitle: "Fun Times",
                                     image: "Girls",
@@ -346,6 +277,74 @@ struct ContentView: View {
                                     usedCards.removeAll()
                                     currentCardIndex = 0
                                     deck = RecklessGuysNightChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                                DeckCard(
+                                    title: "Adults Only",
+                                    subtitle: "NSFW",
+                                    image: "AdultDeck",
+                                    color: DareColors.nsfwDeckColor,
+                                    isCustomImage: true
+                                ) {
+                                    triggerHapticFeedback()
+                                    selectedDeck = .nsfw
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = NSFWChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                                DeckCard(
+                                    title: "Even Adultier",
+                                    subtitle: "Extra Spicy",
+                                    image: "Spicy",
+                                    color: DareColors.extraSpicyColor,
+                                    isCustomImage: true
+                                ) {
+                                    triggerHapticFeedback()
+                                    selectedDeck = .evenAdultier
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = EvenAdultierChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                                DeckCard(
+                                    title: "Family Friendly",
+                                    subtitle: "All Ages",
+                                    image: "Family",
+                                    color: DareColors.familyDeckColor,
+                                    isCustomImage: true
+                                ) {
+                                    triggerHapticFeedback()
+                                    selectedDeck = .familyFriendly
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = FamilyFriendlyChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                                DeckCard(
+                                    title: "Truths Only",
+                                    subtitle: "No Dares",
+                                    image: "Truthsonly",
+                                    color: DareColors.truthColor,
+                                    isCustomImage: true
+                                ) {
+                                    triggerHapticFeedback()
+                                    selectedDeck = .truthsOnly
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = TruthChallenges.dares.shuffled()
                                     withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                                         showDeckSelection = false
                                         showPlayerSetup = true
