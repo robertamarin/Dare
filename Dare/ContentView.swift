@@ -68,6 +68,8 @@ enum DeckType {
     case taskMaster
     case truthsOnly
     case neverHaveIEver
+    case girlsNight
+    case guysNight
     
     var title: String {
         switch self {
@@ -78,6 +80,8 @@ enum DeckType {
         case .taskMaster: return "Task Master"
         case .truthsOnly: return "Truths Only"
         case .neverHaveIEver: return "Never Have I Ever"
+        case .girlsNight: return "Girls Night"
+        case .guysNight: return "Guys Night"
         }
     }
     
@@ -90,6 +94,8 @@ enum DeckType {
         case .taskMaster: return "Challenges involving strangers"
         case .truthsOnly: return "No dares, just revealing questions"
         case .neverHaveIEver: return "Reveal secrets about yourself"
+        case .girlsNight: return "Fun challenges for a girls' night out"
+        case .guysNight: return "Exciting dares for a guys' night"
         }
     }
     
@@ -98,6 +104,7 @@ enum DeckType {
         case .familyFriendly, .nsfw, .evenAdultier, .taskMaster, .truthsOnly: return true
         case .questions21: return false
         case .neverHaveIEver: return false
+        case .girlsNight, .guysNight: return false
         }
     }
 }
@@ -305,6 +312,40 @@ struct ContentView: View {
                                     usedCards.removeAll()
                                     currentCardIndex = 0
                                     deck = EvenAdultierChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                                DeckCard(
+                                    title: "Girls Night",
+                                    subtitle: "Fun Times",
+                                    image: "GirlsNight",
+                                    color: DareColors.familyDeckColor,
+                                    isCustomImage: true
+                                ) {
+                                    triggerHapticFeedback()
+                                    selectedDeck = .girlsNight
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = GirlsNightChallenges.dares.shuffled()
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        showDeckSelection = false
+                                        showPlayerSetup = true
+                                    }
+                                }
+                                DeckCard(
+                                    title: "Guys Night",
+                                    subtitle: "Exciting Dares",
+                                    image: "GuysNight",
+                                    color: DareColors.familyDeckColor,
+                                    isCustomImage: true
+                                ) {
+                                    triggerHapticFeedback()
+                                    selectedDeck = .guysNight
+                                    usedCards.removeAll()
+                                    currentCardIndex = 0
+                                    deck = GuysNightChallenges.dares.shuffled()
                                     withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                                         showDeckSelection = false
                                         showPlayerSetup = true
@@ -926,7 +967,7 @@ struct ContentView: View {
                                         .foregroundColor(DareColors.challengeTextPrimary)
                                         .padding(.top, 25)
                                     
-                                    Text("Dig into each other’s secrets!")
+                                    Text("Dig into each other's secrets!")
                                         .font(.system(size: 17, weight: .medium))
                                         .foregroundColor(DareColors.challengeTextSecondary)
                                         .multilineTextAlignment(.center)
@@ -1003,7 +1044,7 @@ struct ContentView: View {
                                     }
                                     .padding(.top, 12)
                                     
-                                    Text("Don’t spill it’s a game!")
+                                    Text("Don't spill it's a game!")
                                         .font(.system(size: 14, weight: .medium))
                                         .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
                                         .italic()
@@ -1101,7 +1142,113 @@ struct ContentView: View {
                                     }
                                     .padding(.top, 12)
                                     
-                                    Text("Who’s the wildest?")
+                                    Text("Who's the wildest?")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
+                                        .italic()
+                                }
+                                .padding(.horizontal, 25)
+                            
+                            case .girlsNight:
+                                // Girls Night
+                                VStack(alignment: .center, spacing: 14) {
+                                    Text("Girls Night")
+                                        .font(.system(size: 30, weight: .bold))
+                                        .foregroundColor(DareColors.challengeTextPrimary)
+                                        .padding(.top, 25)
+                                    
+                                    Text("Fun challenges for a girls' night out")
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary)
+                                        .multilineTextAlignment(.center)
+                                    
+                                    VStack(alignment: .center, spacing: 10) {
+                                        Text("Take turns picking a challenge.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("Complete it or skip for strikes:")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        VStack(alignment: .center, spacing: 4) {
+                                            Text("Easy = 3")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Medium = 2")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Hard = 1")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                        }
+                                        Text("Press 'Complete' or 'Skip' to move on.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                    }
+                                    
+                                    VStack(spacing: 6) {
+                                        Text("First to 10 Strikes")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("LOSES!")
+                                            .font(.system(size: 40, weight: .black))
+                                            .foregroundColor(DareColors.warning)
+                                    }
+                                    .padding(.top, 12)
+                                    
+                                    Text("Keep it silly, not spicy!")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
+                                        .italic()
+                                }
+                                .padding(.horizontal, 25)
+                            
+                            case .guysNight:
+                                // Guys Night
+                                VStack(alignment: .center, spacing: 14) {
+                                    Text("Guys Night")
+                                        .font(.system(size: 30, weight: .bold))
+                                        .foregroundColor(DareColors.challengeTextPrimary)
+                                        .padding(.top, 25)
+                                    
+                                    Text("Exciting dares for a guys' night")
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundColor(DareColors.challengeTextSecondary)
+                                        .multilineTextAlignment(.center)
+                                    
+                                    VStack(alignment: .center, spacing: 10) {
+                                        Text("Take turns picking a challenge.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("Complete it or skip for strikes:")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        VStack(alignment: .center, spacing: 4) {
+                                            Text("Easy = 3")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Medium = 2")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                            Text("Hard = 1")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(DareColors.challengeTextPrimary)
+                                        }
+                                        Text("Press 'Complete' or 'Skip' to move on.")
+                                            .font(.system(size: 18))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                    }
+                                    
+                                    VStack(spacing: 6) {
+                                        Text("First to 10 Strikes")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundColor(DareColors.challengeTextPrimary)
+                                        Text("LOSES!")
+                                            .font(.system(size: 40, weight: .black))
+                                            .foregroundColor(DareColors.warning)
+                                    }
+                                    .padding(.top, 12)
+                                    
+                                    Text("Keep it silly, not spicy!")
                                         .font(.system(size: 14, weight: .medium))
                                         .foregroundColor(DareColors.challengeTextSecondary.opacity(0.8))
                                         .italic()
@@ -1134,8 +1281,8 @@ struct ContentView: View {
                         .padding(.bottom, 25)
                     }
                 }
-                .frame(width: 360, height: 580)
             }
+            .frame(width: 360, height: 580)
         }
     }
     
@@ -1370,6 +1517,10 @@ struct ContentView: View {
             deck = TruthChallenges.dares.shuffled()
         case .neverHaveIEver:
             deck = NeverHaveIEverChallenges.dares.shuffled()
+        case .girlsNight:
+            deck = GirlsNightChallenges.dares.shuffled()
+        case .guysNight:
+            deck = GuysNightChallenges.dares.shuffled()
         default:
             deck = []
         }
