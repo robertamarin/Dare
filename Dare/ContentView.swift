@@ -84,8 +84,8 @@ enum DeckType {
     var description: String {
         switch self {
         case .familyFriendly: return "Fun challenges suitable for all ages"
-        case .nsfw: return "Adult content - players must be 18+"
-        case .evenAdultier: return "Extra spicy challenges - 18+ only"
+        case .nsfw: return "Adult content"
+        case .evenAdultier: return "Extra spicy challenges"
         case .questions21: return "Get to know each other with questions"
         case .taskMaster: return "Challenges involving strangers"
         case .truthsOnly: return "No dares, just revealing questions"
@@ -277,7 +277,7 @@ struct ContentView: View {
                                 }
                                 DeckCard(
                                     title: "Adults Only",
-                                    subtitle: "NSFW 18+",
+                                    subtitle: "NSFW",
                                     image: "AdultDeck",
                                     color: DareColors.nsfwDeckColor,
                                     isCustomImage: true
@@ -295,7 +295,7 @@ struct ContentView: View {
                                 
                                 DeckCard(
                                     title: "Even Adultier",
-                                    subtitle: "Extra Spicy 18+",
+                                    subtitle: "Extra Spicy",
                                     image: "Spicy",
                                     color: DareColors.extraSpicyColor,
                                     isCustomImage: true
@@ -670,12 +670,15 @@ struct ContentView: View {
                     Spacer()
                     
                     if selectedDeck == .questions21 || selectedDeck == .neverHaveIEver {
-                        Button(action: { nextCard() }) {
-                            Text("Next Question")
-                                .buttonStyle()
-                        }
-                        .padding(.horizontal, 25)
-                        .padding(.bottom, 25)
+                                      Button(action: {
+                                          triggerHapticFeedback() // Add haptic feedback
+                                          nextCard()
+                                      }) {
+                                          Text("Next Question")
+                                              .buttonStyle()
+                                      }
+                                      .padding(.horizontal, 25)
+                                      .padding(.bottom, 25)
                     } else {
                         VStack(spacing: 12) {
                             Button(action: {
