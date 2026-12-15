@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -51,6 +51,12 @@ jobs:
                   chosen = (big or phones)[0]
                   print("DEVICE=" + chosen["udid"])
                   print("DEVICE_NAME=" + chosen["name"])
+                  pads = [d for d in runtimes[key] if d["name"].startswith("iPad")]
+                  big_pads = [d for d in pads if "13-inch" in d["name"] and "Pro" in d["name"]]
+                  if pads:
+                      pad = (big_pads or pads)[0]
+                      print("IPAD=" + pad["udid"])
+                      print("IPAD_NAME=" + pad["name"])
                   break
           EOF
 
@@ -77,15 +83,36 @@ jobs:
             -only-testing:DareUITests/DareUITests/testWalkthrough \
             -quiet
 
-      - name: Collect the screenshots
+      - name: Keep the iPhone screenshots
         if: always()
         run: |
-          mkdir -p shots
-          cp -R "$HOME/dare-shots/." shots/ 2>/dev/null || true
-          if [ -z "$(ls -A shots)" ] && [ -d build/walkthrough.xcresult ]; then
-            xcrun xcresulttool export attachments --path build/walkthrough.xcresult --output-path shots || true
+          mkdir -p shots/iphone
+          cp -R "$HOME/dare-shots/." shots/iphone/ 2>/dev/null || true
+          rm -rf "$HOME/dare-shots"
+          if [ -z "$(ls -A shots/iphone)" ] && [ -d build/walkthrough.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/walkthrough.xcresult --output-path shots/iphone || true
           fi
-          ls -la shots
+          ls -la shots/iphone
+
+      - name: Walk through the app on an iPad
+        if: always() && env.IPAD != ''
+        run: |
+          echo "Simulator: $IPAD_NAME"
+          xcodebuild test \
+            -project Dare.xcodeproj \
+            -scheme Dare \
+            -destination "id=$IPAD" \
+            -derivedDataPath build/derived \
+            -resultBundlePath build/walkthrough-ipad.xcresult \
+            -only-testing:DareUITests/DareUITests/testWalkthrough \
+            -quiet
+
+      - name: Keep the iPad screenshots
+        if: always()
+        run: |
+          mkdir -p shots/ipad
+          cp -R "$HOME/dare-shots/." shots/ipad/ 2>/dev/null || true
+          ls -la shots/ipad
 
       - uses: actions/upload-artifact@v4
         if: always()
