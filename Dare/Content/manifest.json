@@ -5,13 +5,17 @@
   "groupDeck": "group",
   "decks": [
     { "id": "party",     "mode": "strikes", "emoji": "🔥", "colors": ["#FF2D6F", "#FF8A3D"], "adult": true,  "premium": false, "group": "adult" },
-    { "id": "spicy",     "mode": "strikes", "emoji": "🌶️", "colors": ["#E0115F", "#7B1FA2"], "adult": true,  "premium": true,  "group": "adult" },
-    { "id": "girls",     "mode": "strikes", "emoji": "💅", "colors": ["#FF5FA2", "#FFA45B"], "adult": true,  "premium": true,  "group": "adult" },
-    { "id": "guys",      "mode": "strikes", "emoji": "🤘", "colors": ["#00B4D8", "#3D5AFE"], "adult": true,  "premium": true,  "group": "adult" },
-    { "id": "never",     "mode": "fingers", "emoji": "🖐️", "colors": ["#F59E0B", "#EF4444"], "adult": true,  "premium": true },
+    { "id": "likely",    "mode": "strikes", "emoji": "👉", "colors": ["#DC2626", "#FBBF24"], "adult": true,  "premium": false, "group": "adult" },
+    { "id": "roast",     "mode": "strikes", "emoji": "🎤", "colors": ["#EA580C", "#FDE047"], "adult": true,  "premium": false, "group": "adult" },
+    { "id": "phone",     "mode": "strikes", "emoji": "📱", "colors": ["#4F46E5", "#EC4899"], "adult": true,  "premium": false, "group": "adult" },
+    { "id": "chaos",     "mode": "strikes", "emoji": "💣", "colors": ["#1F2937", "#F43F5E"], "adult": true,  "premium": false, "group": "adult" },
+    { "id": "spicy",     "mode": "strikes", "emoji": "🌶️", "colors": ["#E0115F", "#7B1FA2"], "adult": true,  "premium": false, "group": "adult" },
+    { "id": "girls",     "mode": "strikes", "emoji": "💅", "colors": ["#FF5FA2", "#FFA45B"], "adult": true,  "premium": false, "group": "adult" },
+    { "id": "guys",      "mode": "strikes", "emoji": "🤘", "colors": ["#00B4D8", "#3D5AFE"], "adult": true,  "premium": false, "group": "adult" },
+    { "id": "never",     "mode": "fingers", "emoji": "🖐️", "colors": ["#F59E0B", "#EF4444"], "adult": true,  "premium": false},
     { "id": "truths",    "mode": "strikes", "emoji": "👀", "colors": ["#8B5CF6", "#3B82F6"], "adult": true,  "premium": false },
     { "id": "family",    "mode": "strikes", "emoji": "🎈", "colors": ["#16A34A", "#84CC16"], "adult": false, "premium": false, "group": "family" },
     { "id": "questions", "mode": "chat",    "emoji": "💬", "colors": ["#0D9488", "#3B82F6"], "adult": false, "premium": false },
-    { "id": "public",    "mode": "strikes", "emoji": "🕵️", "colors": ["#475569", "#0EA5E9"], "adult": false, "premium": true }
+    { "id": "public",    "mode": "strikes", "emoji": "🕵️", "colors": ["#475569", "#0EA5E9"], "adult": false, "premium": false}
   ]
 }

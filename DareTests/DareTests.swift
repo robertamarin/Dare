@@ -127,6 +127,56 @@ final class DareTests: XCTestCase {
         }
     }
 
+    func testAwardsCountHardCardsVotesAndBrokenRules() throws {
+        var settings = GameSettings()
+        settings.heat = .classic
+        settings.strikeLimit = 15
+        let cards = [card("1", level: 3), card("2", level: 3), card("3", level: 3)]
+        let game = try engine([deck("d", cards: cards)], settings: settings)
+        game.complete()                      // Ann does a hard card
+        game.resolveGroup(loser: 1)          // Bo loses a vote
+        game.breakRule(by: 2)                // Cy breaks a rule
+        XCTAssertEqual(game.players[0].hardDone, 1)
+        XCTAssertEqual(game.players[1].votesLost, 1)
+        XCTAssertEqual(game.players[2].rulesBroken, 1)
+        let awards = game.awards
+        XCTAssertEqual(awards.first { $0.kind == .daredevil }?.playerName, "Ann")
+        XCTAssertEqual(awards.first { $0.kind == .target }?.playerName, "Bo")
+        XCTAssertEqual(awards.first { $0.kind == .outlaw }?.playerName, "Cy")
+        XCTAssertEqual(Set(awards.map { $0.id }).count, awards.count)
+    }
+
+    func testAVoteOnlyDeckPlaysAndEnds() throws {
+        let cards = (0..<12).map { card("v\($0)", level: nil, kind: .vote) }
+        var settings = GameSettings()
+        settings.strikeLimit = 5
+        let game = try engine([deck("likely", cards: cards)], settings: settings)
+        var moves = 0
+        while !game.isOver && moves < 200 {
+            XCTAssertEqual(game.current.card.kind, .vote)
+            game.resolveGroup(loser: 0)
+            moves += 1
+        }
+        XCTAssertEqual(game.loser, 0)
+        XCTAssertEqual(moves, 5)
+    }
+
+    func testCardsWithoutALevelGetTheirTurnInAMixedDeck() throws {
+        var cards = (0..<10).map { card("d\($0)", level: 1) }
+        cards += (0..<10).map { card("v\($0)", level: nil, kind: .duel) }
+        var settings = GameSettings()
+        settings.heat = .chill
+        settings.strikeLimit = 15
+        let game = try engine([deck("chaos", cards: cards)], settings: settings)
+        var duels = 0
+        for _ in 0..<20 {
+            if game.current.card.kind == .duel { duels += 1 }
+            game.resolveGroup(loser: nil)
+        }
+        // Twenty cards, twenty turns: every card comes up once before the reshuffle.
+        XCTAssertEqual(duels, 10)
+    }
+
     // MARK: The card files in the app
 
     func testShippedContentLoads() {
@@ -139,6 +189,28 @@ final class DareTests: XCTestCase {
             XCTAssertNotNil(file, info.id)
             XCTAssertFalse(file?.cards.isEmpty ?? true, info.id)
         }
+    }
+
+    func testEveryDeckIsFree() {
+        for info in ContentStore.shared.manifest.decks {
+            XCTAssertFalse(info.premium, info.id)
+        }
+    }
+
+    func testRoastsAndForfeitsLoad() {
+        let content = ContentStore.shared
+        for key in ["skip", "did", "hard", "edge", "vote", "rule", "over", "forfeit.adult", "forfeit.family"] {
+            XCTAssertGreaterThan(content.lineCount(key), 5, key)
+            let line = content.line(key, ["name": "Ann"])
+            XCTAssertNotNil(line, key)
+            XCTAssertFalse(line?.contains("{") ?? true, key)
+        }
+        // Never the same line twice in a row.
+        let first = content.line("edge", ["name": "Ann"])
+        for _ in 0..<30 {
+            XCTAssertNotEqual(content.line("edge", ["name": "Ann"], not: first), first)
+        }
+        XCTAssertNil(content.line("no such list"))
     }
 
     func testShippedCardsAreWellFormed() {

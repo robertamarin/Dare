@@ -58,12 +58,15 @@ struct OptionsView: View {
                 Section {
                     Toggle(L("options.sound"), isOn: $model.prefs.sound)
                     Toggle(L("options.haptics"), isOn: $model.prefs.haptics)
-                    Button(L("options.restore")) {
-                        Task {
-                            await model.store.restore()
+                    // Only worth showing while some deck is paid.
+                    if model.content.manifest.decks.contains(where: { $0.premium }) {
+                        Button(L("options.restore")) {
+                            Task {
+                                await model.store.restore()
+                            }
                         }
+                        .disabled(model.store.isWorking)
                     }
-                    .disabled(model.store.isWorking)
                     #if DEBUG
                     Toggle(L("options.unlockDebug"), isOn: debugBinding)
                     #endif

@@ -57,6 +57,12 @@ final class DareUITests: XCTestCase {
             app.swipeUp()
             swipes += 1
         }
+        // The tile may be above what is on screen (the home screen keeps its scroll position).
+        swipes = 0
+        while !(tile.exists && tile.isHittable) && swipes < 10 {
+            app.swipeDown()
+            swipes += 1
+        }
         tap(tile, title + " deck")
     }
 
@@ -117,11 +123,15 @@ final class DareUITests: XCTestCase {
         pause()
         shot("home-deck-picked")
 
-        // A locked deck opens the paywall.
-        tapDeck("Never Have I Ever")
-        pause(2)
-        shot("paywall")
-        tap(button("Not now"), "the paywall close button")
+        // Every deck is free: a second deck joins the game with one tap and nothing asks for money.
+        tapDeck("Chaos Mode")
+        pause()
+        shot("home-two-decks")
+        XCTAssertFalse(button("Not now").exists, "a paywall opened for a free deck")
+        app.swipeUp()
+        pause()
+        shot("home-more-decks")
+        app.swipeDown()
         pause()
 
         tap(app.buttons["Options"], "the options button")
@@ -130,13 +140,6 @@ final class DareUITests: XCTestCase {
         app.swipeUp()
         pause()
         shot("options-bottom")
-        // Test builds have a switch that opens every deck.
-        let unlock = app.switches.matching(NSPredicate(format: "label CONTAINS[c] %@", "Unlock all")).firstMatch
-        if unlock.waitForExistence(timeout: 3) {
-            unlock.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        } else {
-            XCTFail("Could not find the unlock switch")
-        }
         tap(app.buttons["Done"], "the options Done button")
         pause()
 
@@ -169,10 +172,18 @@ final class DareUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Game over"].waitForExistence(timeout: 5), "the game never ended")
         pause(1.5)
         shot("game-over")
+        // The loser draws a forfeit.
+        tap(button("Draw the forfeit"), "the forfeit button")
+        pause(1.2)
+        shot("game-over-forfeit")
+        XCTAssertTrue(button("Draw a different one").waitForExistence(timeout: 3), "no forfeit was drawn")
+        app.swipeUp()
+        pause()
+        shot("game-over-awards")
         tap(button("Back to decks"), "Back to decks")
         pause()
 
-        // Never Have I Ever (unlocked by the test switch).
+        // Never Have I Ever.
         tapDeck("Never Have I Ever")
         pause()
         shot("home-never-picked")
@@ -190,6 +201,21 @@ final class DareUITests: XCTestCase {
         // The sheet's End game button is the last one with that label (the first is the close button behind it).
         let endButtons = app.buttons.matching(NSPredicate(format: "label == %@", "End game"))
         tap(endButtons.element(boundBy: max(endButtons.count - 1, 0)), "End game in the scoreboard")
+        pause()
+
+        // An all-vote game.
+        tapDeck("Most Likely To")
+        pause()
+        tap(buttonStarting("Play"), "the Play button")
+        pause(1.5)
+        shot("likely-card")
+        tap(button("Alex"), "a player on the vote card")
+        pause(1.2)
+        shot("likely-after-vote")
+        tap(app.buttons["Scoreboard"], "the scoreboard button")
+        pause()
+        let endVote = app.buttons.matching(NSPredicate(format: "label == %@", "End game"))
+        tap(endVote.element(boundBy: max(endVote.count - 1, 0)), "End game in the scoreboard")
         pause()
 
         // Curious Questions.

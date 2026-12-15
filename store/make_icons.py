@@ -143,6 +143,68 @@ ICONS = {
         fill('<path d="M60 8 L102 22 L102 58 C102 85 83 104 60 112 C37 104 18 85 18 58 L18 22 Z"/>', PURPLE),
         fill('<path d="M60 30 L68 50 L90 52 L73 66 L79 88 L60 76 L41 88 L47 66 L30 52 L52 50 Z"/>', YELLOW),
     ]),
+    # Most Likely To: a foam finger
+    "likely": (-10, [
+        fill('<rect x="36" y="84" width="48" height="26" rx="7"/>', WHITE),
+        fill('<ellipse cx="27" cy="68" rx="13" ry="11"/>', RED),
+        fill('<rect x="48" y="6" width="21" height="66" rx="10.5"/>', RED),
+        fill('<rect x="26" y="48" width="68" height="44" rx="17"/>', RED),
+        line('<path d="M70 58 L70 76"/>', 3.5),
+        line('<path d="M82 60 L82 76"/>', 3.5),
+        detail('<path d="M55 16 L55 40" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>', None, 0.55),
+    ]),
+    # Roast Battle: a microphone
+    "roast": (0, [
+        fill('<path d="M50 56 L66 72 L34 110 C30 114 22 114 18 110 C14 106 14 98 18 94 Z"/>', PURPLE),
+        fill('<circle cx="74" cy="40" r="30"/>', CREAM),
+        line('<path d="M47 52 L98 22"/>', 3.5),
+        line('<path d="M58 66 L92 16" />', 3.5),
+        line('<path d="M52 24 L96 58"/>', 3.5),
+        detail('<path d="M56 30 C60 22 66 17 74 15" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.9),
+    ]),
+    # Phone Roulette
+    "phone": (8, [
+        fill('<rect x="28" y="10" width="62" height="102" rx="14"/>', PURPLE),
+        detail('<rect x="36" y="22" width="46" height="70" rx="6"/>', INK),
+        detail('<rect x="41" y="30" width="28" height="13" rx="6.5"/>', WHITE),
+        detail('<rect x="49" y="49" width="28" height="13" rx="6.5"/>', YELLOW),
+        detail('<rect x="41" y="68" width="20" height="13" rx="6.5"/>', WHITE),
+        detail('<circle cx="59" cy="102" r="4.5"/>', WHITE),
+        fill('<circle cx="90" cy="16" r="15"/>', RED),
+        detail('<rect x="87.5" y="7" width="5" height="11" rx="2.5"/>', WHITE),
+        detail('<circle cx="90" cy="23" r="2.8"/>', WHITE),
+    ]),
+    # Chaos Mode: a bomb
+    "chaos": (-6, [
+        line('<path d="M76 38 C84 22 94 28 100 16"/>', 5.5),
+        fill('<path d="M66 28 L88 40 L78 58 L56 46 Z"/>', "#8E86A8"),
+        fill('<circle cx="52" cy="74" r="38"/>', "#4A3A82"),
+        fill('<path d="M101 2 L105 11 L114 14 L105 17 L101 26 L97 17 L88 14 L97 11 Z"/>', YELLOW),
+        detail('<path d="M28 64 C30 52 38 44 48 42" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.5),
+    ]),
+    # Public Enemy award: a target
+    "target": (0, [
+        fill('<circle cx="60" cy="60" r="50"/>', WHITE),
+        fill('<circle cx="60" cy="60" r="35"/>', RED),
+        fill('<circle cx="60" cy="60" r="20"/>', WHITE),
+        detail('<circle cx="60" cy="60" r="8"/>', RED),
+    ]),
+    # Outlaw award: a yellow card and a red card
+    "outlaw": (0, [
+        fill('<rect x="20" y="26" width="52" height="76" rx="8" transform="rotate(-14 46 64)"/>', YELLOW),
+        fill('<rect x="46" y="14" width="52" height="76" rx="8" transform="rotate(8 72 52)"/>', RED),
+    ]),
+    # Daredevil award
+    "daredevil": (-5, [
+        fill('<path d="M28 44 L16 8 L48 28 Z"/>', RED),
+        fill('<path d="M92 44 L104 8 L72 28 Z"/>', RED),
+        fill('<circle cx="60" cy="66" r="42"/>', RED),
+        line('<path d="M34 46 L52 54"/>', 5),
+        line('<path d="M86 46 L68 54"/>', 5),
+        detail('<ellipse cx="45" cy="63" rx="6" ry="8"/>', INK),
+        detail('<ellipse cx="75" cy="63" rx="6" ry="8"/>', INK),
+        fill('<path d="M40 80 C50 96 70 96 80 80 Z"/>', WHITE),
+    ]),
 }
 
 
@@ -186,6 +248,10 @@ def render(shapes, tilt, border_w=BORDER, with_shadow=True):
 
 DECKS = [
     ("party", "Adults Only", "#FF2D6F", "#FF8A3D"),
+    ("likely", "Most Likely To", "#DC2626", "#FBBF24"),
+    ("roast", "Roast Battle", "#EA580C", "#FDE047"),
+    ("phone", "Phone Roulette", "#4F46E5", "#EC4899"),
+    ("chaos", "Chaos Mode", "#1F2937", "#F43F5E"),
     ("spicy", "Even Adultier", "#E0115F", "#7B1FA2"),
     ("girls", "Girls Night", "#FF5FA2", "#FFA45B"),
     ("guys", "Guys Night", "#00B4D8", "#3D5AFE"),
@@ -195,19 +261,22 @@ DECKS = [
     ("questions", "Curious Questions", "#0D9488", "#3B82F6"),
     ("public", "Stranger Missions", "#475569", "#0EA5E9"),
 ]
-AWARDS = [("skull", "Game over"), ("fearless", "Fearless"), ("chicken", "Chicken"), ("untouchable", "Untouchable")]
+AWARDS = [
+    ("skull", "Game over"), ("fearless", "Fearless"), ("chicken", "Chicken"), ("untouchable", "Untouchable"),
+    ("daredevil", "Daredevil"), ("target", "Public Enemy"), ("outlaw", "Outlaw"),
+]
 
 
 def preview(svgs, small_svgs):
     tiles = "".join(
-        f'<div class="tile" style="background:linear-gradient(135deg,{a},{b})">'
+        f'<div class="tile" style="background:{a}"><div class="disc" style="background:{b}"></div>'
         f'<div class="ic">{svgs[k]}</div><div class="nm">{name}</div></div>'
         for k, name, a, b in DECKS
     )
     small = "".join(
         f'<span class="chip" style="background:linear-gradient(135deg,{a},{b})">'
         f'<span class="cic">{small_svgs[k]}</span>{name}</span>'
-        for k, name, a, b in DECKS[:5]
+        for k, name, a, b in DECKS[:6]
     )
     awards = "".join(
         f'<div class="aw"><div class="aic">{svgs[k]}</div><div class="anm">{name}</div></div>'
@@ -215,20 +284,21 @@ def preview(svgs, small_svgs):
     )
     return f'''<!doctype html><meta charset="utf-8">
 <style>
-body{{margin:0;background:#0B0B14;font-family:"Segoe UI",Arial,sans-serif;color:#fff;width:1500px}}
+body{{margin:0;background:#1E0D4D;font-family:"Segoe UI",Arial,sans-serif;color:#fff;width:1500px}}
 .wrap{{padding:48px}}
 h2{{font-size:26px;font-weight:800;margin:0 0 20px;opacity:.9}}
-.grid{{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-bottom:46px}}
-.tile{{border-radius:30px;height:270px;padding:22px 26px;position:relative;box-sizing:border-box}}
-.ic{{width:150px;height:150px}}.ic svg{{width:100%;height:100%}}
-.nm{{position:absolute;left:26px;bottom:24px;font-size:34px;font-weight:900}}
+.grid{{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-bottom:46px}}
+.tile{{border-radius:30px;height:230px;padding:14px 18px;position:relative;box-sizing:border-box;overflow:hidden;border:5px solid #150833;box-shadow:0 9px 0 #150833}}
+.disc{{position:absolute;left:-60px;top:-76px;width:250px;height:250px;border-radius:50%}}
+.ic{{width:130px;height:130px;position:relative}}.ic svg{{width:100%;height:100%}}
+.nm{{position:absolute;left:18px;bottom:18px;font-size:27px;font-weight:900;text-shadow:0 3px 0 #150833}}
 .chips{{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:46px;background:#FFFDF8;padding:26px;border-radius:26px}}
 .chip{{display:inline-flex;align-items:center;gap:8px;border-radius:40px;padding:6px 20px 6px 8px;font-weight:800;font-size:22px}}
 .cic{{width:36px;height:36px;display:inline-block}}.cic svg{{width:100%;height:100%}}
 .row{{display:flex;gap:22px}}
-.aw{{flex:1;background:#171724;border-radius:26px;padding:22px;text-align:center}}
-.aic{{width:170px;height:170px;margin:0 auto}}.aic svg{{width:100%;height:100%}}
-.anm{{font-size:26px;font-weight:800;margin-top:6px}}
+.aw{{flex:1;background:#3B1F8F;border:4px solid #150833;border-radius:26px;padding:22px;text-align:center}}
+.aic{{width:120px;height:120px;margin:0 auto}}.aic svg{{width:100%;height:100%}}
+.anm{{font-size:19px;font-weight:800;margin-top:6px}}
 </style>
 <div class="wrap">
 <h2>Deck tiles</h2><div class="grid">{tiles}</div>

@@ -11,6 +11,9 @@ struct PlayerState: Identifiable, Equatable {
     var fingers = 5
     var done = 0
     var skipped = 0
+    var hardDone = 0
+    var votesLost = 0
+    var rulesBroken = 0
 }
 
 struct GameCard: Equatable {
@@ -39,7 +42,7 @@ struct GameSettings: Equatable {
 
 struct Award: Identifiable, Equatable {
     enum Kind: String {
-        case fearless, chicken, clean
+        case fearless, chicken, clean, daredevil, target, outlaw
     }
     let kind: Kind
     let playerName: String
@@ -203,6 +206,15 @@ final class GameEngine {
         if mode == .strikes, let cleanest = players.min(by: { $0.strikes < $1.strikes }) {
             result.append(Award(kind: .clean, playerName: cleanest.name, count: cleanest.strikes))
         }
+        if let boldest = players.max(by: { $0.hardDone < $1.hardDone }), boldest.hardDone > 0 {
+            result.append(Award(kind: .daredevil, playerName: boldest.name, count: boldest.hardDone))
+        }
+        if let target = players.max(by: { $0.votesLost < $1.votesLost }), target.votesLost > 0 {
+            result.append(Award(kind: .target, playerName: target.name, count: target.votesLost))
+        }
+        if let outlaw = players.max(by: { $0.rulesBroken < $1.rulesBroken }), outlaw.rulesBroken > 0 {
+            result.append(Award(kind: .outlaw, playerName: outlaw.name, count: outlaw.rulesBroken))
+        }
         return result
     }
 
@@ -214,6 +226,9 @@ final class GameEngine {
         guard !isOver else { return 0 }
         let removes = completingRemovesStrike
         players[turn].done += 1
+        if current.card.level == 3 {
+            players[turn].hardDone += 1
+        }
         if removes {
             players[turn].strikes -= 1
         }
@@ -238,7 +253,8 @@ final class GameEngine {
     /// Ends a vote or duel card. The loser, if there is one, takes a strike.
     func resolveGroup(loser index: Int?) {
         guard !isOver else { return }
-        if let index = index {
+        if let index = index, players.indices.contains(index) {
+            players[index].votesLost += 1
             addStrikes(1, to: index)
         }
         advance()
@@ -253,7 +269,8 @@ final class GameEngine {
 
     /// Someone broke an active rule and takes a strike.
     func breakRule(by index: Int) {
-        guard !isOver else { return }
+        guard !isOver, players.indices.contains(index) else { return }
+        players[index].rulesBroken += 1
         addStrikes(1, to: index)
     }
 
@@ -321,6 +338,15 @@ final class GameEngine {
         return cards.remove(at: chosen)
     }
 
+    private func takeRandomUnleveled(from cards: inout [GameCard]) -> GameCard? {
+        var candidates: [Int] = []
+        for index in cards.indices where cards[index].card.level == nil {
+            candidates.append(index)
+        }
+        guard let chosen = candidates.randomElement() else { return nil }
+        return cards.remove(at: chosen)
+    }
+
     private func pickLevel(_ weights: [Int: Double]) -> Int? {
         var levels: [Int] = []
         var total = 0.0
@@ -354,7 +380,14 @@ final class GameEngine {
             if pool.isEmpty {
                 pool = allCards
             }
-            if mode == .strikes, let weights = levelWeights() {
+            // Votes and duels have no level. Give them their fair share of turns, or a deck
+            // of them mixed with a leveled deck would never come up.
+            let unleveled = pool.filter { $0.card.level == nil }.count
+            if mode == .strikes, unleveled > 0,
+               unleveled == pool.count || Double.random(in: 0..<1) < Double(unleveled) / Double(pool.count) {
+                next = takeRandomUnleveled(from: &pool)
+            }
+            if next == nil, mode == .strikes, let weights = levelWeights() {
                 var level = pickLevel(weights)
                 if level == nil && allCards.contains(where: { (weights[$0.card.level ?? 0] ?? 0) > 0 }) {
                     // Every card of the wanted levels has been played. Reshuffle rather than

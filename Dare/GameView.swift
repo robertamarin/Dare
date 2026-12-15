@@ -19,8 +19,15 @@ struct GameView: View {
 
     @State private var sheet: GameSheet? = nil
     @State private var picked: Set<Int> = []
-    @State private var toast: String? = nil
+    @State private var toast: Toast? = nil
     @State private var toastCount = 0
+    @State private var lastRoast: String? = nil
+
+    /// The banner that drops in after a move: what happened, and what the game thinks of it.
+    private struct Toast: Equatable {
+        let title: String
+        let roast: String?
+    }
 
     private let moveAnimation = Animation.spring(response: 0.35, dampingFraction: 0.82)
     private let twoColumns = [
@@ -76,13 +83,22 @@ struct GameView: View {
         }
         .overlay(alignment: .top) {
             if let toast = toast {
-                Text(toast)
-                    .font(Theme.rounded(16, .black))
+                VStack(spacing: 2) {
+                    Text(toast.title)
+                        .font(Theme.rounded(17, .black))
+                    if let roast = toast.roast {
+                        Text(roast)
+                            .font(Theme.rounded(14, .bold))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 10)
-                    .stickerCapsule(Theme.gold, depth: 4, line: 3)
+                    .sticker(Theme.gold, radius: 22, depth: 4)
                     .rotationEffect(.degrees(-2))
+                    .padding(.horizontal, 28)
                     .padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .allowsHitTesting(false)
@@ -357,23 +373,45 @@ struct GameView: View {
     // MARK: Moves
 
     private func did() {
+        let name = game.currentPlayer.name
+        let wasHard = card.level == 3 && card.kind != .rule
         var removed = 0
         withAnimation(moveAnimation) {
             removed = game.complete()
         }
         model.tap()
         if removed > 0 {
-            show(L("toast.removed"))
+            show(L("toast.removed"), roast: roast("hard", name))
+        } else if wasHard {
+            show(L("toast.hard"), roast: roast("hard", name))
+        } else if Int.random(in: 0..<3) == 0, let line = roast("did", name) {
+            show(L("toast.did"), roast: line)
         }
     }
 
     private func skip() {
+        let index = game.turn
+        let name = game.currentPlayer.name
         var cost = 0
         withAnimation(moveAnimation) {
             cost = game.skip()
         }
         model.warn()
-        show(cost == 1 ? L("toast.strike") : L("toast.strikes", ["n": String(cost)]))
+        let title = cost == 1 ? L("toast.strike") : L("toast.strikes", ["n": String(cost)])
+        show(title, roast: roast(isOnTheEdge(index) ? "edge" : "skip", name))
+    }
+
+    /// One strike away from losing.
+    private func isOnTheEdge(_ index: Int) -> Bool {
+        guard game.players.indices.contains(index), !game.isOver else { return false }
+        return game.players[index].strikes == game.settings.strikeLimit - 1
+    }
+
+    /// A random one-liner about what just happened, never the same one twice in a row.
+    private func roast(_ key: String, _ name: String) -> String? {
+        let line = model.content.line(key, ["name": name], not: lastRoast)
+        lastRoast = line ?? lastRoast
+        return line
     }
 
     private func groupResult(_ loser: Int?) {
@@ -386,7 +424,8 @@ struct GameView: View {
         }
         model.tap()
         if let name = name {
-            show(L("toast.player", ["name": name]))
+            let key = loser.map(isOnTheEdge) == true ? "edge" : "vote"
+            show(L("toast.player", ["name": name]), roast: roast(key, name))
         }
     }
 
@@ -398,17 +437,19 @@ struct GameView: View {
             game.breakRule(by: index)
         }
         model.warn()
-        show(L("toast.player", ["name": name]))
+        show(L("toast.player", ["name": name]), roast: roast(isOnTheEdge(index) ? "edge" : "rule", name))
     }
 
-    private func show(_ text: String) {
+    private func show(_ title: String, roast: String? = nil) {
         toastCount += 1
         let current = toastCount
-        withAnimation(.easeOut(duration: 0.18)) {
-            toast = text
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
+            toast = Toast(title: title, roast: roast)
         }
+        // A roast needs longer on screen than a bare "+1 strike".
+        let delay: UInt64 = roast == nil ? 1_400_000_000 : 2_600_000_000
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_400_000_000)
+            try? await Task.sleep(nanoseconds: delay)
             if toastCount == current {
                 withAnimation(.easeIn(duration: 0.25)) {
                     toast = nil

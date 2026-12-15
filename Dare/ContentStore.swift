@@ -10,6 +10,7 @@ final class ContentStore {
     private let strings: [String: String]
     private let fallbackStrings: [String: String]
     private let deckFiles: [String: DeckFile]
+    private let lines: [String: [String]]
 
     init(
         root: URL? = Bundle.main.url(forResource: "Content", withExtension: nil),
@@ -57,6 +58,9 @@ final class ContentStore {
         self.strings = load([String: String].self, "\(chosen)/strings.json") ?? [:]
         self.fallbackStrings = chosen == "en" ? [:] : (load([String: String].self, "en/strings.json") ?? [:])
         self.deckFiles = files
+        self.lines = load([String: [String]].self, "\(chosen)/lines.json")
+            ?? (chosen == "en" ? nil : load([String: [String]].self, "en/lines.json"))
+            ?? [:]
     }
 
     func info(_ id: String) -> DeckInfo? {
@@ -70,6 +74,29 @@ final class ContentStore {
     func loaded(_ id: String) -> LoadedDeck? {
         guard let info = info(id), let file = deck(id) else { return nil }
         return LoadedDeck(info: info, file: file)
+    }
+
+    /// A random one-liner from lines.json (roasts, forfeits), with {placeholders} filled in.
+    /// Returns nil when the list is missing or empty.
+    func line(_ key: String, _ values: [String: String] = [:], not previous: String? = nil) -> String? {
+        var options = lines[key] ?? []
+        if options.count > 1, let previous = previous {
+            options.removeAll { filled($0, values) == previous }
+        }
+        guard let chosen = options.randomElement() else { return nil }
+        return filled(chosen, values)
+    }
+
+    func lineCount(_ key: String) -> Int {
+        lines[key]?.count ?? 0
+    }
+
+    private func filled(_ text: String, _ values: [String: String]) -> String {
+        var result = text
+        for (name, value) in values {
+            result = result.replacingOccurrences(of: "{\(name)}", with: value)
+        }
+        return result
     }
 
     /// Interface text for a key, with {placeholders} filled in.
