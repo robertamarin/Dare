@@ -9,6 +9,7 @@
   "home.needPlayers": "Add at least 2 players",
   "home.needDeck": "Pick a deck",
   "home.cards": "{n} cards",
+  "home.cards.one": "1 card",
   "home.locked": "Locked",
   "home.remove": "Remove {name}",
 

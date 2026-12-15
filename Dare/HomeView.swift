@@ -174,6 +174,7 @@ struct HomeView: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("deck-house")
                 }
             }
             houseRow
@@ -211,6 +212,7 @@ struct HomeView: View {
             .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("house-row")
     }
 
     private var bottomBar: some View {
@@ -353,7 +355,7 @@ struct DeckTile: View {
                 .font(Theme.rounded(12.5, .bold))
                 .lineLimit(3)
                 .padding(.top, 4)
-            Text(L("home.cards", ["n": String(file?.cards.count ?? 0)]).uppercased())
+            Text(L(file?.cards.count == 1 ? "home.cards.one" : "home.cards", ["n": String(file?.cards.count ?? 0)]).uppercased())
                 .font(Theme.rounded(11, .heavy))
                 .opacity(0.85)
                 .padding(.top, 8)
@@ -504,6 +506,7 @@ struct HouseDeckView: View {
                 dismiss()
             }
             .buttonStyle(BigButtonStyle.white)
+            .accessibilityIdentifier("house-done")
             .padding(.top, 6)
         }
     }

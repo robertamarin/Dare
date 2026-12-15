@@ -52,8 +52,8 @@ final class DareUITests: XCTestCase {
     }
 
     /// Scrolls the home screen until a deck tile is on screen, then taps it.
-    private func tapDeck(_ title: String) {
-        let tile = button(title)
+    private func tapDeck(_ title: String, element: XCUIElement? = nil) {
+        let tile = element ?? button(title)
         var swipes = 0
         while !(tile.exists && tile.isHittable) && swipes < 6 {
             app.swipeUp()
@@ -77,7 +77,7 @@ final class DareUITests: XCTestCase {
 
     /// Scrolls to the House Deck row under the deck tiles and taps it.
     private func tapHouseRow(_ title: String) {
-        let row = button(title)
+        let row = app.buttons["house-row"]
         var swipes = 0
         while !(row.exists && row.isHittable) && swipes < 8 {
             app.swipeUp()
@@ -303,15 +303,17 @@ final class DareUITests: XCTestCase {
         pause()
         shot("house-one-card")
         XCTAssertTrue(app.staticTexts["1 of 60 cards"].waitForExistence(timeout: 3), "the card was not added")
-        app.swipeUp()
-        tap(app.buttons["Done"], "the House Deck Done button")
-        pause()
-        tapDeck("House Deck")
+        tap(app.buttons["house-done"], "the House Deck Done button")
+        pause(1.2)
+        XCTAssertFalse(app.buttons["Add card"].exists, "the House Deck editor did not close")
+        // The new deck has its own tile. The row under it opens the editor again.
+        let houseTile = app.buttons["deck-house"]
+        tapDeck("House Deck", element: houseTile)
         pause()
         shot("home-house-deck")
         // If the deck was already picked, the tap above unpicked it. Pick it again.
         if !buttonStarting("Play").exists {
-            tapDeck("House Deck")
+            tapDeck("House Deck", element: houseTile)
             pause()
         }
         tap(buttonStarting("Play"), "the Play button")
