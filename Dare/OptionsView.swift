@@ -9,6 +9,7 @@ struct OptionsView: View {
         @Bindable var model = model
         NavigationStack {
             Form {
+                Group {
                 Section {
                     Picker(L("options.heat"), selection: $model.prefs.heat) {
                         ForEach(Heat.allCases) { heat in
@@ -69,9 +70,14 @@ struct OptionsView: View {
                 } header: {
                     Text(L("options.app"))
                 }
+                }
+                .listRowBackground(Theme.surface)
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.backgroundDeep)
             .tint(Theme.success)
             .navigationTitle(L("options.title"))
+            .toolbarBackground(Theme.backgroundDeep, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -116,6 +122,12 @@ struct PaywallView: View {
     var body: some View {
         let store = model.store
         SheetScaffold(title: L("paywall.title")) {
+            HStack(spacing: -4) {
+                ForEach(model.content.manifest.decks.filter { $0.premium }) { deck in
+                    DeckIcon(deck: deck, size: 60)
+                }
+            }
+            .padding(.leading, -6)
             ForEach(["paywall.line1", "paywall.line2", "paywall.line3"], id: \.self) { key in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Image(systemName: "checkmark")

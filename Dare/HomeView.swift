@@ -54,11 +54,15 @@ struct HomeView: View {
             Image("DareDaddy")
                 .resizable()
                 .scaledToFit()
-                .frame(height: 70)
+                .frame(height: 84)
                 .accessibilityLabel("Dare")
             Text(L("app.tagline"))
-                .font(Theme.rounded(16, .semibold))
-                .foregroundStyle(Theme.muted)
+                .font(Theme.rounded(14, .heavy))
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .stickerCapsule(Theme.pink)
+                .rotationEffect(.degrees(-2))
         }
         .frame(maxWidth: .infinity)
         .padding(.bottom, 28)
@@ -67,7 +71,8 @@ struct HomeView: View {
     private var playersSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L("home.players"))
-                .font(Theme.rounded(22, .heavy))
+                .font(Theme.rounded(24, .black))
+                .hardShadow(2)
             FlowLayout(spacing: 8) {
                 ForEach(Array(model.prefs.names.enumerated()), id: \.offset) { item in
                     nameChip(item.element, index: item.offset)
@@ -90,15 +95,17 @@ struct HomeView: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .heavy))
                     .frame(width: 22, height: 22)
-                    .background(Color.white.opacity(0.14), in: Circle())
+                    .background(Theme.ink.opacity(0.12), in: Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L("home.remove", ["name": name]))
         }
+        .foregroundStyle(Theme.ink)
         .padding(.leading, 14)
         .padding(.trailing, 10)
         .padding(.vertical, 9)
-        .background(Theme.surface2, in: Capsule())
+        .stickerCapsule(Theme.paper)
+        .padding(.bottom, 3)
     }
 
     private var addField: some View {
@@ -114,9 +121,9 @@ struct HomeView: View {
             Button(action: addName) {
                 Image(systemName: "plus")
                     .font(.system(size: 14, weight: .heavy))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(Theme.ink)
                     .frame(width: 30, height: 30)
-                    .background(Color.white, in: Circle())
+                    .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.gold), depth: 0, line: 2.5))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L("home.addPlayer"))
@@ -124,21 +131,22 @@ struct HomeView: View {
         .padding(.leading, 14)
         .padding(.trailing, 4)
         .padding(.vertical, 4)
-        .background(Theme.surface, in: Capsule())
+        .background(Theme.backgroundDeep.opacity(0.55), in: Capsule())
         .overlay(
-            Capsule().strokeBorder(Color.white.opacity(0.22), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+            Capsule().strokeBorder(Color.white.opacity(0.4), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
         )
     }
 
     private var decksSection: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(L("home.decks"))
-                .font(Theme.rounded(22, .heavy))
+                .font(Theme.rounded(24, .black))
+                .hardShadow(2)
             Text(L("home.mixHint"))
                 .font(Theme.rounded(14, .medium))
                 .foregroundStyle(Theme.muted)
                 .padding(.bottom, 10)
-            LazyVGrid(columns: columns, spacing: 14) {
+            LazyVGrid(columns: columns, spacing: 18) {
                 ForEach(model.content.manifest.decks) { deck in
                     Button {
                         tapped(deck)
@@ -165,7 +173,7 @@ struct HomeView: View {
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 58, height: 58)
-                    .background(Theme.surface2, in: Circle())
+                    .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.surface2)))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L("options.title"))
@@ -190,10 +198,10 @@ struct HomeView: View {
         }
         .padding(.horizontal, 20)
         .padding(.top, 14)
-        .padding(.bottom, 10)
+        .padding(.bottom, 14)
         .background(
             LinearGradient(
-                colors: [Theme.background.opacity(0), Theme.background, Theme.background],
+                colors: [Theme.backgroundDeep.opacity(0), Theme.backgroundDeep, Theme.backgroundDeep],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -268,49 +276,73 @@ struct HomeView: View {
     }
 }
 
-/// One deck on the home screen.
+/// One deck on the home screen: a flat color tile with the deck's sticker on a contrasting disc.
+/// A picked tile presses down onto its shadow and gets a white outline.
 struct DeckTile: View {
     let deck: DeckInfo
     let file: DeckFile?
     let selected: Bool
     let locked: Bool
 
+    private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+    private let depth: CGFloat = 6
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(deck.emoji)
-                .font(.system(size: 44))
-                .shadow(color: .black.opacity(0.25), radius: 6, y: 4)
-            Spacer(minLength: 14)
+            DeckIcon(deck: deck, size: 74)
+                .padding(.leading, -8)
+                .padding(.top, -8)
+            Spacer(minLength: 8)
             Text(file?.title ?? deck.id)
-                .font(Theme.rounded(19, .heavy))
+                .font(Theme.rounded(20, .black))
+                .hardShadow(2)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
             Text(file?.tagline ?? "")
-                .font(Theme.rounded(12.5, .semibold))
-                .opacity(0.9)
+                .font(Theme.rounded(12.5, .bold))
                 .lineLimit(3)
                 .padding(.top, 4)
             Text(L("home.cards", ["n": String(file?.cards.count ?? 0)]).uppercased())
-                .font(Theme.rounded(11, .bold))
-                .opacity(0.75)
+                .font(Theme.rounded(11, .heavy))
+                .opacity(0.85)
                 .padding(.top, 8)
         }
         .foregroundStyle(.white)
         .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
-        .padding(16)
-        .background(deck.gradient, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
+        .padding(14)
+        .background(plate)
         .overlay(alignment: .topTrailing) {
             badge
                 .padding(12)
         }
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Color.white, lineWidth: selected ? 4 : 0)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .offset(y: selected ? depth - 2 : 0)
+        .animation(.spring(response: 0.25, dampingFraction: 0.65), value: selected)
+        .contentShape(shape)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var plate: some View {
+        ZStack {
+            shape.fill(Theme.ink)
+                .offset(y: selected ? 2 : depth)
+            shape.fill(deck.accent)
+                .overlay(alignment: .topLeading) {
+                    Circle()
+                        .fill(deck.accent2)
+                        .frame(width: 150, height: 150)
+                        .offset(x: -40, y: -48)
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    Circle()
+                        .fill(deck.accent2.opacity(0.4))
+                        .frame(width: 84, height: 84)
+                        .offset(x: 34, y: 38)
+                }
+                .clipShape(shape)
+            shape.strokeBorder(selected ? Color.white : Theme.ink, lineWidth: selected ? 4 : 3)
+        }
     }
 
     @ViewBuilder
@@ -326,8 +358,15 @@ struct DeckTile: View {
     private func badgeIcon(_ symbol: String, filled: Bool) -> some View {
         Image(systemName: symbol)
             .font(.system(size: 13, weight: .heavy))
-            .foregroundStyle(filled ? Color.black : Color.white)
+            .foregroundStyle(filled ? Theme.ink : Color.white)
             .frame(width: 30, height: 30)
-            .background(filled ? Color.white : Color.black.opacity(0.35), in: Circle())
+            .background(
+                StickerPlate(
+                    shape: Circle(),
+                    fill: AnyShapeStyle(filled ? Color.white : Theme.ink.opacity(0.55)),
+                    depth: 0,
+                    line: filled ? 2.5 : 0
+                )
+            )
     }
 }

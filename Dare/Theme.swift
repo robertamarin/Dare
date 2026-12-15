@@ -5,18 +5,129 @@ import UIKit
 // Colors, shared controls, sounds and vibration.
 
 enum Theme {
-    static let background = Color(hex: "#0B0B12")
-    static let surface = Color(hex: "#171722")
-    static let surface2 = Color(hex: "#232331")
-    static let danger = Color(hex: "#FF4D5E")
+    static let background = Color(hex: "#2A1269")
+    static let backgroundDeep = Color(hex: "#14072F")
+    static let surface = Color(hex: "#24105A")
+    static let surface2 = Color(hex: "#3B1F8F")
+    static let danger = Color(hex: "#FF4B4B")
     static let success = Color(hex: "#2DD4A7")
-    static let paper = Color(hex: "#FFFDF8")
-    static let ink = Color(hex: "#16161F")
-    static let gold = Color(hex: "#FFD166")
-    static let muted = Color.white.opacity(0.62)
+    static let paper = Color(hex: "#FFF8EA")
+    /// The dark outline and hard shadow color that every sticker shape shares.
+    static let ink = Color(hex: "#150833")
+    static let gold = Color(hex: "#FFD23F")
+    static let pink = Color(hex: "#FF9ED2")
+    static let muted = Color.white.opacity(0.7)
 
     static func rounded(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font {
         .system(size: size, weight: weight, design: .rounded)
+    }
+}
+
+/// The backdrop behind every screen: deep violet with a faint dot pattern.
+struct ScreenBackground: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Theme.background, Theme.backgroundDeep],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            Canvas { context, size in
+                let step: CGFloat = 26
+                var row = 0
+                var y: CGFloat = 0
+                while y < size.height {
+                    var x: CGFloat = row % 2 == 0 ? 0 : step / 2
+                    while x < size.width {
+                        let dot = Path(ellipseIn: CGRect(x: x, y: y, width: 3, height: 3))
+                        context.fill(dot, with: .color(Color.white.opacity(0.055)))
+                        x += step
+                    }
+                    y += step / 2
+                    row += 1
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+}
+
+/// The app's signature shape: a flat fill, a dark outline and a hard shadow underneath,
+/// like a die-cut sticker. Buttons, tiles, cards and chips are all built from it.
+struct StickerPlate<S: InsettableShape>: View {
+    let shape: S
+    var fill: AnyShapeStyle
+    var depth: CGFloat = 5
+    var line: CGFloat = 3
+    var outline: Color = Theme.ink
+
+    var body: some View {
+        ZStack {
+            if depth > 0 {
+                shape.fill(Theme.ink).offset(y: depth)
+            }
+            shape.fill(fill)
+            shape.strokeBorder(outline, lineWidth: line)
+        }
+    }
+}
+
+extension View {
+    /// Puts a rounded sticker plate behind the view.
+    func sticker<F: ShapeStyle>(_ fill: F, radius: CGFloat = 20, depth: CGFloat = 5, line: CGFloat = 3) -> some View {
+        background(
+            StickerPlate(
+                shape: RoundedRectangle(cornerRadius: radius, style: .continuous),
+                fill: AnyShapeStyle(fill),
+                depth: depth,
+                line: line
+            )
+        )
+    }
+
+    /// Puts a pill-shaped sticker plate behind the view.
+    func stickerCapsule<F: ShapeStyle>(_ fill: F, depth: CGFloat = 3, line: CGFloat = 2.5) -> some View {
+        background(StickerPlate(shape: Capsule(), fill: AnyShapeStyle(fill), depth: depth, line: line))
+    }
+
+    /// A solid drop shadow with no blur, for big white lettering.
+    func hardShadow(_ y: CGFloat = 3) -> some View {
+        shadow(color: Theme.ink, radius: 0, x: 0, y: y)
+    }
+}
+
+/// One of the custom icons from the asset catalog.
+struct StickerIcon: View {
+    let name: String
+    var size: CGFloat
+
+    var body: some View {
+        Image(name)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A deck's icon. Falls back to the deck's emoji if a deck ships without artwork.
+struct DeckIcon: View {
+    let deck: DeckInfo
+    var size: CGFloat
+    /// The small version has a thinner border and no shadow, for labels.
+    var small = false
+
+    var body: some View {
+        let name = (small ? "IconSmall-" : "Icon-") + deck.id
+        if UIImage(named: name) != nil {
+            StickerIcon(name: name, size: size)
+        } else {
+            Text(deck.emoji)
+                .font(.system(size: size * 0.7))
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -40,6 +151,11 @@ extension DeckInfo {
         Color(hex: colors.first ?? "#FF2D6F")
     }
 
+    /// The deck's second color, used for decoration on its tile.
+    var accent2: Color {
+        Color(hex: colors.last ?? "#FF8A3D")
+    }
+
     var gradient: LinearGradient {
         let first = Color(hex: colors.first ?? "#FF2D6F")
         let last = Color(hex: colors.last ?? "#FF8A3D")
@@ -47,11 +163,12 @@ extension DeckInfo {
     }
 }
 
-/// The large rounded button used on every screen.
+/// The large button used on every screen. It sits on a hard shadow and drops onto it when pressed.
 struct BigButtonStyle: ButtonStyle {
     var background: AnyShapeStyle
     var foreground: Color = .white
     var compact = false
+    var depth: CGFloat = 5
 
     static var plain: BigButtonStyle {
         BigButtonStyle(background: AnyShapeStyle(Theme.surface2))
@@ -62,7 +179,7 @@ struct BigButtonStyle: ButtonStyle {
     }
 
     static var white: BigButtonStyle {
-        BigButtonStyle(background: AnyShapeStyle(Color.white), foreground: .black)
+        BigButtonStyle(background: AnyShapeStyle(Theme.paper), foreground: Theme.ink)
     }
 
     static var danger: BigButtonStyle {
@@ -70,30 +187,39 @@ struct BigButtonStyle: ButtonStyle {
     }
 
     static var off: BigButtonStyle {
-        BigButtonStyle(background: AnyShapeStyle(Theme.surface2), foreground: Theme.muted)
+        BigButtonStyle(background: AnyShapeStyle(Theme.surface), foreground: Theme.muted, depth: 0)
     }
 
-    /// Filled with the deck's own gradient.
+    /// Filled with the deck's own color.
     static func deck(_ deck: DeckInfo?) -> BigButtonStyle {
         if let deck = deck {
-            return BigButtonStyle(background: AnyShapeStyle(deck.gradient))
+            return BigButtonStyle(background: AnyShapeStyle(deck.accent))
         }
         return BigButtonStyle(background: AnyShapeStyle(Theme.danger))
     }
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let pressed = configuration.isPressed
+        let shownDepth = pressed ? min(depth, 1) : depth
+        let lettering = foreground == .white && depth > 0 ? Theme.ink.opacity(0.5) : Color.clear
+        return configuration.label
             .font(Theme.rounded(compact ? 17 : 19, .heavy))
             .foregroundStyle(foreground)
+            .shadow(color: lettering, radius: 0, x: 0, y: 2)
             .multilineTextAlignment(.center)
             .lineLimit(2)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, minHeight: compact ? 52 : 58)
-            .background(background, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(configuration.isPressed ? 0.88 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .background(
+                StickerPlate(
+                    shape: RoundedRectangle(cornerRadius: 20, style: .continuous),
+                    fill: background,
+                    depth: shownDepth
+                )
+            )
+            .offset(y: depth - shownDepth)
+            .animation(.easeOut(duration: 0.08), value: pressed)
     }
 }
 
@@ -155,7 +281,8 @@ struct SheetScaffold<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text(title)
-                    .font(Theme.rounded(22, .black))
+                    .font(Theme.rounded(24, .black))
+                    .hardShadow(2)
                     .padding(.bottom, 4)
                 content
             }

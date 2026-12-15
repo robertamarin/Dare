@@ -1,0 +1,277 @@
+"""Builds the Dare Daddy sticker icon set as SVG files plus an HTML preview sheet.
+
+Usage: python store/make_icons.py <preview folder> [<path to Assets.xcassets>]
+
+With the second argument the icons are also written into the asset catalog as
+Icon-<name> (full sticker) and IconSmall-<name> (thinner border, no shadow,
+for the label on a card).
+
+Every icon is drawn on a 120 x 120 grid and gets the same treatment:
+a hard offset shadow, a thick white die-cut border, then flat fills with a
+deep purple ink outline. Only plain shapes and strokes are used so the files
+load in an Xcode asset catalog.
+"""
+import os
+import sys
+
+INK = "#24104F"
+WHITE = "#FFFFFF"
+RED = "#FF4B4B"
+ORANGE = "#FF8A3D"
+YELLOW = "#FFD23F"
+PINK = "#FF6FB5"
+PURPLE = "#7A3CFF"
+GREEN = "#35C46B"
+BLUE = "#3DB8FF"
+CREAM = "#FFF6E6"
+
+BORDER = 7      # white die-cut border beyond the ink line
+INK_W = 4.5     # ink outline width
+
+
+def fill(geom, color):
+    """A filled shape with an ink outline."""
+    return ("fill", geom, color, INK_W)
+
+
+def line(geom, width=INK_W, color=INK):
+    """A stroke with no fill (strings, question marks, teeth)."""
+    return ("line", geom, color, width)
+
+
+def detail(geom, color, opacity=1.0):
+    """A flat detail with no outline (highlights, glints). Not part of the border."""
+    return ("detail", geom, color, opacity)
+
+
+ICONS = {
+    # Adults Only
+    "party": (-4, [
+        fill('<path d="M62 8 C66 30 94 42 94 72 C94 95 79 110 60 110 C41 110 26 95 26 72 C26 57 34 48 41 39 C43 50 48 55 53 55 C50 40 53 22 62 8 Z"/>', RED),
+        fill('<path d="M60 58 C66 68 76 74 76 88 C76 99 69 106 60 106 C51 106 44 99 44 88 C44 77 54 70 60 58 Z"/>', YELLOW),
+    ]),
+    # Even Adultier
+    "spicy": (-8, [
+        fill('<path d="M32 44 C28 62 40 88 66 99 C84 106 101 100 107 86 C95 92 82 86 74 72 C66 58 62 44 52 36 C44 30 34 34 32 44 Z"/>', RED),
+        fill('<path d="M27 46 C26 34 36 26 49 28 L52 14 C53 9 61 10 61 16 L58 32 C60 36 58 41 54 43 C46 39 36 41 27 46 Z"/>', GREEN),
+        detail('<path d="M44 54 C48 68 58 80 72 88" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.55),
+    ]),
+    # Girls Night
+    "girls": (-6, [
+        fill('<path d="M10 58 C26 38 46 30 60 42 C74 30 94 38 110 58 C96 84 78 94 60 94 C42 94 24 84 10 58 Z"/>', PINK),
+        fill('<path d="M22 58 C42 53 52 58 60 58 C68 58 78 53 98 58 C82 68 38 68 22 58 Z"/>', INK),
+        detail('<path d="M44 80 C54 85 66 85 76 80" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.7),
+    ]),
+    # Guys Night
+    "guys": (6, [
+        fill('<path d="M70 6 L26 66 L52 66 L42 114 L96 48 L68 48 Z"/>', YELLOW),
+    ]),
+    # Never Have I Ever
+    "never": (-6, [
+        fill('<path d="M36 94 L12 68 C5 60 16 50 24 57 L46 78 Z"/>', YELLOW),
+        fill('<rect x="30" y="24" width="15" height="52" rx="7.5"/>', YELLOW),
+        fill('<rect x="46" y="12" width="15" height="60" rx="7.5"/>', YELLOW),
+        fill('<rect x="62" y="14" width="15" height="58" rx="7.5"/>', YELLOW),
+        fill('<rect x="78" y="26" width="14" height="50" rx="7"/>', YELLOW),
+        fill('<rect x="30" y="56" width="62" height="54" rx="22"/>', YELLOW),
+        detail('<rect x="33" y="50" width="56" height="20" rx="8"/>', YELLOW),
+    ]),
+    # Truths Only
+    "truths": (-5, [
+        fill('<ellipse cx="38" cy="60" rx="24" ry="34"/>', WHITE),
+        fill('<ellipse cx="84" cy="60" rx="24" ry="34"/>', WHITE),
+        detail('<circle cx="47" cy="68" r="13"/>', INK),
+        detail('<circle cx="93" cy="68" r="13"/>', INK),
+        detail('<circle cx="51" cy="63" r="4.5"/>', WHITE),
+        detail('<circle cx="97" cy="63" r="4.5"/>', WHITE),
+    ]),
+    # Family Friendly
+    "family": (8, [
+        line('<path d="M60 86 C50 94 70 100 60 114"/>', 4.5),
+        fill('<path d="M52 88 L60 76 L68 88 Z"/>', PINK),
+        fill('<ellipse cx="60" cy="44" rx="34" ry="40"/>', PINK),
+        detail('<path d="M40 34 C42 24 48 17 56 14" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>', None, 0.7),
+    ]),
+    # Curious Questions
+    "questions": (-5, [
+        fill('<path d="M28 14 L92 14 C102 14 110 22 110 32 L110 70 C110 80 102 88 92 88 L60 88 L36 110 L40 88 L28 88 C18 88 10 80 10 70 L10 32 C10 22 18 14 28 14 Z"/>', WHITE),
+        line('<path d="M46 40 C46 28 74 26 74 42 C74 52 60 52 60 62"/>', 9, PURPLE),
+        detail('<circle cx="60" cy="75" r="5.5"/>', PURPLE),
+    ]),
+    # Stranger Missions
+    "public": (-6, [
+        fill('<path d="M30 52 C28 22 44 14 60 22 C76 14 92 22 90 52 Z"/>', PURPLE),
+        fill('<path d="M30 40 L90 40 L90 52 L30 52 Z"/>', YELLOW),
+        fill('<ellipse cx="60" cy="54" rx="52" ry="11"/>', PURPLE),
+        fill('<path d="M20 74 L56 74 C56 92 48 100 38 100 C28 100 20 92 20 74 Z"/>', INK),
+        fill('<path d="M64 74 L100 74 C100 92 92 100 82 100 C72 100 64 92 64 74 Z"/>', INK),
+        line('<path d="M54 77 L66 77"/>', 5),
+        detail('<path d="M27 80 L40 80" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>', None, 0.6),
+        detail('<path d="M71 80 L84 80" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>', None, 0.6),
+    ]),
+    # Game over
+    "skull": (-5, [
+        fill('<path d="M60 8 C87 8 106 28 106 54 C106 70 98 81 86 87 L86 100 C86 107 81 112 74 112 L46 112 C39 112 34 107 34 100 L34 87 C22 81 14 70 14 54 C14 28 33 8 60 8 Z"/>', CREAM),
+        detail('<ellipse cx="41" cy="56" rx="12" ry="14"/>', INK),
+        detail('<ellipse cx="79" cy="56" rx="12" ry="14"/>', INK),
+        detail('<path d="M60 68 L53 81 L67 81 Z"/>', INK),
+        line('<path d="M50 96 L50 112"/>', 4),
+        line('<path d="M60 96 L60 112"/>', 4),
+        line('<path d="M70 96 L70 112"/>', 4),
+    ]),
+    # Fearless award
+    "fearless": (-6, [
+        fill('<path d="M18 90 L10 36 L38 58 L60 18 L82 58 L110 36 L102 90 Z"/>', YELLOW),
+        fill('<rect x="16" y="86" width="88" height="18" rx="6"/>', ORANGE),
+        detail('<circle cx="60" cy="68" r="7"/>', RED),
+        detail('<circle cx="34" cy="74" r="5"/>', PURPLE),
+        detail('<circle cx="86" cy="74" r="5"/>', PURPLE),
+    ]),
+    # Chicken award
+    "chicken": (5, [
+        fill('<circle cx="38" cy="30" r="11"/>', RED),
+        fill('<circle cx="55" cy="22" r="13"/>', RED),
+        fill('<circle cx="72" cy="30" r="11"/>', RED),
+        fill('<path d="M84 54 L112 66 L84 78 Z"/>', ORANGE),
+        fill('<circle cx="54" cy="68" r="38"/>', WHITE),
+        fill('<ellipse cx="82" cy="96" rx="8" ry="12"/>', RED),
+        detail('<circle cx="66" cy="58" r="7"/>', INK),
+        detail('<circle cx="68.5" cy="55.5" r="2.5"/>', WHITE),
+    ]),
+    # Untouchable award
+    "untouchable": (5, [
+        fill('<path d="M60 8 L102 22 L102 58 C102 85 83 104 60 112 C37 104 18 85 18 58 L18 22 Z"/>', PURPLE),
+        fill('<path d="M60 30 L68 50 L90 52 L73 66 L79 88 L60 76 L41 88 L47 66 L30 52 L52 50 Z"/>', YELLOW),
+    ]),
+}
+
+
+def render(shapes, tilt, border_w=BORDER, with_shadow=True):
+    shadow, border, art = [], [], []
+    for kind, geom, color, extra in shapes:
+        body = geom[:-2]  # drop the closing "/>"
+        if kind == "fill":
+            shadow.append(f'{body} fill="{INK}" stroke="{INK}" stroke-width="{INK_W + 2 * border_w}"/>')
+            border.append(f'{body} fill="{WHITE}" stroke="{WHITE}" stroke-width="{INK_W + 2 * border_w}"/>')
+            art.append(f'{body} fill="{color}" stroke="{INK}" stroke-width="{extra}"/>')
+        elif kind == "line":
+            shadow.append(f'{body} fill="none" stroke="{INK}" stroke-width="{extra + 2 * border_w}"/>')
+            border.append(f'{body} fill="none" stroke="{WHITE}" stroke-width="{extra + 2 * border_w}"/>')
+            art.append(f'{body} fill="none" stroke="{color}" stroke-width="{extra}"/>')
+        else:
+            op = "" if extra == 1.0 else f' opacity="{extra}"'
+            if color is None:
+                art.append(f'{body}{op}/>')
+            else:
+                art.append(f'{body} fill="{color}"{op}/>')
+    nl = "\n      "
+    pad = border_w + (8 if with_shadow else 3)
+    box = 120 + 2 * pad
+    shadow_layer = f'''
+    <g transform="translate(3 6)" opacity="0.32">
+      {nl.join(shadow)}
+    </g>''' if with_shadow else ""
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-pad} {-pad} {box} {box}" width="{box}" height="{box}">
+  <g transform="rotate({tilt} 60 60)" stroke-linejoin="round" stroke-linecap="round">{shadow_layer}
+    <g>
+      {nl.join(border)}
+    </g>
+    <g>
+      {nl.join(art)}
+    </g>
+  </g>
+</svg>
+'''
+
+
+DECKS = [
+    ("party", "Adults Only", "#FF2D6F", "#FF8A3D"),
+    ("spicy", "Even Adultier", "#E0115F", "#7B1FA2"),
+    ("girls", "Girls Night", "#FF5FA2", "#FFA45B"),
+    ("guys", "Guys Night", "#00B4D8", "#3D5AFE"),
+    ("never", "Never Have I Ever", "#F59E0B", "#EF4444"),
+    ("truths", "Truths Only", "#8B5CF6", "#3B82F6"),
+    ("family", "Family Friendly", "#16A34A", "#84CC16"),
+    ("questions", "Curious Questions", "#0D9488", "#3B82F6"),
+    ("public", "Stranger Missions", "#475569", "#0EA5E9"),
+]
+AWARDS = [("skull", "Game over"), ("fearless", "Fearless"), ("chicken", "Chicken"), ("untouchable", "Untouchable")]
+
+
+def preview(svgs, small_svgs):
+    tiles = "".join(
+        f'<div class="tile" style="background:linear-gradient(135deg,{a},{b})">'
+        f'<div class="ic">{svgs[k]}</div><div class="nm">{name}</div></div>'
+        for k, name, a, b in DECKS
+    )
+    small = "".join(
+        f'<span class="chip" style="background:linear-gradient(135deg,{a},{b})">'
+        f'<span class="cic">{small_svgs[k]}</span>{name}</span>'
+        for k, name, a, b in DECKS[:5]
+    )
+    awards = "".join(
+        f'<div class="aw"><div class="aic">{svgs[k]}</div><div class="anm">{name}</div></div>'
+        for k, name in AWARDS
+    )
+    return f'''<!doctype html><meta charset="utf-8">
+<style>
+body{{margin:0;background:#0B0B14;font-family:"Segoe UI",Arial,sans-serif;color:#fff;width:1500px}}
+.wrap{{padding:48px}}
+h2{{font-size:26px;font-weight:800;margin:0 0 20px;opacity:.9}}
+.grid{{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-bottom:46px}}
+.tile{{border-radius:30px;height:270px;padding:22px 26px;position:relative;box-sizing:border-box}}
+.ic{{width:150px;height:150px}}.ic svg{{width:100%;height:100%}}
+.nm{{position:absolute;left:26px;bottom:24px;font-size:34px;font-weight:900}}
+.chips{{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:46px;background:#FFFDF8;padding:26px;border-radius:26px}}
+.chip{{display:inline-flex;align-items:center;gap:8px;border-radius:40px;padding:6px 20px 6px 8px;font-weight:800;font-size:22px}}
+.cic{{width:36px;height:36px;display:inline-block}}.cic svg{{width:100%;height:100%}}
+.row{{display:flex;gap:22px}}
+.aw{{flex:1;background:#171724;border-radius:26px;padding:22px;text-align:center}}
+.aic{{width:170px;height:170px;margin:0 auto}}.aic svg{{width:100%;height:100%}}
+.anm{{font-size:26px;font-weight:800;margin-top:6px}}
+</style>
+<div class="wrap">
+<h2>Deck tiles</h2><div class="grid">{tiles}</div>
+<h2>Small, as the label on a card</h2><div class="chips">{small}</div>
+<h2>Game over and awards</h2><div class="row">{awards}</div>
+</div>'''
+
+
+def write_imageset(catalog, asset, svg):
+    folder = os.path.join(catalog, asset + ".imageset")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, asset + ".svg"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(svg)
+    contents = (
+        '{\n  "images" : [\n    {\n      "filename" : "' + asset + '.svg",\n'
+        '      "idiom" : "universal"\n    }\n  ],\n'
+        '  "info" : {\n    "author" : "xcode",\n    "version" : 1\n  },\n'
+        '  "properties" : {\n    "preserves-vector-representation" : true\n  }\n}\n'
+    )
+    with open(os.path.join(folder, "Contents.json"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(contents)
+
+
+def main():
+    out = sys.argv[1]
+    catalog = sys.argv[2] if len(sys.argv) > 2 else None
+    os.makedirs(out, exist_ok=True)
+    deck_names = {k for k, _, _, _ in DECKS}
+    svgs, small_svgs = {}, {}
+    for name, (tilt, shapes) in ICONS.items():
+        svgs[name] = render(shapes, tilt)
+        with open(os.path.join(out, f"{name}.svg"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(svgs[name])
+        if catalog:
+            write_imageset(catalog, "Icon-" + name, svgs[name])
+        if name in deck_names:
+            small_svgs[name] = render(shapes, tilt, border_w=3.5, with_shadow=False)
+            if catalog:
+                write_imageset(catalog, "IconSmall-" + name, small_svgs[name])
+    with open(os.path.join(out, "preview.html"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(preview(svgs, small_svgs))
+    print(f"{len(svgs)} icons and {len(small_svgs)} small icons written")
+
+
+if __name__ == "__main__":
+    main()

@@ -42,7 +42,7 @@ struct GameView: View {
 
     private var cardDeckTitle: String {
         guard let deck = cardDeck else { return "" }
-        return deck.emoji + " " + (model.content.deck(deck.id)?.title ?? "")
+        return model.content.deck(deck.id)?.title ?? ""
     }
 
     /// Votes and group rules are for the whole table, not one player.
@@ -77,11 +77,12 @@ struct GameView: View {
         .overlay(alignment: .top) {
             if let toast = toast {
                 Text(toast)
-                    .font(Theme.rounded(15, .heavy))
-                    .foregroundStyle(.black)
+                    .font(Theme.rounded(16, .black))
+                    .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 10)
-                    .background(Color.white, in: Capsule())
+                    .stickerCapsule(Theme.gold, depth: 4, line: 3)
+                    .rotationEffect(.degrees(-2))
                     .padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .allowsHitTesting(false)
@@ -123,7 +124,7 @@ struct GameView: View {
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: 42, height: 42)
-                .background(Theme.surface2, in: Circle())
+                .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.surface2), depth: 3, line: 2.5))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -136,10 +137,12 @@ struct GameView: View {
             strikesHeader
         case .fingers:
             Text(L("never.reads", ["name": game.currentPlayer.name]))
-                .font(Theme.rounded(20, .heavy))
+                .font(Theme.rounded(26, .black))
+                .hardShadow(2)
         case .chat:
             Text(L("chat.first", ["name": game.currentPlayer.name]))
-                .font(Theme.rounded(20, .heavy))
+                .font(Theme.rounded(26, .black))
+                .hardShadow(2)
         }
     }
 
@@ -148,15 +151,14 @@ struct GameView: View {
         let limit = game.settings.strikeLimit
         return VStack(alignment: .leading, spacing: 0) {
             Text(isEveryoneCard ? L("game.everyone") : player.name)
-                .font(Theme.rounded(34, .black))
+                .font(Theme.rounded(36, .black))
+                .hardShadow(3)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             if !isEveryoneCard {
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     ForEach(0..<limit, id: \.self) { index in
-                        Circle()
-                            .fill(index < player.strikes ? Theme.danger : Theme.surface2)
-                            .frame(width: 16, height: 16)
+                        StrikeMark(filled: index < player.strikes, size: limit > 10 ? 17 : 22)
                     }
                 }
                 .padding(.top, 10)
@@ -190,7 +192,8 @@ struct GameView: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 7)
                         .frame(maxWidth: 240, alignment: .leading)
-                        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .sticker(Theme.surface2, radius: 12, depth: 2, line: 2)
+                        .padding(.bottom, 2)
                     }
                     .buttonStyle(.plain)
                 }
@@ -319,20 +322,15 @@ struct GameView: View {
                 .font(Theme.rounded(16, .heavy))
                 .lineLimit(1)
             Text(dots + "  " + L("never.fingers", ["n": String(left)]))
-                .font(Theme.rounded(12, .semibold))
-                .foregroundStyle(Theme.muted)
+                .font(Theme.rounded(12, .bold))
+                .opacity(0.8)
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(
-            isPicked ? Color(hex: "#3A1D28") : Theme.surface2,
-            in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Theme.danger, lineWidth: isPicked ? 3 : 0)
-        )
+        .sticker(isPicked ? Theme.danger : Theme.surface2, radius: 18, depth: isPicked ? 1 : 5)
+        .offset(y: isPicked ? 4 : 0)
+        .animation(.easeOut(duration: 0.1), value: isPicked)
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
@@ -486,14 +484,22 @@ struct CardView: View {
         card.kind == .rule || card.kind == .vote || card.kind == .duel || card.kind == .truth
     }
 
+    private let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
-                Text(deckTitle)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(accent, in: Capsule())
+                HStack(spacing: 4) {
+                    if let deck = deck {
+                        DeckIcon(deck: deck, size: 20, small: true)
+                    }
+                    Text(deckTitle)
+                }
+                .foregroundStyle(.white)
+                .padding(.leading, deck == nil ? 10 : 6)
+                .padding(.trailing, 10)
+                .padding(.vertical, 4)
+                .stickerCapsule(accent, depth: 2, line: 2)
                 if let level = card.level {
                     tag(L("level.\(level)"))
                 }
@@ -524,18 +530,43 @@ struct CardView: View {
                         .foregroundStyle(remaining == nil ? Theme.ink : Color.white)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 9)
-                        .background(remaining == nil ? Theme.ink.opacity(0.08) : Theme.ink, in: Capsule())
+                        .stickerCapsule(remaining == nil ? Theme.gold : Theme.ink, depth: 3)
                 }
                 .buttonStyle(.plain)
+                .padding(.bottom, 3)
             }
         }
         .padding(20)
         .frame(maxWidth: .infinity, minHeight: 280, maxHeight: .infinity)
-        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .compositingGroup()
-        .shadow(color: .black.opacity(0.35), radius: 15, y: 14)
+        .background(plate)
         .onDisappear {
             timerTask?.cancel()
+        }
+    }
+
+    /// A cream card with the deck's sticker faded into one corner, on top of two more cards from the pile.
+    private var plate: some View {
+        ZStack {
+            shape.fill(Theme.surface2)
+                .overlay(shape.strokeBorder(Theme.ink, lineWidth: 3))
+                .rotationEffect(.degrees(2.5))
+                .offset(y: 6)
+            shape.fill(accent)
+                .overlay(shape.strokeBorder(Theme.ink, lineWidth: 3))
+                .rotationEffect(.degrees(-2.5))
+                .offset(y: 4)
+            shape.fill(Theme.ink)
+                .offset(y: 7)
+            shape.fill(Theme.paper)
+                .overlay(alignment: .bottomTrailing) {
+                    if let deck = deck {
+                        DeckIcon(deck: deck, size: 170)
+                            .opacity(0.13)
+                            .offset(x: 34, y: 38)
+                    }
+                }
+                .clipShape(shape)
+            shape.strokeBorder(Theme.ink, lineWidth: 3)
         }
     }
 
@@ -543,8 +574,8 @@ struct CardView: View {
         Text(text)
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(Theme.ink.opacity(0.08), in: Capsule())
+            .padding(.vertical, 4)
+            .background(Capsule().strokeBorder(Theme.ink, lineWidth: 2))
     }
 
     private func timerLabel(_ seconds: Int) -> String {
@@ -604,7 +635,8 @@ struct ScoreboardSheet: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
-                    .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .sticker(Theme.surface2, radius: 14, depth: 3, line: 2.5)
+                    .padding(.bottom, 3)
                 }
             }
             Button(L("game.keep"), action: onKeep)
@@ -647,5 +679,28 @@ struct RuleSheet: View {
             Button(L("game.rule.cancel"), action: onCancel)
                 .buttonStyle(BigButtonStyle.white)
         }
+    }
+}
+
+/// One slot in a player's row of strikes: empty, or stamped with a red X.
+struct StrikeMark: View {
+    let filled: Bool
+    var size: CGFloat = 22
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+        ZStack {
+            shape.fill(filled ? Theme.danger : Theme.ink.opacity(0.45))
+            shape.strokeBorder(Theme.ink, lineWidth: 2)
+            if filled {
+                Image(systemName: "xmark")
+                    .font(.system(size: size * 0.5, weight: .black))
+                    .foregroundStyle(.white)
+            }
+        }
+        .frame(width: size, height: size)
+        .rotationEffect(.degrees(filled ? -8 : 0))
+        .scaleEffect(filled ? 1.1 : 1)
+        .animation(.spring(response: 0.3, dampingFraction: 0.5), value: filled)
     }
 }

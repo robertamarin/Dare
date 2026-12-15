@@ -15,8 +15,7 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            Theme.background
-                .ignoresSafeArea()
+            ScreenBackground()
             content
         }
         .foregroundStyle(.white)
