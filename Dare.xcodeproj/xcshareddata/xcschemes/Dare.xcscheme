@@ -38,6 +38,16 @@
                ReferencedContainer = "container:Dare.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "055A4A0A2D6D9EB300542E98"
+               BuildableName = "DareUITests.xctest"
+               BlueprintName = "DareUITests"
+               ReferencedContainer = "container:Dare.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

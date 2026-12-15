@@ -1,7 +1,8 @@
 name: iOS build
 
-# Compiles the app and runs the unit tests on a GitHub-hosted Mac.
-# Nothing here signs or uploads anything.
+# Compiles the app, runs the unit tests, then walks through the app in a simulator
+# and saves a screenshot of every screen. Runs on a GitHub-hosted Mac.
+# Nothing here signs or uploads anything to Apple.
 
 on:
   push:
@@ -15,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -35,20 +36,27 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             -quiet
 
+      - name: Pick a simulator
+        run: |
+          xcrun simctl list devices available -j > devices.json
+          python3 - <<'EOF' >> "$GITHUB_ENV"
+          import json
+          runtimes = json.load(open("devices.json"))["devices"]
+          for key in sorted(runtimes, reverse=True):
+              if "iOS" not in key:
+                  continue
+              phones = [d for d in runtimes[key] if d["name"].startswith("iPhone")]
+              if phones:
+                  big = [d for d in phones if "Pro Max" in d["name"]]
+                  chosen = (big or phones)[0]
+                  print("DEVICE=" + chosen["udid"])
+                  print("DEVICE_NAME=" + chosen["name"])
+                  break
+          EOF
+
       - name: Run the unit tests
         run: |
-          DEVICE=$(xcrun simctl list devices available -j | python3 -c "
-          import json, sys
-          runtimes = json.load(sys.stdin)['devices']
-          for key in sorted(runtimes, reverse=True):
-              if 'iOS' not in key:
-                  continue
-              phones = [d for d in runtimes[key] if d['name'].startswith('iPhone')]
-              if phones:
-                  print(phones[0]['udid'])
-                  break
-          ")
-          echo "Simulator: $DEVICE"
+          echo "Simulator: $DEVICE_NAME"
           xcodebuild test \
             -project Dare.xcodeproj \
             -scheme Dare \
@@ -57,3 +65,31 @@ jobs:
             -only-testing:DareTests \
             CODE_SIGNING_ALLOWED=NO \
             -quiet
+
+      - name: Walk through the app and take screenshots
+        run: |
+          xcodebuild test \
+            -project Dare.xcodeproj \
+            -scheme Dare \
+            -destination "id=$DEVICE" \
+            -derivedDataPath build/derived \
+            -resultBundlePath build/walkthrough.xcresult \
+            -only-testing:DareUITests/DareUITests/testWalkthrough \
+            -quiet
+
+      - name: Collect the screenshots
+        if: always()
+        run: |
+          mkdir -p shots
+          cp -R "$HOME/dare-shots/." shots/ 2>/dev/null || true
+          if [ -z "$(ls -A shots)" ] && [ -d build/walkthrough.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/walkthrough.xcresult --output-path shots || true
+          fi
+          ls -la shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots
+          if-no-files-found: warn

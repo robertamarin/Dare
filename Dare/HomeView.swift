@@ -226,8 +226,11 @@ struct HomeView: View {
         if model.addPlayer(newName) {
             newName = ""
             model.tap()
+            nameFocused = model.canAddPlayer
+        } else {
+            // Nothing to add: Done on an empty field puts the keyboard away.
+            nameFocused = false
         }
-        nameFocused = model.canAddPlayer
     }
 
     private func tapped(_ deck: DeckInfo) {
