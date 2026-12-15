@@ -1,0 +1,75 @@
+name: iOS release
+
+# Builds a signed copy of the app on a GitHub-hosted Mac and uploads it to App Store Connect,
+# where it shows up under TestFlight. It does not submit anything for App Review.
+#
+# Starts only on purpose: by hand from the Actions tab (once this file is on the default branch),
+# or by pushing a tag whose name begins with "testflight-". It needs three repository secrets
+# from an App Store Connect API key:
+#   ASC_KEY_ID       the key's ID
+#   ASC_ISSUER_ID    the issuer ID shown above the key list
+#   ASC_PRIVATE_KEY  the full text of the downloaded AuthKey_XXXX.p8 file
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['testflight-*']
+
+jobs:
+  testflight:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the signing secrets
+        run: |
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The repository secret $name is not set."
+              exit 1
+            fi
+          done
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+          echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" >> "$GITHUB_ENV"
+          # Build 10 is the last one on the App Store, so every upload has to be higher.
+          echo "BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
+      - name: Toolchain
+        run: xcodebuild -version
+
+      - name: Archive
+        run: |
+          echo "Build number: $BUILD_NUMBER"
+          xcodebuild archive \
+            -project Dare.xcodeproj \
+            -scheme Dare \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Dare.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            -quiet
+
+      - name: Upload to App Store Connect
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Dare.xcarchive" \
+            -exportOptionsPlist .github/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Remove the key from the build machine
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
