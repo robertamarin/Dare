@@ -12,6 +12,14 @@ final class ContentStore {
     private let deckFiles: [String: DeckFile]
     private let lines: [String: [String]]
 
+    /// The deck of cards the players wrote themselves. It is not in the manifest.
+    static let houseID = "house"
+    static let houseInfo = DeckInfo(
+        id: houseID, mode: .strikes, emoji: "", colors: ["#C026D3", "#FDE047"],
+        adult: false, premium: false, group: nil
+    )
+    private var houseCards: [Card] = []
+
     init(
         root: URL? = Bundle.main.url(forResource: "Content", withExtension: nil),
         preferredLanguages: [String] = Locale.preferredLanguages
@@ -64,11 +72,26 @@ final class ContentStore {
     }
 
     func info(_ id: String) -> DeckInfo? {
-        manifest.decks.first { $0.id == id }
+        if id == ContentStore.houseID { return ContentStore.houseInfo }
+        return manifest.decks.first { $0.id == id }
     }
 
     func deck(_ id: String) -> DeckFile? {
-        deckFiles[id]
+        if id == ContentStore.houseID {
+            return DeckFile(id: id, title: string("house.title"), tagline: string("house.tagline"), cards: houseCards)
+        }
+        return deckFiles[id]
+    }
+
+    /// Replaces the House Deck. "@" in a card stands for a random other player.
+    func setHouse(_ cards: [HouseCard]) {
+        houseCards = cards.map { card in
+            Card(
+                id: "house-" + card.id,
+                text: card.text.replacingOccurrences(of: "@", with: "{a}"),
+                kind: .dare, level: nil, seconds: nil, tags: nil, family: nil
+            )
+        }
     }
 
     func loaded(_ id: String) -> LoadedDeck? {

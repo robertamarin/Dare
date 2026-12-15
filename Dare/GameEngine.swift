@@ -14,6 +14,7 @@ struct PlayerState: Identifiable, Equatable {
     var hardDone = 0
     var votesLost = 0
     var rulesBroken = 0
+    var blownUp = 0
 }
 
 struct GameCard: Equatable {
@@ -42,7 +43,7 @@ struct GameSettings: Equatable {
 
 struct Award: Identifiable, Equatable {
     enum Kind: String {
-        case fearless, chicken, clean, daredevil, target, outlaw
+        case fearless, chicken, clean, daredevil, target, outlaw, bomb
     }
     let kind: Kind
     let playerName: String
@@ -71,9 +72,22 @@ final class GameEngine {
     @ObservationIgnored private var groupPool: [GameCard]
     @ObservationIgnored private var sinceGroup = 0
     @ObservationIgnored private var ruleCounter = 0
+    @ObservationIgnored private let memory: CardMemory?
+
+    /// Strikes for holding the phone when a Time Bomb goes off.
+    static let bombStrikes = 2
+    /// With fewer unseen cards than this left, a deck starts over.
+    static let freshMinimum = 12
 
     /// Returns nil when there are fewer than two players or no cards to play.
-    init?(playerNames: [String], decks: [LoadedDeck], groupDeck: DeckFile?, settings: GameSettings) {
+    /// With a memory, cards the group has already seen are held back until the rest are played.
+    init?(
+        playerNames: [String],
+        decks: [LoadedDeck],
+        groupDeck: DeckFile?,
+        settings: GameSettings,
+        memory: CardMemory? = nil
+    ) {
         guard playerNames.count >= 2, let first = decks.first else { return nil }
         let playerCount = playerNames.count
 
@@ -109,6 +123,19 @@ final class GameEngine {
             }
         }
 
+        // Deal unseen cards first. When a deck is nearly played through, it starts over.
+        let seen = memory?.seen ?? []
+        var fresh = everything.filter { !seen.contains($0.card.id) }
+        if fresh.count < min(everything.count, GameEngine.freshMinimum) {
+            memory?.forget(everything.map { $0.card.id })
+            fresh = everything
+        }
+        var freshGroup = group.filter { !seen.contains($0.card.id) }
+        if freshGroup.count < min(group.count, GameEngine.freshMinimum) {
+            memory?.forget(group.map { $0.card.id })
+            freshGroup = group
+        }
+
         var startingPlayers: [PlayerState] = []
         for (index, name) in playerNames.enumerated() {
             startingPlayers.append(PlayerState(id: index, name: name))
@@ -120,8 +147,9 @@ final class GameEngine {
         self.groupDeckID = groupDeck?.id
         self.players = startingPlayers
         self.allCards = everything
-        self.pool = everything
-        self.groupPool = group
+        self.pool = fresh
+        self.groupPool = freshGroup
+        self.memory = memory
         self.current = firstCard
         draw()
     }
@@ -131,6 +159,9 @@ final class GameEngine {
     var currentPlayer: PlayerState { players[turn] }
     var round: Int { turnCount / max(players.count, 1) + 1 }
     var isOver: Bool { loser != nil }
+
+    /// How many different cards this game can deal, group cards not counted.
+    var cardCount: Int { allCards.count }
 
     /// True for the rule cards that apply to the whole group (they come from the group deck).
     var isGroupRule: Bool {
@@ -215,6 +246,9 @@ final class GameEngine {
         if let outlaw = players.max(by: { $0.rulesBroken < $1.rulesBroken }), outlaw.rulesBroken > 0 {
             result.append(Award(kind: .outlaw, playerName: outlaw.name, count: outlaw.rulesBroken))
         }
+        if let fuse = players.max(by: { $0.blownUp < $1.blownUp }), fuse.blownUp > 0 {
+            result.append(Award(kind: .bomb, playerName: fuse.name, count: fuse.blownUp))
+        }
         return result
     }
 
@@ -256,6 +290,16 @@ final class GameEngine {
         if let index = index, players.indices.contains(index) {
             players[index].votesLost += 1
             addStrikes(1, to: index)
+        }
+        advance()
+    }
+
+    /// Ends a Time Bomb card. Whoever was holding the phone takes the strikes.
+    func explode(on index: Int?) {
+        guard !isOver else { return }
+        if let index = index, players.indices.contains(index) {
+            players[index].blownUp += 1
+            addStrikes(GameEngine.bombStrikes, to: index)
         }
         advance()
     }
@@ -367,6 +411,12 @@ final class GameEngine {
         return last
     }
 
+    /// Every card has been dealt: start the decks over, and let them all count as unseen again.
+    private func reshuffle() {
+        pool = allCards
+        memory?.forget(allCards.map { $0.card.id })
+    }
+
     private func draw() {
         // A rule lasts until its owner's next turn.
         rules.removeAll { $0.owner == turn }
@@ -378,7 +428,7 @@ final class GameEngine {
         }
         if next == nil {
             if pool.isEmpty {
-                pool = allCards
+                reshuffle()
             }
             // Votes and duels have no level. Give them their fair share of turns, or a deck
             // of them mixed with a leveled deck would never come up.
@@ -392,7 +442,7 @@ final class GameEngine {
                 if level == nil && allCards.contains(where: { (weights[$0.card.level ?? 0] ?? 0) > 0 }) {
                     // Every card of the wanted levels has been played. Reshuffle rather than
                     // hand out levels this heat setting is meant to leave out.
-                    pool = allCards
+                    reshuffle()
                     level = pickLevel(weights)
                 }
                 if let level = level {
@@ -406,6 +456,7 @@ final class GameEngine {
         }
         if let next = next {
             current = next
+            memory?.mark(next.card.id)
         }
 
         var others: [Int] = []

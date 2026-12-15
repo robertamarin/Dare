@@ -130,6 +130,11 @@
   .award b { display: block; } .award small { color: var(--mut); font-weight: 600; }
   .center { text-align: center; }
   #note { position: fixed; left: 12px; bottom: 10px; font-size: 12px; color: rgba(255,255,255,.5); max-width: 230px; }
+.ticking { text-align: center; padding: 6px 0 14px; }
+.ticking img, .ticking svg { animation: tick .45s ease-in-out infinite alternate; }
+.ticking h2 { margin: 6px 0 0; font-size: 22px; }
+@keyframes tick { from { transform: scale(.94) rotate(-8deg); } to { transform: scale(1.14) rotate(8deg); } }
+.boom { text-align: center; font-size: 34px; margin: 0 0 6px; color: #fff; text-shadow: 0 3px 0 #150833; transform: rotate(-4deg); }
 </style>
 </head>
 <body>
@@ -186,16 +191,26 @@ class Game {
     this.turn = 0; this.turnCount = 0; this.sinceGroup = 0; this.rules = []; this.loser = null; this.current = null;
     this.all = [];
     for (const id of deckIds) for (const c of decks[id].cards) if (this.allowed(c)) this.all.push(Object.assign({ deck: id }, c));
-    this.pool = this.all.slice();
+    // Card memory: unseen cards are dealt first, across games (kept in this browser).
+    this.seen = new Set(store.get("seen", []));
+    this.pool = this.fresh(this.all);
     const audiences = new Set(deckIds.map(id => deckInfo(id).group).filter(Boolean));
     this.groupPool = [];
     if (opts.group && this.mode === "strikes" && audiences.size) {
       const familyOnly = audiences.has("family");
       this.groupPool = decks[manifest.groupDeck].cards.filter(c => this.allowed(c) && (!familyOnly || c.family))
         .map(c => Object.assign({ deck: manifest.groupDeck }, c));
+      this.groupPool = this.fresh(this.groupPool);
     }
     this.draw();
   }
+  fresh(cards) {
+    const unseen = cards.filter(c => !this.seen.has(c.id));
+    if (unseen.length >= Math.min(cards.length, 12)) return unseen;
+    this.forget(cards); return cards.slice();
+  }
+  forget(cards) { for (const c of cards) this.seen.delete(c.id); store.set("seen", [...this.seen]); }
+  reshuffle() { this.pool = this.all.slice(); this.forget(this.all); }
   allowed(c) {
     if ((c.tags || []).some(tag => this.blocked.has(tag))) return false;
     if (c.text.includes("{b}") && this.players.length < 3) return false;
@@ -217,7 +232,7 @@ class Game {
     let card = null;
     if (this.groupPool.length && this.sinceGroup >= 2 && Math.random() < 0.3) { card = this.take(this.groupPool); this.sinceGroup = 0; }
     if (!card) {
-      if (!this.pool.length) this.pool = this.all.slice();
+      if (!this.pool.length) this.reshuffle();
       const w = this.weights();
       // Votes and duels have no level: give them their fair share of turns.
       const free = this.pool.filter(c => !c.level).length;
@@ -225,7 +240,7 @@ class Game {
       if (!card && w && this.mode === "strikes") {
         let levels = [1, 2, 3].filter(l => w[l] > 0 && this.pool.some(c => c.level === l));
         if (!levels.length && this.all.some(c => w[c.level] > 0)) {
-          this.pool = this.all.slice();   // wanted levels are used up: reshuffle instead of handing out left-out levels
+          this.reshuffle();   // wanted levels are used up: reshuffle instead of handing out left-out levels
           levels = [1, 2, 3].filter(l => w[l] > 0 && this.pool.some(c => c.level === l));
         }
         if (levels.length) {
@@ -241,6 +256,7 @@ class Game {
     const a = others.splice(rand(others.length), 1)[0];
     const b = others.length ? others[rand(others.length)] : a;
     this.current = { card, a, b };
+    this.seen.add(card.id); store.set("seen", [...this.seen]);
   }
   segments() {
     const names = { p: this.players[this.turn].name, a: this.players[this.current.a].name, b: this.players[this.current.b].name };
@@ -268,6 +284,7 @@ class Game {
   }
   skip() { const n = this.skipCost(); this.players[this.turn].skipped += 1; this.strike(this.turn, n); this.advance(); return n; }
   groupResult(loserIndex) { if (loserIndex !== null) { const p = this.players[loserIndex]; p.votesLost = (p.votesLost || 0) + 1; this.strike(loserIndex, 1); } this.advance(); }
+  explode(holder) { if (holder !== null) { const p = this.players[holder]; p.blownUp = (p.blownUp || 0) + 1; this.strike(holder, 2); } this.advance(); }
   acceptGroupRule() { this.rules.push({ text: this.segments().map(s => s.text).join(""), owner: this.turn }); this.advance(); }
   breakRule(playerIndex) { const p = this.players[playerIndex]; p.rulesBroken = (p.rulesBroken || 0) + 1; this.strike(playerIndex, 1); }
   onEdge(i) { return this.loser === null && this.players[i].strikes === this.limit - 1; }
@@ -284,8 +301,8 @@ class Game {
       const low = Math.min(...ps.map(p => p.strikes)), s = ps.find(p => p.strikes === low);
       out.push({ em: icon("untouchable", 44), title: t("award.clean"), detail: t("award.clean.detail", { name: s.name, n: s.strikes }) });
     }
-    for (const [kind, key] of [["daredevil", "hardDone"], ["target", "votesLost"], ["outlaw", "rulesBroken"]]) {
-      const w = top(key, 1); if (w) out.push({ em: icon(kind, 44), title: t("award." + kind), detail: t("award." + kind + ".detail", { name: w.name, n: w[key] }) });
+    for (const [kind, key] of [["daredevil", "hardDone"], ["target", "votesLost"], ["outlaw", "rulesBroken"], ["bomb", "blownUp"]]) {
+      const w = top(key, 1); if (w) out.push({ em: icon(kind === "bomb" ? "chaos" : kind, 44), title: t("award." + kind), detail: t("award." + kind + ".detail", { name: w.name, n: w[key] }) });
     }
     return out;
   }
@@ -320,7 +337,7 @@ function cardHtml(g, extra) {
   const text = g.segments().map(s => s.name ? `<em>${esc(s.text)}</em>` : esc(s.text)).join("");
   const tags = [`<span class="tag deck grad">${icon(d.id, 16, true)} ${esc(decks[d.id].title)}</span>`];
   if (c.level) tags.push(`<span class="tag">${t("level." + c.level)}</span>`);
-  if (["rule", "vote", "duel", "truth"].includes(c.kind)) tags.push(`<span class="tag">${t("kind." + c.kind)}</span>`);
+  if (["rule", "vote", "duel", "truth", "bomb"].includes(c.kind)) tags.push(`<span class="tag">${t("kind." + c.kind)}</span>`);
   const size = text.length > 150 ? 21 : text.length > 110 ? 23 : 27;
   const timer = c.seconds ? `<button class="timer" data-act="timer" data-s="${c.seconds}">⏱ ${t("game.timer", { n: c.seconds })}</button>` : "";
   return `<div class="card" style="${gradient(d)}"><div class="tags">${tags.join("")}</div><div class="text" style="font-size:${size}px"><div>${text}</div></div>${timer}</div>${extra || ""}`;
@@ -338,13 +355,19 @@ function gameView() {
   if (g.mode === "strikes") {
     const pips = Array.from({ length: g.limit }, (_, i) => `<span class="pip ${i < p.strikes ? "on" : ""}"></span>`).join("");
     const rules = g.rules.map((r, i) => `<button class="rule" data-act="rule" data-i="${i}"><i>${esc(g.players[r.owner].name)}</i> ${esc(r.text)}</button>`).join("");
-    const everyone = c.kind === "vote" || (c.kind === "rule" && c.deck === manifest.groupDeck);
+    const everyone = c.kind === "vote" || c.kind === "bomb" || (c.kind === "rule" && c.deck === manifest.groupDeck);
     head = (everyone ? `<h1 class="who">${t("game.everyone")}</h1>` : `<h1 class="who">${esc(p.name)}</h1><div class="pips">${pips}</div><div class="sub">${t("game.strikes", { n: p.strikes, limit: g.limit })}</div>`) + `
       ${rules ? `<div class="rules">${rules}</div>` : ""}`;
     const person = (i, label) => `<button class="big plain" data-act="group" data-i="${i}">${esc(label || g.players[i].name)}</button>`;
     if (c.kind === "vote") {
       acts = `<p class="prompt">${t("game.vote.prompt")}</p><div class="row">${g.players.map((_, i) => person(i)).join("")}
         <button class="big plain" data-act="group" data-i="-1">${t("game.vote.nobody")}</button></div>`;
+    } else if (c.kind === "bomb") {
+      const holder = i => `<button class="big plain" data-act="bomb" data-i="${i}">${esc(g.players[i].name)}</button>`;
+      if (app.bomb === "ticking") acts = `<div class="ticking">${icon("chaos", 96)}<h2>${t("game.bomb.ticking")}</h2></div>`;
+      else if (app.bomb === "boom") acts = `<h2 class="boom">${t("game.bomb.boom")}</h2><p class="prompt">${t("game.bomb.who", { n: 2 })}</p>
+        <div class="row">${g.players.map((_, i) => holder(i)).join("")}<button class="big plain" data-act="bomb" data-i="-1">${t("game.bomb.nobody")}</button></div>`;
+      else acts = `<p class="prompt">${t("game.bomb.prompt", { n: 2 })}</p><button class="big bad" data-act="fuse">${t("game.bomb.light")}</button>`;
     } else if (c.kind === "duel") {
       acts = `<p class="prompt">${t("game.duel.prompt")}</p><div class="row">${person(g.turn)}${person(g.current.a)}</div>
         <button class="big plain" data-act="group" data-i="-1">${t("game.duel.draw")}</button>`;
@@ -456,9 +479,10 @@ function toggleDeck(id) {
   store.set("selected", app.selected); render();
 }
 function startGame() {
+  app.bomb = "idle"; clearTimeout(app.fuse); clearInterval(app.ticks);
   app.game = new Game(app.names, app.selected, app.opts); app.picked = new Set(); app.view = "game"; sound("Start"); render();
 }
-function afterMove(message, roast) { if (app.game.loser !== null) sound("loserSound"); render();
+function afterMove(message, roast) { app.bomb = "idle"; clearTimeout(app.fuse); clearInterval(app.ticks); if (app.game.loser !== null) sound("loserSound"); render();
   if (app.game.loser !== null) document.querySelectorAll(".toast").forEach(x => x.remove()); else if (message) toast(message, roast); }
 
 document.addEventListener("submit", e => {
@@ -493,6 +517,19 @@ document.addEventListener("click", e => {
   if (act === "group") { g.groupResult(i >= 0 ? i : null);
     return afterMove(i >= 0 ? t("toast.player", { name: g.players[i].name }) : null, i >= 0 ? line(g.onEdge(i) ? "edge" : "vote", g.players[i].name) : null); }
   if (act === "forfeit") { const all = (lines[v] || []).filter(x => x !== g.forfeit); g.forfeit = all[rand(all.length)]; return render(); }
+  if (act === "fuse") {
+    // A hidden fuse of 12 to 32 seconds. Whoever holds the phone when it ends takes the strikes.
+    const turn = g.turnCount; app.bomb = "ticking"; render();
+    clearInterval(app.ticks); app.ticks = setInterval(() => sound("Content/sounds/tick"), 600);
+    clearTimeout(app.fuse); app.fuse = setTimeout(() => {
+      clearInterval(app.ticks);
+      if (app.game !== g || g.turnCount !== turn || app.view !== "game") return;
+      app.bomb = "boom"; sound("Content/sounds/boom"); render();
+    }, 12000 + Math.random() * 20000);
+    return;
+  }
+  if (act === "bomb") { g.explode(i >= 0 ? i : null);
+    return afterMove(i >= 0 ? t("toast.bomb", { name: g.players[i].name, n: 2 }) : null, i >= 0 ? line(g.onEdge(i) ? "edge" : "bomb", g.players[i].name) : null); }
   if (act === "grouprule") { g.acceptGroupRule(); return afterMove(null); }
   if (act === "rule") return ruleSheet(i);
   if (act === "broke") { g.breakRule(i); return afterMove(t("toast.player", { name: g.players[i].name }), line(g.onEdge(i) ? "edge" : "rule", g.players[i].name)); }

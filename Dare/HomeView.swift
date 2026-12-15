@@ -3,12 +3,14 @@ import SwiftUI
 enum HomeSheet: Identifiable {
     case options
     case paywall
+    case house
     case age(String)
 
     var id: String {
         switch self {
         case .options: return "options"
         case .paywall: return "paywall"
+        case .house: return "house"
         case .age(let deckID): return "age." + deckID
         }
     }
@@ -160,8 +162,55 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                if !model.prefs.house.isEmpty {
+                    Button {
+                        tapped(ContentStore.houseInfo)
+                    } label: {
+                        DeckTile(
+                            deck: ContentStore.houseInfo,
+                            file: model.content.deck(ContentStore.houseID),
+                            selected: model.isSelected(ContentStore.houseInfo),
+                            locked: false
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
             }
+            houseRow
+                .padding(.top, 24)
         }
+    }
+
+    /// The way into the House Deck editor.
+    private var houseRow: some View {
+        let count = model.prefs.house.count
+        return Button {
+            sheet = .house
+        } label: {
+            HStack(spacing: 10) {
+                StickerIcon(name: "Icon-house", size: 54)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L(count == 0 ? "house.write" : "house.edit"))
+                        .font(Theme.rounded(17, .heavy))
+                    Text(count == 0 ? L("house.write.detail") : L("house.edit.detail", ["n": String(count)]))
+                        .font(Theme.rounded(13, .semibold))
+                        .foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .heavy))
+                    .foregroundStyle(Theme.muted)
+            }
+            .foregroundStyle(.white)
+            .padding(.leading, 8)
+            .padding(.trailing, 14)
+            .padding(.vertical, 8)
+            .sticker(Theme.surface2, radius: 22, depth: 5)
+            .padding(.bottom, 5)
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 
     private var bottomBar: some View {
@@ -259,6 +308,8 @@ struct HomeView: View {
             OptionsView()
         case .paywall:
             PaywallView()
+        case .house:
+            HouseDeckView()
         case .age(let deckID):
             AgeGateView(
                 onConfirm: {
@@ -368,5 +419,99 @@ struct DeckTile: View {
                     line: filled ? 2.5 : 0
                 )
             )
+    }
+}
+
+/// Where the players write their own cards.
+struct HouseDeckView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    private var canAdd: Bool {
+        model.canAddHouseCard && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        SheetScaffold(title: L("house.title"), tall: true) {
+            Text(L("house.hint"))
+                .font(Theme.rounded(14, .semibold))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            TextField(
+                "",
+                text: $text,
+                prompt: Text(L("house.placeholder")).foregroundColor(Theme.ink.opacity(0.4)),
+                axis: .vertical
+            )
+            .lineLimit(2...4)
+            .font(Theme.rounded(17, .bold))
+            .foregroundStyle(Theme.ink)
+            .tint(Theme.ink)
+            .focused($focused)
+            .accessibilityLabel(L("house.field"))
+            .padding(14)
+            .sticker(Theme.paper, radius: 18, depth: 4)
+            .padding(.bottom, 4)
+            .onChange(of: text) { _, value in
+                if value.count > AppModel.maxHouseCardLength {
+                    text = String(value.prefix(AppModel.maxHouseCardLength))
+                }
+            }
+            Button(L("house.add")) {
+                add()
+            }
+            .buttonStyle(canAdd ? BigButtonStyle.deck(ContentStore.houseInfo) : BigButtonStyle.off)
+            .disabled(!canAdd)
+
+            Text(
+                model.prefs.house.isEmpty
+                    ? L("house.empty")
+                    : L("house.count", ["n": String(model.prefs.house.count), "max": String(AppModel.maxHouseCards)])
+            )
+            .font(Theme.rounded(13, .bold))
+            .foregroundStyle(Theme.muted)
+            .padding(.top, 8)
+
+            ForEach(model.prefs.house.reversed()) { card in
+                HStack(alignment: .top, spacing: 10) {
+                    Text(card.text)
+                        .font(Theme.rounded(15, .bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button {
+                        withAnimation(.easeOut(duration: 0.2)) {
+                            model.removeHouseCard(card.id)
+                        }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 11, weight: .heavy))
+                            .frame(width: 26, height: 26)
+                            .background(Color.white.opacity(0.16), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L("house.delete"))
+                }
+                .padding(.leading, 14)
+                .padding(.trailing, 10)
+                .padding(.vertical, 12)
+                .sticker(Theme.surface2, radius: 16, depth: 3, line: 2.5)
+                .padding(.bottom, 3)
+            }
+
+            Button(L("house.done")) {
+                dismiss()
+            }
+            .buttonStyle(BigButtonStyle.white)
+            .padding(.top, 6)
+        }
+    }
+
+    private func add() {
+        if model.addHouseCard(text) {
+            text = ""
+            model.tap()
+        }
     }
 }

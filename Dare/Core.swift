@@ -11,6 +11,8 @@ enum GameMode: String, Codable {
 
 enum CardKind: String, Codable {
     case dare, truth, rule, vote, duel, never, question
+    /// Time Bomb: the phone is passed around while a hidden fuse burns.
+    case bomb
 }
 
 enum Heat: String, Codable, CaseIterable, Identifiable {
@@ -66,4 +68,42 @@ struct Manifest: Codable {
 struct LoadedDeck {
     let info: DeckInfo
     let file: DeckFile
+}
+
+/// A card a player wrote for the House Deck.
+struct HouseCard: Codable, Identifiable, Equatable {
+    let id: String
+    var text: String
+}
+
+/// The cards a group has already been dealt, kept between games so a deck plays
+/// all the way through before any card comes back.
+final class CardMemory {
+    private(set) var seen: Set<String>
+    /// Called after every change, so the owner can save.
+    var onChange: ((Set<String>) -> Void)?
+
+    init(seen: Set<String> = []) {
+        self.seen = seen
+    }
+
+    func mark(_ id: String) {
+        if seen.insert(id).inserted {
+            onChange?(seen)
+        }
+    }
+
+    func forget(_ ids: [String]) {
+        let before = seen.count
+        seen.subtract(ids)
+        if seen.count != before {
+            onChange?(seen)
+        }
+    }
+
+    func forgetEverything() {
+        guard !seen.isEmpty else { return }
+        seen = []
+        onChange?(seen)
+    }
 }

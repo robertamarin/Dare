@@ -56,6 +56,17 @@ struct OptionsView: View {
                 }
 
                 Section {
+                    Button(L("options.memory.reset")) {
+                        model.forgetPlayedCards()
+                    }
+                    .disabled(model.rememberedCount == 0)
+                } header: {
+                    Text(L("options.memory"))
+                } footer: {
+                    Text(L("options.memory.detail", ["n": String(model.rememberedCount)]))
+                }
+
+                Section {
                     Toggle(L("options.sound"), isOn: $model.prefs.sound)
                     Toggle(L("options.haptics"), isOn: $model.prefs.haptics)
                     // Only worth showing while some deck is paid.

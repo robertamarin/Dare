@@ -80,6 +80,18 @@
     {"id": "chaos-075", "text": "Pick a player. Together you must hold a pose like an album cover for ten seconds.", "level": 1, "kind": "dare", "seconds": 10},
     {"id": "chaos-076", "text": "Give everyone a new seat based on how much you trust them. Closest to you is the most.", "level": 2, "kind": "dare"},
     {"id": "chaos-077", "text": "Start a chant. Any chant. You did it only if at least two players join in.", "level": 1, "kind": "dare"},
-    {"id": "chaos-078", "text": "Stage a walkout. Leave the room dramatically. Come back with a different personality.", "level": 2, "kind": "dare"}
+    {"id": "chaos-078", "text": "Stage a walkout. Leave the room dramatically. Come back with a different personality.", "level": 2, "kind": "dare"},
+    {"id": "chaos-079", "text": "Count up from 1, one number each. Any number with a 7 in it is replaced by a scream.", "kind": "bomb"},
+    {"id": "chaos-080", "text": "Celebrities in alphabetical order. A, then B, then C. One each.", "kind": "bomb"},
+    {"id": "chaos-081", "text": "Compliment {p}. One each, no repeats, and each one more unhinged than the last.", "kind": "bomb"},
+    {"id": "chaos-082", "text": "Insult the bomb. One insult each. It can hear you.", "kind": "bomb"},
+    {"id": "chaos-083", "text": "Say a word. The next player needs a word that starts with your last letter.", "kind": "bomb"},
+    {"id": "chaos-084", "text": "Things {p} says in their sleep.", "kind": "bomb"},
+    {"id": "chaos-085", "text": "Build a sentence together, one word each. Keep it going until it blows.", "kind": "bomb"},
+    {"id": "chaos-086", "text": "Name a player and one thing they are bad at. Then pass it to them.", "kind": "bomb"},
+    {"id": "chaos-087", "text": "Noises, not words. Every player makes a new one.", "kind": "bomb"},
+    {"id": "chaos-088", "text": "Words that rhyme with {p}’s name. Made-up words count if you say them with confidence.", "kind": "bomb"},
+    {"id": "chaos-089", "text": "Countries. No repeats. Hesitate and the next player may refuse to take the phone.", "kind": "bomb"},
+    {"id": "chaos-090", "text": "Say something nice about the player you pass it to. Mean it less each round.", "kind": "bomb"}
   ]
 }

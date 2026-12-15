@@ -12,6 +12,11 @@ struct Preferences: Codable, Equatable {
     var sound = true
     var haptics = true
     var adultConfirmed = false
+    /// Cards the players wrote themselves.
+    var house: [HouseCard] = []
+    /// Games played to the end, and the app version that last asked for a rating.
+    var gamesFinished = 0
+    var reviewAskedVersion = ""
 
     init() {}
 
@@ -27,6 +32,9 @@ struct Preferences: Codable, Equatable {
         sound = (try? values.decodeIfPresent(Bool.self, forKey: .sound)) ?? true
         haptics = (try? values.decodeIfPresent(Bool.self, forKey: .haptics)) ?? true
         adultConfirmed = (try? values.decodeIfPresent(Bool.self, forKey: .adultConfirmed)) ?? false
+        house = (try? values.decodeIfPresent([HouseCard].self, forKey: .house)) ?? []
+        gamesFinished = (try? values.decodeIfPresent(Int.self, forKey: .gamesFinished)) ?? 0
+        reviewAskedVersion = (try? values.decodeIfPresent(String.self, forKey: .reviewAskedVersion)) ?? ""
     }
 }
 
@@ -42,22 +50,39 @@ enum DeckTapResult {
 final class AppModel {
     static let maxPlayers = 12
     static let maxNameLength = 14
+    static let maxHouseCards = 60
+    static let maxHouseCardLength = 140
+    /// Set by the UI tests: short fuses, and no rating prompt.
+    static let isUITest = ProcessInfo.processInfo.arguments.contains("-uitest")
 
     let content: ContentStore
     let store: Store
     var prefs = Preferences()
     private(set) var game: GameEngine?
+    /// The cards this group has already been dealt. Saved between launches.
+    let memory: CardMemory
+    /// How many cards are in the memory, for the Options screen.
+    private(set) var rememberedCount = 0
 
     @ObservationIgnored private let defaults: UserDefaults
     private static let prefsKey = "dare.preferences"
+    private static let seenKey = "dare.seenCards"
 
     init(content: ContentStore = .shared, defaults: UserDefaults = .standard) {
         self.content = content
         self.defaults = defaults
         self.store = Store(productID: content.manifest.unlockAllProductId)
+        let seen = Set(defaults.stringArray(forKey: AppModel.seenKey) ?? [])
+        self.memory = CardMemory(seen: seen)
+        self.rememberedCount = seen.count
         if let data = defaults.data(forKey: AppModel.prefsKey),
            let saved = try? JSONDecoder().decode(Preferences.self, from: data) {
             self.prefs = saved
+        }
+        content.setHouse(prefs.house)
+        memory.onChange = { [weak self] seen in
+            defaults.set(Array(seen), forKey: AppModel.seenKey)
+            self?.rememberedCount = seen.count
         }
     }
 
@@ -88,6 +113,37 @@ final class AppModel {
         prefs.names.remove(at: index)
     }
 
+    // MARK: House Deck
+
+    var canAddHouseCard: Bool { prefs.house.count < AppModel.maxHouseCards }
+
+    /// Adds a card the players wrote. The first one puts the House Deck into the game.
+    @discardableResult
+    func addHouseCard(_ rawText: String) -> Bool {
+        let oneLine = rawText.split(whereSeparator: { $0.isNewline }).joined(separator: " ")
+        let text = String(
+            oneLine.trimmingCharacters(in: .whitespacesAndNewlines).prefix(AppModel.maxHouseCardLength)
+        )
+        guard !text.isEmpty, canAddHouseCard else { return false }
+        let wasEmpty = prefs.house.isEmpty
+        prefs.house.append(HouseCard(id: UUID().uuidString, text: text))
+        content.setHouse(prefs.house)
+        if wasEmpty, !prefs.selected.contains(ContentStore.houseID) {
+            // It mixes with strikes decks. A Never Have I Ever or question pick stays as it is.
+            let onlyStrikes = activeSelection.allSatisfy { content.info($0)?.mode == .strikes }
+            if onlyStrikes {
+                prefs.selected = activeSelection + [ContentStore.houseID]
+            }
+        }
+        return true
+    }
+
+    func removeHouseCard(_ id: String) {
+        prefs.house.removeAll { $0.id == id }
+        content.setHouse(prefs.house)
+        memory.forget(["house-" + id])
+    }
+
     // MARK: Decks
 
     func isLocked(_ deck: DeckInfo) -> Bool {
@@ -99,6 +155,7 @@ final class AppModel {
         var result: [String] = []
         for id in prefs.selected {
             guard let deck = content.info(id), !isLocked(deck), !result.contains(id) else { continue }
+            if id == ContentStore.houseID && prefs.house.isEmpty { continue }
             result.append(id)
         }
         return result
@@ -154,6 +211,13 @@ final class AppModel {
                 decks.append(deck)
             }
         }
+        // The House Deck borrows the group cards of the decks it is mixed with.
+        // Played alone it gets the ones that suit any table.
+        if decks.count == 1, decks[0].info.id == ContentStore.houseID {
+            var info = decks[0].info
+            info.group = "family"
+            decks[0] = LoadedDeck(info: info, file: decks[0].file)
+        }
         let settings = GameSettings(
             heat: prefs.heat,
             strikeLimit: prefs.strikeLimit,
@@ -164,7 +228,8 @@ final class AppModel {
             playerNames: prefs.names,
             decks: decks,
             groupDeck: content.deck(content.manifest.groupDeck),
-            settings: settings
+            settings: settings,
+            memory: memory
         )
         guard let engine = engine else { return }
         game = engine
@@ -173,6 +238,30 @@ final class AppModel {
 
     func endGame() {
         game = nil
+    }
+
+    func forgetPlayedCards() {
+        memory.forgetEverything()
+    }
+
+    // MARK: Ratings
+
+    private var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+    }
+
+    /// Called when a game is played to the end.
+    func gameFinished() {
+        prefs.gamesFinished += 1
+    }
+
+    /// True once per app version, after the second finished game. Asking marks it as asked.
+    func shouldAskForRating() -> Bool {
+        guard !AppModel.isUITest, prefs.gamesFinished >= 2, prefs.reviewAskedVersion != appVersion else {
+            return false
+        }
+        prefs.reviewAskedVersion = appVersion
+        return true
     }
 
     // MARK: Sound and vibration

@@ -22,6 +22,14 @@ struct GameView: View {
     @State private var toast: Toast? = nil
     @State private var toastCount = 0
     @State private var lastRoast: String? = nil
+    @State private var bomb = BombPhase.idle
+    @State private var bombPulse = false
+    @State private var bombTask: Task<Void, Never>? = nil
+
+    /// A Time Bomb card waits, ticks while the phone goes round, then asks who was holding it.
+    private enum BombPhase {
+        case idle, ticking, boom
+    }
 
     /// The banner that drops in after a move: what happened, and what the game thinks of it.
     private struct Toast: Equatable {
@@ -54,7 +62,7 @@ struct GameView: View {
 
     /// Votes and group rules are for the whole table, not one player.
     private var isEveryoneCard: Bool {
-        game.mode == .strikes && (card.kind == .vote || game.isGroupRule)
+        game.mode == .strikes && (card.kind == .vote || card.kind == .bomb || game.isGroupRule)
     }
 
     var body: some View {
@@ -112,6 +120,11 @@ struct GameView: View {
         }
         .onDisappear {
             Feedback.keepAwake(false)
+            bombTask?.cancel()
+        }
+        .onChange(of: game.turnCount) { _, _ in
+            bombTask?.cancel()
+            bomb = .idle
         }
     }
 
@@ -260,6 +273,8 @@ struct GameView: View {
                 }
                 .buttonStyle(BigButtonStyle.plainCompact)
             }
+        } else if card.kind == .bomb {
+            bombActions
         } else if card.kind == .duel {
             VStack(spacing: 10) {
                 prompt(L("game.duel.prompt"))
@@ -296,6 +311,59 @@ struct GameView: View {
                     skip()
                 }
                 .buttonStyle(BigButtonStyle.danger)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var bombActions: some View {
+        let strikes = String(GameEngine.bombStrikes)
+        switch bomb {
+        case .idle:
+            VStack(spacing: 10) {
+                prompt(L("game.bomb.prompt", ["n": strikes]))
+                Button(L("game.bomb.light")) {
+                    lightFuse()
+                }
+                .buttonStyle(BigButtonStyle.danger)
+            }
+        case .ticking:
+            VStack(spacing: 4) {
+                StickerIcon(name: "Icon-chaos", size: 104)
+                    .scaleEffect(bombPulse ? 1.16 : 0.94)
+                    .rotationEffect(.degrees(bombPulse ? 8 : -8))
+                    .animation(.spring(response: 0.18, dampingFraction: 0.45), value: bombPulse)
+                Text(L("game.bomb.ticking"))
+                    .font(Theme.rounded(22, .black))
+                    .hardShadow(2)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, minHeight: 176)
+        case .boom:
+            VStack(spacing: 10) {
+                Text(L("game.bomb.boom"))
+                    .font(Theme.rounded(34, .black))
+                    .foregroundStyle(.white)
+                    .hardShadow(3)
+                    .padding(.horizontal, 26)
+                    .padding(.vertical, 6)
+                    .sticker(Theme.danger, radius: 20, depth: 5)
+                    .rotationEffect(.degrees(-4))
+                    .padding(.bottom, 4)
+                    .transition(.scale(scale: 0.4).combined(with: .opacity))
+                prompt(L("game.bomb.who", ["n": strikes]))
+                LazyVGrid(columns: twoColumns, spacing: 10) {
+                    ForEach(game.players) { player in
+                        Button(player.name) {
+                            bombResult(player.id)
+                        }
+                        .buttonStyle(BigButtonStyle.plainCompact)
+                    }
+                }
+                Button(L("game.bomb.nobody")) {
+                    bombResult(nil)
+                }
+                .buttonStyle(BigButtonStyle.plainCompact)
             }
         }
     }
@@ -429,6 +497,52 @@ struct GameView: View {
         }
     }
 
+    /// Starts the hidden fuse. Nobody sees how long it is; the ticking speeds up as it burns down.
+    private func lightFuse() {
+        let total = AppModel.isUITest ? 1.5 : Double.random(in: 12...32)
+        let startedOn = game.turnCount
+        model.tap()
+        withAnimation(moveAnimation) {
+            bomb = .ticking
+        }
+        bombTask?.cancel()
+        bombTask = Task { @MainActor in
+            var left = total
+            while left > 0 {
+                let gap = min(left, 0.16 + 0.74 * (left / total))
+                try? await Task.sleep(nanoseconds: UInt64(gap * 1_000_000_000))
+                if Task.isCancelled { return }
+                left -= gap
+                bombPulse.toggle()
+                if left > 0 {
+                    model.playSound("tick")
+                    model.tap()
+                }
+            }
+            guard game.turnCount == startedOn, !game.isOver else { return }
+            model.playSound("boom")
+            model.warn()
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
+                bomb = .boom
+            }
+        }
+    }
+
+    private func bombResult(_ holder: Int?) {
+        var name: String?
+        if let holder = holder, game.players.indices.contains(holder) {
+            name = game.players[holder].name
+        }
+        withAnimation(moveAnimation) {
+            game.explode(on: holder)
+        }
+        model.tap()
+        if let name = name, let holder = holder {
+            let title = L("toast.bomb", ["name": name, "n": String(GameEngine.bombStrikes)])
+            show(title, roast: roast(isOnTheEdge(holder) ? "edge" : "bomb", name))
+        }
+    }
+
     private func brokeRule(_ index: Int) {
         sheet = nil
         guard game.players.indices.contains(index) else { return }
@@ -522,7 +636,7 @@ struct CardView: View {
     }
 
     private var showsKind: Bool {
-        card.kind == .rule || card.kind == .vote || card.kind == .duel || card.kind == .truth
+        card.kind == .rule || card.kind == .vote || card.kind == .duel || card.kind == .truth || card.kind == .bomb
     }
 
     private let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)

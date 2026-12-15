@@ -182,6 +182,14 @@ ICONS = {
         fill('<path d="M101 2 L105 11 L114 14 L105 17 L101 26 L97 17 L88 14 L97 11 Z"/>', YELLOW),
         detail('<path d="M28 64 C30 52 38 44 48 42" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.5),
     ]),
+    # House Deck: a pencil
+    "house": (0, [
+        fill('<rect x="48" y="24" width="24" height="60" transform="rotate(40 60 60)"/>', YELLOW),
+        fill('<rect x="48" y="8" width="24" height="18" rx="6" transform="rotate(40 60 60)"/>', PINK),
+        fill('<path d="M48 84 L72 84 L60 110 Z" transform="rotate(40 60 60)"/>', CREAM),
+        detail('<path d="M55 99 L65 99 L60 110 Z" transform="rotate(40 60 60)"/>', INK),
+        detail('<rect x="55" y="30" width="5" height="48" rx="2.5" transform="rotate(40 60 60)"/>', WHITE, 0.55),
+    ]),
     # Public Enemy award: a target
     "target": (0, [
         fill('<circle cx="60" cy="60" r="50"/>', WHITE),
@@ -260,6 +268,7 @@ DECKS = [
     ("family", "Family Friendly", "#16A34A", "#84CC16"),
     ("questions", "Curious Questions", "#0D9488", "#3B82F6"),
     ("public", "Stranger Missions", "#475569", "#0EA5E9"),
+    ("house", "House Deck", "#C026D3", "#FDE047"),
 ]
 AWARDS = [
     ("skull", "Game over"), ("fearless", "Fearless"), ("chicken", "Chicken"), ("untouchable", "Untouchable"),

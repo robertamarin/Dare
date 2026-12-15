@@ -6,11 +6,13 @@ import XCTest
 final class DareUITests: XCTestCase {
     private var app: XCUIApplication!
     private var shotCount = 0
+    private var sawBomb = false
 
     override func setUpWithError() throws {
         continueAfterFailure = true
         app = XCUIApplication()
-        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        // "-uitest" gives Time Bombs a short fuse and keeps the rating prompt away.
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-uitest", "1"]
         app.launch()
     }
 
@@ -73,6 +75,23 @@ final class DareUITests: XCTestCase {
         tap(tile, title + " deck")
     }
 
+    /// Scrolls to the House Deck row under the deck tiles and taps it.
+    private func tapHouseRow(_ title: String) {
+        let row = button(title)
+        var swipes = 0
+        while !(row.exists && row.isHittable) && swipes < 8 {
+            app.swipeUp()
+            swipes += 1
+        }
+        if row.exists && row.frame.midY > app.frame.height - 170 {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            from.press(forDuration: 0.1, thenDragTo: to)
+            pause(0.5)
+        }
+        tap(row, title)
+    }
+
     private func addPlayers(_ names: [String]) {
         for name in names {
             let field = app.textFields.firstMatch
@@ -93,6 +112,10 @@ final class DareUITests: XCTestCase {
 
     /// Makes one move on a strikes card, whatever kind of card is showing.
     private func playCard(skip: Bool) {
+        if button("Light the fuse").exists {
+            playBomb()
+            return
+        }
         let skipButton = buttonStarting("Skip")
         let doneButton = buttonStarting("Did it")
         let ruleButton = button("Rule is on")
@@ -108,6 +131,31 @@ final class DareUITests: XCTestCase {
             app.buttons["Draw"].tap()
         } else if skipButton.exists {
             skipButton.tap()
+        }
+        pause(0.6)
+    }
+
+    /// A Time Bomb card: light it, wait for the bang, then say who was holding the phone.
+    private func playBomb() {
+        let first = !sawBomb
+        sawBomb = true
+        if first { shot("bomb-card") }
+        button("Light the fuse").tap()
+        if first {
+            pause(0.7)
+            shot("bomb-ticking")
+        }
+        let dud = button("It was a dud")
+        XCTAssertTrue(dud.waitForExistence(timeout: 10), "the Time Bomb never went off")
+        if first {
+            pause(0.5)
+            shot("bomb-boom")
+        }
+        let holder = app.buttons["Sam"]
+        if holder.exists {
+            holder.tap()
+        } else if dud.exists {
+            dud.tap()
         }
         pause(0.6)
     }
@@ -187,6 +235,13 @@ final class DareUITests: XCTestCase {
         app.swipeUp()
         pause()
         shot("game-over-awards")
+        // The results as a picture.
+        tap(button("Share the results"), "Share the results")
+        XCTAssertTrue(button("Share the picture").waitForExistence(timeout: 5), "the results picture did not open")
+        pause()
+        shot("results-poster")
+        tap(app.buttons["Close"], "the poster Close button")
+        pause()
         tap(button("Back to decks"), "Back to decks")
         pause()
 
@@ -230,5 +285,44 @@ final class DareUITests: XCTestCase {
         tap(buttonStarting("Play"), "the Play button")
         pause(1.5)
         shot("questions-card")
+        tap(app.buttons["End game"], "the close button")
+        pause()
+        let endChat = app.buttons.matching(NSPredicate(format: "label == %@", "End game"))
+        tap(endChat.element(boundBy: max(endChat.count - 1, 0)), "End game in the scoreboard")
+        pause()
+
+        // The House Deck: write a card, then play it.
+        tapHouseRow("Write your own cards")
+        pause()
+        shot("house-empty")
+        let cardField = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields["Your card"]
+        if tap(cardField, "the House Deck text field") {
+            cardField.typeText("Do your best impression of @")
+        }
+        tap(app.buttons["Add card"], "Add card")
+        pause()
+        shot("house-one-card")
+        XCTAssertTrue(app.staticTexts["1 of 60 cards"].waitForExistence(timeout: 3), "the card was not added")
+        app.swipeUp()
+        tap(app.buttons["Done"], "the House Deck Done button")
+        pause()
+        tapDeck("House Deck")
+        pause()
+        shot("home-house-deck")
+        // If the deck was already picked, the tap above unpicked it. Pick it again.
+        if !buttonStarting("Play").exists {
+            tapDeck("House Deck")
+            pause()
+        }
+        tap(buttonStarting("Play"), "the Play button")
+        XCTAssertTrue(app.staticTexts["Round 1"].waitForExistence(timeout: 8), "the House Deck game did not start")
+        pause()
+        shot("house-card")
+        XCTAssertTrue(buttonStarting("Did it").exists, "the House Deck card has no Did it button")
+
+        // The Time Bomb turns up at random in the strikes game. Say so if this run never met one.
+        if !sawBomb {
+            print("NOTE: no Time Bomb card came up in this walkthrough")
+        }
     }
 }

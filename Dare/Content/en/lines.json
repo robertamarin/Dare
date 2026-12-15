@@ -156,5 +156,21 @@
     "Fetch the snacks or clear the table. Losers serve.",
     "Bow to each player and say “well played.”",
     "Sing your apology to the group. Any tune. At least four lines."
+  ],
+  "bomb": [
+    "{name} held it like it was a newborn.",
+    "Hot potato has one rule, {name}.",
+    "{name} had one job: get rid of it.",
+    "It picked {name}. It knows what it did.",
+    "{name} was still thinking. The bomb was not.",
+    "Passing things is hard. Ask {name}.",
+    "{name} froze. The fuse did not.",
+    "A moment of silence for {name}’s reflexes.",
+    "{name} said “um” one time too many.",
+    "The bomb chose violence. And {name}.",
+    "{name} would not survive an action movie.",
+    "That one is going on {name}’s permanent record.",
+    "{name} looked at the phone instead of passing it.",
+    "Everyone saw that coming except {name}."
   ]
 }

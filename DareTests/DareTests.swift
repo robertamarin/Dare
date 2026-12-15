@@ -177,6 +177,187 @@ final class DareTests: XCTestCase {
         XCTAssertEqual(duels, 10)
     }
 
+    // MARK: Card memory
+
+    private func classic() -> GameSettings {
+        var settings = GameSettings()
+        settings.heat = .classic
+        settings.strikeLimit = 15
+        return settings
+    }
+
+    func testUnseenCardsAreDealtFirst() throws {
+        let cards = (0..<30).map { card("c\($0)") }
+        let memory = CardMemory(seen: Set((0..<15).map { "c\($0)" }))
+        let game = try XCTUnwrap(GameEngine(
+            playerNames: ["Ann", "Bo", "Cy"], decks: [deck("d", cards: cards)],
+            groupDeck: nil, settings: classic(), memory: memory
+        ))
+        var dealt = Set<String>()
+        for _ in 0..<15 {
+            dealt.insert(game.current.card.id)
+            game.complete()
+        }
+        XCTAssertEqual(dealt, Set((15..<30).map { "c\($0)" }))
+    }
+
+    func testTheSecondGameDoesNotRepeatTheFirst() throws {
+        let cards = (0..<40).map { card("c\($0)") }
+        let memory = CardMemory()
+        var saves = 0
+        memory.onChange = { _ in saves += 1 }
+        func play() throws -> Set<String> {
+            let game = try XCTUnwrap(GameEngine(
+                playerNames: ["Ann", "Bo"], decks: [deck("d", cards: cards)],
+                groupDeck: nil, settings: classic(), memory: memory
+            ))
+            var dealt: Set<String> = [game.current.card.id]
+            for _ in 0..<9 {
+                game.complete()
+                dealt.insert(game.current.card.id)
+            }
+            return dealt
+        }
+        let first = try play()
+        let second = try play()
+        XCTAssertEqual(first.count, 10)
+        XCTAssertEqual(second.count, 10)
+        XCTAssertTrue(first.isDisjoint(with: second))
+        XCTAssertEqual(memory.seen, first.union(second))
+        XCTAssertEqual(saves, 20)
+    }
+
+    func testANearlyFinishedDeckStartsOver() throws {
+        let cards = (0..<20).map { card("c\($0)") }
+        let memory = CardMemory(seen: Set((0..<15).map { "c\($0)" }).union(["other-1"]))
+        let game = try XCTUnwrap(GameEngine(
+            playerNames: ["Ann", "Bo"], decks: [deck("d", cards: cards)],
+            groupDeck: nil, settings: classic(), memory: memory
+        ))
+        // Five unseen cards are too few: the deck's cards are forgotten, other decks' are not.
+        XCTAssertEqual(memory.seen, ["other-1", game.current.card.id])
+        XCTAssertEqual(game.cardCount, 20)
+    }
+
+    func testPlayingADeckThroughForgetsItAndKeepsGoing() throws {
+        let cards = (0..<14).map { card("c\($0)") }
+        let memory = CardMemory()
+        let game = try XCTUnwrap(GameEngine(
+            playerNames: ["Ann", "Bo"], decks: [deck("d", cards: cards)],
+            groupDeck: nil, settings: classic(), memory: memory
+        ))
+        for _ in 0..<13 { game.complete() }
+        XCTAssertEqual(memory.seen.count, 14)
+        game.complete()
+        XCTAssertEqual(memory.seen, [game.current.card.id])
+    }
+
+    // MARK: Time Bombs
+
+    func testATimeBombCostsTheHolderTwoStrikes() throws {
+        let cards = (0..<6).map { card("b\($0)", level: nil, kind: .bomb) }
+        let game = try engine([deck("d", cards: cards)], settings: classic())
+        game.explode(on: 2)
+        XCTAssertEqual(game.players[2].strikes, GameEngine.bombStrikes)
+        XCTAssertEqual(game.players[2].blownUp, 1)
+        XCTAssertEqual(game.turn, 1)
+        game.explode(on: nil)   // a dud
+        XCTAssertEqual(game.players.map { $0.strikes }, [0, 0, 2])
+        XCTAssertEqual(game.turn, 2)
+        game.explode(on: 9)     // not a player
+        XCTAssertEqual(game.players.map { $0.strikes }, [0, 0, 2])
+        let award = game.awards.first { $0.kind == .bomb }
+        XCTAssertEqual(award?.playerName, "Cy")
+        XCTAssertEqual(award?.count, 1)
+    }
+
+    func testTimeBombsCanEndTheGame() throws {
+        let cards = (0..<6).map { card("b\($0)", level: nil, kind: .bomb) }
+        var settings = classic()
+        settings.strikeLimit = 5
+        let game = try engine([deck("d", cards: cards)], settings: settings)
+        game.explode(on: 0)
+        game.explode(on: 0)
+        XCTAssertFalse(game.isOver)
+        game.explode(on: 0)
+        XCTAssertEqual(game.loser, 0)
+    }
+
+    // MARK: The House Deck
+
+    private func freshModel() throws -> AppModel {
+        let name = "dare.tests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        return AppModel(defaults: defaults)
+    }
+
+    func testHouseCardsMakeADeckYouCanPlay() throws {
+        let model = try freshModel()
+        let house = ContentStore.houseInfo
+        XCTAssertFalse(model.isSelected(house))
+        XCTAssertFalse(model.addHouseCard("   "))
+        XCTAssertTrue(model.addHouseCard("  Swap seats\nwith @  "))
+        XCTAssertEqual(model.prefs.house.map { $0.text }, ["Swap seats with @"])
+        XCTAssertEqual(model.content.deck(ContentStore.houseID)?.cards.map { $0.text }, ["Swap seats with {a}"])
+        // The first card puts the deck into the game.
+        XCTAssertTrue(model.isSelected(house))
+
+        model.addPlayer("Ann")
+        model.addPlayer("Bo")
+        XCTAssertTrue(model.canPlay)
+        model.startGame()
+        let game = try XCTUnwrap(model.game)
+        XCTAssertEqual(game.deckIDs, [ContentStore.houseID])
+        XCTAssertEqual(game.currentText, "Swap seats with Bo")
+        model.endGame()
+
+        let id = try XCTUnwrap(model.prefs.house.first?.id)
+        model.removeHouseCard(id)
+        XCTAssertTrue(model.prefs.house.isEmpty)
+        XCTAssertFalse(model.canPlay)
+        model.content.setHouse([])
+    }
+
+    func testTheHouseDeckHasALimit() throws {
+        let model = try freshModel()
+        for index in 0..<(AppModel.maxHouseCards + 5) {
+            model.addHouseCard("Card \(index)")
+        }
+        XCTAssertEqual(model.prefs.house.count, AppModel.maxHouseCards)
+        let long = String(repeating: "x", count: 500)
+        model.removeHouseCard(model.prefs.house[0].id)
+        XCTAssertTrue(model.addHouseCard(long))
+        XCTAssertEqual(model.prefs.house.last?.text.count, AppModel.maxHouseCardLength)
+        model.content.setHouse([])
+    }
+
+    func testPlayedCardsAreSavedAndCanBeForgotten() throws {
+        let model = try freshModel()
+        model.addPlayer("Ann")
+        model.addPlayer("Bo")
+        let deck = try XCTUnwrap(model.content.manifest.decks.first { $0.mode == .strikes && !$0.adult })
+        XCTAssertEqual(model.rememberedCount, 0)
+        _ = model.toggle(deck)
+        model.startGame()
+        let game = try XCTUnwrap(model.game)
+        game.complete()
+        XCTAssertEqual(model.rememberedCount, 2)
+        model.endGame()
+        model.forgetPlayedCards()
+        XCTAssertEqual(model.rememberedCount, 0)
+    }
+
+    func testTheRatingQuestionComesOnceAfterTwoGames() throws {
+        let model = try freshModel()
+        XCTAssertFalse(model.shouldAskForRating())
+        model.gameFinished()
+        XCTAssertFalse(model.shouldAskForRating())
+        model.gameFinished()
+        XCTAssertTrue(model.shouldAskForRating())
+        XCTAssertFalse(model.shouldAskForRating())
+    }
+
     // MARK: The card files in the app
 
     func testShippedContentLoads() {
@@ -191,6 +372,16 @@ final class DareTests: XCTestCase {
         }
     }
 
+    func testTimeBombsShipInTheGroupDeck() {
+        let content = ContentStore.shared
+        let bombs = (content.deck(content.manifest.groupDeck)?.cards ?? []).filter { $0.kind == .bomb }
+        XCTAssertGreaterThan(bombs.count, 30)
+        XCTAssertGreaterThan(bombs.filter { $0.family == true }.count, 15)
+        for key in ["kind.bomb", "game.bomb.light", "game.bomb.who", "house.title", "over.poster.share", "options.memory"] {
+            XCTAssertNotEqual(content.string(key), key)
+        }
+    }
+
     func testEveryDeckIsFree() {
         for info in ContentStore.shared.manifest.decks {
             XCTAssertFalse(info.premium, info.id)
@@ -199,7 +390,7 @@ final class DareTests: XCTestCase {
 
     func testRoastsAndForfeitsLoad() {
         let content = ContentStore.shared
-        for key in ["skip", "did", "hard", "edge", "vote", "rule", "over", "forfeit.adult", "forfeit.family"] {
+        for key in ["skip", "did", "hard", "edge", "vote", "rule", "bomb", "over", "forfeit.adult", "forfeit.family"] {
             XCTAssertGreaterThan(content.lineCount(key), 5, key)
             let line = content.line(key, ["name": "Ann"])
             XCTAssertNotNil(line, key)
@@ -229,6 +420,10 @@ final class DareTests: XCTestCase {
                 }
                 if let level = card.level {
                     XCTAssertTrue((1...3).contains(level), card.id)
+                }
+                if card.kind == .bomb {
+                    XCTAssertNil(card.level, card.id)
+                    XCTAssertFalse(card.text.contains("{b}"), card.id)
                 }
             }
         }

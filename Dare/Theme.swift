@@ -270,10 +270,13 @@ struct FlowLayout: Layout {
 /// The shared look of the bottom sheets.
 struct SheetScaffold<Content: View>: View {
     let title: String
+    /// A tall sheet always opens full height, for sheets with a keyboard or a picture.
+    let tall: Bool
     let content: Content
 
-    init(title: String, @ViewBuilder content: () -> Content) {
+    init(title: String, tall: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.tall = tall
         self.content = content()
     }
 
@@ -292,8 +295,9 @@ struct SheetScaffold<Content: View>: View {
             .padding(.bottom, 20)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
         // On an iPad a half-height sheet is a small floating box that hides the lower buttons.
-        .presentationDetents(UIDevice.current.userInterfaceIdiom == .pad ? [.large] : [.medium, .large])
+        .presentationDetents(tall || UIDevice.current.userInterfaceIdiom == .pad ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)
         .preferredColorScheme(.dark)
@@ -302,14 +306,22 @@ struct SheetScaffold<Content: View>: View {
 
 /// Sounds, vibration and keeping the screen on. AppModel decides whether they are switched on.
 enum Feedback {
-    private static var player: AVAudioPlayer?
+    private static var players: [String: AVAudioPlayer] = [:]
 
+    /// Plays a sound from the app bundle, or from the Content/sounds folder.
     static func play(_ name: String) {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "wav") else { return }
-        // "Ambient" keeps the party's music playing underneath the sound effect.
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [])
-        player = try? AVAudioPlayer(contentsOf: url)
-        player?.play()
+        if players[name] == nil {
+            let url = Bundle.main.url(forResource: name, withExtension: "wav")
+                ?? Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "Content/sounds")
+            guard let url = url, let loaded = try? AVAudioPlayer(contentsOf: url) else { return }
+            // "Ambient" keeps the party's music playing underneath the sound effect.
+            try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [])
+            loaded.prepareToPlay()
+            players[name] = loaded
+        }
+        guard let player = players[name] else { return }
+        player.currentTime = 0
+        player.play()
     }
 
     static func tap() {
