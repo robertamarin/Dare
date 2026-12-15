@@ -1,0 +1,88 @@
+import Foundation
+
+/// Loads the decks and the interface text from the Content folder in the app bundle.
+/// Adding a language means adding a folder next to "en" and listing it in manifest.json.
+final class ContentStore {
+    static let shared = ContentStore()
+
+    let manifest: Manifest
+    let language: String
+    private let strings: [String: String]
+    private let fallbackStrings: [String: String]
+    private let deckFiles: [String: DeckFile]
+
+    init(
+        root: URL? = Bundle.main.url(forResource: "Content", withExtension: nil),
+        preferredLanguages: [String] = Locale.preferredLanguages
+    ) {
+        let decoder = JSONDecoder()
+
+        func load<T: Decodable>(_ type: T.Type, _ path: String) -> T? {
+            guard let url = root?.appendingPathComponent(path), let data = try? Data(contentsOf: url) else {
+                return nil
+            }
+            do {
+                return try decoder.decode(type, from: data)
+            } catch {
+                assertionFailure("Could not read content file \(path): \(error)")
+                return nil
+            }
+        }
+
+        let loadedManifest = load(Manifest.self, "manifest.json")
+            ?? Manifest(version: 0, languages: ["en"], unlockAllProductId: "", groupDeck: "group", decks: [])
+
+        var chosen = loadedManifest.languages.first ?? "en"
+        for preferred in preferredLanguages {
+            let code = String(preferred.prefix(2)).lowercased()
+            if loadedManifest.languages.contains(code) {
+                chosen = code
+                break
+            }
+        }
+
+        var files: [String: DeckFile] = [:]
+        var ids = loadedManifest.decks.map { $0.id }
+        ids.append(loadedManifest.groupDeck)
+        for id in ids {
+            if let file = load(DeckFile.self, "\(chosen)/decks/\(id).json") {
+                files[id] = file
+            } else if chosen != "en", let file = load(DeckFile.self, "en/decks/\(id).json") {
+                files[id] = file
+            }
+        }
+
+        self.manifest = loadedManifest
+        self.language = chosen
+        self.strings = load([String: String].self, "\(chosen)/strings.json") ?? [:]
+        self.fallbackStrings = chosen == "en" ? [:] : (load([String: String].self, "en/strings.json") ?? [:])
+        self.deckFiles = files
+    }
+
+    func info(_ id: String) -> DeckInfo? {
+        manifest.decks.first { $0.id == id }
+    }
+
+    func deck(_ id: String) -> DeckFile? {
+        deckFiles[id]
+    }
+
+    func loaded(_ id: String) -> LoadedDeck? {
+        guard let info = info(id), let file = deck(id) else { return nil }
+        return LoadedDeck(info: info, file: file)
+    }
+
+    /// Interface text for a key, with {placeholders} filled in.
+    func string(_ key: String, _ values: [String: String] = [:]) -> String {
+        var text = strings[key] ?? fallbackStrings[key] ?? key
+        for (name, value) in values {
+            text = text.replacingOccurrences(of: "{\(name)}", with: value)
+        }
+        return text
+    }
+}
+
+/// Shorthand for interface text: L("game.round", ["n": "3"]).
+func L(_ key: String, _ values: [String: String] = [:]) -> String {
+    ContentStore.shared.string(key, values)
+}

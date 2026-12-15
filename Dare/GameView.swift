@@ -1,0 +1,650 @@
+import SwiftUI
+
+enum GameSheet: Identifiable {
+    case scores
+    case rule(ActiveRule)
+
+    var id: String {
+        switch self {
+        case .scores: return "scores"
+        case .rule(let rule): return "rule.\(rule.id)"
+        }
+    }
+}
+
+/// The screen for a game in progress, for all three modes.
+struct GameView: View {
+    @Environment(AppModel.self) private var model
+    let game: GameEngine
+
+    @State private var sheet: GameSheet? = nil
+    @State private var picked: Set<Int> = []
+    @State private var toast: String? = nil
+    @State private var toastCount = 0
+
+    private let moveAnimation = Animation.spring(response: 0.35, dampingFraction: 0.82)
+    private let twoColumns = [
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10)
+    ]
+
+    private var card: Card { game.current.card }
+
+    /// Buttons take the color of the first chosen deck.
+    private var mainDeck: DeckInfo? {
+        model.content.info(game.deckIDs.first ?? "")
+    }
+
+    /// The card takes the color of the deck it came from. Group cards borrow the main deck's.
+    private var cardDeck: DeckInfo? {
+        model.content.info(game.current.deckID) ?? mainDeck
+    }
+
+    private var cardDeckTitle: String {
+        guard let deck = cardDeck else { return "" }
+        return deck.emoji + " " + (model.content.deck(deck.id)?.title ?? "")
+    }
+
+    /// Votes and group rules are for the whole table, not one player.
+    private var isEveryoneCard: Bool {
+        game.mode == .strikes && (card.kind == .vote || game.isGroupRule)
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    topBar
+                    header
+                    CardView(card: card, segments: game.segments, deck: cardDeck, deckTitle: cardDeckTitle)
+                        .id(game.turnCount)
+                        .transition(
+                            .asymmetric(
+                                insertion: .scale(scale: 0.94).combined(with: .opacity),
+                                removal: .opacity
+                            )
+                        )
+                        .padding(.vertical, 16)
+                    actions
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
+                .frame(minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .overlay(alignment: .top) {
+            if let toast = toast {
+                Text(toast)
+                    .font(Theme.rounded(15, .heavy))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .background(Color.white, in: Capsule())
+                    .padding(.top, 56)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .allowsHitTesting(false)
+            }
+        }
+        .sheet(item: $sheet) { item in
+            sheetContent(item)
+        }
+        .onAppear {
+            Feedback.keepAwake(true)
+        }
+        .onDisappear {
+            Feedback.keepAwake(false)
+        }
+    }
+
+    // MARK: Top of the screen
+
+    private var topBar: some View {
+        HStack {
+            circleButton("xmark", label: L("game.end")) {
+                sheet = .scores
+            }
+            Spacer()
+            Text(L("game.round", ["n": String(game.round)]))
+                .font(Theme.rounded(14, .bold))
+                .foregroundStyle(Theme.muted)
+            Spacer()
+            circleButton("list.number", label: L("game.scoreboard")) {
+                sheet = .scores
+            }
+        }
+        .padding(.bottom, 14)
+    }
+
+    private func circleButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 42, height: 42)
+                .background(Theme.surface2, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    @ViewBuilder
+    private var header: some View {
+        switch game.mode {
+        case .strikes:
+            strikesHeader
+        case .fingers:
+            Text(L("never.reads", ["name": game.currentPlayer.name]))
+                .font(Theme.rounded(20, .heavy))
+        case .chat:
+            Text(L("chat.first", ["name": game.currentPlayer.name]))
+                .font(Theme.rounded(20, .heavy))
+        }
+    }
+
+    private var strikesHeader: some View {
+        let player = game.currentPlayer
+        let limit = game.settings.strikeLimit
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(isEveryoneCard ? L("game.everyone") : player.name)
+                .font(Theme.rounded(34, .black))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            if !isEveryoneCard {
+                HStack(spacing: 5) {
+                    ForEach(0..<limit, id: \.self) { index in
+                        Circle()
+                            .fill(index < player.strikes ? Theme.danger : Theme.surface2)
+                            .frame(width: 16, height: 16)
+                    }
+                }
+                .padding(.top, 10)
+                .padding(.bottom, 4)
+                .accessibilityHidden(true)
+                Text(L("game.strikes", ["n": String(player.strikes), "limit": String(limit)]))
+                    .font(Theme.rounded(13, .semibold))
+                    .foregroundStyle(Theme.muted)
+            }
+            if !game.rules.isEmpty {
+                rulesRow
+            }
+        }
+    }
+
+    private var rulesRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(game.rules) { rule in
+                    Button {
+                        sheet = .rule(rule)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(ownerName(rule))
+                                .foregroundStyle(Theme.gold)
+                            Text(rule.text)
+                                .foregroundStyle(.white)
+                        }
+                        .font(Theme.rounded(12, .semibold))
+                        .lineLimit(1)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .frame(maxWidth: 240, alignment: .leading)
+                        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.top, 10)
+    }
+
+    private func ownerName(_ rule: ActiveRule) -> String {
+        game.players.indices.contains(rule.owner) ? game.players[rule.owner].name : ""
+    }
+
+    // MARK: Buttons under the card
+
+    @ViewBuilder
+    private var actions: some View {
+        switch game.mode {
+        case .strikes:
+            strikeActions
+        case .fingers:
+            fingerActions
+        case .chat:
+            Button(L("chat.next")) {
+                withAnimation(moveAnimation) {
+                    game.nextQuestion()
+                }
+                model.tap()
+            }
+            .buttonStyle(BigButtonStyle.deck(mainDeck))
+        }
+    }
+
+    @ViewBuilder
+    private var strikeActions: some View {
+        if card.kind == .vote {
+            VStack(spacing: 10) {
+                prompt(L("game.vote.prompt"))
+                LazyVGrid(columns: twoColumns, spacing: 10) {
+                    ForEach(game.players) { player in
+                        Button(player.name) {
+                            groupResult(player.id)
+                        }
+                        .buttonStyle(BigButtonStyle.plainCompact)
+                    }
+                }
+                Button(L("game.vote.nobody")) {
+                    groupResult(nil)
+                }
+                .buttonStyle(BigButtonStyle.plainCompact)
+            }
+        } else if card.kind == .duel {
+            VStack(spacing: 10) {
+                prompt(L("game.duel.prompt"))
+                HStack(spacing: 10) {
+                    Button(game.players[game.turn].name) {
+                        groupResult(game.turn)
+                    }
+                    .buttonStyle(BigButtonStyle.plainCompact)
+                    Button(game.players[game.otherA].name) {
+                        groupResult(game.otherA)
+                    }
+                    .buttonStyle(BigButtonStyle.plainCompact)
+                }
+                Button(L("game.duel.draw")) {
+                    groupResult(nil)
+                }
+                .buttonStyle(BigButtonStyle.plainCompact)
+            }
+        } else if game.isGroupRule {
+            Button(L("game.rule.accept")) {
+                withAnimation(moveAnimation) {
+                    game.acceptGroupRule()
+                }
+                model.tap()
+            }
+            .buttonStyle(BigButtonStyle.deck(mainDeck))
+        } else {
+            VStack(spacing: 10) {
+                Button(doneLabel) {
+                    did()
+                }
+                .buttonStyle(BigButtonStyle.deck(mainDeck))
+                Button(skipLabel) {
+                    skip()
+                }
+                .buttonStyle(BigButtonStyle.danger)
+            }
+        }
+    }
+
+    private var fingerActions: some View {
+        VStack(spacing: 12) {
+            prompt(L("never.prompt"))
+            LazyVGrid(columns: twoColumns, spacing: 10) {
+                ForEach(game.players) { player in
+                    Button {
+                        if picked.contains(player.id) {
+                            picked.remove(player.id)
+                        } else {
+                            picked.insert(player.id)
+                        }
+                        model.tap()
+                    } label: {
+                        personLabel(player, isPicked: picked.contains(player.id))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Button(L("never.next")) {
+                let chosen = picked
+                picked = []
+                withAnimation(moveAnimation) {
+                    game.resolveNever(haveDone: chosen)
+                }
+                model.tap()
+            }
+            .buttonStyle(BigButtonStyle.deck(mainDeck))
+        }
+    }
+
+    private func personLabel(_ player: PlayerState, isPicked: Bool) -> some View {
+        let left = max(player.fingers, 0)
+        let dots = String(repeating: "●", count: left) + String(repeating: "○", count: max(5 - left, 0))
+        return VStack(alignment: .leading, spacing: 3) {
+            Text(player.name)
+                .font(Theme.rounded(16, .heavy))
+                .lineLimit(1)
+            Text(dots + "  " + L("never.fingers", ["n": String(left)]))
+                .font(Theme.rounded(12, .semibold))
+                .foregroundStyle(Theme.muted)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(
+            isPicked ? Color(hex: "#3A1D28") : Theme.surface2,
+            in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Theme.danger, lineWidth: isPicked ? 3 : 0)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
+    }
+
+    private func prompt(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.rounded(14, .bold))
+            .foregroundStyle(Theme.muted)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+    }
+
+    private var doneLabel: String {
+        if card.kind == .rule { return L("game.rule.accept") }
+        if game.completingRemovesStrike { return L("game.didHard") }
+        return L("game.did")
+    }
+
+    private var skipLabel: String {
+        let cost = game.skipCost
+        return cost == 1 ? L("game.skipOne") : L("game.skip", ["n": String(cost)])
+    }
+
+    // MARK: Moves
+
+    private func did() {
+        var removed = 0
+        withAnimation(moveAnimation) {
+            removed = game.complete()
+        }
+        model.tap()
+        if removed > 0 {
+            show(L("toast.removed"))
+        }
+    }
+
+    private func skip() {
+        var cost = 0
+        withAnimation(moveAnimation) {
+            cost = game.skip()
+        }
+        model.warn()
+        show(cost == 1 ? L("toast.strike") : L("toast.strikes", ["n": String(cost)]))
+    }
+
+    private func groupResult(_ loser: Int?) {
+        var name: String?
+        if let loser = loser, game.players.indices.contains(loser) {
+            name = game.players[loser].name
+        }
+        withAnimation(moveAnimation) {
+            game.resolveGroup(loser: loser)
+        }
+        model.tap()
+        if let name = name {
+            show(L("toast.player", ["name": name]))
+        }
+    }
+
+    private func brokeRule(_ index: Int) {
+        sheet = nil
+        guard game.players.indices.contains(index) else { return }
+        let name = game.players[index].name
+        withAnimation(moveAnimation) {
+            game.breakRule(by: index)
+        }
+        model.warn()
+        show(L("toast.player", ["name": name]))
+    }
+
+    private func show(_ text: String) {
+        toastCount += 1
+        let current = toastCount
+        withAnimation(.easeOut(duration: 0.18)) {
+            toast = text
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_400_000_000)
+            if toastCount == current {
+                withAnimation(.easeIn(duration: 0.25)) {
+                    toast = nil
+                }
+            }
+        }
+    }
+
+    // MARK: Sheets
+
+    @ViewBuilder
+    private func sheetContent(_ item: GameSheet) -> some View {
+        switch item {
+        case .scores:
+            ScoreboardSheet(
+                game: game,
+                onKeep: {
+                    sheet = nil
+                },
+                onEnd: {
+                    sheet = nil
+                    model.endGame()
+                }
+            )
+        case .rule(let rule):
+            RuleSheet(
+                rule: rule,
+                players: game.players,
+                onBroke: { index in
+                    brokeRule(index)
+                },
+                onCancel: {
+                    sheet = nil
+                }
+            )
+        }
+    }
+}
+
+/// The card itself: where it came from, what it says, and a timer when it needs one.
+struct CardView: View {
+    let card: Card
+    let segments: [TextSegment]
+    let deck: DeckInfo?
+    let deckTitle: String
+
+    @Environment(AppModel.self) private var model
+    @State private var remaining: Int? = nil
+    @State private var timerTask: Task<Void, Never>? = nil
+
+    private var accent: Color {
+        deck?.accent ?? Theme.danger
+    }
+
+    /// The card text, with player names in the deck's color.
+    private var cardText: Text {
+        var result = Text("")
+        for segment in segments {
+            let piece = Text(segment.text)
+            result = result + (segment.isName ? piece.foregroundColor(accent) : piece)
+        }
+        return result
+    }
+
+    private var textSize: CGFloat {
+        let length = segments.reduce(0) { $0 + $1.text.count }
+        if length > 150 { return 21 }
+        if length > 110 { return 23 }
+        return 27
+    }
+
+    private var showsKind: Bool {
+        card.kind == .rule || card.kind == .vote || card.kind == .duel || card.kind == .truth
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                Text(deckTitle)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(accent, in: Capsule())
+                if let level = card.level {
+                    tag(L("level.\(level)"))
+                }
+                if showsKind {
+                    tag(L("kind." + card.kind.rawValue))
+                }
+                Spacer(minLength: 0)
+            }
+            .font(Theme.rounded(12, .heavy))
+            .lineLimit(1)
+
+            cardText
+                .font(Theme.rounded(textSize, .heavy))
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.vertical, 14)
+
+            if let seconds = card.seconds {
+                Button {
+                    startTimer(seconds)
+                } label: {
+                    Label(timerLabel(seconds), systemImage: "timer")
+                        .font(Theme.rounded(14, .heavy))
+                        .monospacedDigit()
+                        .foregroundStyle(remaining == nil ? Theme.ink : Color.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 9)
+                        .background(remaining == nil ? Theme.ink.opacity(0.08) : Theme.ink, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, minHeight: 280, maxHeight: .infinity)
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .shadow(color: .black.opacity(0.35), radius: 15, y: 14)
+        .onDisappear {
+            timerTask?.cancel()
+        }
+    }
+
+    private func tag(_ text: String) -> some View {
+        Text(text)
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Theme.ink.opacity(0.08), in: Capsule())
+    }
+
+    private func timerLabel(_ seconds: Int) -> String {
+        guard let remaining = remaining else {
+            return L("game.timer", ["n": String(seconds)])
+        }
+        return remaining > 0 ? String(remaining) : L("game.timer.done")
+    }
+
+    private func startTimer(_ seconds: Int) {
+        timerTask?.cancel()
+        remaining = seconds
+        timerTask = Task { @MainActor in
+            var left = seconds
+            while left > 0 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if Task.isCancelled { return }
+                left -= 1
+                remaining = left
+            }
+            model.warn()
+        }
+    }
+}
+
+/// Scores, plus the way out of the game.
+struct ScoreboardSheet: View {
+    let game: GameEngine
+    let onKeep: () -> Void
+    let onEnd: () -> Void
+
+    private var ranked: [PlayerState] {
+        if game.mode == .fingers {
+            return game.players.sorted { $0.fingers > $1.fingers }
+        }
+        return game.players.sorted { $0.strikes < $1.strikes }
+    }
+
+    private func score(_ player: PlayerState) -> String {
+        if game.mode == .fingers {
+            return L("never.fingers", ["n": String(max(player.fingers, 0))])
+        }
+        return L("game.strikes", ["n": String(player.strikes), "limit": String(game.settings.strikeLimit)])
+    }
+
+    var body: some View {
+        SheetScaffold(title: L("game.scoreboard")) {
+            if game.mode != .chat {
+                ForEach(ranked) { player in
+                    HStack {
+                        Text(player.name)
+                            .font(Theme.rounded(16, .heavy))
+                        Spacer()
+                        Text(score(player))
+                            .font(Theme.rounded(14, .bold))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+            }
+            Button(L("game.keep"), action: onKeep)
+                .buttonStyle(BigButtonStyle.white)
+                .padding(.top, 6)
+            Button(L("game.end"), action: onEnd)
+                .buttonStyle(BigButtonStyle.danger)
+        }
+    }
+}
+
+/// Opens when an active rule is tapped: pick who broke it.
+struct RuleSheet: View {
+    let rule: ActiveRule
+    let players: [PlayerState]
+    let onBroke: (Int) -> Void
+    let onCancel: () -> Void
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10)
+    ]
+
+    var body: some View {
+        SheetScaffold(title: L("game.rules")) {
+            Text(rule.text)
+                .font(Theme.rounded(16, .semibold))
+            Text(L("game.rule.broke"))
+                .font(Theme.rounded(14, .bold))
+                .foregroundStyle(Theme.muted)
+                .padding(.top, 6)
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(players) { player in
+                    Button(player.name) {
+                        onBroke(player.id)
+                    }
+                    .buttonStyle(BigButtonStyle.plainCompact)
+                }
+            }
+            Button(L("game.rule.cancel"), action: onCancel)
+                .buttonStyle(BigButtonStyle.white)
+        }
+    }
+}

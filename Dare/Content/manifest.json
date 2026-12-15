@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "languages": ["en"],
+  "unlockAllProductId": "com.dare.unlockall",
+  "groupDeck": "group",
+  "decks": [
+    { "id": "party",     "mode": "strikes", "emoji": "🔥", "colors": ["#FF2D6F", "#FF8A3D"], "adult": true,  "premium": false, "group": "adult" },
+    { "id": "spicy",     "mode": "strikes", "emoji": "🌶️", "colors": ["#E0115F", "#7B1FA2"], "adult": true,  "premium": true,  "group": "adult" },
+    { "id": "girls",     "mode": "strikes", "emoji": "💅", "colors": ["#FF5FA2", "#FFA45B"], "adult": true,  "premium": true,  "group": "adult" },
+    { "id": "guys",      "mode": "strikes", "emoji": "🤘", "colors": ["#00B4D8", "#3D5AFE"], "adult": true,  "premium": true,  "group": "adult" },
+    { "id": "never",     "mode": "fingers", "emoji": "🖐️", "colors": ["#F59E0B", "#EF4444"], "adult": true,  "premium": true },
+    { "id": "truths",    "mode": "strikes", "emoji": "👀", "colors": ["#8B5CF6", "#3B82F6"], "adult": true,  "premium": false },
+    { "id": "family",    "mode": "strikes", "emoji": "🎈", "colors": ["#16A34A", "#84CC16"], "adult": false, "premium": false, "group": "family" },
+    { "id": "questions", "mode": "chat",    "emoji": "💬", "colors": ["#0D9488", "#3B82F6"], "adult": false, "premium": false },
+    { "id": "public",    "mode": "strikes", "emoji": "🕵️", "colors": ["#475569", "#0EA5E9"], "adult": false, "premium": true }
+  ]
+}
