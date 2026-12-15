@@ -63,6 +63,13 @@ final class DareUITests: XCTestCase {
             app.swipeDown()
             swipes += 1
         }
+        // A tile at the very bottom sits under the Play bar. Nudge it up before tapping.
+        if tile.exists && tile.frame.midY > app.frame.height - 170 {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            from.press(forDuration: 0.1, thenDragTo: to)
+            pause(0.5)
+        }
         tap(tile, title + " deck")
     }
 

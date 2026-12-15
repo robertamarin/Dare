@@ -292,7 +292,8 @@ struct SheetScaffold<Content: View>: View {
             .padding(.bottom, 20)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents([.medium, .large])
+        // On an iPad a half-height sheet is a small floating box that hides the lower buttons.
+        .presentationDetents(UIDevice.current.userInterfaceIdiom == .pad ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)
         .preferredColorScheme(.dark)

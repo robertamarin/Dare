@@ -16,7 +16,9 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             ScreenBackground()
+            // On an iPad the game sits in a phone-width column instead of stretching edge to edge.
             content
+                .frame(maxWidth: 700)
         }
         .foregroundStyle(.white)
         .tint(.white)

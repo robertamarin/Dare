@@ -17,7 +17,8 @@ on:
 
 jobs:
   testflight:
-    runs-on: macos-latest
+    # macos-latest has been too busy to pick jobs up; the macOS 15 pool starts right away.
+    runs-on: macos-15
     timeout-minutes: 45
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -41,7 +42,12 @@ jobs:
           echo "BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       - name: Toolchain
-        run: xcodebuild -version
+        run: |
+          # The App Store needs a build made with Xcode 26. Pick the newest one on the machine.
+          newest=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$newest" ]; then echo "::error::No Xcode 26 on this machine."; exit 1; fi
+          sudo xcode-select -s "$newest"
+          xcodebuild -version
 
       - name: Archive
         run: |

@@ -15,22 +15,20 @@ concurrency:
 
 jobs:
   build:
-    # GitHub's newest Apple-chip Macs have been too busy to pick jobs up, so the same check
-    # is offered to two other pools. Whichever gets a machine gives the answer.
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15-intel, macos-15]
-    runs-on: ${{ matrix.runner }}
+    # macos-latest (the newest Apple-chip image) has been too busy to pick jobs up.
+    # The macOS 15 pool starts within seconds and carries the same Xcode 26.
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
       - name: Toolchain
         run: |
+          # Use the newest Xcode 26 on the machine, the same one the release build uses.
+          newest=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$newest" ]; then sudo xcode-select -s "$newest"; fi
           xcodebuild -version
           swift --version
-          ls /Applications | grep -i xcode
 
       - name: Build the app for the simulator
         run: |
@@ -80,6 +78,7 @@ jobs:
             -quiet
 
       - name: Walk through the app and take screenshots
+        shell: bash -eo pipefail {0}
         run: |
           xcodebuild test \
             -project Dare.xcodeproj \
@@ -88,7 +87,7 @@ jobs:
             -derivedDataPath build/derived \
             -resultBundlePath build/walkthrough.xcresult \
             -only-testing:DareUITests/DareUITests/testWalkthrough \
-            -quiet
+            2>&1 | grep -E "error:|Test Case|Failing tests|TEST (SUCCEEDED|FAILED)|testWalkthrough"
 
       - name: Keep the iPhone screenshots
         if: always()
@@ -103,6 +102,7 @@ jobs:
 
       - name: Walk through the app on an iPad
         if: always() && env.IPAD != ''
+        shell: bash -eo pipefail {0}
         run: |
           echo "Simulator: $IPAD_NAME"
           xcodebuild test \
@@ -112,7 +112,7 @@ jobs:
             -derivedDataPath build/derived \
             -resultBundlePath build/walkthrough-ipad.xcresult \
             -only-testing:DareUITests/DareUITests/testWalkthrough \
-            -quiet
+            2>&1 | grep -E "error:|Test Case|Failing tests|TEST (SUCCEEDED|FAILED)|testWalkthrough"
 
       - name: Keep the iPad screenshots
         if: always()
@@ -124,6 +124,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots-${{ matrix.runner }}
+          name: screenshots
           path: shots
           if-no-files-found: warn
