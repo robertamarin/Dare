@@ -82,7 +82,7 @@ struct GameView: View {
                     .padding(.horizontal, 18)
                     .padding(.vertical, 10)
                     .background(Color.white, in: Capsule())
-                    .padding(.top, 56)
+                    .padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .allowsHitTesting(false)
             }
@@ -532,6 +532,7 @@ struct CardView: View {
         .padding(20)
         .frame(maxWidth: .infinity, minHeight: 280, maxHeight: .infinity)
         .background(Theme.paper, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .compositingGroup()
         .shadow(color: .black.opacity(0.35), radius: 15, y: 14)
         .onDisappear {
             timerTask?.cancel()
