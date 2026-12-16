@@ -5,6 +5,7 @@ enum HomeSheet: Identifiable {
     case paywall
     case house
     case age(String)
+    case game(PartyGame)
 
     var id: String {
         switch self {
@@ -12,84 +13,238 @@ enum HomeSheet: Identifiable {
         case .paywall: return "paywall"
         case .house: return "house"
         case .age(let deckID): return "age." + deckID
+        case .game(let game): return "game." + game.rawValue
         }
     }
 }
 
-/// The two kinds of game on the home screen.
-enum HomeTab {
-    /// The dare decks, Never Have I Ever and the question deck.
-    case dares
-    /// No Peeking, the forehead guessing game.
-    case guess
+/// A game on the home screen. The deck games open their shelf of decks; the party games open a page.
+enum HomeGame: String, CaseIterable, Identifiable {
+    case night, blend, dares, peek, links, punch, whosaid, never
+
+    var id: String { rawValue }
+    var party: PartyGame? { PartyGame(rawValue: rawValue) }
+
+    /// The games in the big carousel at the top.
+    static let featured: [HomeGame] = [.night, .blend, .peek, .links, .dares]
+
+    var title: String { party?.title ?? L("home.game.\(rawValue)") }
+    var tagline: String { party?.tagline ?? L("home.game.\(rawValue).tagline") }
+
+    var kicker: String {
+        switch self {
+        case .dares, .never: return L("home.kicker.pass")
+        case .peek: return L("home.kicker.forehead")
+        default: return party?.bestOnPhones == true ? L("home.kicker.phones") : L("home.kicker.both")
+        }
+    }
+
+    var isNew: Bool {
+        party != nil || self == .peek
+    }
+
+    var icon: String {
+        switch self {
+        case .dares: return "Icon-daredevil"
+        case .peek: return "Icon-peek-mix"
+        case .never: return "Icon-never"
+        default: return party?.icon ?? ""
+        }
+    }
+
+    var accent: Color {
+        switch self {
+        case .dares: return Color(hex: "#FF2D6F")
+        case .peek: return Color(hex: "#F97316")
+        case .never: return Color(hex: "#F59E0B")
+        default: return party?.accent ?? Theme.surface2
+        }
+    }
+
+    var accent2: Color {
+        switch self {
+        case .dares: return Color(hex: "#FF8A3D")
+        case .peek: return Color(hex: "#FACC15")
+        case .never: return Color(hex: "#EF4444")
+        default: return party?.accent2 ?? Theme.surface
+        }
+    }
+
+    /// The shelf a deck game scrolls to.
+    var shelf: String? {
+        switch self {
+        case .dares: return "shelf-dares"
+        case .peek: return "shelf-peek"
+        case .never: return "shelf-never"
+        default: return nil
+        }
+    }
 }
 
-/// The first screen: who is playing and which decks.
+/// The first screen: a carousel of games, shelves of games and decks, and who is playing.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var sheet: HomeSheet? = nil
-    @State private var tab = HomeTab.dares
     @State private var newName = ""
+    @State private var hero = 0
     @FocusState private var nameFocused: Bool
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 14),
-        GridItem(.flexible(), spacing: 14)
-    ]
-
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                header
-                playersSection
-                decksSection
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    topBar
+                    heroCarousel(proxy)
+                    playersSection
+                    lineupShelf(proxy)
+                    phonesShelf
+                    deckShelf(
+                        id: "shelf-dares",
+                        title: L("home.shelf.dares"),
+                        hint: L("home.mixHint"),
+                        decks: decks { $0.mode == .strikes },
+                        house: true
+                    )
+                    houseRow
+                        .padding(.horizontal, 20)
+                        .padding(.top, 14)
+                    deckShelf(
+                        id: "shelf-never",
+                        title: L("home.shelf.never"),
+                        hint: L("home.shelf.never.hint"),
+                        decks: decks { $0.mode == .fingers || $0.mode == .chat },
+                        house: false
+                    )
+                    deckShelf(
+                        id: "shelf-peek",
+                        title: L("home.shelf.peek"),
+                        hint: L("guess.homeHint"),
+                        decks: decks { $0.mode == .guess },
+                        house: false
+                    )
+                }
+                .padding(.top, 6)
+                .padding(.bottom, 28)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
-            .padding(.bottom, 20)
+            .scrollDismissesKeyboard(.interactively)
         }
-        .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            bottomBar
+            if !model.activeSelection.isEmpty {
+                bottomBar
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
+        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: model.activeSelection.isEmpty)
         .sheet(item: $sheet) { item in
             sheetContent(item)
                 .environment(model)
         }
-        .onAppear {
-            // Come back to the kind of game that was last picked.
-            if model.isGuessSelection {
-                tab = .guess
+    }
+
+    private func decks(_ include: (DeckInfo) -> Bool) -> [DeckInfo] {
+        model.content.manifest.decks.filter(include)
+    }
+
+    // MARK: Top
+
+    private var topBar: some View {
+        HStack(spacing: 10) {
+            Image("DareDaddy")
+                .resizable()
+                .scaledToFit()
+                .frame(height: 50)
+                .accessibilityLabel("Dare")
+            Spacer(minLength: 0)
+            Button {
+                model.tap()
+                model.joinParty()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "antenna.radiowaves.left.and.right")
+                        .font(.system(size: 14, weight: .heavy))
+                    Text(L("home.join"))
+                        .font(Theme.rounded(15, .black))
+                }
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 14)
+                .frame(height: 42)
+                .stickerCapsule(Theme.gold)
+                .padding(.bottom, 3)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home-join")
+            Button {
+                sheet = .options
+            } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.surface2), depth: 3))
+                    .padding(.bottom, 3)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("options.title"))
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private func heroCarousel(_ proxy: ScrollViewProxy) -> some View {
+        let games = HomeGame.featured
+        return VStack(spacing: 10) {
+            TabView(selection: $hero) {
+                ForEach(Array(games.enumerated()), id: \.offset) { item in
+                    HeroCard(game: item.element) {
+                        open(item.element, proxy)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+                    .padding(.bottom, 10)
+                    .tag(item.offset)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: 290)
+            HStack(spacing: 7) {
+                ForEach(games.indices, id: \.self) { index in
+                    Capsule()
+                        .fill(index == hero ? Color.white : Color.white.opacity(0.3))
+                        .frame(width: index == hero ? 22 : 8, height: 8)
+                        .onTapGesture {
+                            withAnimation {
+                                hero = index
+                            }
+                        }
+                }
+            }
+            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: hero)
+        }
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 10)
+        .task {
+            // Turn the carousel every few seconds. Never during the screenshot walkthrough.
+            guard !AppModel.isUITest else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 5_500_000_000)
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 0.5)) {
+                    hero = (hero + 1) % games.count
+                }
             }
         }
     }
 
-    // MARK: Sections
-
-    private var header: some View {
-        VStack(spacing: 4) {
-            Image("DareDaddy")
-                .resizable()
-                .scaledToFit()
-                .frame(height: 84)
-                .accessibilityLabel("Dare")
-            Text(L("app.tagline"))
-                .font(Theme.rounded(14, .heavy))
-                .foregroundStyle(Theme.ink)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
-                .stickerCapsule(Theme.pink)
-                .rotationEffect(.degrees(-2))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, 28)
-    }
+    // MARK: Players
 
     private var playersSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(L("home.players"))
-                .font(Theme.rounded(24, .black))
+                .font(Theme.rounded(22, .black))
                 .hardShadow(2)
+            Text(L("home.players.hint"))
+                .font(Theme.rounded(13, .semibold))
+                .foregroundStyle(Theme.muted)
             FlowLayout(spacing: 8) {
                 ForEach(Array(model.prefs.names.enumerated()), id: \.offset) { item in
                     nameChip(item.element, index: item.offset)
@@ -99,7 +254,8 @@ struct HomeView: View {
                 }
             }
         }
-        .padding(.bottom, 30)
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
     }
 
     private func nameChip(_ name: String, index: Int) -> some View {
@@ -154,99 +310,111 @@ struct HomeView: View {
         )
     }
 
-    private var decksSection: some View {
+    // MARK: Shelves
+
+    private func shelfHeader(_ title: String, hint: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(L("home.decks"))
-                .font(Theme.rounded(24, .black))
+            Text(title)
+                .font(Theme.rounded(22, .black))
                 .hardShadow(2)
-            modeSwitch
-                .padding(.top, 8)
-            Text(L(tab == .guess ? "guess.homeHint" : "home.mixHint"))
-                .font(Theme.rounded(14, .medium))
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 10)
-                .padding(.bottom, 10)
-            LazyVGrid(columns: columns, spacing: 18) {
-                ForEach(shownDecks) { deck in
-                    Button {
-                        tapped(deck)
-                    } label: {
-                        DeckTile(
-                            deck: deck,
-                            file: model.content.deck(deck.id),
-                            selected: model.isSelected(deck),
-                            locked: model.isLocked(deck)
-                        )
+            if !hint.isEmpty {
+                Text(hint)
+                    .font(Theme.rounded(13, .semibold))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private func lineupShelf(_ proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            shelfHeader(L("home.shelf.lineup"), hint: L("home.shelf.lineup.hint"))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 14) {
+                    ForEach(HomeGame.allCases) { game in
+                        PosterCard(game: game) {
+                            open(game, proxy)
+                        }
+                        .shelfMotion()
                     }
-                    .buttonStyle(.plain)
                 }
-                if tab == .dares && !model.prefs.house.isEmpty {
-                    Button {
-                        tapped(ContentStore.houseInfo)
-                    } label: {
-                        DeckTile(
-                            deck: ContentStore.houseInfo,
-                            file: model.content.deck(ContentStore.houseID),
-                            selected: model.isSelected(ContentStore.houseInfo),
-                            locked: false
-                        )
+                .padding(.vertical, 4)
+            }
+            .contentMargins(.horizontal, 20, for: .scrollContent)
+            .accessibilityIdentifier("shelf-lineup")
+        }
+        .padding(.top, 28)
+    }
+
+    private var phonesShelf: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            shelfHeader(L("home.shelf.phones"), hint: L("home.shelf.phones.hint"))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 14) {
+                    ForEach(PartyGame.allCases) { game in
+                        WideGameCard(game: game) {
+                            model.tap()
+                            sheet = .game(game)
+                        }
+                        .shelfMotion()
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("deck-house")
                 }
+                .padding(.vertical, 4)
             }
-            if tab == .dares {
-                houseRow
-                    .padding(.top, 24)
-            }
+            .contentMargins(.horizontal, 20, for: .scrollContent)
+            .accessibilityIdentifier("shelf-phones")
         }
+        .padding(.top, 28)
     }
 
-    /// The decks of the kind of game that is showing.
-    private var shownDecks: [DeckInfo] {
-        model.content.manifest.decks.filter { ($0.mode == .guess) == (tab == .guess) }
-    }
-
-    /// Dares on one side, No Peeking on the other.
-    private var modeSwitch: some View {
-        HStack(spacing: 10) {
-            modeButton(.dares, L("home.tab.dares"), badge: nil)
-            modeButton(.guess, L("guess.title"), badge: L("home.tab.new"))
-        }
-    }
-
-    private func modeButton(_ value: HomeTab, _ title: String, badge: String?) -> some View {
-        let on = tab == value
-        return Button {
-            model.tap()
-            withAnimation(.easeOut(duration: 0.15)) {
-                tab = value
-            }
-        } label: {
-            HStack(spacing: 6) {
-                Text(title)
-                    .font(Theme.rounded(16, .heavy))
-                    .lineLimit(1)
-                if let badge = badge {
-                    Text(badge)
-                        .font(Theme.rounded(10, .black))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Theme.danger, in: Capsule())
+    private func deckShelf(id: String, title: String, hint: String, decks: [DeckInfo], house: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            shelfHeader(title, hint: hint)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 14) {
+                    ForEach(decks) { deck in
+                        Button {
+                            tapped(deck)
+                        } label: {
+                            DeckTile(
+                                deck: deck,
+                                file: model.content.deck(deck.id),
+                                selected: model.isSelected(deck),
+                                locked: model.isLocked(deck),
+                                tall: true
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .frame(width: 172, height: 214)
+                        .accessibilityIdentifier("deck-" + deck.id)
+                        .shelfMotion()
+                    }
+                    if house && !model.prefs.house.isEmpty {
+                        Button {
+                            tapped(ContentStore.houseInfo)
+                        } label: {
+                            DeckTile(
+                                deck: ContentStore.houseInfo,
+                                file: model.content.deck(ContentStore.houseID),
+                                selected: model.isSelected(ContentStore.houseInfo),
+                                locked: false,
+                                tall: true
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .frame(width: 172, height: 214)
+                        .accessibilityIdentifier("deck-house")
+                        .shelfMotion()
+                    }
                 }
+                .padding(.vertical, 6)
             }
-            .foregroundStyle(on ? Theme.ink : Color.white)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .stickerCapsule(on ? Theme.gold : Theme.surface2, depth: on ? 1 : 4)
-            .offset(y: on ? 3 : 0)
-            .padding(.bottom, 4)
-            .contentShape(Capsule())
+            .contentMargins(.horizontal, 20, for: .scrollContent)
+            .accessibilityIdentifier(id)
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(value == .guess ? "tab-guess" : "tab-dares")
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .padding(.top, 28)
+        .id(id)
     }
 
     /// The way into the House Deck editor.
@@ -283,40 +451,28 @@ struct HomeView: View {
     }
 
     private var bottomBar: some View {
-        HStack(spacing: 12) {
-            Button {
-                sheet = .options
-            } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 58, height: 58)
-                    .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.surface2)))
+        Button {
+            if model.canPlay {
+                model.tap()
+                model.startGame()
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L("options.title"))
-
-            Button {
+        } label: {
+            VStack(spacing: 1) {
+                Text(playLabel)
                 if model.canPlay {
-                    model.tap()
-                    model.startGame()
-                }
-            } label: {
-                VStack(spacing: 1) {
-                    Text(playLabel)
-                    if model.canPlay {
-                        Text(selectionSummary)
-                            .font(Theme.rounded(12, .semibold))
-                            .opacity(0.85)
-                            .lineLimit(1)
-                    }
+                    Text(selectionSummary)
+                        .font(Theme.rounded(12, .semibold))
+                        .opacity(0.85)
+                        .lineLimit(1)
                 }
             }
-            .buttonStyle(model.canPlay ? BigButtonStyle.deck(firstSelectedDeck) : BigButtonStyle.off)
         }
+        .buttonStyle(model.canPlay ? BigButtonStyle.deck(firstSelectedDeck) : BigButtonStyle.off)
+        .frame(maxWidth: 560)
         .padding(.horizontal, 20)
         .padding(.top, 14)
         .padding(.bottom, 14)
+        .frame(maxWidth: .infinity)
         .background(
             LinearGradient(
                 colors: [Theme.backgroundDeep.opacity(0), Theme.backgroundDeep, Theme.backgroundDeep],
@@ -346,6 +502,17 @@ struct HomeView: View {
     private var firstSelectedDeck: DeckInfo? {
         guard let id = model.activeSelection.first else { return nil }
         return model.content.info(id)
+    }
+
+    private func open(_ game: HomeGame, _ proxy: ScrollViewProxy) {
+        model.tap()
+        if let party = game.party {
+            sheet = .game(party)
+        } else if let shelf = game.shelf {
+            withAnimation(.easeInOut(duration: 0.45)) {
+                proxy.scrollTo(shelf, anchor: .top)
+            }
+        }
     }
 
     private func addName() {
@@ -379,6 +546,12 @@ struct HomeView: View {
             PaywallView()
         case .house:
             HouseDeckView()
+        case .game(let game):
+            PartyGameSheet(game: game) { phones in
+                sheet = nil
+                model.tap()
+                model.startParty(game, phones: phones)
+            }
         case .age(let deckID):
             AgeGateView(
                 onConfirm: {
@@ -396,6 +569,290 @@ struct HomeView: View {
     }
 }
 
+extension View {
+    /// Cards in a shelf lean back and shrink a little as they scroll away from the middle.
+    func shelfMotion() -> some View {
+        scrollTransition(.interactive, axis: .horizontal) { content, phase in
+            content
+                .scaleEffect(phase.isIdentity ? 1 : 0.92)
+                .rotation3DEffect(.degrees(phase.value * -14), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
+                .opacity(phase.isIdentity ? 1 : 0.85)
+        }
+    }
+
+    /// A slow float, for the big stickers.
+    func bob(_ amount: CGFloat = 6) -> some View {
+        phaseAnimator([false, true]) { content, up in
+            content
+                .offset(y: up ? -amount : amount * 0.6)
+                .rotationEffect(.degrees(up ? 4 : -3))
+        } animation: { _ in
+            .easeInOut(duration: 1.6)
+        }
+    }
+}
+
+/// The big card in the carousel at the top of the home screen.
+struct HeroCard: View {
+    let game: HomeGame
+    let onPlay: () -> Void
+
+    private let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
+
+    var body: some View {
+        Button(action: onPlay) {
+            ZStack(alignment: .bottomLeading) {
+                shape.fill(game.accent)
+                    .overlay(alignment: .topTrailing) {
+                        Circle()
+                            .fill(game.accent2)
+                            .frame(width: 270, height: 270)
+                            .offset(x: 80, y: -110)
+                    }
+                    .overlay(alignment: .bottomLeading) {
+                        Circle()
+                            .fill(game.accent2.opacity(0.35))
+                            .frame(width: 150, height: 150)
+                            .offset(x: -50, y: 70)
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        StickerIcon(name: game.icon, size: 140)
+                            .bob()
+                            .padding(.top, 14)
+                            .padding(.trailing, 16)
+                    }
+                    .clipShape(shape)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        if game.isNew {
+                            Text(L("home.tab.new"))
+                                .font(Theme.rounded(11, .black))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Theme.danger, in: Capsule())
+                        }
+                        Text(game.kicker.uppercased())
+                            .font(Theme.rounded(11, .black))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Theme.ink.opacity(0.35), in: Capsule())
+                    }
+                    Text(game.title)
+                        .font(Theme.rounded(36, .black))
+                        .hardShadow(3)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(game.tagline)
+                        .font(Theme.rounded(15, .bold))
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.trailing, 40)
+                    HStack(spacing: 6) {
+                        Image(systemName: "play.fill")
+                        Text(L("home.hero.play"))
+                    }
+                    .font(Theme.rounded(16, .black))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .stickerCapsule(Color.white)
+                    .padding(.top, 6)
+                }
+                .padding(20)
+            }
+            .foregroundStyle(.white)
+            .background(shape.fill(Theme.ink).offset(y: 7))
+            .overlay(shape.strokeBorder(Theme.ink, lineWidth: 3.5))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("hero-" + game.rawValue)
+    }
+}
+
+/// A tall poster for one game, in the lineup shelf.
+struct PosterCard: View {
+    let game: HomeGame
+    let onOpen: () -> Void
+
+    private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+
+    var body: some View {
+        Button(action: onOpen) {
+            VStack(alignment: .leading, spacing: 4) {
+                StickerIcon(name: game.icon, size: 92)
+                    .padding(.leading, -6)
+                Spacer(minLength: 4)
+                Text(game.title)
+                    .font(Theme.rounded(19, .black))
+                    .hardShadow(2)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+                Text(game.kicker)
+                    .font(Theme.rounded(11.5, .heavy))
+                    .opacity(0.9)
+                    .lineLimit(2)
+            }
+            .foregroundStyle(.white)
+            .frame(width: 128, height: 178, alignment: .topLeading)
+            .padding(14)
+            .background(
+                ZStack {
+                    shape.fill(Theme.ink).offset(y: 6)
+                    shape.fill(game.accent)
+                        .overlay(alignment: .top) {
+                            Circle()
+                                .fill(game.accent2)
+                                .frame(width: 190, height: 190)
+                                .offset(y: -96)
+                        }
+                        .clipShape(shape)
+                    shape.strokeBorder(Theme.ink, lineWidth: 3)
+                }
+            )
+            .overlay(alignment: .topTrailing) {
+                if game.party != nil {
+                    Image(systemName: "antenna.radiowaves.left.and.right")
+                        .font(.system(size: 12, weight: .heavy))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 28, height: 28)
+                        .background(Color.white, in: Circle())
+                        .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 2))
+                        .padding(10)
+                }
+            }
+            .padding(.bottom, 6)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("poster-" + game.rawValue)
+    }
+}
+
+/// A wide card for a game played on everyone's phone.
+struct WideGameCard: View {
+    let game: PartyGame
+    let onOpen: () -> Void
+
+    var body: some View {
+        Button(action: onOpen) {
+            HStack(alignment: .top, spacing: 12) {
+                StickerIcon(name: game.icon, size: 70)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(game.title)
+                        .font(Theme.rounded(19, .black))
+                        .hardShadow(2)
+                    Text(game.tagline)
+                        .font(Theme.rounded(13, .bold))
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Text(game.players.uppercased())
+                        .font(Theme.rounded(10.5, .black))
+                        .opacity(0.85)
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.white)
+            .frame(width: 250, height: 118, alignment: .topLeading)
+            .padding(14)
+            .sticker(LinearGradient(colors: [game.accent, game.accent2], startPoint: .topLeading, endPoint: .bottomTrailing), radius: 24, depth: 6)
+            .padding(.bottom, 6)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("wide-" + game.rawValue)
+    }
+}
+
+/// The page for one party game: what it is, how it plays, and the two ways to start it.
+struct PartyGameSheet: View {
+    @Environment(AppModel.self) private var model
+    let game: PartyGame
+    let onStart: (Bool) -> Void
+
+    var body: some View {
+        let missing = max(0, game.minPlayers - model.prefs.names.count)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                ZStack(alignment: .bottomLeading) {
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .fill(LinearGradient(colors: [game.accent, game.accent2], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .overlay(alignment: .topTrailing) {
+                            StickerIcon(name: game.icon, size: 130)
+                                .bob()
+                                .padding(16)
+                        }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(game.title)
+                            .font(Theme.rounded(36, .black))
+                            .hardShadow(3)
+                        Text(game.players)
+                            .font(Theme.rounded(13, .black))
+                            .opacity(0.9)
+                    }
+                    .padding(20)
+                }
+                .frame(height: 200)
+                .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Theme.ink, lineWidth: 3.5))
+                .padding(.bottom, 4)
+                Text(game.tagline)
+                    .font(Theme.rounded(18, .heavy))
+                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(1...3, id: \.self) { step in
+                        HStack(alignment: .top, spacing: 12) {
+                            Text(String(step))
+                                .font(Theme.rounded(15, .black))
+                                .foregroundStyle(Theme.ink)
+                                .frame(width: 28, height: 28)
+                                .background(Theme.gold, in: Circle())
+                            Text(L("party.\(game.rawValue).how\(step)"))
+                                .font(Theme.rounded(15, .semibold))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .padding(16)
+                .sticker(Theme.surface2, radius: 20, depth: 4)
+                .padding(.bottom, 4)
+                Button {
+                    onStart(true)
+                } label: {
+                    Label(L("party.mode.phones"), systemImage: "antenna.radiowaves.left.and.right")
+                }
+                .buttonStyle(BigButtonStyle.color(game.accent))
+                .accessibilityIdentifier("play-phones")
+                Text(L("party.mode.phones.detail"))
+                    .font(Theme.rounded(13, .semibold))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    onStart(false)
+                } label: {
+                    Label(L("party.mode.pass"), systemImage: "iphone.gen3")
+                }
+                .buttonStyle(missing == 0 ? BigButtonStyle.white : BigButtonStyle.off)
+                .disabled(missing > 0)
+                .accessibilityIdentifier("play-pass")
+                Text(missing > 0 ? L("party.mode.pass.need", ["n": String(missing)]) : L(game.bestOnPhones ? "party.mode.pass.typing" : "party.mode.pass.detail"))
+                    .font(Theme.rounded(13, .semibold))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 20)
+            .padding(.top, 28)
+            .padding(.bottom, 24)
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.surface)
+        .preferredColorScheme(.dark)
+    }
+}
+
 /// One deck on the home screen: a flat color tile with the deck's sticker on a contrasting disc.
 /// A picked tile presses down onto its shadow and gets a white outline.
 struct DeckTile: View {
@@ -403,6 +860,8 @@ struct DeckTile: View {
     let file: DeckFile?
     let selected: Bool
     let locked: Bool
+    /// In a shelf every tile is the same height.
+    var tall = false
 
     private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
     private let depth: CGFloat = 6
@@ -425,7 +884,7 @@ struct DeckTile: View {
                 .minimumScaleFactor(0.8)
             Text(file?.tagline ?? "")
                 .font(Theme.rounded(12.5, .bold))
-                .lineLimit(3)
+                .lineLimit(tall ? 2 : 3)
                 .padding(.top, 4)
             Text(L(countKey, ["n": String(file?.cards.count ?? 0)]).uppercased())
                 .font(Theme.rounded(11, .heavy))
@@ -434,7 +893,7 @@ struct DeckTile: View {
         }
         .foregroundStyle(.white)
         .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 150, maxHeight: tall ? .infinity : nil, alignment: .topLeading)
         .padding(14)
         .background(plate)
         .overlay(alignment: .topTrailing) {

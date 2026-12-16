@@ -11,6 +11,7 @@ final class ContentStore {
     private let fallbackStrings: [String: String]
     private let deckFiles: [String: DeckFile]
     private let lines: [String: [String]]
+    private let root: URL?
 
     /// The deck of cards the players wrote themselves. It is not in the manifest.
     static let houseID = "house"
@@ -61,6 +62,7 @@ final class ContentStore {
             }
         }
 
+        self.root = root
         self.manifest = loadedManifest
         self.language = chosen
         self.strings = load([String: String].self, "\(chosen)/strings.json") ?? [:]
@@ -69,6 +71,18 @@ final class ContentStore {
         self.lines = load([String: [String]].self, "\(chosen)/lines.json")
             ?? (chosen == "en" ? nil : load([String: [String]].self, "en/lines.json"))
             ?? [:]
+    }
+
+    /// A file from the party folder, Content/<language>/party/<name>.json, in English if it is missing.
+    func partyFile<T: Decodable>(_ name: String, as type: T.Type) -> T? {
+        for code in [language, "en"] {
+            guard let url = root?.appendingPathComponent("\(code)/party/\(name).json"),
+                  let data = try? Data(contentsOf: url) else { continue }
+            if let value = try? JSONDecoder().decode(type, from: data) {
+                return value
+            }
+        }
+        return nil
     }
 
     func info(_ id: String) -> DeckInfo? {

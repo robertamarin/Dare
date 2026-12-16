@@ -5,10 +5,11 @@ struct ContentView: View {
     @Environment(AppModel.self) private var model
 
     private enum Screen: Equatable {
-        case home, game, over, guess
+        case home, game, over, guess, party
     }
 
     private var screen: Screen {
+        if model.party != nil { return .party }
         if model.guess != nil { return .guess }
         guard let game = model.game else { return .home }
         return game.isOver ? .over : .game
@@ -30,25 +31,29 @@ struct ContentView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let guess = model.guess {
+        if let party = model.party {
+            PartyRootView(room: party)
+                .frame(maxWidth: 700)
+                .transition(.opacity)
+        } else if let guess = model.guess {
             // No Peeking fills the whole screen while a word is up, so it sets its own width.
             GuessView(game: guess)
                 .transition(.opacity)
-        } else {
+        } else if let game = model.game {
             // On an iPad the game sits in a phone-width column instead of stretching edge to edge.
             Group {
-                if let game = model.game {
-                    if game.isOver {
-                        GameOverView(game: game)
-                    } else {
-                        GameView(game: game)
-                    }
+                if game.isOver {
+                    GameOverView(game: game)
                 } else {
-                    HomeView()
+                    GameView(game: game)
                 }
             }
             .frame(maxWidth: 700)
             .transition(.opacity)
+        } else {
+            // The home screen's shelves use the whole width on an iPad.
+            HomeView()
+                .transition(.opacity)
         }
     }
 }

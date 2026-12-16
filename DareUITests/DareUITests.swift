@@ -51,45 +51,135 @@ final class DareUITests: XCTestCase {
         return true
     }
 
-    /// Scrolls the home screen until a deck tile is on screen, then taps it.
-    private func tapDeck(_ title: String, element: XCUIElement? = nil) {
-        let tile = element ?? button(title)
-        var swipes = 0
-        while !(tile.exists && tile.isHittable) && swipes < 6 {
-            app.swipeUp()
-            swipes += 1
+    /// Scrolls until the element sits well inside the screen: up and down for the page,
+    /// sideways for a shelf on the home screen.
+    @discardableResult
+    private func reveal(_ element: XCUIElement) -> Bool {
+        let size = app.frame.size
+        for _ in 0..<16 {
+            guard element.exists else {
+                drag(from: CGVector(dx: 0.5, dy: 0.7), to: CGVector(dx: 0.5, dy: 0.35))
+                continue
+            }
+            let frame = element.frame
+            if frame.midY > size.height - 190 {
+                drag(from: CGVector(dx: 0.5, dy: 0.7), to: CGVector(dx: 0.5, dy: 0.42))
+            } else if frame.midY < 130 {
+                drag(from: CGVector(dx: 0.5, dy: 0.35), to: CGVector(dx: 0.5, dy: 0.62))
+            } else if frame.maxX > size.width - 4 {
+                dragRow(y: frame.midY, from: 0.85, to: 0.35)
+            } else if frame.minX < 4 {
+                dragRow(y: frame.midY, from: 0.15, to: 0.65)
+            } else {
+                return true
+            }
         }
-        // The tile may be above what is on screen (the home screen keeps its scroll position).
-        swipes = 0
-        while !(tile.exists && tile.isHittable) && swipes < 10 {
-            app.swipeDown()
-            swipes += 1
-        }
-        // A tile at the very bottom sits under the Play bar. Nudge it up before tapping.
-        if tile.exists && tile.frame.midY > app.frame.height - 170 {
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
-            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-            from.press(forDuration: 0.1, thenDragTo: to)
-            pause(0.5)
-        }
-        tap(tile, title + " deck")
+        return element.exists && element.isHittable
     }
 
-    /// Scrolls to the House Deck row under the deck tiles and taps it.
+    private func drag(from: CGVector, to: CGVector) {
+        let start = app.coordinate(withNormalizedOffset: from)
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: to))
+        pause(0.4)
+    }
+
+    private func dragRow(y: CGFloat, from: CGFloat, to: CGFloat) {
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let width = app.frame.width
+        origin.withOffset(CGVector(dx: width * from, dy: y))
+            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: width * to, dy: y)))
+        pause(0.4)
+    }
+
+    /// Scrolls a deck tile (or any button) into view and taps it.
+    private func tapDeck(_ title: String, element: XCUIElement? = nil) {
+        let tile = element ?? button(title)
+        reveal(tile)
+        tap(tile, title)
+    }
+
+    private func deck(_ id: String) -> XCUIElement {
+        app.buttons["deck-" + id]
+    }
+
+    /// Scrolls to the House Deck row under the dare decks and taps it.
     private func tapHouseRow(_ title: String) {
-        let row = app.buttons["house-row"]
-        var swipes = 0
-        while !(row.exists && row.isHittable) && swipes < 8 {
-            app.swipeUp()
-            swipes += 1
+        tapDeck(title, element: app.buttons["house-row"])
+    }
+
+    private func scrollHomeToTop() {
+        for _ in 0..<6 {
+            app.swipeDown()
         }
-        if row.exists && row.frame.midY > app.frame.height - 170 {
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
-            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-            from.press(forDuration: 0.1, thenDragTo: to)
+        pause(0.5)
+    }
+
+    // MARK: Party helpers
+
+    private func firstChoice() -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice-' AND identifier != 'choice-confirm'")).firstMatch
+    }
+
+    /// Picks the first name in a picker and locks it in.
+    private func pickSomeone() {
+        let choice = firstChoice()
+        guard choice.waitForExistence(timeout: 4) else { return }
+        reveal(choice)
+        choice.tap()
+        let confirm = app.buttons["choice-confirm"]
+        reveal(confirm)
+        confirm.tap()
+        pause(0.6)
+    }
+
+    /// One phone passed around: hands it to each waiting player in turn, lets `turn` play for them,
+    /// then puts it back in the middle. Returns how many players had a turn.
+    @discardableResult
+    private func passAround(_ turn: () -> Void) -> Int {
+        var turns = 0
+        while app.buttons["curtain-ready"].waitForExistence(timeout: 3) && turns < 12 {
+            app.buttons["curtain-ready"].tap()
             pause(0.5)
+            turn()
+            turns += 1
         }
-        tap(row, title)
+        let show = app.buttons["show-table"]
+        if show.waitForExistence(timeout: 2) {
+            show.tap()
+            pause(0.6)
+        }
+        return turns
+    }
+
+    /// Opens a party game's page from the home screen.
+    private func openPartyGame(_ id: String) {
+        tapDeck(id, element: app.buttons["wide-" + id])
+        XCTAssertTrue(app.buttons["play-phones"].waitForExistence(timeout: 5), "the \(id) page did not open")
+        pause()
+    }
+
+    /// Opens a room for a party game and waits for the pretend friends to join.
+    private func openRoom(_ id: String) {
+        openPartyGame(id)
+        tap(app.buttons["play-phones"], "Play on everyone's phone")
+        let start = app.buttons["party-start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "the room for \(id) did not open")
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: start)
+        waitForExpectations(timeout: 10)
+        pause()
+    }
+
+    private func startRoom() {
+        tap(app.buttons["party-start"], "Start")
+        pause()
+    }
+
+    private func leaveParty(_ label: String) {
+        tap(app.buttons["party-exit"], "the party close button")
+        pause(0.6)
+        tap(app.buttons[label], label)
+        XCTAssertTrue(app.staticTexts["Who's playing?"].waitForExistence(timeout: 8), "did not get back home")
+        pause()
     }
 
     private func addPlayers(_ names: [String]) {
@@ -198,7 +288,7 @@ final class DareUITests: XCTestCase {
         shot("home-players")
 
         // Adult deck: the 18+ question comes first.
-        tapDeck("Adults Only")
+        tapDeck("Adults Only", element: deck("party"))
         pause()
         shot("age-check")
         tap(button("18 or older"), "the age confirmation")
@@ -206,7 +296,7 @@ final class DareUITests: XCTestCase {
         shot("home-deck-picked")
 
         // Every deck is free: a second deck joins the game with one tap and nothing asks for money.
-        tapDeck("Chaos Mode")
+        tapDeck("Chaos Mode", element: deck("chaos"))
         pause()
         shot("home-two-decks")
         XCTAssertFalse(button("Not now").exists, "a paywall opened for a free deck")
@@ -273,7 +363,7 @@ final class DareUITests: XCTestCase {
         pause()
 
         // Never Have I Ever.
-        tapDeck("Never Have I Ever")
+        tapDeck("Never Have I Ever", element: deck("never"))
         pause()
         shot("home-never-picked")
         tap(buttonStarting("Play"), "the Play button")
@@ -293,7 +383,7 @@ final class DareUITests: XCTestCase {
         pause()
 
         // An all-vote game.
-        tapDeck("Most Likely To")
+        tapDeck("Most Likely To", element: deck("likely"))
         pause()
         tap(buttonStarting("Play"), "the Play button")
         pause(1.5)
@@ -308,7 +398,7 @@ final class DareUITests: XCTestCase {
         pause()
 
         // Curious Questions.
-        tapDeck("Curious Questions")
+        tapDeck("Curious Questions", element: deck("questions"))
         tap(buttonStarting("Play"), "the Play button")
         pause(1.5)
         shot("questions-card")
@@ -355,10 +445,10 @@ final class DareUITests: XCTestCase {
         let endHouse = app.buttons.matching(NSPredicate(format: "label == %@", "End game"))
         tap(endHouse.element(boundBy: max(endHouse.count - 1, 0)), "End game in the scoreboard")
         pause()
-        tapDeck("No Peeking", element: app.buttons["tab-guess"])
+        reveal(deck("peek-zoo"))
         pause()
         shot("home-no-peeking")
-        tapDeck("Zoo Break")
+        tapDeck("Zoo Break", element: deck("peek-zoo"))
         pause()
         shot("home-no-peeking-picked")
         tap(buttonStarting("Play"), "the Play button")
@@ -386,8 +476,160 @@ final class DareUITests: XCTestCase {
             pause()
             shot("peek-forfeit")
         }
-        tapDeck("Back to decks")
+        let back = button("Back to decks")
+        if back.exists && back.frame.midY > app.frame.height - 120 {
+            app.swipeUp()
+        }
+        tap(back, "Back to decks")
         XCTAssertTrue(app.staticTexts["Who's playing?"].waitForExistence(timeout: 8), "did not get back home")
+
+        // The home screen: a carousel of games, then shelves.
+        scrollHomeToTop()
+        shot("home-top")
+        reveal(app.buttons["poster-night"])
+        shot("home-lineup")
+        reveal(app.buttons["wide-blend"])
+        shot("home-phone-games")
+
+        // Blend In, one phone passed around.
+        openPartyGame("blend")
+        shot("blend-page")
+        tap(app.buttons["play-pass"], "Pass one phone around")
+        XCTAssertTrue(app.buttons["curtain-ready"].waitForExistence(timeout: 5), "Blend In did not start")
+        shot("blend-curtain")
+        var firstCard = true
+        let read = passAround {
+            if firstCard {
+                shot("blend-card")
+                firstCard = false
+            }
+            tap(app.buttons["blend-seen"], "Got it, hide it")
+        }
+        XCTAssertEqual(read, 4, "every player should see their card")
+        XCTAssertTrue(button("Time to vote").waitForExistence(timeout: 5), "no clue round")
+        shot("blend-clues")
+        tap(button("Time to vote"), "Time to vote")
+        var firstVote = true
+        let voted = passAround {
+            if app.buttons["blend-option"].firstMatch.exists {
+                shot("blend-faker-guess")
+                app.buttons["blend-option"].firstMatch.tap()
+                return
+            }
+            if firstVote {
+                shot("blend-vote")
+                firstVote = false
+            }
+            pickSomeone()
+        }
+        XCTAssertGreaterThanOrEqual(voted, 4, "everyone should vote")
+        // The Faker may be the last to vote and still holding the phone.
+        if app.buttons["blend-option"].firstMatch.exists {
+            app.buttons["blend-option"].firstMatch.tap()
+            passAround {}
+        }
+        XCTAssertTrue(app.buttons["blend-next"].waitForExistence(timeout: 5), "no Blend In result")
+        pause()
+        shot("blend-result")
+        tapDeck("End the game", element: button("End the game"))
+        XCTAssertTrue(app.staticTexts["party-winner"].waitForExistence(timeout: 5), "no Blend In final scores")
+        shot("blend-final")
+        leaveParty("End the game")
+
+        // After Dark on everyone's phone. On the simulator, pretend friends join the room.
+        openRoom("night")
+        shot("room-lobby")
+        startRoom()
+        XCTAssertTrue(app.buttons["night-seen"].waitForExistence(timeout: 6), "no After Dark role card")
+        shot("night-role")
+        app.buttons["night-seen"].tap()
+        XCTAssertTrue(firstChoice().waitForExistence(timeout: 10), "no night move")
+        pause()
+        shot("night-move")
+        pickSomeone()
+        if button("Got it").waitForExistence(timeout: 2) {
+            shot("night-snoop")
+            button("Got it").tap()
+        }
+        XCTAssertTrue(app.buttons["night-start-vote"].waitForExistence(timeout: 15), "the night never ended")
+        pause()
+        shot("night-morning")
+        tapDeck("Start the vote", element: app.buttons["night-start-vote"])
+        if firstChoice().waitForExistence(timeout: 4) {
+            shot("night-vote")
+            pickSomeone()
+        }
+        let verdict = app.buttons["night-next"]
+        if !verdict.waitForExistence(timeout: 15) {
+            XCTAssertTrue(button("Play again").exists, "the vote never ended")
+        }
+        pause()
+        shot("night-verdict")
+        leaveParty("Close the room")
+
+        // Link Up on everyone's phone. The host is the Sun captain.
+        openRoom("links")
+        startRoom()
+        XCTAssertTrue(app.buttons["links-start"].waitForExistence(timeout: 6), "no Link Up teams")
+        shot("links-teams")
+        app.buttons["links-start"].tap()
+        let clueField = app.textFields["links-clue-field"]
+        XCTAssertTrue(clueField.waitForExistence(timeout: 6), "the captain cannot give a clue")
+        pause()
+        shot("links-captain")
+        reveal(clueField)
+        clueField.tap()
+        clueField.typeText("Zigzag\n")
+        tapDeck("Send it", element: app.buttons["links-send-clue"])
+        pause(3)
+        shot("links-board")
+        leaveParty("Close the room")
+
+        // Punchline on everyone's phone.
+        openRoom("punch")
+        startRoom()
+        let punchField = app.descendants(matching: .any)["punch-field"]
+        XCTAssertTrue(punchField.waitForExistence(timeout: 6), "no Punchline answer box")
+        shot("punch-write")
+        punchField.tap()
+        punchField.typeText("A llama in sunglasses")
+        tapDeck("Send it", element: app.buttons["punch-send"])
+        let entry = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'entry-' AND identifier != 'entry-0'")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 8), "no Punchline answers to vote on")
+        pause()
+        shot("punch-vote")
+        tapDeck("an answer", element: entry)
+        tapDeck("Vote for this one", element: app.buttons["punch-vote"])
+        XCTAssertTrue(app.buttons["punch-next"].waitForExistence(timeout: 8), "no Punchline results")
+        pause()
+        shot("punch-results")
+        leaveParty("Close the room")
+
+        // Who Said That on everyone's phone.
+        openRoom("whosaid")
+        startRoom()
+        let whoField = app.descendants(matching: .any)["whosaid-field"]
+        XCTAssertTrue(whoField.waitForExistence(timeout: 6), "no Who Said That answer box")
+        shot("whosaid-write")
+        whoField.tap()
+        whoField.typeText("I can juggle oranges")
+        tapDeck("Send it", element: app.buttons["whosaid-send"])
+        if firstChoice().waitForExistence(timeout: 6) {
+            shot("whosaid-guess")
+            pickSomeone()
+        }
+        XCTAssertTrue(app.buttons["whosaid-next"].waitForExistence(timeout: 10), "no Who Said That reveal")
+        pause()
+        shot("whosaid-reveal")
+        leaveParty("Close the room")
+
+        // Joining a friend's room.
+        scrollHomeToTop()
+        tap(app.buttons["home-join"], "Join a game")
+        XCTAssertTrue(app.textFields["join-name"].waitForExistence(timeout: 5), "the join screen did not open")
+        pause()
+        shot("join")
+        leaveParty("Leave the room")
 
         // The Time Bomb turns up at random in the strikes game. Say so if this run never met one.
         if !sawBomb {

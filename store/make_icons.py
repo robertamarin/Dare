@@ -262,6 +262,81 @@ ICONS = {
         line('<path d="M60 32 L49 52 L67 64 L54 84"/>', 4.5),
         detail('<path d="M24 44 C24 34 30 27 38 25" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.6),
     ]),
+    # Blend In: a masquerade mask
+    "game-blend": (-8, [
+        line('<path d="M96 78 L110 112"/>', 7),
+        fill('<path d="M8 44 C8 32 20 26 33 28 C44 30 51 37 60 37 C69 37 76 30 87 28 C100 26 112 32 112 44 C112 70 98 86 81 86 C70 86 64 78 60 71 C56 78 50 86 39 86 C22 86 8 70 8 44 Z"/>', "#14B8A6"),
+        detail('<ellipse cx="36" cy="54" rx="12" ry="8"/>', INK),
+        detail('<ellipse cx="84" cy="54" rx="12" ry="8"/>', INK),
+        detail('<path d="M20 40 C26 34 34 33 40 35" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.6),
+        fill('<path d="M60 14 L64 24 L74 25 L66 31 L69 41 L60 35 L51 41 L54 31 L46 25 L56 24 Z"/>', YELLOW),
+    ]),
+    # After Dark: a horned moon
+    "game-night": (-6, [
+        fill('<path d="M30 44 L16 14 L48 28 Z"/>', RED),
+        fill('<path d="M54 24 L64 0 L74 18 Z"/>', RED),
+        fill('<path d="M72 14 C44 14 22 36 22 64 C22 92 44 112 72 112 C88 112 101 105 108 93 C98 98 86 99 76 95 C58 88 48 70 51 52 C54 36 62 23 72 14 Z"/>', YELLOW),
+        detail('<circle cx="44" cy="70" r="5"/>', ORANGE, 0.55),
+        detail('<circle cx="58" cy="92" r="4"/>', ORANGE, 0.55),
+        fill('<path d="M96 52 L99 60 L107 61 L101 66 L103 74 L96 70 L89 74 L91 66 L85 61 L93 60 Z"/>', WHITE),
+    ]),
+    # Link Up: two chain links
+    "game-links": (-10, [
+        line('<rect x="8" y="42" width="60" height="36" rx="18"/>', 15),
+        line('<rect x="8" y="42" width="60" height="36" rx="18"/>', 8, ORANGE),
+        line('<rect x="52" y="42" width="60" height="36" rx="18"/>', 15),
+        line('<rect x="52" y="42" width="60" height="36" rx="18"/>', 8, "#6366F1"),
+        line('<path d="M52 52 L52 60"/>', 15),
+        line('<path d="M52 52 L52 60"/>', 8, ORANGE),
+    ]),
+    # Punchline: a microphone
+    "game-punch": (8, [
+        line('<path d="M60 84 L60 106"/>', 7),
+        line('<path d="M40 110 L80 110"/>', 7),
+        line('<path d="M34 54 C34 74 46 84 60 84 C74 84 86 74 86 54"/>', 6),
+        fill('<rect x="40" y="8" width="40" height="64" rx="20"/>', PINK),
+        detail('<path d="M48 24 L72 24 M48 36 L72 36 M48 48 L72 48" fill="none" stroke="#24104F" stroke-width="3.5" stroke-linecap="round"/>', None, 0.45),
+        detail('<path d="M48 18 C50 14 54 12 58 12" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.6),
+    ]),
+    # Who Said That: a speech bubble with a question mark
+    "game-whosaid": (-6, [
+        fill('<path d="M60 10 C88 10 110 28 110 52 C110 76 88 94 60 94 C54 94 48 93 43 92 L20 108 L26 86 C16 78 10 66 10 52 C10 28 32 10 60 10 Z"/>', BLUE),
+        line('<path d="M46 40 C46 30 54 25 61 25 C69 25 76 30 76 38 C76 50 61 50 61 62"/>', 8, WHITE),
+        fill('<circle cx="61" cy="76" r="6"/>', WHITE),
+    ]),
+    # After Dark roles
+    "night-angel": (-6, [
+        line('<ellipse cx="60" cy="22" rx="30" ry="10"/>', 8, YELLOW),
+        fill('<path d="M60 108 C30 88 14 68 20 50 C26 32 48 32 60 48 C72 32 94 32 100 50 C106 68 90 88 60 108 Z"/>', "#7DD3FC"),
+        detail('<path d="M30 56 C30 48 35 43 42 42" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.7),
+    ]),
+    "night-snoop": (-10, [
+        line('<path d="M80 80 L108 108"/>', 14),
+        line('<path d="M80 80 L108 108"/>', 7, ORANGE),
+        fill('<circle cx="52" cy="52" r="38"/>', WHITE),
+        fill('<circle cx="52" cy="52" r="27"/>', "#BAE6FD"),
+        detail('<path d="M38 42 C42 34 50 31 57 32" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>', None, 0.9),
+    ]),
+    "night-guest": (6, [
+        line('<path d="M60 70 L60 104"/>', 7),
+        line('<path d="M40 108 L80 108"/>', 7),
+        fill('<path d="M18 18 L102 18 L60 70 Z"/>', GREEN),
+        detail('<path d="M30 30 L90 30" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.5),
+        fill('<circle cx="86" cy="22" r="11"/>', RED),
+        line('<path d="M70 4 L58 42"/>', 4),
+    ]),
+    "night-crasher": (-8, [
+        fill('<path d="M60 8 L98 104 L22 104 Z"/>', PINK),
+        detail('<path d="M44 48 L72 62 M34 74 L86 90" fill="none" stroke="#FFD23F" stroke-width="7" stroke-linecap="round"/>', None, 1.0),
+        fill('<circle cx="60" cy="10" r="10"/>', YELLOW),
+        fill('<path d="M16 100 C34 112 86 112 104 100 L104 108 C86 118 34 118 16 108 Z"/>', PURPLE),
+    ]),
+    # Link Up's Gold word
+    "links-gold": (0, [
+        fill('<circle cx="60" cy="60" r="50"/>', YELLOW),
+        fill('<path d="M60 26 L69 48 L93 49 L74 63 L81 86 L60 72 L39 86 L46 63 L27 49 L51 48 Z"/>', ORANGE),
+        detail('<path d="M26 44 C30 32 40 22 52 18" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>', None, 0.7),
+    ]),
     # Public Enemy award: a target
     "target": (0, [
         fill('<circle cx="60" cy="60" r="50"/>', WHITE),

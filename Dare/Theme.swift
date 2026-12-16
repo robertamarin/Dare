@@ -190,6 +190,11 @@ struct BigButtonStyle: ButtonStyle {
         BigButtonStyle(background: AnyShapeStyle(Theme.surface), foreground: Theme.muted, depth: 0)
     }
 
+    /// Filled with any color.
+    static func color(_ color: Color) -> BigButtonStyle {
+        BigButtonStyle(background: AnyShapeStyle(color))
+    }
+
     /// Filled with the deck's own color.
     static func deck(_ deck: DeckInfo?) -> BigButtonStyle {
         if let deck = deck {

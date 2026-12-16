@@ -17,6 +17,9 @@ struct Preferences: Codable, Equatable {
     /// Games played to the end, and the app version that last asked for a rating.
     var gamesFinished = 0
     var reviewAskedVersion = ""
+    /// The name this phone uses in party rooms, and an id that lets it rejoin the same seat.
+    var myName = ""
+    var deviceID = UUID().uuidString
 
     init() {}
 
@@ -35,6 +38,8 @@ struct Preferences: Codable, Equatable {
         house = (try? values.decodeIfPresent([HouseCard].self, forKey: .house)) ?? []
         gamesFinished = (try? values.decodeIfPresent(Int.self, forKey: .gamesFinished)) ?? 0
         reviewAskedVersion = (try? values.decodeIfPresent(String.self, forKey: .reviewAskedVersion)) ?? ""
+        myName = (try? values.decodeIfPresent(String.self, forKey: .myName)) ?? ""
+        deviceID = (try? values.decodeIfPresent(String.self, forKey: .deviceID)) ?? UUID().uuidString
     }
 }
 
@@ -61,6 +66,8 @@ final class AppModel {
     private(set) var game: GameEngine?
     /// A game of No Peeking in progress. Never set at the same time as `game`.
     private(set) var guess: GuessGame?
+    /// A party room: one phone passed around, a room on this phone, or someone else's room.
+    private(set) var party: PartyRoom?
     /// The cards this group has already been dealt. Saved between launches.
     let memory: CardMemory
     /// How many cards are in the memory, for the Options screen.
@@ -217,6 +224,7 @@ final class AppModel {
             guard let id = activeSelection.first, let deck = content.loaded(id),
                   let started = GuessGame(playerNames: prefs.names, deck: deck, memory: memory) else { return }
             game = nil
+            party = nil
             guess = started
             playSound("Start")
             return
@@ -249,6 +257,7 @@ final class AppModel {
         )
         guard let engine = engine else { return }
         guess = nil
+        party = nil
         game = engine
         playSound("Start")
     }
@@ -256,6 +265,54 @@ final class AppModel {
     func endGame() {
         game = nil
         guess = nil
+    }
+
+    // MARK: Party games
+
+    /// The name this phone hosts under.
+    var hostName: String {
+        if !prefs.myName.isEmpty { return prefs.myName }
+        return prefs.names.first ?? L("party.host")
+    }
+
+    func canPass(_ game: PartyGame) -> Bool {
+        prefs.names.count >= game.minPlayers
+    }
+
+    /// Starts a party game: on everyone's phone (this phone opens a room) or on this phone alone.
+    func startParty(_ partyGame: PartyGame, phones: Bool) {
+        party?.close()
+        if phones {
+            let room = PartyRoom(host: hostName, device: prefs.deviceID, game: partyGame, network: !AppModel.isUITest)
+            party = room
+            if AppModel.isUITest {
+                // The walkthrough has one simulator, so pretend friends join the room.
+                for (index, name) in ["Ava", "Ben", "Cleo", "Dev"].enumerated() {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3 * Double(index + 1)) { [weak room] in
+                        room?.addBot(BotLink(name: name, delay: 0.4))
+                    }
+                }
+            }
+        } else {
+            guard let room = PartyRoom(pass: partyGame, names: prefs.names, content: content) else { return }
+            party = room
+            playSound("Start")
+        }
+        game = nil
+        guess = nil
+    }
+
+    /// Looks for a friend's room nearby.
+    func joinParty() {
+        party?.close()
+        game = nil
+        guess = nil
+        party = PartyRoom(guest: prefs.myName, device: prefs.deviceID, network: !AppModel.isUITest)
+    }
+
+    func endParty() {
+        party?.close()
+        party = nil
     }
 
     func forgetPlayedCards() {

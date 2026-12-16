@@ -19,6 +19,14 @@
 		DA7E00140000000000000000 /* GameOverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00130000000000000000 /* GameOverView.swift */; };
 		DA7E00180000000000000000 /* GuessGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00170000000000000000 /* GuessGame.swift */; };
 		DA7E001A0000000000000000 /* GuessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00190000000000000000 /* GuessView.swift */; };
+		DA7E001C0000000000000000 /* Party.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E001B0000000000000000 /* Party.swift */; };
+		DA7E001E0000000000000000 /* PartyNet.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E001D0000000000000000 /* PartyNet.swift */; };
+		DA7E00200000000000000000 /* PartyViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E001F0000000000000000 /* PartyViews.swift */; };
+		DA7E00220000000000000000 /* BlendIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00210000000000000000 /* BlendIn.swift */; };
+		DA7E00240000000000000000 /* AfterDark.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00230000000000000000 /* AfterDark.swift */; };
+		DA7E00260000000000000000 /* LinkUp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00250000000000000000 /* LinkUp.swift */; };
+		DA7E00280000000000000000 /* Punchline.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00270000000000000000 /* Punchline.swift */; };
+		DA7E002A0000000000000000 /* WhoSaid.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00290000000000000000 /* WhoSaid.swift */; };
 		DA7E00160000000000000000 /* Content in Resources */ = {isa = PBXBuildFile; fileRef = DA7E00150000000000000000 /* Content */; };
 		0558BB152D716A3300693276 /* Start.wav in Resources */ = {isa = PBXBuildFile; fileRef = 0558BB142D716A3200693276 /* Start.wav */; };
 		055A49F52D6D9EAF00542E98 /* DareApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 055A49F42D6D9EAF00542E98 /* DareApp.swift */; };
@@ -61,6 +69,14 @@
 		DA7E00130000000000000000 /* GameOverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameOverView.swift; sourceTree = "<group>"; };
 		DA7E00170000000000000000 /* GuessGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuessGame.swift; sourceTree = "<group>"; };
 		DA7E00190000000000000000 /* GuessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuessView.swift; sourceTree = "<group>"; };
+		DA7E001B0000000000000000 /* Party.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Party.swift; sourceTree = "<group>"; };
+		DA7E001D0000000000000000 /* PartyNet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartyNet.swift; sourceTree = "<group>"; };
+		DA7E001F0000000000000000 /* PartyViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartyViews.swift; sourceTree = "<group>"; };
+		DA7E00210000000000000000 /* BlendIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlendIn.swift; sourceTree = "<group>"; };
+		DA7E00230000000000000000 /* AfterDark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AfterDark.swift; sourceTree = "<group>"; };
+		DA7E00250000000000000000 /* LinkUp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkUp.swift; sourceTree = "<group>"; };
+		DA7E00270000000000000000 /* Punchline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Punchline.swift; sourceTree = "<group>"; };
+		DA7E00290000000000000000 /* WhoSaid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhoSaid.swift; sourceTree = "<group>"; };
 		DA7E00150000000000000000 /* Content */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Content; sourceTree = "<group>"; };
 		0558BB142D716A3200693276 /* Start.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Start.wav; sourceTree = "<group>"; };
 		055A49F12D6D9EAF00542E98 /* Dare.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Dare.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -138,6 +154,14 @@
 				DA7E00130000000000000000 /* GameOverView.swift */,
 				DA7E00170000000000000000 /* GuessGame.swift */,
 				DA7E00190000000000000000 /* GuessView.swift */,
+				DA7E001B0000000000000000 /* Party.swift */,
+				DA7E001D0000000000000000 /* PartyNet.swift */,
+				DA7E001F0000000000000000 /* PartyViews.swift */,
+				DA7E00210000000000000000 /* BlendIn.swift */,
+				DA7E00230000000000000000 /* AfterDark.swift */,
+				DA7E00250000000000000000 /* LinkUp.swift */,
+				DA7E00270000000000000000 /* Punchline.swift */,
+				DA7E00290000000000000000 /* WhoSaid.swift */,
 				0558BB142D716A3200693276 /* Start.wav */,
 				05724A7A2D7052F800D41740 /* loserSound.wav */,
 				DA7E00150000000000000000 /* Content */,
@@ -319,6 +343,14 @@
 				DA7E00140000000000000000 /* GameOverView.swift in Sources */,
 				DA7E00180000000000000000 /* GuessGame.swift in Sources */,
 				DA7E001A0000000000000000 /* GuessView.swift in Sources */,
+				DA7E001C0000000000000000 /* Party.swift in Sources */,
+				DA7E001E0000000000000000 /* PartyNet.swift in Sources */,
+				DA7E00200000000000000000 /* PartyViews.swift in Sources */,
+				DA7E00220000000000000000 /* BlendIn.swift in Sources */,
+				DA7E00240000000000000000 /* AfterDark.swift in Sources */,
+				DA7E00260000000000000000 /* LinkUp.swift in Sources */,
+				DA7E00280000000000000000 /* Punchline.swift in Sources */,
+				DA7E002A0000000000000000 /* WhoSaid.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -488,6 +520,7 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_FILE = Dare/Info.plist;
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Saves your game results picture to your photos when you choose Save Image.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -519,6 +552,7 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_FILE = Dare/Info.plist;
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Saves your game results picture to your photos when you choose Save Image.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";

@@ -1,0 +1,416 @@
+import SwiftUI
+
+// Punchline: everyone finishes the same line in secret, then votes for the funniest answer
+// without knowing who wrote what. Votes are points. The last round counts double.
+
+final class PunchRules: PartyRules {
+    enum Phase: String, Codable {
+        case write, vote, results, over
+    }
+
+    struct Entry: Codable, Equatable, Identifiable {
+        let id: Int
+        let text: String
+        var mine: Bool
+        /// Filled in once the votes are in.
+        var author: String?
+        var votes: Int?
+        var sweep: Bool
+    }
+
+    struct View: Codable, Equatable {
+        var phase: Phase
+        var round: Int
+        var rounds: Int
+        var prompt: String
+        var double: Bool
+        var entries: [Entry]
+        var scores: [PartyScore]
+        var waitingFor: [String]
+        // This seat only.
+        var seat: Int
+        var answered: Bool
+        var myAnswer: String?
+        var myVote: Int?
+        var canVote: Bool
+    }
+
+    enum Action: Codable, Equatable {
+        case answer(String)
+        case vote(Int)
+        case next
+        case again
+        case skipWaiting
+    }
+
+    static let rounds = 3
+    static let maxAnswer = 80
+    static let pointsPerVote = 100
+    static let sweepBonus = 250
+
+    let game = PartyGame.punch
+    let players: [String]
+    private let prompts: [String]
+    private var used: [Int] = []
+    private(set) var phase = Phase.write
+    private(set) var round = 0
+    private var prompt = ""
+    private(set) var answers: [Int: String] = [:]
+    /// The order answers are shown in, as seats.
+    private var order: [Int] = []
+    private(set) var votes: [Int: Int] = [:]
+    private(set) var scores: [Int]
+    private var away: Set<Int> = []
+
+    init?(players: [String], prompts: [String]) {
+        guard players.count >= PartyGame.punch.minPlayers, prompts.count >= PunchRules.rounds else { return nil }
+        self.players = players
+        self.prompts = prompts
+        self.scores = Array(repeating: 0, count: players.count)
+        startRound()
+    }
+
+    private var seats: Range<Int> { 0..<players.count }
+    private var isDouble: Bool { round == PunchRules.rounds }
+
+    private func startRound() {
+        round += 1
+        var choices = Array(prompts.indices).filter { !used.contains($0) }
+        if choices.isEmpty {
+            used = []
+            choices = Array(prompts.indices)
+        }
+        let pick = choices.randomElement() ?? 0
+        used.append(pick)
+        prompt = prompts[pick]
+        answers = [:]
+        order = []
+        votes = [:]
+        phase = .write
+    }
+
+    /// A seat can vote when there is at least one answer that is not its own.
+    private func canVote(_ seat: Int) -> Bool {
+        order.contains { $0 != seat }
+    }
+
+    func isWaiting(for seat: Int) -> Bool {
+        guard seats.contains(seat), !away.contains(seat) else { return false }
+        switch phase {
+        case .write: return answers[seat] == nil
+        case .vote: return votes[seat] == nil && canVote(seat)
+        default: return false
+        }
+    }
+
+    func setAway(_ seat: Int, _ isAway: Bool) {
+        if isAway {
+            away.insert(seat)
+        } else {
+            away.remove(seat)
+        }
+        moveOnIfReady()
+    }
+
+    func perform(_ data: Data, from seat: Int) {
+        guard let action = PartyCoder.decode(Action.self, data) else { return }
+        let host = PartySeat.isHost(seat)
+        switch action {
+        case let .answer(raw):
+            let text = raw.split(whereSeparator: \.isNewline).joined(separator: " ")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard phase == .write, seats.contains(seat), !text.isEmpty else { return }
+            answers[seat] = String(text.prefix(PunchRules.maxAnswer))
+            moveOnIfReady()
+        case let .vote(author):
+            guard phase == .vote, seats.contains(seat), author != seat, order.contains(author), votes[seat] == nil else { return }
+            votes[seat] = author
+            moveOnIfReady()
+        case .skipWaiting:
+            guard host else { return }
+            if phase == .write {
+                startVote()
+            } else if phase == .vote {
+                score()
+            }
+        case .next:
+            guard host, phase == .results else { return }
+            if round >= PunchRules.rounds {
+                phase = .over
+            } else {
+                startRound()
+            }
+        case .again:
+            guard host, phase == .over else { return }
+            scores = Array(repeating: 0, count: players.count)
+            round = 0
+            startRound()
+        }
+    }
+
+    private func moveOnIfReady() {
+        let here = seats.filter { !away.contains($0) }
+        if phase == .write, here.allSatisfy({ answers[$0] != nil }) {
+            startVote()
+        } else if phase == .vote, here.allSatisfy({ !isWaiting(for: $0) }) {
+            score()
+        }
+    }
+
+    private func startVote() {
+        order = answers.keys.shuffled()
+        votes = [:]
+        phase = .vote
+        moveOnIfReady()
+    }
+
+    private func score() {
+        let multiplier = isDouble ? 2 : 1
+        for author in order {
+            let got = PartyTally.count(votes, for: author)
+            scores[author] += got * PunchRules.pointsPerVote * multiplier
+            if isSweep(author) {
+                scores[author] += PunchRules.sweepBonus * multiplier
+            }
+        }
+        phase = .results
+    }
+
+    /// Every other voter picked this answer.
+    private func isSweep(_ author: Int) -> Bool {
+        let voters = votes.keys.filter { $0 != author }
+        return voters.count >= 2 && voters.allSatisfy { votes[$0] == author }
+    }
+
+    func viewData(for seat: Int) -> Data {
+        PartyCoder.encode(view(for: seat))
+    }
+
+    func view(for seat: Int) -> View {
+        let open = phase == .results
+        var entries = order.map { author in
+            Entry(
+                id: author,
+                text: answers[author] ?? "",
+                mine: author == seat,
+                author: open ? players[author] : nil,
+                votes: open ? PartyTally.count(votes, for: author) : nil,
+                sweep: open && isSweep(author)
+            )
+        }
+        if open {
+            entries.sort { ($0.votes ?? 0) > ($1.votes ?? 0) }
+        }
+        return View(
+            phase: phase,
+            round: round,
+            rounds: PunchRules.rounds,
+            prompt: prompt,
+            double: isDouble,
+            entries: phase == .write ? [] : entries,
+            scores: PartyScore.ranked(players, scores),
+            waitingFor: seats.filter { isWaiting(for: $0) }.map { players[$0] },
+            seat: seat,
+            answered: answers[seat] != nil,
+            myAnswer: answers[seat],
+            myVote: votes[seat],
+            canVote: phase == .vote && seats.contains(seat) && canVote(seat)
+        )
+    }
+
+    static let botLines = [
+        "A suspiciously confident raccoon", "My uncle's karaoke voice", "Three ducks in a trench coat",
+        "Whatever is in the back of the fridge", "A strongly worded group chat", "Free samples, all of them",
+    ]
+
+    static func bot(_ view: View) -> Action? {
+        switch view.phase {
+        case .write:
+            return view.answered ? nil : .answer(botLines.randomElement() ?? "Something")
+        case .vote:
+            guard view.canVote, view.myVote == nil else { return nil }
+            return view.entries.filter { !$0.mine }.randomElement().map { .vote($0.id) }
+        default:
+            return nil
+        }
+    }
+}
+
+// MARK: Screen
+
+struct PunchScreen: View {
+    let view: PunchRules.View
+    let ctx: PartyContext
+    @State private var text = ""
+    @State private var picked: Int?
+    @FocusState private var typing: Bool
+
+    private func send(_ action: PunchRules.Action) {
+        ctx.send(PartyCoder.encode(action))
+    }
+
+    var body: some View {
+        PartyPage(game: .punch, kicker: L("party.roundOf", ["n": String(view.round), "of": String(view.rounds)])) {
+            promptCard
+            switch view.phase {
+            case .write: write
+            case .vote: vote
+            case .results: results
+            case .over: PartyFinal(scores: view.scores, game: .punch, ctx: ctx) { send(.again) }
+            }
+        }
+        .onChange(of: view.phase) { _, _ in
+            picked = nil
+            text = ""
+        }
+    }
+
+    @ViewBuilder
+    private var promptCard: some View {
+        if view.phase != .over {
+            VStack(alignment: .leading, spacing: 8) {
+                if view.double {
+                    Text(L("punch.double"))
+                        .font(Theme.rounded(12, .black))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Theme.danger, in: Capsule())
+                }
+                Text(view.prompt)
+                    .font(Theme.rounded(24, .black))
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("punch-prompt")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20)
+            .sticker(Theme.paper, radius: 26, depth: 6)
+            .padding(.bottom, 6)
+        }
+    }
+
+    @ViewBuilder
+    private var write: some View {
+        if ctx.seat >= 0 && !view.answered {
+            TextField("", text: $text, prompt: Text(L("punch.placeholder")).foregroundColor(Color.white.opacity(0.45)), axis: .vertical)
+                .lineLimit(2...4)
+                .font(Theme.rounded(20, .heavy))
+                .focused($typing)
+                .padding(16)
+                .sticker(Theme.surface2, radius: 18, depth: 4)
+                .padding(.bottom, 4)
+                .accessibilityIdentifier("punch-field")
+                .onChange(of: text) { _, value in
+                    if value.count > PunchRules.maxAnswer {
+                        text = String(value.prefix(PunchRules.maxAnswer))
+                    }
+                }
+            let ready = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            Button(L("punch.send")) {
+                typing = false
+                send(.answer(text))
+            }
+            .buttonStyle(ready ? BigButtonStyle.color(PartyGame.punch.accent) : BigButtonStyle.off)
+            .disabled(!ready)
+            .accessibilityIdentifier("punch-send")
+            PartyNote(L("punch.secret"))
+        } else {
+            if let mine = view.myAnswer {
+                PartyPill(text: L("punch.yours", ["text": mine]), color: Theme.surface2)
+            }
+            PartyHeadline(L("punch.writing"), detail: L("punch.writing.detail"))
+            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
+        }
+    }
+
+    @ViewBuilder
+    private var vote: some View {
+        if view.canVote && view.myVote == nil {
+            PartyHeadline(L("punch.vote.title"), detail: L("punch.vote.detail"))
+            ForEach(view.entries) { entry in
+                Button {
+                    guard !entry.mine else { return }
+                    Feedback.tap()
+                    picked = entry.id
+                } label: {
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(entry.text)
+                            .font(Theme.rounded(18, .heavy))
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        if entry.mine {
+                            Text(L("punch.mine"))
+                                .font(Theme.rounded(11, .black))
+                                .opacity(0.7)
+                        }
+                    }
+                    .foregroundStyle(picked == entry.id ? Theme.ink : .white)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .sticker(picked == entry.id ? Theme.gold : (entry.mine ? Theme.surface : Theme.surface2), radius: 18, depth: entry.mine ? 1 : 4)
+                    .opacity(entry.mine ? 0.6 : 1)
+                    .padding(.bottom, 4)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("entry-\(entry.id)")
+            }
+            Button(L("punch.vote.send")) {
+                if let picked = picked {
+                    send(.vote(picked))
+                }
+            }
+            .buttonStyle(picked == nil ? BigButtonStyle.off : BigButtonStyle.color(PartyGame.punch.accent))
+            .disabled(picked == nil)
+            .accessibilityIdentifier("punch-vote")
+        } else {
+            PartyHeadline(L("punch.voting"), detail: L("punch.voting.detail"))
+            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
+        }
+    }
+
+    @ViewBuilder
+    private var results: some View {
+        ForEach(Array(view.entries.enumerated()), id: \.element.id) { item in
+            let entry = item.element
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(entry.author ?? "")
+                        .font(Theme.rounded(13, .black))
+                        .opacity(0.75)
+                    if entry.sweep {
+                        Text(L("punch.sweep"))
+                            .font(Theme.rounded(11, .black))
+                            .foregroundStyle(Theme.ink)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .background(Theme.gold, in: Capsule())
+                    }
+                    Spacer(minLength: 0)
+                    Text(L("punch.votes", ["n": String(entry.votes ?? 0)]))
+                        .font(Theme.rounded(13, .black))
+                }
+                Text(entry.text)
+                    .font(Theme.rounded(18, .heavy))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(item.offset == 0 && (entry.votes ?? 0) > 0 ? Theme.ink : .white)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .sticker(item.offset == 0 && (entry.votes ?? 0) > 0 ? Theme.gold : Theme.surface2, radius: 18, depth: 4)
+            .padding(.bottom, 4)
+        }
+        PartySection(L("party.scores"))
+        PartyScores(scores: view.scores)
+        if ctx.isHost {
+            Button(L(view.round >= view.rounds ? "party.seeWinner" : "party.nextRound")) {
+                send(.next)
+            }
+            .buttonStyle(BigButtonStyle.color(PartyGame.punch.accent))
+            .accessibilityIdentifier("punch-next")
+        } else {
+            PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
+        }
+    }
+}

@@ -1,0 +1,687 @@
+import Foundation
+import Observation
+
+// The party room: games played on everyone's phone, or on one phone passed around.
+//
+// The rules of a game live on one phone only (the host, or the single phone in pass mode).
+// Every player's phone shows a "view" the rules make for that seat, and sends back actions.
+// In pass mode the same views are shown on one phone, behind a "pass the phone" curtain
+// whenever a player has something private to see or do.
+
+/// The games played through a party room.
+enum PartyGame: String, Codable, CaseIterable, Identifiable {
+    /// Everyone gets the secret word except the Faker.
+    case blend
+    /// Hidden roles: Devils at a house party after midnight.
+    case night
+    /// Two teams, one-word clues, a board of twenty words.
+    case links
+    /// Everyone finishes the same line, then votes for the funniest.
+    case punch
+    /// Everyone answers a question about themselves, then guesses who wrote what.
+    case whosaid
+
+    var id: String { rawValue }
+    var title: String { L("party.\(rawValue).title") }
+    var tagline: String { L("party.\(rawValue).tagline") }
+    var icon: String { "Icon-game-" + rawValue }
+
+    var minPlayers: Int {
+        switch self {
+        case .blend, .punch, .whosaid: return 3
+        case .links: return 4
+        case .night: return 5
+        }
+    }
+
+    static let maxPlayers = 12
+
+    /// Games where everyone types, which go much faster on everyone's own phone.
+    var bestOnPhones: Bool {
+        self == .punch || self == .whosaid
+    }
+
+    func makeRules(players: [String], content: ContentStore) -> PartyRules? {
+        switch self {
+        case .blend:
+            let file = content.partyFile("blend", as: BlendFile.self)
+            return BlendRules(players: players, topics: file?.topics ?? [])
+        case .night:
+            return NightRules(players: players)
+        case .links:
+            let file = content.partyFile("links", as: WordList.self)
+            return LinksRules(players: players, words: file?.words ?? [])
+        case .punch:
+            let file = content.partyFile("punch", as: PromptList.self)
+            return PunchRules(players: players, prompts: file?.prompts ?? [])
+        case .whosaid:
+            let file = content.partyFile("whosaid", as: PromptList.self)
+            return WhoSaidRules(players: players, questions: file?.prompts ?? [])
+        }
+    }
+
+    /// What a pretend player does with a view. Used by the tests and the screenshot walkthrough.
+    func botAction(view: Data) -> Data? {
+        switch self {
+        case .blend:
+            guard let decoded = PartyCoder.decode(BlendRules.View.self, view), let action = BlendRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .night:
+            guard let decoded = PartyCoder.decode(NightRules.View.self, view), let action = NightRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .links:
+            guard let decoded = PartyCoder.decode(LinksRules.View.self, view), let action = LinksRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .punch:
+            guard let decoded = PartyCoder.decode(PunchRules.View.self, view), let action = PunchRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .whosaid:
+            guard let decoded = PartyCoder.decode(WhoSaidRules.View.self, view), let action = WhoSaidRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        }
+    }
+}
+
+/// A list of words, for the files in Content/<language>/party.
+struct WordList: Codable {
+    let words: [String]
+}
+
+/// A list of prompts or questions.
+struct PromptList: Codable {
+    let prompts: [String]
+}
+
+/// Seat numbers. Players are 0, 1, 2 and so on. The host is always seat 0.
+enum PartySeat {
+    /// The shared screen in pass mode: what everyone may see.
+    static let table = -1
+
+    /// The host's own phone, or the shared screen in pass mode, runs the game.
+    static func isHost(_ seat: Int) -> Bool {
+        seat <= 0
+    }
+}
+
+/// The rules of one game. They live on the host phone only.
+protocol PartyRules: AnyObject {
+    var game: PartyGame { get }
+    var players: [String] { get }
+    /// What one seat may see right now, encoded. `PartySeat.table` gets the shared view.
+    func viewData(for seat: Int) -> Data
+    /// An action from one seat, encoded. Anything not allowed right now is ignored.
+    func perform(_ action: Data, from seat: Int)
+    /// True while this seat has something private to see or do.
+    func isWaiting(for seat: Int) -> Bool
+    /// A phone dropped out (true) or came back (false). The game does not wait for absent players.
+    func setAway(_ seat: Int, _ away: Bool)
+}
+
+enum PartyCoder {
+    static func encode<T: Encodable>(_ value: T) -> Data {
+        (try? JSONEncoder().encode(value)) ?? Data()
+    }
+
+    static func decode<T: Decodable>(_ type: T.Type, _ data: Data) -> T? {
+        try? JSONDecoder().decode(type, from: data)
+    }
+}
+
+/// One person in a room.
+struct PartyPlayer: Codable, Identifiable, Equatable {
+    var id: Int
+    var name: String
+    var connected = true
+}
+
+/// Everything phones say to each other.
+enum PartyMessage: Codable, Equatable {
+    /// Guest to host, first thing after connecting. The device id lets a phone get its seat back.
+    case hello(name: String, device: String, version: Int)
+    case welcome(seat: Int, room: String)
+    case refused(reason: String)
+    case roster([PartyPlayer])
+    /// Back in the room, with the game the host has picked.
+    case lobby(game: String)
+    /// A game is on that this phone is not in. It joins the next one.
+    case watching(game: String)
+    /// Your view of the game.
+    case play(game: String, view: Data)
+    /// Guest to host.
+    case action(Data)
+    case bye
+    /// The host closed the room.
+    case closed
+
+    static let version = 1
+}
+
+/// A connection to another phone. On the host there is one per guest; on a guest, one to the host.
+protocol PartyLink: AnyObject {
+    var onMessage: ((PartyMessage) -> Void)? { get set }
+    var onClose: (() -> Void)? { get set }
+    func send(_ message: PartyMessage)
+    func close()
+}
+
+/// The host's room, a guest's place in someone else's room, or one phone passed around.
+@Observable
+final class PartyRoom {
+    enum Mode: Equatable {
+        /// One phone, passed around.
+        case pass
+        /// This phone runs the room; friends join from theirs.
+        case host
+        /// This phone joined someone else's room.
+        case guest
+    }
+
+    enum Stage: Equatable {
+        /// Guest: looking for rooms nearby.
+        case finding
+        case connecting
+        case lobby
+        case playing
+        /// Guest: a game is on that this phone joins next time.
+        case watching
+        /// Guest: the connection dropped.
+        case lost
+        /// Guest: the host closed the room.
+        case closed
+        /// Guest: the host said no (room full, or a different app version).
+        case refused
+    }
+
+    let mode: Mode
+    private(set) var stage: Stage
+    private(set) var players: [PartyPlayer] = []
+    private(set) var mySeat: Int
+    private(set) var myName: String
+    private(set) var roomName = ""
+    /// The game being played, or the one picked in the lobby.
+    private(set) var game: PartyGame
+    /// What each seat on this phone sees: the host's or guest's own seat, or every seat in pass mode.
+    private(set) var views: [Int: Data] = [:]
+    /// Seats with something private to do, in seat order.
+    private(set) var waiting: [Int] = []
+    /// Rooms found nearby, for a guest picking one.
+    private(set) var found: [FoundRoom] = []
+    /// Host: the room is not visible to other phones (the network would not start).
+    private(set) var hidden = false
+    private(set) var refusal = ""
+
+    @ObservationIgnored private let content: ContentStore
+    @ObservationIgnored private let device: String
+    @ObservationIgnored private var rules: PartyRules?
+    @ObservationIgnored private var links: [Int: PartyLink] = [:]
+    @ObservationIgnored private var newcomers: [PartyLink] = []
+    @ObservationIgnored private var devices: [Int: String] = [:]
+    @ObservationIgnored private var lastSent: [Int: Data] = [:]
+    @ObservationIgnored private var server: PartyServer?
+    @ObservationIgnored private var finder: PartyFinder?
+    @ObservationIgnored private var hostLink: PartyLink?
+    @ObservationIgnored private var joined: FoundRoom?
+
+    var isHost: Bool { mode != .guest }
+    var isPlaying: Bool { stage == .playing }
+
+    // MARK: Starting
+
+    /// One phone, passed around. The game starts straight away.
+    init?(pass game: PartyGame, names: [String], content: ContentStore = .shared) {
+        guard names.count >= game.minPlayers, let rules = game.makeRules(players: names, content: content) else {
+            return nil
+        }
+        self.mode = .pass
+        self.stage = .playing
+        self.mySeat = PartySeat.table
+        self.myName = ""
+        self.game = game
+        self.content = content
+        self.device = ""
+        self.players = names.enumerated().map { PartyPlayer(id: $0.offset, name: $0.element) }
+        self.rules = rules
+        refresh()
+    }
+
+    /// Opens a room on this phone. `network` false keeps it off the network (tests, simulator walkthrough).
+    init(host name: String, device: String, game: PartyGame, content: ContentStore = .shared, network: Bool = true) {
+        self.mode = .host
+        self.stage = .lobby
+        self.mySeat = 0
+        self.myName = name
+        self.game = game
+        self.content = content
+        self.device = device
+        self.players = [PartyPlayer(id: 0, name: name)]
+        let code = String(Int.random(in: 1000...9999))
+        self.roomName = name + " #" + code
+        if network {
+            let server = PartyServer()
+            server.onLink = { [weak self] link in
+                self?.accept(link)
+            }
+            server.onFailed = { [weak self] in
+                self?.hidden = true
+            }
+            server.start(name: roomName)
+            self.server = server
+        }
+    }
+
+    /// Starts looking for rooms nearby. `network` false never finds any.
+    init(guest name: String, device: String, content: ContentStore = .shared, network: Bool = true) {
+        self.mode = .guest
+        self.stage = .finding
+        self.mySeat = PartySeat.table
+        self.myName = name
+        self.game = .blend
+        self.content = content
+        self.device = device
+        if network {
+            let finder = PartyFinder()
+            finder.onRooms = { [weak self] rooms in
+                self?.found = rooms
+            }
+            finder.start()
+            self.finder = finder
+        }
+    }
+
+    func name(_ seat: Int) -> String {
+        players.indices.contains(seat) ? players[seat].name : ""
+    }
+
+    // MARK: Host
+
+    /// Lets a pretend player into the room, for the tests and the screenshot walkthrough.
+    func addBot(_ bot: BotLink) {
+        accept(bot)
+        bot.connect()
+    }
+
+    func pick(_ game: PartyGame) {
+        guard mode == .host, stage == .lobby else { return }
+        self.game = game
+        broadcast(.lobby(game: game.rawValue))
+    }
+
+    var canStart: Bool {
+        mode == .host && stage == .lobby && players.filter(\.connected).count >= game.minPlayers
+    }
+
+    func start() {
+        guard canStart, let rules = game.makeRules(players: players.map(\.name), content: content) else { return }
+        self.rules = rules
+        stage = .playing
+        lastSent = [:]
+        refresh()
+    }
+
+    /// Host: ends the game and brings everyone back to the room.
+    func backToLobby() {
+        guard mode == .host else { return }
+        rules = nil
+        stage = .lobby
+        views = [:]
+        waiting = []
+        // Phones that left during the game give up their seats now.
+        for seat in players.indices.reversed() where !players[seat].connected {
+            removeSeat(seat)
+        }
+        broadcast(.lobby(game: game.rawValue))
+        sendRoster()
+    }
+
+    /// Host: closes the room. Guest: leaves it.
+    func close() {
+        switch mode {
+        case .host:
+            broadcast(.closed)
+            for link in Array(links.values) + newcomers {
+                link.onClose = nil
+                link.close()
+            }
+            links = [:]
+            newcomers = []
+            server?.stop()
+            server = nil
+        case .guest:
+            hostLink?.send(.bye)
+            hostLink?.onClose = nil
+            hostLink?.close()
+            hostLink = nil
+            finder?.stop()
+            finder = nil
+        case .pass:
+            break
+        }
+    }
+
+    private func accept(_ link: PartyLink) {
+        newcomers.append(link)
+        link.onMessage = { [weak self, weak link] message in
+            guard let self = self, let link = link else { return }
+            self.received(message, from: link)
+        }
+        link.onClose = { [weak self, weak link] in
+            guard let self = self, let link = link else { return }
+            self.dropped(link)
+        }
+    }
+
+    private func seat(of link: PartyLink) -> Int? {
+        links.first { $0.value === link }?.key
+    }
+
+    private func received(_ message: PartyMessage, from link: PartyLink) {
+        switch message {
+        case let .hello(name, device, version):
+            newcomers.removeAll { $0 === link }
+            guard version == PartyMessage.version else {
+                link.send(.refused(reason: "version"))
+                return
+            }
+            let seat: Int
+            if let known = devices.first(where: { $0.value == device })?.key, players.indices.contains(known) {
+                seat = known
+                links[known]?.onClose = nil
+                links[known]?.close()
+                players[known].connected = true
+                rules?.setAway(known, false)
+            } else {
+                guard players.count < PartyGame.maxPlayers else {
+                    link.send(.refused(reason: "full"))
+                    return
+                }
+                seat = players.count
+                players.append(PartyPlayer(id: seat, name: uniqueName(name)))
+                devices[seat] = device
+            }
+            links[seat] = link
+            lastSent[seat] = nil
+            link.send(.welcome(seat: seat, room: roomName))
+            sendRoster()
+            if let rules = rules {
+                if seat < rules.players.count {
+                    refresh()
+                } else {
+                    link.send(.watching(game: game.rawValue))
+                }
+            } else {
+                link.send(.lobby(game: game.rawValue))
+            }
+        case let .action(data):
+            guard let seat = seat(of: link), let rules = rules, seat < rules.players.count else { return }
+            rules.perform(data, from: seat)
+            refresh()
+        case .bye:
+            link.onClose = nil
+            dropped(link)
+            link.close()
+        default:
+            break
+        }
+    }
+
+    private func dropped(_ link: PartyLink) {
+        newcomers.removeAll { $0 === link }
+        guard let seat = seat(of: link) else { return }
+        links[seat] = nil
+        lastSent[seat] = nil
+        if stage == .lobby {
+            removeSeat(seat)
+        } else if players.indices.contains(seat) {
+            players[seat].connected = false
+            rules?.setAway(seat, true)
+            refresh()
+        }
+        sendRoster()
+    }
+
+    /// Takes a seat away in the lobby and moves everyone after it up one place.
+    private func removeSeat(_ seat: Int) {
+        guard seat > 0, players.indices.contains(seat) else { return }
+        players.remove(at: seat)
+        var moved: [Int: PartyLink] = [:]
+        var movedDevices: [Int: String] = [:]
+        for (old, link) in links where old != seat {
+            moved[old > seat ? old - 1 : old] = link
+        }
+        for (old, id) in devices where old != seat {
+            movedDevices[old > seat ? old - 1 : old] = id
+        }
+        links = moved
+        devices = movedDevices
+        for index in players.indices {
+            players[index].id = index
+        }
+        for (index, link) in links where index >= seat {
+            link.send(.welcome(seat: index, room: roomName))
+        }
+        lastSent = [:]
+    }
+
+    private func uniqueName(_ raw: String) -> String {
+        let trimmed = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(AppModel.maxNameLength))
+        let base = trimmed.isEmpty ? L("party.someone") : trimmed
+        var name = base
+        var number = 2
+        while players.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+            name = base + " " + String(number)
+            number += 1
+        }
+        return name
+    }
+
+    private func broadcast(_ message: PartyMessage) {
+        for link in links.values {
+            link.send(message)
+        }
+    }
+
+    private func sendRoster() {
+        broadcast(.roster(players))
+    }
+
+    // MARK: Playing
+
+    /// An action from a seat on this phone.
+    func send(_ action: Data, seat: Int) {
+        switch mode {
+        case .pass, .host:
+            rules?.perform(action, from: seat)
+            refresh()
+        case .guest:
+            hostLink?.send(.action(action))
+        }
+    }
+
+    /// Works out every view again and sends the ones that changed.
+    private func refresh() {
+        guard let rules = rules else { return }
+        let seats = Array(0..<rules.players.count)
+        switch mode {
+        case .pass:
+            var all: [Int: Data] = [PartySeat.table: rules.viewData(for: PartySeat.table)]
+            for seat in seats {
+                all[seat] = rules.viewData(for: seat)
+            }
+            views = all
+            waiting = seats.filter { rules.isWaiting(for: $0) }
+        case .host:
+            let mine = rules.viewData(for: 0)
+            if views[0] != mine {
+                views = [0: mine]
+            }
+            let now = seats.filter { rules.isWaiting(for: $0) && players.indices.contains($0) && players[$0].connected }
+            if waiting != now {
+                waiting = now
+            }
+            for (seat, link) in links where seat < rules.players.count {
+                let data = rules.viewData(for: seat)
+                if lastSent[seat] != data {
+                    lastSent[seat] = data
+                    link.send(.play(game: rules.game.rawValue, view: data))
+                }
+            }
+        case .guest:
+            break
+        }
+    }
+
+    // MARK: Guest
+
+    func join(_ room: FoundRoom, as name: String) {
+        guard mode == .guest else { return }
+        let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(AppModel.maxNameLength))
+        guard !trimmed.isEmpty else { return }
+        myName = trimmed
+        joined = room
+        roomName = room.name
+        connect(to: room)
+    }
+
+    /// Tries the same room again after the connection dropped.
+    func rejoin() {
+        guard mode == .guest, let room = joined else { return }
+        connect(to: room)
+    }
+
+    /// Guest: forget the room and look for another one.
+    func findAgain() {
+        guard mode == .guest else { return }
+        hostLink?.onClose = nil
+        hostLink?.close()
+        hostLink = nil
+        joined = nil
+        views = [:]
+        stage = .finding
+    }
+
+    private func connect(to room: FoundRoom) {
+        hostLink?.onClose = nil
+        hostLink?.close()
+        stage = .connecting
+        let link = NetLink(endpoint: room.endpoint)
+        link.onReady = { [weak self, weak link] in
+            guard let self = self else { return }
+            link?.send(.hello(name: self.myName, device: self.device, version: PartyMessage.version))
+        }
+        link.onMessage = { [weak self] message in
+            self?.heard(message)
+        }
+        link.onClose = { [weak self] in
+            guard let self = self, self.stage != .closed, self.stage != .refused else { return }
+            self.stage = .lost
+        }
+        hostLink = link
+        link.start()
+    }
+
+    private func heard(_ message: PartyMessage) {
+        switch message {
+        case let .welcome(seat, room):
+            mySeat = seat
+            roomName = room
+            if stage == .connecting || stage == .lost {
+                stage = .lobby
+            }
+        case let .refused(reason):
+            refusal = reason
+            stage = .refused
+        case let .roster(list):
+            players = list
+            if players.indices.contains(mySeat) {
+                myName = players[mySeat].name
+            }
+        case let .lobby(raw):
+            game = PartyGame(rawValue: raw) ?? game
+            views = [:]
+            stage = .lobby
+        case let .watching(raw):
+            game = PartyGame(rawValue: raw) ?? game
+            stage = .watching
+        case let .play(raw, view):
+            game = PartyGame(rawValue: raw) ?? game
+            views = [mySeat: view]
+            stage = .playing
+        case .closed:
+            stage = .closed
+            hostLink?.onClose = nil
+            hostLink?.close()
+            hostLink = nil
+        default:
+            break
+        }
+    }
+}
+
+/// A pretend player that lives on the host phone. It plays the bot moves each game defines.
+final class BotLink: PartyLink {
+    let name: String
+    let device = UUID().uuidString
+    /// Seconds before a bot answers. Zero answers at once, which the tests use.
+    var delay: TimeInterval
+    var onMessage: ((PartyMessage) -> Void)?
+    var onClose: (() -> Void)?
+
+    init(name: String, delay: TimeInterval = 0.5) {
+        self.name = name
+        self.delay = delay
+    }
+
+    func connect() {
+        reply(.hello(name: name, device: device, version: PartyMessage.version))
+    }
+
+    func send(_ message: PartyMessage) {
+        guard case let .play(raw, view) = message, let game = PartyGame(rawValue: raw),
+              let action = game.botAction(view: view) else { return }
+        reply(.action(action))
+    }
+
+    func close() {}
+
+    private func reply(_ message: PartyMessage) {
+        if delay <= 0 {
+            onMessage?(message)
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.onMessage?(message)
+            }
+        }
+    }
+}
+
+/// Small helpers the game rules share.
+enum PartyTally {
+    /// The seats with the most votes. Empty when nobody voted.
+    static func leaders(_ votes: [Int: Int]) -> [Int] {
+        var counts: [Int: Int] = [:]
+        for target in votes.values {
+            counts[target, default: 0] += 1
+        }
+        guard let top = counts.values.max() else { return [] }
+        return counts.filter { $0.value == top }.map(\.key).sorted()
+    }
+
+    static func count(_ votes: [Int: Int], for seat: Int) -> Int {
+        votes.values.filter { $0 == seat }.count
+    }
+}
+
+/// One line of a scoreboard.
+struct PartyScore: Codable, Equatable, Identifiable {
+    let seat: Int
+    let name: String
+    var score: Int
+    var id: Int { seat }
+
+    /// Highest first; ties keep seat order.
+    static func ranked(_ players: [String], _ scores: [Int]) -> [PartyScore] {
+        players.indices
+            .map { PartyScore(seat: $0, name: $0 < players.count ? players[$0] : "", score: $0 < scores.count ? scores[$0] : 0) }
+            .sorted { $0.score != $1.score ? $0.score > $1.score : $0.seat < $1.seat }
+    }
+}
