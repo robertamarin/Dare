@@ -278,6 +278,39 @@ private struct PartyPop: ViewModifier {
     }
 }
 
+// MARK: Host
+
+/// The host's comment on what just happened, under a result. Shows nothing when there is no line.
+struct HostLine: View {
+    let text: String?
+    var delay = 0.6
+
+    var body: some View {
+        if let text = text {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "mic.fill")
+                    .font(.system(size: 14, weight: .black))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(Theme.gold))
+                Text(text)
+                    .font(Theme.rounded(16, .heavy))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .sticker(Theme.surface, radius: 16, depth: 3, line: 2.5)
+            .padding(.bottom, 3)
+            .partyPop(delay: PartyFX.slow ? delay : 0)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("host-line")
+        }
+    }
+}
+
 // MARK: Scores
 
 /// A number that counts up to its value when it changes.

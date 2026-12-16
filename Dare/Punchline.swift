@@ -82,7 +82,8 @@ final class PunchRules: PartyRules {
         }
         let pick = choices.randomElement() ?? 0
         used.append(pick)
-        prompt = prompts[pick]
+        // "{name}" in a prompt puts someone at the party on the hook.
+        prompt = prompts[pick].replacingOccurrences(of: "{name}", with: players.randomElement() ?? "")
         answers = [:]
         order = []
         votes = [:]
@@ -378,8 +379,34 @@ struct PunchScreen: View {
         }
     }
 
+    /// The host's take on the round: a clean sweep, a tie at the top, a winner, or nobody laughing.
+    private var hostLine: String? {
+        let top = view.entries.first
+        let topVotes = top?.votes ?? 0
+        let tied = view.entries.count > 1 && (view.entries[1].votes ?? 0) == topVotes
+        let flop = view.entries.last { ($0.votes ?? 0) == 0 }?.author
+        let moment: String
+        if topVotes == 0 {
+            moment = "punch.silence"
+        } else if top?.sweep == true {
+            moment = "punch.sweep"
+        } else if tied {
+            moment = "punch.tie"
+        } else if flop != nil && view.entries.count > 2 {
+            moment = "punch.flop"
+        } else {
+            moment = "punch.win"
+        }
+        return HostSays(
+            moment,
+            ["name": top?.author ?? "", "other": tied ? (view.entries[1].author ?? "") : "", "flop": flop ?? ""],
+            salt: String(view.round) + (top?.text ?? "")
+        )
+    }
+
     @ViewBuilder
     private var results: some View {
+        HostLine(text: hostLine)
         ForEach(Array(view.entries.enumerated()), id: \.element.id) { item in
             let entry = item.element
             VStack(alignment: .leading, spacing: 6) {

@@ -1,92 +1,15 @@
 {
  "questions": [
   {
-   "q": "What gas do plants take in from the air to make food?",
-   "a": [
-    "Carbon dioxide",
-    "Oxygen",
-    "Nitrogen",
-    "Helium"
-   ],
-   "c": 0,
-   "cat": "Science"
-  },
-  {
-   "q": "What is the chemical symbol for gold?",
-   "a": [
-    "Au",
-    "Ag",
-    "Gd",
-    "Go"
-   ],
-   "c": 0,
-   "cat": "Science"
-  },
-  {
-   "q": "How many bones are in the adult human body?",
-   "a": [
-    "206",
-    "186",
-    "226",
-    "306"
-   ],
-   "c": 0,
-   "cat": "Human body"
-  },
-  {
-   "q": "Which planet is known as the Red Planet?",
-   "a": [
-    "Mars",
-    "Venus",
-    "Jupiter",
-    "Mercury"
-   ],
-   "c": 0,
-   "cat": "Space"
-  },
-  {
    "q": "What is the hardest natural substance?",
    "a": [
     "Diamond",
     "Quartz",
     "Granite",
-    "Iron"
+    "A day-old bagel"
    ],
    "c": 0,
    "cat": "Science"
-  },
-  {
-   "q": "At sea level, water boils at how many degrees Celsius?",
-   "a": [
-    "100",
-    "90",
-    "120",
-    "80"
-   ],
-   "c": 0,
-   "cat": "Science"
-  },
-  {
-   "q": "Which part of a cell holds most of its DNA?",
-   "a": [
-    "The nucleus",
-    "The membrane",
-    "The ribosome",
-    "The cytoplasm"
-   ],
-   "c": 0,
-   "cat": "Science"
-  },
-  {
-   "q": "What is the largest organ of the human body?",
-   "a": [
-    "The skin",
-    "The liver",
-    "The brain",
-    "The lungs"
-   ],
-   "c": 0,
-   "cat": "Human body"
   },
   {
    "q": "Which blood type is known as the universal donor?",
@@ -98,116 +21,6 @@
    ],
    "c": 0,
    "cat": "Human body"
-  },
-  {
-   "q": "What force keeps us on the ground?",
-   "a": [
-    "Gravity",
-    "Magnetism",
-    "Friction",
-    "Inertia"
-   ],
-   "c": 0,
-   "cat": "Science"
-  },
-  {
-   "q": "H2O is better known as what?",
-   "a": [
-    "Water",
-    "Salt",
-    "Hydrogen peroxide",
-    "Oxygen"
-   ],
-   "c": 0,
-   "cat": "Science"
-  },
-  {
-   "q": "Which planet has the most famous rings?",
-   "a": [
-    "Saturn",
-    "Neptune",
-    "Mars",
-    "Venus"
-   ],
-   "c": 0,
-   "cat": "Space"
-  },
-  {
-   "q": "What is the closest star to Earth?",
-   "a": [
-    "The Sun",
-    "Sirius",
-    "Polaris",
-    "Proxima Centauri"
-   ],
-   "c": 0,
-   "cat": "Space"
-  },
-  {
-   "q": "How many legs does a spider have?",
-   "a": [
-    "8",
-    "6",
-    "10",
-    "12"
-   ],
-   "c": 0,
-   "cat": "Animals"
-  },
-  {
-   "q": "Water freezes at how many degrees Fahrenheit?",
-   "a": [
-    "32",
-    "0",
-    "12",
-    "40"
-   ],
-   "c": 0,
-   "cat": "Science"
-  },
-  {
-   "q": "Which organ pumps blood around the body?",
-   "a": [
-    "The heart",
-    "The lungs",
-    "The kidneys",
-    "The liver"
-   ],
-   "c": 0,
-   "cat": "Human body"
-  },
-  {
-   "q": "What is the largest planet in our solar system?",
-   "a": [
-    "Jupiter",
-    "Saturn",
-    "Neptune",
-    "Earth"
-   ],
-   "c": 0,
-   "cat": "Space"
-  },
-  {
-   "q": "What do bees make?",
-   "a": [
-    "Honey",
-    "Maple syrup",
-    "Milk",
-    "Silk"
-   ],
-   "c": 0,
-   "cat": "Animals"
-  },
-  {
-   "q": "What is the main gas in the air we breathe?",
-   "a": [
-    "Nitrogen",
-    "Oxygen",
-    "Carbon dioxide",
-    "Argon"
-   ],
-   "c": 0,
-   "cat": "Science"
   },
   {
    "q": "Sound travels fastest through which of these?",
@@ -232,89 +45,12 @@
    "cat": "Human body"
   },
   {
-   "q": "How many planets are in our solar system?",
-   "a": [
-    "8",
-    "9",
-    "7",
-    "10"
-   ],
-   "c": 0,
-   "cat": "Space"
-  },
-  {
-   "q": "Which planet is closest to the Sun?",
-   "a": [
-    "Mercury",
-    "Venus",
-    "Mars",
-    "Earth"
-   ],
-   "c": 0,
-   "cat": "Space"
-  },
-  {
-   "q": "What is the capital of Japan?",
-   "a": [
-    "Tokyo",
-    "Osaka",
-    "Kyoto",
-    "Seoul"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "What is the largest ocean on Earth?",
-   "a": [
-    "The Pacific",
-    "The Atlantic",
-    "The Indian",
-    "The Arctic"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "Which country is shaped like a boot?",
-   "a": [
-    "Italy",
-    "Spain",
-    "Greece",
-    "Portugal"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
    "q": "What is the capital of Australia?",
    "a": [
     "Canberra",
     "Sydney",
     "Melbourne",
     "Perth"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "What is the longest river in South America?",
-   "a": [
-    "The Amazon",
-    "The Parana",
-    "The Orinoco",
-    "The Magdalena"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "Mount Everest sits on the border of Nepal and which country?",
-   "a": [
-    "China",
-    "India",
-    "Bhutan",
-    "Pakistan"
    ],
    "c": 0,
    "cat": "Places"
@@ -331,347 +67,6 @@
    "cat": "Places"
   },
   {
-   "q": "The Sahara Desert is on which continent?",
-   "a": [
-    "Africa",
-    "Asia",
-    "Australia",
-    "South America"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "What is the smallest country in the world?",
-   "a": [
-    "Vatican City",
-    "Monaco",
-    "San Marino",
-    "Malta"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "Which US state is made up of islands in the Pacific?",
-   "a": [
-    "Hawaii",
-    "Alaska",
-    "Florida",
-    "California"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "What is the capital of France?",
-   "a": [
-    "Paris",
-    "Lyon",
-    "Marseille",
-    "Nice"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "In which country are the pyramids of Giza?",
-   "a": [
-    "Egypt",
-    "Mexico",
-    "Peru",
-    "Sudan"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "What is the capital of Italy?",
-   "a": [
-    "Rome",
-    "Milan",
-    "Venice",
-    "Florence"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "Which is the largest US state by area?",
-   "a": [
-    "Alaska",
-    "Texas",
-    "California",
-    "Montana"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "The Great Barrier Reef is off the coast of which country?",
-   "a": [
-    "Australia",
-    "Indonesia",
-    "Brazil",
-    "Mexico"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "What is the capital of Spain?",
-   "a": [
-    "Madrid",
-    "Barcelona",
-    "Seville",
-    "Lisbon"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "Which ocean lies between Africa and Australia?",
-   "a": [
-    "The Indian Ocean",
-    "The Atlantic Ocean",
-    "The Pacific Ocean",
-    "The Southern Ocean"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "What is the capital of Germany?",
-   "a": [
-    "Berlin",
-    "Munich",
-    "Frankfurt",
-    "Vienna"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "Rio de Janeiro is in which country?",
-   "a": [
-    "Brazil",
-    "Argentina",
-    "Portugal",
-    "Mexico"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "Which US city is nicknamed the Big Apple?",
-   "a": [
-    "New York City",
-    "Chicago",
-    "Boston",
-    "Los Angeles"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "What is the capital of Egypt?",
-   "a": [
-    "Cairo",
-    "Alexandria",
-    "Giza",
-    "Luxor"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "Which country has a maple leaf on its flag?",
-   "a": [
-    "Canada",
-    "Sweden",
-    "Norway",
-    "Japan"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "Which mountain range runs down the west side of South America?",
-   "a": [
-    "The Andes",
-    "The Alps",
-    "The Rockies",
-    "The Himalayas"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "What is the capital of the United Kingdom?",
-   "a": [
-    "London",
-    "Edinburgh",
-    "Manchester",
-    "Dublin"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "Who was the first president of the United States?",
-   "a": [
-    "George Washington",
-    "Abraham Lincoln",
-    "Thomas Jefferson",
-    "John Adams"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
-   "q": "In what year did people first land on the Moon?",
-   "a": [
-    "1969",
-    "1959",
-    "1975",
-    "1965"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
-   "q": "Which ship sank on its first voyage in 1912?",
-   "a": [
-    "The Titanic",
-    "The Lusitania",
-    "The Britannic",
-    "The Mayflower"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
-   "q": "Who painted the Mona Lisa?",
-   "a": [
-    "Leonardo da Vinci",
-    "Michelangelo",
-    "Raphael",
-    "Vincent van Gogh"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
-   "q": "Which civilization built Machu Picchu?",
-   "a": [
-    "The Inca",
-    "The Aztec",
-    "The Maya",
-    "The Romans"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
-   "q": "In which city is the Colosseum?",
-   "a": [
-    "Rome",
-    "Athens",
-    "Naples",
-    "Istanbul"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
-   "q": "Who wrote Romeo and Juliet?",
-   "a": [
-    "William Shakespeare",
-    "Charles Dickens",
-    "Jane Austen",
-    "Mark Twain"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
-   "q": "Which wall came down in 1989?",
-   "a": [
-    "The Berlin Wall",
-    "Hadrian's Wall",
-    "The Great Wall",
-    "The Western Wall"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
-   "q": "Who was the first person to walk on the Moon?",
-   "a": [
-    "Neil Armstrong",
-    "Buzz Aldrin",
-    "Yuri Gagarin",
-    "John Glenn"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
-   "q": "Who was the first person in space?",
-   "a": [
-    "Yuri Gagarin",
-    "Neil Armstrong",
-    "Alan Shepard",
-    "John Glenn"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
-   "q": "Which country gave the Statue of Liberty to the United States?",
-   "a": [
-    "France",
-    "England",
-    "Spain",
-    "Italy"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
-   "q": "In which year did World War II end?",
-   "a": [
-    "1945",
-    "1918",
-    "1939",
-    "1950"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
-   "q": "What were Viking ships called?",
-   "a": [
-    "Longships",
-    "Galleons",
-    "Junks",
-    "Clippers"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
-   "q": "Who is credited with patenting the telephone in 1876?",
-   "a": [
-    "Alexander Graham Bell",
-    "Thomas Edison",
-    "Nikola Tesla",
-    "Samuel Morse"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
    "q": "Whose nearly untouched tomb was found in Egypt in 1922?",
    "a": [
     "Tutankhamun",
@@ -683,34 +78,12 @@
    "cat": "History"
   },
   {
-   "q": "The Renaissance began in which country?",
-   "a": [
-    "Italy",
-    "France",
-    "England",
-    "Greece"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
-   "q": "Who came up with the theory of relativity?",
-   "a": [
-    "Albert Einstein",
-    "Isaac Newton",
-    "Galileo Galilei",
-    "Nikola Tesla"
-   ],
-   "c": 0,
-   "cat": "History"
-  },
-  {
    "q": "What is the largest animal known to have ever lived?",
    "a": [
     "The blue whale",
-    "The African elephant",
     "The megalodon",
-    "Brachiosaurus"
+    "Brachiosaurus",
+    "The African elephant"
    ],
    "c": 0,
    "cat": "Animals"
@@ -719,9 +92,9 @@
    "q": "What is the fastest land animal?",
    "a": [
     "The cheetah",
-    "The lion",
     "The pronghorn",
-    "The greyhound"
+    "The greyhound",
+    "A house cat at 3am"
    ],
    "c": 0,
    "cat": "Animals"
@@ -738,39 +111,6 @@
    "cat": "Animals"
   },
   {
-   "q": "What is a baby kangaroo called?",
-   "a": [
-    "A joey",
-    "A kit",
-    "A cub",
-    "A calf"
-   ],
-   "c": 0,
-   "cat": "Animals"
-  },
-  {
-   "q": "Which bird is famous for copying human speech?",
-   "a": [
-    "The parrot",
-    "The pigeon",
-    "The owl",
-    "The penguin"
-   ],
-   "c": 0,
-   "cat": "Animals"
-  },
-  {
-   "q": "What do giant pandas mostly eat?",
-   "a": [
-    "Bamboo",
-    "Fish",
-    "Berries",
-    "Grass"
-   ],
-   "c": 0,
-   "cat": "Animals"
-  },
-  {
    "q": "Which mammal can truly fly?",
    "a": [
     "The bat",
@@ -782,62 +122,7 @@
    "cat": "Animals"
   },
   {
-   "q": "What is a group of lions called?",
-   "a": [
-    "A pride",
-    "A pack",
-    "A herd",
-    "A school"
-   ],
-   "c": 0,
-   "cat": "Animals"
-  },
-  {
-   "q": "How many legs does an insect have?",
-   "a": [
-    "6",
-    "8",
-    "4",
-    "10"
-   ],
-   "c": 0,
-   "cat": "Animals"
-  },
-  {
-   "q": "Which animal is called the ship of the desert?",
-   "a": [
-    "The camel",
-    "The horse",
-    "The elephant",
-    "The donkey"
-   ],
-   "c": 0,
-   "cat": "Animals"
-  },
-  {
-   "q": "What is the tallest animal on Earth?",
-   "a": [
-    "The giraffe",
-    "The elephant",
-    "The ostrich",
-    "The moose"
-   ],
-   "c": 0,
-   "cat": "Animals"
-  },
-  {
-   "q": "What does a caterpillar turn into?",
-   "a": [
-    "A butterfly or moth",
-    "A beetle",
-    "A dragonfly",
-    "A bee"
-   ],
-   "c": 0,
-   "cat": "Animals"
-  },
-  {
-   "q": "What is the largest species of shark?",
+   "q": "What is the largest species of shark alive today?",
    "a": [
     "The whale shark",
     "The great white",
@@ -846,105 +131,6 @@
    ],
    "c": 0,
    "cat": "Animals"
-  },
-  {
-   "q": "A tadpole grows up to be what?",
-   "a": [
-    "A frog",
-    "A fish",
-    "A turtle",
-    "A snake"
-   ],
-   "c": 0,
-   "cat": "Animals"
-  },
-  {
-   "q": "Which striped black and white animal lives wild in Africa?",
-   "a": [
-    "The zebra",
-    "The panda",
-    "The skunk",
-    "The tapir"
-   ],
-   "c": 0,
-   "cat": "Animals"
-  },
-  {
-   "q": "What is a female deer called?",
-   "a": [
-    "A doe",
-    "A mare",
-    "A sow",
-    "A ewe"
-   ],
-   "c": 0,
-   "cat": "Animals"
-  },
-  {
-   "q": "What is the tallest kind of penguin?",
-   "a": [
-    "The emperor penguin",
-    "The king penguin",
-    "The Adelie penguin",
-    "The rockhopper penguin"
-   ],
-   "c": 0,
-   "cat": "Animals"
-  },
-  {
-   "q": "Which country is the home of pizza?",
-   "a": [
-    "Italy",
-    "Greece",
-    "France",
-    "The United States"
-   ],
-   "c": 0,
-   "cat": "Food"
-  },
-  {
-   "q": "What is sushi often wrapped in?",
-   "a": [
-    "Seaweed",
-    "Rice paper",
-    "Lettuce",
-    "Banana leaf"
-   ],
-   "c": 0,
-   "cat": "Food"
-  },
-  {
-   "q": "Guacamole is mostly made from which fruit?",
-   "a": [
-    "Avocado",
-    "Lime",
-    "Tomato",
-    "Pea"
-   ],
-   "c": 0,
-   "cat": "Food"
-  },
-  {
-   "q": "What is the main ingredient in hummus?",
-   "a": [
-    "Chickpeas",
-    "Lentils",
-    "Peanuts",
-    "Black beans"
-   ],
-   "c": 0,
-   "cat": "Food"
-  },
-  {
-   "q": "Which nut is used to make marzipan?",
-   "a": [
-    "Almond",
-    "Walnut",
-    "Cashew",
-    "Hazelnut"
-   ],
-   "c": 0,
-   "cat": "Food"
   },
   {
    "q": "Which spice gives curry its yellow color?",
@@ -958,138 +144,6 @@
    "cat": "Food"
   },
   {
-   "q": "Which fruit wears its seeds on the outside?",
-   "a": [
-    "Strawberry",
-    "Raspberry",
-    "Kiwi",
-    "Blueberry"
-   ],
-   "c": 0,
-   "cat": "Food"
-  },
-  {
-   "q": "What is the main ingredient in an omelette?",
-   "a": [
-    "Eggs",
-    "Milk",
-    "Flour",
-    "Cheese"
-   ],
-   "c": 0,
-   "cat": "Food"
-  },
-  {
-   "q": "Feta cheese comes from which country?",
-   "a": [
-    "Greece",
-    "Italy",
-    "France",
-    "Spain"
-   ],
-   "c": 0,
-   "cat": "Food"
-  },
-  {
-   "q": "Which pasta is shaped like little bow ties?",
-   "a": [
-    "Farfalle",
-    "Penne",
-    "Fusilli",
-    "Rigatoni"
-   ],
-   "c": 0,
-   "cat": "Food"
-  },
-  {
-   "q": "What is tofu made from?",
-   "a": [
-    "Soybeans",
-    "Rice",
-    "Chickpeas",
-    "Wheat"
-   ],
-   "c": 0,
-   "cat": "Food"
-  },
-  {
-   "q": "Which vegetable makes people cry when they cut it?",
-   "a": [
-    "Onion",
-    "Garlic",
-    "Carrot",
-    "Celery"
-   ],
-   "c": 0,
-   "cat": "Food"
-  },
-  {
-   "q": "Kimchi is a famous dish from which country?",
-   "a": [
-    "Korea",
-    "Japan",
-    "China",
-    "Thailand"
-   ],
-   "c": 0,
-   "cat": "Food"
-  },
-  {
-   "q": "Which drink is made from fermented grapes?",
-   "a": [
-    "Wine",
-    "Beer",
-    "Cider",
-    "Sake"
-   ],
-   "c": 0,
-   "cat": "Food"
-  },
-  {
-   "q": "Most bread flour is made from which grain?",
-   "a": [
-    "Wheat",
-    "Rice",
-    "Corn",
-    "Oats"
-   ],
-   "c": 0,
-   "cat": "Food"
-  },
-  {
-   "q": "What is the name of our galaxy?",
-   "a": [
-    "The Milky Way",
-    "Andromeda",
-    "Orion",
-    "The Whirlpool"
-   ],
-   "c": 0,
-   "cat": "Space"
-  },
-  {
-   "q": "Which planet spins on its side?",
-   "a": [
-    "Uranus",
-    "Neptune",
-    "Saturn",
-    "Venus"
-   ],
-   "c": 0,
-   "cat": "Space"
-  },
-  {
-   "q": "About how long does Earth take to go around the Sun?",
-   "a": [
-    "365 days",
-    "30 days",
-    "24 hours",
-    "100 days"
-   ],
-   "c": 0,
-   "cat": "Space"
-  },
-  {
    "q": "What is the hottest planet in our solar system?",
    "a": [
     "Venus",
@@ -1101,180 +155,15 @@
    "cat": "Space"
   },
   {
-   "q": "What was the first artificial satellite called?",
-   "a": [
-    "Sputnik 1",
-    "Apollo 11",
-    "Explorer 1",
-    "Vostok 1"
-   ],
-   "c": 0,
-   "cat": "Space"
-  },
-  {
-   "q": "What mostly causes the ocean tides?",
-   "a": [
-    "The Moon's gravity",
-    "The wind",
-    "Earthquakes",
-    "The Sun's heat"
-   ],
-   "c": 0,
-   "cat": "Space"
-  },
-  {
-   "q": "Which dwarf planet used to be called the ninth planet?",
-   "a": [
-    "Pluto",
-    "Ceres",
-    "Eris",
-    "Makemake"
-   ],
-   "c": 0,
-   "cat": "Space"
-  },
-  {
-   "q": "How many players does a soccer team have on the field?",
-   "a": [
-    "11",
-    "9",
-    "10",
-    "12"
-   ],
-   "c": 0,
-   "cat": "Sports"
-  },
-  {
-   "q": "In which sport do you hit a shuttlecock?",
+   "q": "In which sport do you whack a shuttlecock?",
    "a": [
     "Badminton",
-    "Tennis",
     "Squash",
-    "Table tennis"
+    "Table tennis",
+    "Pickleball"
    ],
    "c": 0,
    "cat": "Sports"
-  },
-  {
-   "q": "How many rings are on the Olympic flag?",
-   "a": [
-    "5",
-    "4",
-    "6",
-    "7"
-   ],
-   "c": 0,
-   "cat": "Sports"
-  },
-  {
-   "q": "In bowling, what is knocking down every pin with your first ball called?",
-   "a": [
-    "A strike",
-    "A spare",
-    "A split",
-    "A turkey"
-   ],
-   "c": 0,
-   "cat": "Sports"
-  },
-  {
-   "q": "Which sport is played at Wimbledon?",
-   "a": [
-    "Tennis",
-    "Golf",
-    "Cricket",
-    "Polo"
-   ],
-   "c": 0,
-   "cat": "Sports"
-  },
-  {
-   "q": "How many points is a touchdown worth in American football?",
-   "a": [
-    "6",
-    "7",
-    "3",
-    "5"
-   ],
-   "c": 0,
-   "cat": "Sports"
-  },
-  {
-   "q": "In golf, what is one under par on a hole called?",
-   "a": [
-    "A birdie",
-    "An eagle",
-    "A bogey",
-    "An albatross"
-   ],
-   "c": 0,
-   "cat": "Sports"
-  },
-  {
-   "q": "How many minutes long is a regular NBA game?",
-   "a": [
-    "48",
-    "40",
-    "60",
-    "36"
-   ],
-   "c": 0,
-   "cat": "Sports"
-  },
-  {
-   "q": "How many holes are in a standard round of golf?",
-   "a": [
-    "18",
-    "9",
-    "12",
-    "21"
-   ],
-   "c": 0,
-   "cat": "Sports"
-  },
-  {
-   "q": "Judo was created in which country?",
-   "a": [
-    "Japan",
-    "China",
-    "Korea",
-    "Brazil"
-   ],
-   "c": 0,
-   "cat": "Sports"
-  },
-  {
-   "q": "In which sport would you do a slam dunk?",
-   "a": [
-    "Basketball",
-    "Volleyball",
-    "Tennis",
-    "Rugby"
-   ],
-   "c": 0,
-   "cat": "Sports"
-  },
-  {
-   "q": "A marathon is about how long?",
-   "a": [
-    "42 km",
-    "26 km",
-    "10 km",
-    "50 km"
-   ],
-   "c": 0,
-   "cat": "Sports"
-  },
-  {
-   "q": "How many strings does a standard guitar have?",
-   "a": [
-    "6",
-    "4",
-    "5",
-    "8"
-   ],
-   "c": 0,
-   "cat": "Music and movies"
   },
   {
    "q": "How many keys are on a standard piano?",
@@ -1285,194 +174,18 @@
     "64"
    ],
    "c": 0,
-   "cat": "Music and movies"
-  },
-  {
-   "q": "What is a group of four musicians called?",
-   "a": [
-    "A quartet",
-    "A trio",
-    "A quintet",
-    "A duet"
-   ],
-   "c": 0,
-   "cat": "Music and movies"
+   "cat": "Pop culture"
   },
   {
    "q": "Which composer kept writing music after losing his hearing?",
    "a": [
-    "Ludwig van Beethoven",
-    "Wolfgang Amadeus Mozart",
-    "Johann Sebastian Bach",
-    "Frederic Chopin"
+    "Beethoven",
+    "Mozart",
+    "Bach",
+    "Chopin"
    ],
    "c": 0,
-   "cat": "Music and movies"
-  },
-  {
-   "q": "What did Cinderella leave behind at the ball?",
-   "a": [
-    "A glass slipper",
-    "A crown",
-    "A necklace",
-    "A glove"
-   ],
-   "c": 0,
-   "cat": "Music and movies"
-  },
-  {
-   "q": "What is the toy cowboy in Toy Story called?",
-   "a": [
-    "Woody",
-    "Buzz",
-    "Jessie",
-    "Andy"
-   ],
-   "c": 0,
-   "cat": "Music and movies"
-  },
-  {
-   "q": "What color is Pac-Man?",
-   "a": [
-    "Yellow",
-    "Red",
-    "Blue",
-    "Green"
-   ],
-   "c": 0,
-   "cat": "Music and movies"
-  },
-  {
-   "q": "How many colors are in a rainbow?",
-   "a": [
-    "7",
-    "5",
-    "6",
-    "8"
-   ],
-   "c": 0,
-   "cat": "Science"
-  },
-  {
-   "q": "What is the wizard school in Harry Potter called?",
-   "a": [
-    "Hogwarts",
-    "Durmstrang",
-    "Beauxbatons",
-    "Ilvermorny"
-   ],
-   "c": 0,
-   "cat": "Music and movies"
-  },
-  {
-   "q": "Whose nose grew every time he told a lie?",
-   "a": [
-    "Pinocchio",
-    "Peter Pan",
-    "Aladdin",
-    "Hansel"
-   ],
-   "c": 0,
-   "cat": "Music and movies"
-  },
-  {
-   "q": "How many sides does a hexagon have?",
-   "a": [
-    "6",
-    "5",
-    "7",
-    "8"
-   ],
-   "c": 0,
-   "cat": "Numbers"
-  },
-  {
-   "q": "What is 12 times 12?",
-   "a": [
-    "144",
-    "124",
-    "132",
-    "154"
-   ],
-   "c": 0,
-   "cat": "Numbers"
-  },
-  {
-   "q": "How many days are in a leap year?",
-   "a": [
-    "366",
-    "365",
-    "364",
-    "367"
-   ],
-   "c": 0,
-   "cat": "Numbers"
-  },
-  {
-   "q": "How many minutes are in a day?",
-   "a": [
-    "1,440",
-    "1,200",
-    "2,400",
-    "1,000"
-   ],
-   "c": 0,
-   "cat": "Numbers"
-  },
-  {
-   "q": "Which month has the fewest days?",
-   "a": [
-    "February",
-    "April",
-    "June",
-    "November"
-   ],
-   "c": 0,
-   "cat": "Numbers"
-  },
-  {
-   "q": "What is the square root of 81?",
-   "a": [
-    "9",
-    "8",
-    "7",
-    "11"
-   ],
-   "c": 0,
-   "cat": "Numbers"
-  },
-  {
-   "q": "How many continents are there?",
-   "a": [
-    "7",
-    "5",
-    "6",
-    "8"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "Which language has the most native speakers?",
-   "a": [
-    "Mandarin Chinese",
-    "English",
-    "Spanish",
-    "Hindi"
-   ],
-   "c": 0,
-   "cat": "Words"
-  },
-  {
-   "q": "How many cards are in a deck without the jokers?",
-   "a": [
-    "52",
-    "50",
-    "54",
-    "48"
-   ],
-   "c": 0,
-   "cat": "Numbers"
+   "cat": "Pop culture"
   },
   {
    "q": "What is a word that reads the same backwards, like racecar?",
@@ -1486,92 +199,15 @@
    "cat": "Words"
   },
   {
-   "q": "How many zeros are in one million?",
+   "q": "Which metal is liquid at room temperature?",
    "a": [
-    "6",
-    "5",
-    "7",
-    "9"
-   ],
-   "c": 0,
-   "cat": "Numbers"
-  },
-  {
-   "q": "The Roman numeral X stands for what number?",
-   "a": [
-    "10",
-    "5",
-    "50",
-    "100"
-   ],
-   "c": 0,
-   "cat": "Numbers"
-  },
-  {
-   "q": "What is the main language of Brazil?",
-   "a": [
-    "Portuguese",
-    "Spanish",
-    "English",
-    "French"
-   ],
-   "c": 0,
-   "cat": "Words"
-  },
-  {
-   "q": "How many hours are in a week?",
-   "a": [
-    "168",
-    "148",
-    "144",
-    "172"
-   ],
-   "c": 0,
-   "cat": "Numbers"
-  },
-  {
-   "q": "What color do you get by mixing blue and yellow?",
-   "a": [
-    "Green",
-    "Purple",
-    "Orange",
-    "Brown"
+    "Mercury",
+    "Lead",
+    "Tin",
+    "Aluminum"
    ],
    "c": 0,
    "cat": "Science"
-  },
-  {
-   "q": "Which planet has the Great Red Spot?",
-   "a": [
-    "Jupiter",
-    "Mars",
-    "Saturn",
-    "Neptune"
-   ],
-   "c": 0,
-   "cat": "Space"
-  },
-  {
-   "q": "How many teeth does an adult usually have?",
-   "a": [
-    "32",
-    "28",
-    "30",
-    "36"
-   ],
-   "c": 0,
-   "cat": "Human body"
-  },
-  {
-   "q": "The cornea and the retina are parts of what?",
-   "a": [
-    "The eye",
-    "The ear",
-    "The heart",
-    "The skin"
-   ],
-   "c": 0,
-   "cat": "Human body"
   },
   {
    "q": "What is the longest bone in the human body?",
@@ -1585,103 +221,1951 @@
    "cat": "Human body"
   },
   {
-   "q": "What do red blood cells carry around the body?",
+   "q": "What mostly causes the ocean tides?",
    "a": [
-    "Oxygen",
-    "Sugar",
-    "Water",
-    "Hormones"
-   ],
-   "c": 0,
-   "cat": "Human body"
-  },
-  {
-   "q": "Which is the largest desert in Asia?",
-   "a": [
-    "The Gobi",
-    "The Sahara",
-    "The Kalahari",
-    "The Mojave"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "What is the capital of Mexico?",
-   "a": [
-    "Mexico City",
-    "Cancun",
-    "Guadalajara",
-    "Monterrey"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "Which country is home to the kangaroo?",
-   "a": [
-    "Australia",
-    "New Zealand",
-    "South Africa",
-    "Argentina"
-   ],
-   "c": 0,
-   "cat": "Animals"
-  },
-  {
-   "q": "What is the largest continent?",
-   "a": [
-    "Asia",
-    "Africa",
-    "North America",
-    "Europe"
-   ],
-   "c": 0,
-   "cat": "Places"
-  },
-  {
-   "q": "Which metal is liquid at room temperature?",
-   "a": [
-    "Mercury",
-    "Lead",
-    "Tin",
-    "Aluminum"
+    "The Moon's gravity",
+    "The wind",
+    "Earthquakes",
+    "Very big whales"
    ],
    "c": 0,
    "cat": "Science"
   },
   {
-   "q": "How many sides does a triangle have?",
+   "q": "Which language has the most native speakers?",
    "a": [
-    "3",
-    "4",
-    "5",
-    "6"
+    "Mandarin Chinese",
+    "English",
+    "Spanish",
+    "Hindi"
    ],
    "c": 0,
-   "cat": "Numbers"
+   "cat": "Words"
   },
   {
-   "q": "What is the capital of Greece?",
+   "q": "In what year did people first land on the Moon?",
    "a": [
-    "Athens",
-    "Sparta",
-    "Thessaloniki",
-    "Corinth"
+    "1969",
+    "1959",
+    "1975",
+    "1965"
+   ],
+   "c": 0,
+   "cat": "History"
+  },
+  {
+   "q": "Who was the first person in space?",
+   "a": [
+    "Yuri Gagarin",
+    "Neil Armstrong",
+    "Alan Shepard",
+    "Laika the dog"
+   ],
+   "c": 0,
+   "cat": "History"
+  },
+  {
+   "q": "What is the main gas in the air we breathe?",
+   "a": [
+    "Nitrogen",
+    "Oxygen",
+    "Carbon dioxide",
+    "Argon"
+   ],
+   "c": 0,
+   "cat": "Science"
+  },
+  {
+   "q": "How many points is a touchdown worth in American football?",
+   "a": [
+    "6",
+    "7",
+    "3",
+    "5"
+   ],
+   "c": 0,
+   "cat": "Sports"
+  },
+  {
+   "q": "Which civilization built Machu Picchu?",
+   "a": [
+    "The Inca",
+    "The Aztec",
+    "The Maya",
+    "The Romans"
+   ],
+   "c": 0,
+   "cat": "History"
+  },
+  {
+   "q": "What is the closest star to Earth?",
+   "a": [
+    "The Sun",
+    "Proxima Centauri",
+    "Sirius",
+    "Polaris"
+   ],
+   "c": 0,
+   "cat": "Space"
+  },
+  {
+   "q": "A marathon is about how long?",
+   "a": [
+    "42 km",
+    "26 km",
+    "10 km",
+    "50 km"
+   ],
+   "c": 0,
+   "cat": "Sports"
+  },
+  {
+   "q": "Which animal poops little cubes?",
+   "a": [
+    "The wombat",
+    "The koala",
+    "The sloth",
+    "The box turtle"
+   ],
+   "c": 0,
+   "cat": "Animals behaving badly"
+  },
+  {
+   "q": "What is a group of flamingos called?",
+   "a": [
+    "A flamboyance",
+    "A gossip",
+    "A strut",
+    "A tutu"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "What is a group of ferrets called?",
+   "a": [
+    "A business",
+    "A scandal",
+    "A heist",
+    "A committee"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "What is a group of rhinos called?",
+   "a": [
+    "A crash",
+    "A stampede",
+    "A fender bender",
+    "A thud"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "In seahorses, who gets pregnant?",
+   "a": [
+    "The dad",
+    "The mom",
+    "Both, in shifts",
+    "Whoever loses the bet"
+   ],
+   "c": 0,
+   "cat": "Animals behaving badly"
+  },
+  {
+   "q": "Which animal, not an ape or monkey, has fingerprints a lot like ours?",
+   "a": [
+    "The koala",
+    "The raccoon",
+    "The otter",
+    "The sloth"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "Which bird can remember your face and hold a grudge for years?",
+   "a": [
+    "The crow",
+    "The flamingo",
+    "The ostrich",
+    "The peacock"
+   ],
+   "c": 0,
+   "cat": "Animals behaving badly"
+  },
+  {
+   "q": "Hippos ooze a reddish goo from their skin. What does it do?",
+   "a": [
+    "Works as sunscreen",
+    "Attracts a date",
+    "Scares off lions",
+    "Tastes like ketchup"
+   ],
+   "c": 0,
+   "cat": "Animals behaving badly"
+  },
+  {
+   "q": "Why do sea otters hold hands while they sleep?",
+   "a": [
+    "So they don't drift apart",
+    "To stay warm",
+    "They're dating",
+    "To scare off sharks"
+   ],
+   "c": 0,
+   "cat": "Animals behaving badly"
+  },
+  {
+   "q": "A giant panda spends how many hours a day eating?",
+   "a": [
+    "10 to 16",
+    "1 to 2",
+    "4 to 6",
+    "20 to 24"
+   ],
+   "c": 0,
+   "cat": "Animals"
+  },
+  {
+   "q": "Which taste can a house cat not detect?",
+   "a": [
+    "Sweet",
+    "Salty",
+    "Sour",
+    "Bitter"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "What shape are a goat's pupils?",
+   "a": [
+    "Rectangles",
+    "Stars",
+    "Circles",
+    "Triangles"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "Why are flamingos pink?",
+   "a": [
+    "Their food",
+    "Sunburn",
+    "They're embarrassed",
+    "They're born pink"
+   ],
+   "c": 0,
+   "cat": "Animals"
+  },
+  {
+   "q": "Butterflies taste their food with their what?",
+   "a": [
+    "Feet",
+    "Wings",
+    "Eyes",
+    "Bellies"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "Sloths move so slowly that what grows in their fur?",
+   "a": [
+    "Algae",
+    "Flowers",
+    "Grass",
+    "Ivy"
+   ],
+   "c": 0,
+   "cat": "Animals behaving badly"
+  },
+  {
+   "q": "Most of a cow's methane comes out of which end?",
+   "a": [
+    "The front, as burps",
+    "The back, as farts",
+    "Both, evenly",
+    "Neither, it's absorbed"
+   ],
+   "c": 0,
+   "cat": "Animals behaving badly"
+  },
+  {
+   "q": "Which tiny animal has survived being exposed to outer space?",
+   "a": [
+    "The tardigrade",
+    "The cockroach",
+    "The ant",
+    "The housefly"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "When a vampire bat misses dinner, how do its friends feed it?",
+   "a": [
+    "They throw up blood for it",
+    "They share fruit",
+    "They catch it a bug",
+    "They don't, it starves"
+   ],
+   "c": 0,
+   "cat": "Animals behaving badly"
+  },
+  {
+   "q": "How does a turkey vulture fend off a predator?",
+   "a": [
+    "Throws up on it",
+    "Sprays ink",
+    "Rolls into a ball",
+    "Squirts blood"
+   ],
+   "c": 0,
+   "cat": "Animals behaving badly"
+  },
+  {
+   "q": "When threatened, some sea cucumbers do what?",
+   "a": [
+    "Shoot out their guts",
+    "Explode",
+    "Play dead",
+    "Scream"
+   ],
+   "c": 0,
+   "cat": "Animals behaving badly"
+  },
+  {
+   "q": "Some of the white sand on Hawaii's beaches is the poop of which fish?",
+   "a": [
+    "The parrotfish",
+    "The clownfish",
+    "The pufferfish",
+    "The goldfish"
+   ],
+   "c": 0,
+   "cat": "Animals behaving badly"
+  },
+  {
+   "q": "Dung beetles use what to roll their balls in a straight line?",
+   "a": [
+    "The Milky Way",
+    "The smell of the ball",
+    "Earth's magnetic field",
+    "Wind direction"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "Which animal giggles at a pitch too high for us to hear when tickled?",
+   "a": [
+    "The rat",
+    "The goldfish",
+    "The tortoise",
+    "The iguana"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "Which of these is T. rex more closely related to?",
+   "a": [
+    "A chicken",
+    "A crocodile",
+    "A Komodo dragon",
+    "A rhino"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "Which of these has no brain at all?",
+   "a": [
+    "A jellyfish",
+    "An earthworm",
+    "A housefly",
+    "A snail"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "Which animal kills the most humans every year?",
+   "a": [
+    "The mosquito",
+    "The shark",
+    "The hippo",
+    "The snake"
+   ],
+   "c": 0,
+   "cat": "Animals"
+  },
+  {
+   "q": "Which existed on Earth first?",
+   "a": [
+    "Sharks",
+    "Trees",
+    "Dinosaurs",
+    "Flowers"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "How long does a goldfish's memory really last?",
+   "a": [
+    "Months",
+    "3 seconds",
+    "3 minutes",
+    "About an hour"
+   ],
+   "c": 0,
+   "cat": "Myth busting"
+  },
+  {
+   "q": "What actually makes a bull charge at a matador's cape?",
+   "a": [
+    "The movement",
+    "The red color",
+    "The smell",
+    "The flapping sound"
+   ],
+   "c": 0,
+   "cat": "Myth busting"
+  },
+  {
+   "q": "Do ostriches bury their heads in the sand?",
+   "a": [
+    "No, it's a myth",
+    "Yes, when scared",
+    "Yes, to sleep",
+    "Only when embarrassed"
+   ],
+   "c": 0,
+   "cat": "Myth busting"
+  },
+  {
+   "q": "Which bird's tongue was a fancy dish in ancient Rome?",
+   "a": [
+    "The flamingo",
+    "The penguin",
+    "The puffin",
+    "The toucan"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "About how many dead skin cells do you shed every minute?",
+   "a": [
+    "Tens of thousands",
+    "About 10",
+    "About 100",
+    "None, I'm flawless"
+   ],
+   "c": 0,
+   "cat": "The human body is gross"
+  },
+  {
+   "q": "Doctors say farting up to how many times a day is normal?",
+   "a": [
+    "About 20",
+    "About 2",
+    "About 100",
+    "Zero, ever"
+   ],
+   "c": 0,
+   "cat": "The human body is gross"
+  },
+  {
+   "q": "About how long is an adult's small intestine?",
+   "a": [
+    "About 20 feet",
+    "About 2 feet",
+    "About 200 feet",
+    "About 2 miles"
+   ],
+   "c": 0,
+   "cat": "The human body is gross"
+  },
+  {
+   "q": "Babies are born with roughly how many bones?",
+   "a": [
+    "About 300",
+    "About 206",
+    "About 150",
+    "About 1,000"
+   ],
+   "c": 0,
+   "cat": "The human body is gross"
+  },
+  {
+   "q": "Pinch your nose shut. Which of these can't you do for long?",
+   "a": [
+    "Hum",
+    "Blink",
+    "Wink",
+    "Whistle"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "What's the medical word for your stomach growling?",
+   "a": [
+    "Borborygmi",
+    "Gurglitis",
+    "Peristalsis",
+    "Rumblosis"
+   ],
+   "c": 0,
+   "cat": "The human body is gross"
+  },
+  {
+   "q": "A man named Charles Osborne had the hiccups for how long?",
+   "a": [
+    "68 years",
+    "68 hours",
+    "6 weeks",
+    "6 months"
+   ],
+   "c": 0,
+   "cat": "The human body is gross"
+  },
+  {
+   "q": "Whether your earwax is wet or dry is mostly decided by what?",
+   "a": [
+    "Your genes",
+    "Your diet",
+    "Your shampoo",
+    "Your star sign"
+   ],
+   "c": 0,
+   "cat": "The human body is gross"
+  },
+  {
+   "q": "Why can't you tickle yourself?",
+   "a": [
+    "Your brain sees it coming",
+    "Your skin ignores you",
+    "Your hands are too cold",
+    "You're not that funny"
+   ],
+   "c": 0,
+   "cat": "The human body is gross"
+  },
+  {
+   "q": "When you hit your funny bone, what are you actually hitting?",
+   "a": [
+    "A nerve",
+    "A tendon",
+    "A tiny bone",
+    "Your dignity"
+   ],
+   "c": 0,
+   "cat": "The human body is gross"
+  },
+  {
+   "q": "How much of your brain do you actually use?",
+   "a": [
+    "All of it",
+    "10%",
+    "25%",
+    "Depends on the day"
+   ],
+   "c": 0,
+   "cat": "Myth busting"
+  },
+  {
+   "q": "About how many spiders does a person swallow in their sleep each year?",
+   "a": [
+    "Basically none",
+    "About 8",
+    "About 50",
+    "One really big one"
+   ],
+   "c": 0,
+   "cat": "Myth busting"
+  },
+  {
+   "q": "Your mouth makes about how much spit a day?",
+   "a": [
+    "Around a liter",
+    "A teaspoon",
+    "A shot glass",
+    "A bucket"
+   ],
+   "c": 0,
+   "cat": "The human body is gross"
+  },
+  {
+   "q": "What body part do humans have that no other animal does?",
+   "a": [
+    "A chin",
+    "An appendix",
+    "A belly button",
+    "A tailbone"
+   ],
+   "c": 0,
+   "cat": "The human body is gross"
+  },
+  {
+   "q": "In the 1830s, ketchup was sold in America as what?",
+   "a": [
+    "Medicine",
+    "Hair gel",
+    "Bug spray",
+    "A love potion"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "Botanically, which of these is a berry?",
+   "a": [
+    "A banana",
+    "A strawberry",
+    "A raspberry",
+    "A blackberry"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "Which food can stay edible for thousands of years if sealed?",
+   "a": [
+    "Honey",
+    "Bread",
+    "Milk",
+    "Gas station sushi"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "The word avocado comes from an Aztec word that also meant what?",
+   "a": [
+    "Testicle",
+    "Green butter",
+    "Little heart",
+    "Lazy fruit"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "Honey is nectar that bees have done what to?",
+   "a": [
+    "Swallowed and spat up",
+    "Stomped on",
+    "Sat on",
+    "Sneezed on"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "Which animal's butt glands have been used for vanilla flavoring?",
+   "a": [
+    "The beaver",
+    "The skunk",
+    "The otter",
+    "The raccoon"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "The red dye carmine, found in some candy and yogurt, comes from what?",
+   "a": [
+    "Crushed bugs",
+    "Beets",
+    "Cherry pits",
+    "Tomato skins"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "The wasabi served outside Japan is usually what?",
+   "a": [
+    "Dyed horseradish",
+    "Mashed peas",
+    "Spicy guacamole",
+    "Seaweed paste"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "Fanta was invented in 1940 in which country, when Coke syrup couldn't get in?",
+   "a": [
+    "Germany",
+    "Italy",
+    "Brazil",
+    "Japan"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "Coca-Cola's original recipe contained a bit of what?",
+   "a": [
+    "Cocaine",
+    "Absinthe",
+    "Coffee",
+    "Glitter"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "Until about 1950, 7 Up contained which mood drug?",
+   "a": [
+    "Lithium",
+    "Caffeine",
+    "Melatonin",
+    "Nicotine"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "Graham crackers are named after a preacher who said bland food would curb what?",
+   "a": [
+    "Lust",
+    "Laziness",
+    "Gambling",
+    "Snoring"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "In 1700s Britain, pineapples were such a status symbol that people did what?",
+   "a": [
+    "Rented them for parties",
+    "Wore them as hats",
+    "Paid rent with them",
+    "Buried them with the dead"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "Caesar salad was invented in which country?",
+   "a": [
+    "Mexico",
+    "Italy",
+    "Greece",
+    "Spain"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "Where was Hawaiian pizza invented?",
+   "a": [
+    "Canada",
+    "Hawaii",
+    "Naples",
+    "Australia"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "German chocolate cake is named after what?",
+   "a": [
+    "A guy named German",
+    "Germany",
+    "A German baker",
+    "A German king"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "Pringles' maker once argued in a UK court that Pringles are not what?",
+   "a": [
+    "Potato crisps",
+    "Food",
+    "Snacks",
+    "Round"
+   ],
+   "c": 0,
+   "cat": "Laws that exist"
+  },
+  {
+   "q": "A UK tax tribunal ruled that Jaffa Cakes are legally what?",
+   "a": [
+    "Cakes",
+    "Biscuits",
+    "Sweets",
+    "Sandwiches"
+   ],
+   "c": 0,
+   "cat": "Laws that exist"
+  },
+  {
+   "q": "In 2020, Ireland's top court ruled Subway's bread had too much of what to count as bread?",
+   "a": [
+    "Sugar",
+    "Salt",
+    "Air",
+    "Cheese"
+   ],
+   "c": 0,
+   "cat": "Laws that exist"
+  },
+  {
+   "q": "Napoleon was about 5 foot 7. For a Frenchman of his time, that was what?",
+   "a": [
+    "About average",
+    "Tiny",
+    "Very tall",
+    "Illegal"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "Cleopatra lived closer in time to which of these?",
+   "a": [
+    "The Moon landing",
+    "Building the Great Pyramid",
+    "The last Ice Age",
+    "The first dinosaurs"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "Which of these came first?",
+   "a": [
+    "Oxford University",
+    "The Aztec Empire",
+    "The Inca Empire",
+    "The printing press"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "Woolly mammoths were still alive when which of these was built?",
+   "a": [
+    "The Great Pyramid",
+    "The Colosseum",
+    "The Leaning Tower",
+    "The first McDonald's"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "Nintendo was founded in 1889 to make what?",
+   "a": [
+    "Playing cards",
+    "Bicycles",
+    "Umbrellas",
+    "Fireworks"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "Roman emperor Vespasian put a tax on what?",
+   "a": [
+    "Pee",
+    "Beards",
+    "Sandals",
+    "Sneezing"
+   ],
+   "c": 0,
+   "cat": "Money"
+  },
+  {
+   "q": "Which ruler put a tax on beards?",
+   "a": [
+    "Peter the Great",
+    "Julius Caesar",
+    "Queen Victoria",
+    "Napoleon"
+   ],
+   "c": 0,
+   "cat": "Money"
+  },
+  {
+   "q": "In 1932, Australia's army fought a 'war' against which bird, and lost?",
+   "a": [
+    "The emu",
+    "The kookaburra",
+    "The cockatoo",
+    "The seagull"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "The shortest war in history lasted about how long?",
+   "a": [
+    "Under an hour",
+    "A long weekend",
+    "A full day",
+    "A week"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "In 897, a pope put which defendant on trial?",
+   "a": [
+    "A dead pope",
+    "A comet",
+    "A loaf of bread",
+    "A statue"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "Which US president is in the National Wrestling Hall of Fame?",
+   "a": [
+    "Abraham Lincoln",
+    "Jimmy Carter",
+    "Herbert Hoover",
+    "Grover Cleveland"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "In WWII, Britain said carrots help you see in the dark to hide what?",
+   "a": [
+    "Radar",
+    "Spy pigeons",
+    "Night vision goggles",
+    "Glow in the dark paint"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "Did Vikings wear horned helmets into battle?",
+   "a": [
+    "No, that's from an opera",
+    "Yes, always",
+    "Only the chiefs",
+    "Only at weddings"
+   ],
+   "c": 0,
+   "cat": "Myth busting"
+  },
+  {
+   "q": "In 1952, Albert Einstein was offered what job?",
+   "a": [
+    "President of Israel",
+    "Head of NASA",
+    "Swiss ambassador",
+    "Pope"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "Athletes in the ancient Olympics usually competed wearing what?",
+   "a": [
+    "Nothing",
+    "Togas",
+    "Just sandals",
+    "Matching tunics"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "Mummy brown, a paint color used into the 1900s, was made from what?",
+   "a": [
+    "Ground up mummies",
+    "Coffee grounds",
+    "Chocolate",
+    "River mud"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "France last executed someone by guillotine in which year?",
+   "a": [
+    "1977",
+    "1789",
+    "1848",
+    "1905"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "Which was invented first?",
+   "a": [
+    "The fax machine",
+    "The telephone",
+    "The light bulb",
+    "The radio"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "In summer heat, the Eiffel Tower does what?",
+   "a": [
+    "Grows about 15 cm taller",
+    "Shrinks a little",
+    "Sinks into the ground",
+    "Changes color"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "In his first video game, Mario's job was what?",
+   "a": [
+    "Carpenter",
+    "Plumber",
+    "Chef",
+    "Mailman"
+   ],
+   "c": 0,
+   "cat": "Pop culture"
+  },
+  {
+   "q": "In 1518, a crowd in Strasbourg couldn't stop doing what for weeks?",
+   "a": [
+    "Dancing",
+    "Laughing",
+    "Sneezing",
+    "Singing"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "In 1962, an epidemic of what shut schools in what's now Tanzania?",
+   "a": [
+    "Laughing",
+    "Dancing",
+    "Hiccups",
+    "Sneezing"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "The inventor of the Pringles can had some of his ashes buried in what?",
+   "a": [
+    "A Pringles can",
+    "A cereal box",
+    "A soda can",
+    "A lava lamp"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "In 1859, the US and Britain nearly went to war over the death of what?",
+   "a": [
+    "A pig",
+    "A horse",
+    "A cow",
+    "A goose"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "A 1739 war between Britain and Spain is named after a captain's what?",
+   "a": [
+    "Ear",
+    "Nose",
+    "Wig",
+    "Parrot"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "Which country bans selling most chewing gum?",
+   "a": [
+    "Singapore",
+    "Japan",
+    "Switzerland",
+    "Canada"
+   ],
+   "c": 0,
+   "cat": "Laws that exist"
+  },
+  {
+   "q": "In Switzerland, it's illegal to own just one of which pet?",
+   "a": [
+    "A guinea pig",
+    "A hamster",
+    "A tortoise",
+    "A snake"
+   ],
+   "c": 0,
+   "cat": "Laws that exist"
+  },
+  {
+   "q": "In England, unmarked mute swans on open water belong to whom?",
+   "a": [
+    "The Crown",
+    "Whoever feeds them",
+    "The nearest pub",
+    "Nobody"
+   ],
+   "c": 0,
+   "cat": "Laws that exist"
+  },
+  {
+   "q": "A real UK law bans handling which fish in suspicious circumstances?",
+   "a": [
+    "Salmon",
+    "Cod",
+    "Goldfish",
+    "Tuna"
+   ],
+   "c": 0,
+   "cat": "Laws that exist"
+  },
+  {
+   "q": "Under an 1872 UK law, it's an offense to be drunk where?",
+   "a": [
+    "In a pub",
+    "In your own bath",
+    "In your own bed",
+    "On your own sofa"
+   ],
+   "c": 0,
+   "cat": "Laws that exist"
+  },
+  {
+   "q": "Canadian radio stations must play a minimum share of what?",
+   "a": [
+    "Canadian music",
+    "Weather reports",
+    "Hockey scores",
+    "Apologies"
+   ],
+   "c": 0,
+   "cat": "Laws that exist"
+  },
+  {
+   "q": "In Iceland, a new baby's name may need approval from what?",
+   "a": [
+    "A naming committee",
+    "The president",
+    "The grandmother",
+    "A coin toss"
+   ],
+   "c": 0,
+   "cat": "Laws that exist"
+  },
+  {
+   "q": "Since 2019, what can get you fined on Rome's Spanish Steps?",
+   "a": [
+    "Sitting on them",
+    "Singing",
+    "Taking selfies",
+    "Wearing socks with sandals"
+   ],
+   "c": 0,
+   "cat": "Laws that exist"
+  },
+  {
+   "q": "In Singapore, you can be fined for forgetting to do what in a public toilet?",
+   "a": [
+    "Flush",
+    "Wash your hands",
+    "Lock the door",
+    "Say thank you"
+   ],
+   "c": 0,
+   "cat": "Laws that exist"
+  },
+  {
+   "q": "By law, what is Canada's official national summer sport?",
+   "a": [
+    "Lacrosse",
+    "Hockey",
+    "Curling",
+    "Canoeing"
+   ],
+   "c": 0,
+   "cat": "Laws that exist"
+  },
+  {
+   "q": "Which cartoon animal's image is protected by a US federal law?",
+   "a": [
+    "Smokey Bear",
+    "Mickey Mouse",
+    "Bugs Bunny",
+    "Snoopy"
+   ],
+   "c": 0,
+   "cat": "Laws that exist"
+  },
+  {
+   "q": "What was the biggest banknote Zimbabwe ever printed?",
+   "a": [
+    "100 trillion dollars",
+    "1 million dollars",
+    "1 billion dollars",
+    "1 quadrillion dollars"
+   ],
+   "c": 0,
+   "cat": "Money"
+  },
+  {
+   "q": "In 2024, making a single US penny cost about how much?",
+   "a": [
+    "Nearly 4 cents",
+    "Half a cent",
+    "Exactly 1 cent",
+    "A dollar"
+   ],
+   "c": 0,
+   "cat": "Money"
+  },
+  {
+   "q": "US paper money is mostly made of what?",
+   "a": [
+    "Cotton",
+    "Tree paper",
+    "Plastic",
+    "Recycled receipts"
+   ],
+   "c": 0,
+   "cat": "Money"
+  },
+  {
+   "q": "In 2010, someone paid 10,000 bitcoin for what?",
+   "a": [
+    "Two pizzas",
+    "A used car",
+    "A gaming laptop",
+    "A pet goat"
+   ],
+   "c": 0,
+   "cat": "Money"
+  },
+  {
+   "q": "A man famously traded one red paperclip, step by step, up to what?",
+   "a": [
+    "A house",
+    "A car",
+    "A boat",
+    "A farm"
+   ],
+   "c": 0,
+   "cat": "Money"
+  },
+  {
+   "q": "Monopoly grew out of a 1904 game made to show the evils of what?",
+   "a": [
+    "Landlords",
+    "Gambling",
+    "Banks",
+    "Board games"
+   ],
+   "c": 0,
+   "cat": "Money"
+  },
+  {
+   "q": "What does the Monopoly man famously NOT have?",
+   "a": [
+    "A monocle",
+    "A top hat",
+    "A mustache",
+    "A cane"
+   ],
+   "c": 0,
+   "cat": "Myth busting"
+  },
+  {
+   "q": "On the island of Yap, people have long used what as money?",
+   "a": [
+    "Giant stone discs",
+    "Shark teeth",
+    "Feathers",
+    "Tiny seashells"
+   ],
+   "c": 0,
+   "cat": "Money"
+  },
+  {
+   "q": "What is the first video ever posted on YouTube about?",
+   "a": [
+    "Elephants at a zoo",
+    "A cat on a piano",
+    "A skateboard fail",
+    "A guy eating a burrito"
+   ],
+   "c": 0,
+   "cat": "Internet life"
+  },
+  {
+   "q": "What did the very first tweet say?",
+   "a": [
+    "just setting up my twttr",
+    "hello world",
+    "is this thing on",
+    "first"
+   ],
+   "c": 0,
+   "cat": "Internet life"
+  },
+  {
+   "q": "Why is junk email called spam?",
+   "a": [
+    "A Monty Python sketch",
+    "It's an acronym",
+    "A hacker's cat's name",
+    "A typo of the word scam"
+   ],
+   "c": 0,
+   "cat": "Internet life"
+  },
+  {
+   "q": "What was Google's original name?",
+   "a": [
+    "BackRub",
+    "Googolplex",
+    "SearchMe",
+    "Lookit"
+   ],
+   "c": 0,
+   "cat": "Internet life"
+  },
+  {
+   "q": "Amazon was nearly named Cadabra, but it sounded too much like what?",
+   "a": [
+    "Cadaver",
+    "Candelabra",
+    "Cucaracha",
+    "A cough"
+   ],
+   "c": 0,
+   "cat": "Internet life"
+  },
+  {
+   "q": "Bluetooth is named after what?",
+   "a": [
+    "A Viking king",
+    "A dentist",
+    "A shark",
+    "A blueberry farm"
+   ],
+   "c": 0,
+   "cat": "Internet life"
+  },
+  {
+   "q": "What's another official name for the # symbol?",
+   "a": [
+    "Octothorpe",
+    "Pound cake",
+    "Hash brown",
+    "Waffle mark"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "What's the name for symbols like #@$% that stand in for a swear word?",
+   "a": [
+    "A grawlix",
+    "A cursicon",
+    "A swearoglyph",
+    "A blurt"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "The first webcam was set up to watch what?",
+   "a": [
+    "A coffee pot",
+    "A cat",
+    "A fish tank",
+    "A parking spot"
+   ],
+   "c": 0,
+   "cat": "Internet life"
+  },
+  {
+   "q": "Facebook's Like button was almost called the what button?",
+   "a": [
+    "Awesome",
+    "Cool",
+    "Yes",
+    "Thumb"
+   ],
+   "c": 0,
+   "cat": "Internet life"
+  },
+  {
+   "q": "What did the first text message ever sent say?",
+   "a": [
+    "Merry Christmas",
+    "Hello world",
+    "Can you hear me",
+    "Happy New Year"
+   ],
+   "c": 0,
+   "cat": "Internet life"
+  },
+  {
+   "q": "The save icon in many apps is a picture of what?",
+   "a": [
+    "A floppy disk",
+    "A tiny safe",
+    "An old TV",
+    "A toaster"
+   ],
+   "c": 0,
+   "cat": "Internet life"
+  },
+  {
+   "q": "Which is the best-selling video game of all time?",
+   "a": [
+    "Minecraft",
+    "GTA V",
+    "Wii Sports",
+    "Mario Kart 8"
+   ],
+   "c": 0,
+   "cat": "Internet life"
+  },
+  {
+   "q": "Can you see the Great Wall of China from the Moon with your own eyes?",
+   "a": [
+    "No",
+    "Yes, easily",
+    "Only at night",
+    "Only on clear days"
+   ],
+   "c": 0,
+   "cat": "Myth busting"
+  },
+  {
+   "q": "Did Albert Einstein fail math in school?",
+   "a": [
+    "No, he was great at it",
+    "Yes, twice",
+    "Only algebra",
+    "Only on purpose"
+   ],
+   "c": 0,
+   "cat": "Myth busting"
+  },
+  {
+   "q": "Can lightning strike the same place twice?",
+   "a": [
+    "Yes, often",
+    "Never",
+    "Only once a century",
+    "Only during a full moon"
+   ],
+   "c": 0,
+   "cat": "Myth busting"
+  },
+  {
+   "q": "In The Empire Strikes Back, what does Darth Vader actually say?",
+   "a": [
+    "No, I am your father",
+    "Luke, I am your father",
+    "Luke, I'm your dad",
+    "I am your father, Luke"
+   ],
+   "c": 0,
+   "cat": "Pop culture"
+  },
+  {
+   "q": "What color is the black box on a plane?",
+   "a": [
+    "Bright orange",
+    "Black",
+    "Silver",
+    "Camouflage green"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "What is the dot over a lowercase i called?",
+   "a": [
+    "A tittle",
+    "A jot",
+    "A speck",
+    "A freckle"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "What's the plastic tip on a shoelace called?",
+   "a": [
+    "An aglet",
+    "A tiplet",
+    "A nib",
+    "A shoestopper"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "What's the word for the smell of rain on dry ground?",
+   "a": [
+    "Petrichor",
+    "Mudlark",
+    "Humidor",
+    "Rainmusk"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "What is the official word for throwing someone out of a window?",
+   "a": [
+    "Defenestration",
+    "Fenestricide",
+    "Glazectomy",
+    "Sillfall"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "What is hippopotomonstrosesquippedaliophobia the fear of?",
+   "a": [
+    "Long words",
+    "Hippos",
+    "Large monsters",
+    "Paperwork"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "Which is the only US state with a one syllable name?",
+   "a": [
+    "Maine",
+    "Utah",
+    "Ohio",
+    "Iowa"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "Which is the only letter not in any US state's name?",
+   "a": [
+    "Q",
+    "Z",
+    "X",
+    "J"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "The word muscle comes from a Latin word meaning what?",
+   "a": [
+    "Little mouse",
+    "Strong arm",
+    "Tiny engine",
+    "Meat rope"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "What's it called when a word stops sounding real after you repeat it?",
+   "a": [
+    "Semantic satiation",
+    "Word fatigue",
+    "Lexical burnout",
+    "Echo blindness"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "On Venus, which is longer?",
+   "a": [
+    "A day",
+    "A year",
+    "They're the same",
+    "A Monday"
+   ],
+   "c": 0,
+   "cat": "Space"
+  },
+  {
+   "q": "Astronauts say the smell of space on their suits is like what?",
+   "a": [
+    "Seared steak",
+    "Fresh laundry",
+    "Vanilla",
+    "Wet dog"
+   ],
+   "c": 0,
+   "cat": "Space"
+  },
+  {
+   "q": "Which planet could float in a big enough bathtub?",
+   "a": [
+    "Saturn",
+    "Jupiter",
+    "Neptune",
+    "Mars"
+   ],
+   "c": 0,
+   "cat": "Space"
+  },
+  {
+   "q": "Each year the Moon drifts away from Earth by about how much?",
+   "a": [
+    "About 4 cm",
+    "About 4 m",
+    "About 4 km",
+    "Not at all"
+   ],
+   "c": 0,
+   "cat": "Space"
+  },
+  {
+   "q": "Scientists think the clouds of Uranus would smell like what?",
+   "a": [
+    "Rotten eggs",
+    "Fresh mint",
+    "Burnt toast",
+    "Nothing at all"
+   ],
+   "c": 0,
+   "cat": "Space"
+  },
+  {
+   "q": "What color are sunsets on Mars?",
+   "a": [
+    "Blue",
+    "Red",
+    "Green",
+    "Purple"
+   ],
+   "c": 0,
+   "cat": "Space"
+  },
+  {
+   "q": "Apollo astronauts left 96 bags of what on the Moon?",
+   "a": [
+    "Poop",
+    "Moon rocks",
+    "Snacks",
+    "Fan mail"
+   ],
+   "c": 0,
+   "cat": "Space"
+  },
+  {
+   "q": "Which sport has been played on the Moon?",
+   "a": [
+    "Golf",
+    "Tennis",
+    "Frisbee",
+    "Bowling"
+   ],
+   "c": 0,
+   "cat": "Sports"
+  },
+  {
+   "q": "Which is wider, Australia or the Moon?",
+   "a": [
+    "Australia",
+    "The Moon",
+    "Exactly the same",
+    "Depends on the tide"
    ],
    "c": 0,
    "cat": "Places"
   },
   {
-   "q": "Which planet do we live on?",
+   "q": "The Canary Islands were named after which animal?",
    "a": [
-    "Earth",
-    "Mars",
-    "Venus",
-    "Mercury"
+    "Dogs",
+    "Canaries",
+    "Seals",
+    "Cats"
    ],
    "c": 0,
-   "cat": "Space"
+   "cat": "Places"
+  },
+  {
+   "q": "Which country has the most time zones?",
+   "a": [
+    "France",
+    "Russia",
+    "The United States",
+    "China"
+   ],
+   "c": 0,
+   "cat": "Places"
+  },
+  {
+   "q": "Which country has the most pyramids?",
+   "a": [
+    "Sudan",
+    "Egypt",
+    "Mexico",
+    "Peru"
+   ],
+   "c": 0,
+   "cat": "Places"
+  },
+  {
+   "q": "Which US state is the farthest north, west AND east?",
+   "a": [
+    "Alaska",
+    "Maine",
+    "Hawaii",
+    "Washington"
+   ],
+   "c": 0,
+   "cat": "Places"
+  },
+  {
+   "q": "Which mountain's peak is farthest from the center of the Earth?",
+   "a": [
+    "Chimborazo",
+    "Everest",
+    "K2",
+    "Kilimanjaro"
+   ],
+   "c": 0,
+   "cat": "Places"
+  },
+  {
+   "q": "What is Scotland's official national animal?",
+   "a": [
+    "The unicorn",
+    "The Loch Ness monster",
+    "The haggis",
+    "The red deer"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "On election day, Australians grab what snack at the polling place?",
+   "a": [
+    "A democracy sausage",
+    "A ballot bun",
+    "A voter roll",
+    "A poll dog"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "Which of these used to be an Olympic event?",
+   "a": [
+    "Tug of war",
+    "Pillow fighting",
+    "Hide and seek",
+    "Arm wrestling"
+   ],
+   "c": 0,
+   "cat": "Sports"
+  },
+  {
+   "q": "Which of these once earned real Olympic medals?",
+   "a": [
+    "Painting",
+    "Chess",
+    "Karaoke",
+    "Poker"
+   ],
+   "c": 0,
+   "cat": "Sports"
+  },
+  {
+   "q": "The longest pro tennis match ever lasted how long?",
+   "a": [
+    "Over 11 hours",
+    "About 3 hours",
+    "About 5 hours",
+    "About 7 hours"
+   ],
+   "c": 0,
+   "cat": "Sports"
+  },
+  {
+   "q": "The first basketball hoops were what?",
+   "a": [
+    "Peach baskets",
+    "Laundry bins",
+    "Metal buckets",
+    "Fishing nets"
+   ],
+   "c": 0,
+   "cat": "Sports"
+  },
+  {
+   "q": "In bowling, what are three strikes in a row called?",
+   "a": [
+    "A turkey",
+    "A hat trick",
+    "A hamburger",
+    "A triple dip"
+   ],
+   "c": 0,
+   "cat": "Sports"
+  },
+  {
+   "q": "In golf, what is three under par on one hole called?",
+   "a": [
+    "An albatross",
+    "An eagle",
+    "A birdie",
+    "A pterodactyl"
+   ],
+   "c": 0,
+   "cat": "Sports"
+  },
+  {
+   "q": "The famous stock scream reused in hundreds of movies is called what?",
+   "a": [
+    "The Wilhelm scream",
+    "The Hollywood yelp",
+    "The Boris shriek",
+    "The Gary gasp"
+   ],
+   "c": 0,
+   "cat": "Pop culture"
+  },
+  {
+   "q": "In the original Wizard of Oz book, Dorothy's shoes were what color?",
+   "a": [
+    "Silver",
+    "Ruby red",
+    "Gold",
+    "Green"
+   ],
+   "c": 0,
+   "cat": "Pop culture"
+  },
+  {
+   "q": "Walt Disney almost named Mickey Mouse what?",
+   "a": [
+    "Mortimer",
+    "Marvin",
+    "Milton",
+    "Maurice"
+   ],
+   "c": 0,
+   "cat": "Pop culture"
+  },
+  {
+   "q": "How many fingers does Homer Simpson have on each hand?",
+   "a": [
+    "4",
+    "5",
+    "3",
+    "6"
+   ],
+   "c": 0,
+   "cat": "Pop culture"
+  },
+  {
+   "q": "Barbie's full name is Barbara Millicent what?",
+   "a": [
+    "Roberts",
+    "Johnson",
+    "Barbiere",
+    "Mattel"
+   ],
+   "c": 0,
+   "cat": "Pop culture"
+  },
+  {
+   "q": "Play-Doh was first sold as what?",
+   "a": [
+    "Wallpaper cleaner",
+    "Toothpaste",
+    "Dental putty",
+    "Bread dough"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "Viagra was first tested as a treatment for what?",
+   "a": [
+    "Chest pain",
+    "Hair loss",
+    "Hiccups",
+    "Jet lag"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "Velcro was inspired by what?",
+   "a": [
+    "Burrs stuck to a dog",
+    "A cat's tongue",
+    "Gecko feet",
+    "Tangled hair"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "The microwave oven was invented after radar melted what?",
+   "a": [
+    "A candy bar",
+    "A popsicle",
+    "A grilled cheese",
+    "A guy's eyebrows"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "What does the Q in Q-tips stand for?",
+   "a": [
+    "Quality",
+    "Quick",
+    "Quiet",
+    "Quilted"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "Bananas are slightly what?",
+   "a": [
+    "Radioactive",
+    "Magnetic",
+    "Carnivorous",
+    "Bioluminescent"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
   }
  ]
 }

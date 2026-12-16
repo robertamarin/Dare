@@ -876,6 +876,41 @@ final class DareTests: XCTestCase {
         XCTAssertEqual(rules.view(for: 0).scores.first?.name, "Bo")
     }
 
+    func testPunchlinePutsAPlayerInThePrompt() throws {
+        let prompts = Array(repeating: "{name}'s secret talent: ____", count: 4)
+        let players = ["Ann", "Bo", "Cy"]
+        let rules = try XCTUnwrap(PunchRules(players: players, prompts: prompts))
+        let prompt = rules.view(for: 0).prompt
+        XCTAssertFalse(prompt.contains("{name}"))
+        XCTAssertTrue(players.contains { prompt == "\($0)'s secret talent: ____" }, prompt)
+    }
+
+    func testTheHostHasALineForEveryMoment() throws {
+        let content = ContentStore.shared
+        let host = try XCTUnwrap(content.partyFile("host", as: [String: [String]].self))
+        let moments = [
+            "fib.nobody", "fib.everyone", "fib.some",
+            "whosaid.fooledAll", "whosaid.obvious", "whosaid.some",
+            "punch.silence", "punch.sweep", "punch.tie", "punch.flop", "punch.win",
+            "vibe.outlier", "vibe.closest", "vibe.room",
+            "buzz.nobody", "buzz.everyone", "buzz.only", "buzz.fastest",
+            "blend.escaped", "blend.caught", "blend.stole",
+            "night.morning.out", "night.morning.saved", "night.morning.quiet",
+            "night.verdict.none", "night.verdict.devil", "night.verdict.wrong",
+            "night.over.devils", "night.over.guests", "night.over.crasher",
+            "final.tie", "final.blowout", "final.close", "final.last",
+        ]
+        for moment in moments {
+            XCTAssertGreaterThanOrEqual(host[moment]?.count ?? 0, 4, moment)
+        }
+        // Every phone at the party shows the same line for the same moment.
+        let line = try XCTUnwrap(content.hostLine("fib.nobody", ["name": "Ann"], salt: "Ann1"))
+        XCTAssertEqual(content.hostLine("fib.nobody", ["name": "Ann"], salt: "Ann1"), line)
+        XCTAssertTrue(line.contains("Ann"))
+        XCTAssertFalse(line.contains("{"))
+        XCTAssertNil(content.hostLine("no.such.moment"))
+    }
+
     func testWhoSaidThatScoresGuessesAndFoolsThem() throws {
         let rules = try XCTUnwrap(WhoSaidRules(players: ["Ann", "Bo", "Cy"], questions: ["Q1?", "Q2?", "Q3?"]))
         for seat in 0..<3 {

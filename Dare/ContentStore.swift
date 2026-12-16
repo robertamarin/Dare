@@ -124,6 +124,20 @@ final class ContentStore {
         return filled(chosen, values)
     }
 
+    /// The party host's lines from party/host.json, by moment.
+    private lazy var hostLines: [String: [String]] = partyFile("host", as: [String: [String]].self) ?? [:]
+
+    /// The host's one-liner for a moment in a party game, with {placeholders} filled in.
+    /// The same moment and salt pick the same line, so every phone at the party shows the same joke.
+    func hostLine(_ moment: String, _ values: [String: String] = [:], salt: String = "") -> String? {
+        guard let options = hostLines[moment], !options.isEmpty else { return nil }
+        var hash: UInt64 = 5381
+        for byte in (moment + "|" + salt).utf8 {
+            hash = (hash &* 33) &+ UInt64(byte)
+        }
+        return filled(options[Int(hash % UInt64(options.count))], values)
+    }
+
     func lineCount(_ key: String) -> Int {
         lines[key]?.count ?? 0
     }
@@ -144,6 +158,11 @@ final class ContentStore {
         }
         return text
     }
+}
+
+/// Shorthand for the party host's line about a moment, or nil if there is none.
+func HostSays(_ moment: String, _ values: [String: String] = [:], salt: String = "") -> String? {
+    ContentStore.shared.hostLine(moment, values, salt: salt)
 }
 
 /// Shorthand for interface text: L("game.round", ["n": "3"]).

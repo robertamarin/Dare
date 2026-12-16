@@ -383,6 +383,13 @@ struct FibScreen: View {
         }
     }
 
+    /// The host's take: nobody found the fib, everybody did, or the room split.
+    private var hostLine: String? {
+        let votes = view.counts.reduce(0, +)
+        let moment = view.finders.isEmpty ? "fib.nobody" : view.finders.count >= votes ? "fib.everyone" : "fib.some"
+        return HostSays(moment, ["name": view.writer, "finder": view.finders.first ?? ""], salt: view.writer + String(view.number))
+    }
+
     private func voteCount(_ index: Int) -> String {
         let count = view.counts.indices.contains(index) ? view.counts[index] : 0
         return count == 1 ? L("fib.vote.one") : L("fib.votes", ["n": String(count)])
@@ -442,6 +449,7 @@ struct FibScreen: View {
             color: view.pokerFace ? Theme.danger : PartyGame.fib.accent,
             icon: PartyGame.fib.icon
         )
+        HostLine(text: hostLine)
         ForEach(view.statements.indices, id: \.self) { index in
             statementCard(index)
         }

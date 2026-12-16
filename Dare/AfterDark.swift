@@ -540,6 +540,11 @@ struct NightScreen: View {
             if let suspect = news.suspect {
                 PartyPill(text: L("night.suspect", ["name": suspect]), color: Theme.gold)
             }
+            HostLine(text: HostSays(
+                news.out != nil ? "night.morning.out" : news.saved ? "night.morning.saved" : "night.morning.quiet",
+                ["name": news.out ?? ""],
+                salt: "morning" + String(view.day) + (news.out ?? "")
+            ))
         }
         myRoleStrip
         PartyHeadline(L("night.talk"), detail: L("night.talk.detail"))
@@ -589,6 +594,11 @@ struct NightScreen: View {
             } else {
                 PartyBanner(title: L("night.verdict.none"), detail: L("night.verdict.none.detail"), color: Theme.surface2, icon: PartyGame.night.icon)
             }
+            HostLine(text: HostSays(
+                news.out == nil ? "night.verdict.none" : news.outRole == .devil ? "night.verdict.devil" : "night.verdict.wrong",
+                ["name": news.out ?? ""],
+                salt: "verdict" + String(view.day) + (news.out ?? "")
+            ))
         }
         PartySection(L("night.votes"))
         ForEach(view.seats.filter { ($0.votes ?? 0) > 0 }) { seat in
@@ -615,6 +625,11 @@ struct NightScreen: View {
             color: winner == .devils ? Theme.danger : winner == .crasher ? Theme.pink : Theme.success,
             icon: winner == .devils ? NightRules.Role.devil.icon : winner == .crasher ? NightRules.Role.crasher.icon : NightRules.Role.angel.icon
         )
+        HostLine(text: HostSays(
+            "night.over.\(winner.rawValue)",
+            ["name": view.seats.filter { $0.role == (winner == .crasher ? NightRules.Role.crasher : NightRules.Role.devil) }.map(\.name).joined(separator: " & ")],
+            salt: view.seats.map(\.name).joined() + String(view.day)
+        ))
         PartySection(L("night.everyone"))
         ForEach(view.seats) { seat in
             PartyRow(

@@ -1,19 +1,409 @@
 {
  "scales": [
   {
-   "q": "How much of a morning person are you?",
-   "low": "Night owl forever",
-   "high": "Up with the sun"
+   "q": "How long could you survive a party without your phone?",
+   "low": "Four minutes",
+   "high": "All night, no problem"
   },
   {
-   "q": "How spicy do you like your food?",
-   "low": "Ketchup is spicy",
-   "high": "Bring the ghost peppers"
+   "q": "How likely are you to read the terms and conditions?",
+   "low": "Never in my life",
+   "high": "Every word, twice"
   },
   {
-   "q": "How messy is your room right now?",
-   "low": "Spotless",
-   "high": "Disaster zone"
+   "q": "How real is your 'on my way'?",
+   "low": "Haven't showered yet",
+   "high": "Already parked"
+  },
+  {
+   "q": "How hard would your screen time report make your mom cry?",
+   "low": "She'd be proud",
+   "high": "Full intervention"
+  },
+  {
+   "q": "How much of the group chat drama do you start?",
+   "low": "Innocent bystander",
+   "high": "I am the drama"
+  },
+  {
+   "q": "How fast do you fold in an argument with a waiter?",
+   "low": "Instantly, it's fine",
+   "high": "Get me the manager"
+  },
+  {
+   "q": "How cooked are you if the Wi-Fi goes down?",
+   "low": "I'll read a book",
+   "high": "Crying on hold with support"
+  },
+  {
+   "q": "Your texting speed",
+   "low": "Carrier pigeon",
+   "high": "Typing before you hit send"
+  },
+  {
+   "q": "How many tabs are open on your phone right now?",
+   "low": "Two, like a monster",
+   "high": "It just says infinity"
+  },
+  {
+   "q": "How fake is your laugh at your boss's jokes?",
+   "low": "Totally genuine",
+   "high": "Oscar nominated"
+  },
+  {
+   "q": "How likely are you to fake being asleep to dodge a chore?",
+   "low": "Never, I'm a saint",
+   "high": "Snoring on cue"
+  },
+  {
+   "q": "How long do you stand staring into the open fridge?",
+   "low": "In and out",
+   "high": "Long enough to grow mold"
+  },
+  {
+   "q": "How petty are you about who owes who $8?",
+   "low": "Keep it, friend",
+   "high": "Request sent with a note"
+  },
+  {
+   "q": "How many unread emails are you sitting on?",
+   "low": "Inbox zero",
+   "high": "Five digits and climbing"
+  },
+  {
+   "q": "How likely are you to say 'you too' when a waiter says enjoy?",
+   "low": "Never once",
+   "high": "Daily, and I die inside"
+  },
+  {
+   "q": "How fast do you leave a party without saying bye?",
+   "low": "Hug everyone twice",
+   "high": "Gone, no trace"
+  },
+  {
+   "q": "How likely are you to rehearse a phone call before making it?",
+   "low": "Just dial",
+   "high": "Wrote a full script"
+  },
+  {
+   "q": "How much do you pretend to know about wine?",
+   "low": "I drink the cheap one",
+   "high": "I swirl and say oaky"
+  },
+  {
+   "q": "How long could you last with no delivery apps?",
+   "low": "Starving by Tuesday",
+   "high": "I own a stove, relax"
+  },
+  {
+   "q": "How many screenshots are in your camera roll?",
+   "low": "A tasteful few",
+   "high": "Thousands, zero context"
+  },
+  {
+   "q": "How committed are you to a bit?",
+   "low": "Drop it in seconds",
+   "high": "Still doing one from 2019"
+  },
+  {
+   "q": "How likely are you to steal a fry off someone's plate?",
+   "low": "Never without asking",
+   "high": "Already took three"
+  },
+  {
+   "q": "How long can you keep a houseplant alive?",
+   "low": "One weekend",
+   "high": "It's older than me"
+  },
+  {
+   "q": "How dramatic are you when you have a cold?",
+   "low": "Quiet soldier",
+   "high": "Writing my will"
+  },
+  {
+   "q": "How likely are you to wave back at someone waving at someone else?",
+   "low": "Never happened",
+   "high": "Twice this week"
+  },
+  {
+   "q": "How much of a backseat driver are you?",
+   "low": "Silent passenger",
+   "high": "Grabbing the wheel"
+  },
+  {
+   "q": "How real is your gym membership?",
+   "low": "I go daily",
+   "high": "I pay to feel guilty"
+  },
+  {
+   "q": "How likely are you to argue with a self checkout machine?",
+   "low": "We're cool",
+   "high": "Daily screaming match"
+  },
+  {
+   "q": "How fast would you spoil a show you've seen?",
+   "low": "Take it to the grave",
+   "high": "Ending in one minute"
+  },
+  {
+   "q": "How hard are you praying the plans get canceled?",
+   "low": "My word is law",
+   "high": "Already lit a candle"
+  },
+  {
+   "q": "How long does your 'five more minutes' last?",
+   "low": "Five minutes",
+   "high": "Two business days"
+  },
+  {
+   "q": "How organized is your Notes app?",
+   "low": "Folders with labels",
+   "high": "A grocery list from 2021"
+  },
+  {
+   "q": "How likely are you to cry at a commercial?",
+   "low": "Heart of stone",
+   "high": "Sobbing at a car ad"
+  },
+  {
+   "q": "How much do you talk to your pet like a person?",
+   "low": "It's an animal",
+   "high": "We have inside jokes"
+  },
+  {
+   "q": "How likely are you to fake a phone call to avoid someone?",
+   "low": "Never",
+   "high": "Fake call on standby"
+  },
+  {
+   "q": "How deep do you go when you check someone's profile?",
+   "low": "Last three posts",
+   "high": "Their cousin's wedding, 2014"
+  },
+  {
+   "q": "How long do you leave a text on read?",
+   "low": "Reply instantly",
+   "high": "Read receipts on, no mercy"
+  },
+  {
+   "q": "How likely are you to blame the dog?",
+   "low": "I own my mistakes",
+   "high": "I don't even have a dog"
+  },
+  {
+   "q": "How long would you last on a dating reality show?",
+   "low": "Gone the first night",
+   "high": "Winning the finale"
+  },
+  {
+   "q": "How much do you narrate your life in your head?",
+   "low": "Silent mind",
+   "high": "Full documentary voice"
+  },
+  {
+   "q": "How likely are you to spoil a surprise party?",
+   "low": "Locked vault",
+   "high": "Told them by accident"
+  },
+  {
+   "q": "How much do you fake knowing about cars?",
+   "low": "I just nod",
+   "high": "I say 'nice rims'"
+  },
+  {
+   "q": "How likely are you to sing the wrong lyrics, loudly?",
+   "low": "I know every word",
+   "high": "Confident and wrong"
+  },
+  {
+   "q": "How competitive do you get at board games?",
+   "low": "Here for the snacks",
+   "high": "Banned from one"
+  },
+  {
+   "q": "How many times do you hit snooze?",
+   "low": "Zero, I rise",
+   "high": "Snooze is my alarm"
+  },
+  {
+   "q": "How long would you last in a horror movie?",
+   "low": "Dead in the first scene",
+   "high": "Final survivor"
+  },
+  {
+   "q": "How likely are you to reply-all by accident?",
+   "low": "Never",
+   "high": "It's kind of my brand"
+  },
+  {
+   "q": "How likely are you to lose your car in a parking garage?",
+   "low": "Know my spot",
+   "high": "Reported it stolen"
+  },
+  {
+   "q": "How fast would you get voted off a deserted island?",
+   "low": "Island leader",
+   "high": "Gone before lunch"
+  },
+  {
+   "q": "How likely are you to say the food is great when it isn't?",
+   "low": "Brutally honest",
+   "high": "Best meal of my life"
+  },
+  {
+   "q": "How likely are you to buy something from a 2am ad?",
+   "low": "Never",
+   "high": "I own the blender"
+  },
+  {
+   "q": "How messy is your car right now?",
+   "low": "Showroom floor",
+   "high": "Archaeology dig"
+  },
+  {
+   "q": "How many hobbies have you bought gear for, then quit?",
+   "low": "Zero",
+   "high": "A garage full"
+  },
+  {
+   "q": "How long does it take you to pick a movie?",
+   "low": "Thirty seconds",
+   "high": "Movie's over, still picking"
+  },
+  {
+   "q": "How much do you carry a group project?",
+   "low": "Haven't opened the doc",
+   "high": "Doing everyone's part"
+  },
+  {
+   "q": "How likely are you to lose a fight with a seagull?",
+   "low": "Never been tested",
+   "high": "Lost twice already"
+  },
+  {
+   "q": "How chatty are you with a rideshare driver?",
+   "low": "Headphones in",
+   "high": "Know his kids' names"
+  },
+  {
+   "q": "How likely are you to lie about watching a show?",
+   "low": "Always honest",
+   "high": "Seen zero episodes"
+  },
+  {
+   "q": "How likely are you to leave a one star review?",
+   "low": "Never",
+   "high": "Already drafting one"
+  },
+  {
+   "q": "How much do you overpack?",
+   "low": "One backpack",
+   "high": "Three bags for a weekend"
+  },
+  {
+   "q": "How early do you get to the airport?",
+   "low": "Boarding as doors close",
+   "high": "Four hours early"
+  },
+  {
+   "q": "How likely are you to fake knowing the words at a concert?",
+   "low": "I just sway",
+   "high": "Mouthing pure gibberish"
+  },
+  {
+   "q": "How fast do you answer 'where do you want to eat'?",
+   "low": "Instant answer",
+   "high": "Anywhere (I will veto)"
+  },
+  {
+   "q": "How long would you survive alone in the woods?",
+   "low": "Dead by sunset",
+   "high": "Befriended a bear"
+  },
+  {
+   "q": "How bad is your sense of direction?",
+   "low": "Human compass",
+   "high": "Lost in my own hallway"
+  },
+  {
+   "q": "How much do you trust gas station sushi?",
+   "low": "Wouldn't touch it",
+   "high": "Lunch twice a week"
+  },
+  {
+   "q": "How likely are you to drop everything to pet a dog?",
+   "low": "I keep walking",
+   "high": "Already on the floor"
+  },
+  {
+   "q": "How long do you hold a grudge over a board game?",
+   "low": "Forgot already",
+   "high": "Still mad about 2017"
+  },
+  {
+   "q": "How quickly do you get hangry?",
+   "low": "Never hangry",
+   "high": "Dangerous by noon"
+  },
+  {
+   "q": "How good are you at talking your way out of trouble?",
+   "low": "I just confess",
+   "high": "Lawyers call me for tips"
+  },
+  {
+   "q": "How likely are you to start a dance circle?",
+   "low": "Watching from the wall",
+   "high": "I am the circle"
+  },
+  {
+   "q": "How many alarms do you set in the morning?",
+   "low": "Just one",
+   "high": "A full orchestra"
+  },
+  {
+   "q": "How long are your voice memos?",
+   "low": "I only type",
+   "high": "It's a podcast now"
+  },
+  {
+   "q": "How much of your personality is your coffee order?",
+   "low": "Any coffee works",
+   "high": "Seven modifications"
+  },
+  {
+   "q": "How badly do you need the last word in a fight?",
+   "low": "Let it go",
+   "high": "Texting rebuttals at 3am"
+  },
+  {
+   "q": "How brave are you in a haunted house?",
+   "low": "Waiting in the car",
+   "high": "Scaring the actors"
+  },
+  {
+   "q": "How likely are you to get removed from a group chat?",
+   "low": "Model member",
+   "high": "Removed twice"
+  },
+  {
+   "q": "How long before you open a 'we need to talk' text?",
+   "low": "Open it immediately",
+   "high": "Phone in the freezer"
+  },
+  {
+   "q": "How likely are you to call when a text would do?",
+   "low": "Texting only",
+   "high": "I call, like a villain"
+  },
+  {
+   "q": "How likely are you to fake an emergency to leave a party?",
+   "low": "Never",
+   "high": "My 'boss' calls on cue"
+  },
+  {
+   "q": "How much spice can you actually handle?",
+   "low": "Black pepper is a lot",
+   "high": "I drink hot sauce"
   },
   {
    "q": "How good are you at keeping secrets?",
@@ -21,304 +411,29 @@
    "high": "Locked vault"
   },
   {
-   "q": "How likely are you to cry at a movie?",
-   "low": "Stone cold",
-   "high": "Tissues ready"
-  },
-  {
-   "q": "How competitive are you at board games?",
-   "low": "Just here for fun",
-   "high": "Flipping the table"
-  },
-  {
-   "q": "How much do you love camping?",
-   "low": "Never again",
-   "high": "Born for it"
-  },
-  {
-   "q": "How fast do you reply to texts?",
-   "low": "Days later",
-   "high": "Instantly"
-  },
-  {
-   "q": "How brave are you with scary movies?",
-   "low": "Hide under a blanket",
-   "high": "Watch alone at midnight"
-  },
-  {
-   "q": "How good is your sense of direction?",
-   "low": "Lost in my own house",
-   "high": "Human compass"
-  },
-  {
-   "q": "How much do you sing in the shower?",
-   "low": "Never",
-   "high": "Full concert"
-  },
-  {
-   "q": "How adventurous are you with food?",
-   "low": "Plain pasta please",
-   "high": "I'll try anything"
-  },
-  {
-   "q": "How organized is your phone's home screen?",
-   "low": "Chaos",
-   "high": "Color coded"
-  },
-  {
-   "q": "How likely are you to talk to strangers?",
-   "low": "Never",
-   "high": "Best friends by the end"
-  },
-  {
-   "q": "How much do you plan a trip ahead?",
-   "low": "Wing it",
-   "high": "Every minute planned"
-  },
-  {
-   "q": "How good are you at dancing?",
-   "low": "Two left feet",
-   "high": "Main character"
-  },
-  {
-   "q": "How much of a gamer are you?",
-   "low": "What's a controller",
-   "high": "Pro player"
-  },
-  {
-   "q": "How loud is your laugh?",
-   "low": "Silent giggle",
-   "high": "Heard next door"
-  },
-  {
-   "q": "How much do you love the cold?",
-   "low": "Hate it",
-   "high": "Winter forever"
-  },
-  {
    "q": "How likely are you to survive a zombie outbreak?",
-   "low": "First to go",
-   "high": "Last one standing"
+   "low": "Bitten in the parking lot",
+   "high": "Running the compound"
   },
   {
-   "q": "How patient are you in traffic?",
-   "low": "Furious",
-   "high": "Calm as a monk"
+   "q": "How loud do you sing in the car?",
+   "low": "Silent drive",
+   "high": "Full concert, windows down"
   },
   {
-   "q": "How often do you lose your keys?",
-   "low": "Never",
-   "high": "Every single day"
-  },
-  {
-   "q": "How good are you at cooking?",
-   "low": "Burnt toast",
-   "high": "Chef's kiss"
-  },
-  {
-   "q": "How much do you love dogs?",
-   "low": "Not a dog person",
-   "high": "Would adopt them all"
-  },
-  {
-   "q": "How much do you love cats?",
-   "low": "Allergic to the idea",
-   "high": "Cat person to the core"
-  },
-  {
-   "q": "How likely are you to go skydiving?",
-   "low": "Never ever",
-   "high": "Already booked"
-  },
-  {
-   "q": "How dramatic are you?",
-   "low": "Calm and steady",
-   "high": "Award winning"
-  },
-  {
-   "q": "How good is your memory?",
-   "low": "Goldfish",
-   "high": "Elephant"
-  },
-  {
-   "q": "How much do you care about fashion?",
-   "low": "Whatever is clean",
-   "high": "Always dressed up"
-  },
-  {
-   "q": "How early do you show up to things?",
-   "low": "Fashionably late",
-   "high": "An hour early"
-  },
-  {
-   "q": "How much social battery do you have tonight?",
-   "low": "Running on empty",
-   "high": "Fully charged"
-  },
-  {
-   "q": "How good are you at lying?",
-   "low": "Terrible",
-   "high": "Unbeatable poker face"
-  },
-  {
-   "q": "How much do you love surprises?",
-   "low": "Hate them",
-   "high": "Surprise me always"
-  },
-  {
-   "q": "How tidy is your car?",
-   "low": "Rolling trash can",
-   "high": "Showroom clean"
-  },
-  {
-   "q": "How much do you trust online reviews?",
-   "low": "Not at all",
-   "high": "Totally"
-  },
-  {
-   "q": "How often do you snack at night?",
-   "low": "Never",
-   "high": "Every night"
-  },
-  {
-   "q": "How much do you love roller coasters?",
-   "low": "Never again",
-   "high": "Front row every time"
-  },
-  {
-   "q": "How handy are you with tools?",
-   "low": "Call someone",
-   "high": "Built my own shed"
-  },
-  {
-   "q": "How likely are you to win a reality show?",
-   "low": "Out in episode one",
-   "high": "Crowned the winner"
-  },
-  {
-   "q": "How good are you at saving money?",
-   "low": "Already spent it",
-   "high": "Retiring early"
-  },
-  {
-   "q": "How much do you love the beach?",
-   "low": "Sand everywhere, no thanks",
-   "high": "Beach every weekend"
-  },
-  {
-   "q": "How competitive are you at sports?",
-   "low": "Just vibing",
-   "high": "Win at all costs"
-  },
-  {
-   "q": "How likely are you to sing karaoke?",
-   "low": "Never",
-   "high": "Already holding the mic"
-  },
-  {
-   "q": "How good are you at remembering birthdays?",
-   "low": "Forget my own",
-   "high": "Never miss one"
-  },
-  {
-   "q": "How much would you enjoy living in space?",
-   "low": "Get me home",
-   "high": "Pack my bags"
-  },
-  {
-   "q": "How afraid are you of spiders?",
-   "low": "I'd pet one",
-   "high": "Moving out forever"
-  },
-  {
-   "q": "How much do you love horror movies?",
-   "low": "Can't watch them",
-   "high": "Horror every night"
-  },
-  {
-   "q": "How chatty are you first thing in the morning?",
-   "low": "Do not speak to me",
-   "high": "Chatting before coffee"
-  },
-  {
-   "q": "How likely are you to fall asleep during a movie?",
-   "low": "Wide awake",
-   "high": "Asleep in ten minutes"
-  },
-  {
-   "q": "How good are you at giving gifts?",
-   "low": "Gift cards forever",
-   "high": "Perfect every time"
-  },
-  {
-   "q": "How much do you love working out?",
-   "low": "Couch forever",
-   "high": "Gym every day"
-  },
-  {
-   "q": "How likely are you to go viral?",
-   "low": "Never online",
-   "high": "Already famous"
-  },
-  {
-   "q": "How picky are you about pizza toppings?",
-   "low": "Anything goes",
-   "high": "Very specific order"
+   "q": "How many times do you check that the door is locked?",
+   "low": "Never, live free",
+   "high": "Drove back home twice"
   },
   {
    "q": "How much do you overthink a text before sending it?",
    "low": "Just send it",
-   "high": "Three drafts minimum"
+   "high": "Three drafts and a poll"
   },
   {
-   "q": "How likely are you to own a weird pet?",
-   "low": "Goldfish at most",
-   "high": "Already have a snake"
-  },
-  {
-   "q": "How much do you love musicals?",
-   "low": "Please stop singing",
-   "high": "Know every word"
-  },
-  {
-   "q": "How likely are you to eat food that fell on the floor?",
-   "low": "Never",
-   "high": "Five second rule"
-  },
-  {
-   "q": "How much do you love long road trips?",
-   "low": "Are we there yet",
-   "high": "Drive all day"
-  },
-  {
-   "q": "How likely are you to argue with a referee?",
-   "low": "Never",
-   "high": "Every game"
-  },
-  {
-   "q": "How good are you at keeping plants alive?",
-   "low": "Plant killer",
-   "high": "Jungle at home"
-  },
-  {
-   "q": "How much do you love being the center of attention?",
-   "low": "Hide me",
-   "high": "Spotlight please"
-  },
-  {
-   "q": "How often do you check your phone?",
-   "low": "Barely",
-   "high": "Every minute"
-  },
-  {
-   "q": "How likely are you to read the instructions first?",
-   "low": "Never",
-   "high": "Cover to cover"
-  },
-  {
-   "q": "How much do you like trying new hobbies?",
-   "low": "Same old me",
-   "high": "New hobby every month"
+   "q": "How likely are you to rewatch a show instead of starting a new one?",
+   "low": "Always something new",
+   "high": "Tenth time, same show"
   }
  ]
 }

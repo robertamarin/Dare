@@ -347,6 +347,15 @@ struct WhoSaidScreen: View {
         }
     }
 
+    /// The host's take: the author fooled everyone, nobody, or some of the room.
+    private var hostLine: String? {
+        let fooled = view.guesses.filter { !$0.right }.count
+        guard !view.guesses.isEmpty else { return nil }
+        let moment = fooled == view.guesses.count ? "whosaid.fooledAll" : fooled == 0 ? "whosaid.obvious" : "whosaid.some"
+        let author = view.author ?? ""
+        return HostSays(moment, ["name": author], salt: author + String(view.round) + String(view.number))
+    }
+
     @ViewBuilder
     private var reveal: some View {
         answerCard
@@ -356,6 +365,7 @@ struct WhoSaidScreen: View {
             color: PartyGame.whosaid.accent,
             icon: PartyGame.whosaid.icon
         )
+        HostLine(text: hostLine)
         ForEach(view.guesses) { line in
             PartyRow(
                 title: line.name,

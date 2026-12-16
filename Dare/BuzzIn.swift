@@ -435,6 +435,7 @@ struct BuzzScreen: View {
                 color: mine == view.correct ? Theme.success : Theme.danger
             )
         }
+        HostLine(text: hostLine)
         ForEach(view.results) { result in
             PartyRow(
                 title: result.name,
@@ -454,6 +455,22 @@ struct BuzzScreen: View {
         } else {
             PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
         }
+    }
+
+    /// The host's take: nobody got it, everybody did, or someone was fastest.
+    private var hostLine: String? {
+        let right = view.results.filter(\.right)
+        let moment: String
+        if right.isEmpty {
+            moment = "buzz.nobody"
+        } else if right.count == view.results.count && view.results.count > 1 {
+            moment = "buzz.everyone"
+        } else if right.count == 1 {
+            moment = "buzz.only"
+        } else {
+            moment = "buzz.fastest"
+        }
+        return HostSays(moment, ["name": view.fastest ?? right.first?.name ?? ""], salt: String(view.number))
     }
 
     private func resultLine(_ result: BuzzRules.Result) -> String {

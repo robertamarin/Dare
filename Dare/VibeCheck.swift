@@ -343,6 +343,11 @@ struct VibeScreen: View {
         if let outlier = view.outlier {
             PartyPill(text: L("vibe.outlier", ["name": outlier]), color: Theme.danger)
         }
+        HostLine(text: HostSays(
+            view.outlier != nil ? "vibe.outlier" : view.closest != nil ? "vibe.closest" : "vibe.room",
+            ["name": view.outlier ?? view.closest ?? "", "n": String(average)],
+            salt: view.scale.low + String(view.round)
+        ))
         PartySection(L("vibe.guesses"))
         ForEach(view.dots.sorted { $0.points > $1.points }) { dot in
             PartyRow(

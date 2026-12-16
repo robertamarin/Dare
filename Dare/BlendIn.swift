@@ -466,6 +466,11 @@ struct BlendScreen: View {
             color: view.caught && !stole ? Theme.success : Theme.danger,
             icon: PartyGame.blend.icon
         )
+        HostLine(text: HostSays(
+            !view.caught ? "blend.escaped" : stole ? "blend.stole" : "blend.caught",
+            ["name": view.caught ? caught : (view.fakerName ?? ""), "word": view.secret ?? ""],
+            salt: (view.secret ?? "") + caught
+        ))
         if view.caught, let guess = view.fakerGuess, !guess.isEmpty {
             PartyNote(L("blend.result.guessed", ["name": caught, "word": guess]))
         }

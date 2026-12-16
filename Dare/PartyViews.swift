@@ -977,13 +977,20 @@ struct PartyRow: View {
 struct PartyScores: View {
     let scores: [PartyScore]
     var color = Color(hex: "#7C5CFF")
+    /// At the end of a game the places come in one at a time, last place first.
+    var podium = false
     @State private var grown = !PartyFX.slow
+
+    /// How long the podium takes to bring every place in.
+    static func podiumTime(_ count: Int) -> Double {
+        PartyFX.slow ? Double(count) * 0.45 : 0
+    }
 
     var body: some View {
         let top = scores.map(\.score).max() ?? 0
         VStack(spacing: 6) {
             ForEach(Array(scores.enumerated()), id: \.element.id) { item in
-                PartyScoreBar(
+                let bar = PartyScoreBar(
                     rank: rank(of: item.offset),
                     name: item.element.name,
                     score: item.element.score,
@@ -991,6 +998,11 @@ struct PartyScores: View {
                     color: color,
                     grown: grown
                 )
+                if podium {
+                    bar.partyPop(delay: Double(scores.count - 1 - item.offset) * 0.45)
+                } else {
+                    bar
+                }
             }
         }
         .onAppear {
@@ -1040,9 +1052,35 @@ struct PartyFinal: View {
     let again: () -> Void
     @Environment(\.partyOnTV) private var onTV
 
+    /// The host on how the game finished: a tie, a blowout or a photo finish.
+    private var winnerLine: String? {
+        guard scores.count > 1 else { return nil }
+        let top = scores[0].score
+        let second = scores[1].score
+        let names = scores.filter { $0.score == top }.map(\.name)
+        let moment: String
+        if names.count > 1 {
+            moment = "final.tie"
+        } else if top - second >= max(3, top / 2) {
+            moment = "final.blowout"
+        } else {
+            moment = "final.close"
+        }
+        return HostSays(moment, ["name": names.joined(separator: " & "), "second": scores[1].name], salt: game.rawValue + scores.map(\.name).joined())
+    }
+
+    /// The host, gently, about whoever came last.
+    private var lastLine: String? {
+        guard scores.count > 2, let last = scores.last, last.score < scores[0].score else { return nil }
+        let lasts = scores.filter { $0.score == last.score }
+        guard lasts.count == 1 else { return nil }
+        return HostSays("final.last", ["name": last.name], salt: game.rawValue + last.name)
+    }
+
     var body: some View {
         let top = scores.first?.score ?? 0
         let winners = scores.filter { $0.score == top }.map(\.name)
+        let wait = PartyScores.podiumTime(scores.count)
         VStack(alignment: .leading, spacing: 12) {
             VStack(spacing: 10) {
                 StickerIcon(name: "Icon-fearless", size: 120)
@@ -1061,7 +1099,7 @@ struct PartyFinal: View {
                     .font(Theme.rounded(34, .black))
                     .hardShadow(3)
                     .multilineTextAlignment(.center)
-                    .partyPop(delay: 0.2)
+                    .partyPop(delay: wait + 0.2)
                     .accessibilityIdentifier("party-winner")
             }
             .frame(maxWidth: .infinity)
@@ -1071,7 +1109,9 @@ struct PartyFinal: View {
                     .frame(height: 620)
                     .offset(y: -80)
             }
-            PartyScores(scores: scores, color: game.accent)
+            HostLine(text: winnerLine, delay: wait + 0.6)
+            PartyScores(scores: scores, color: game.accent, podium: true)
+            HostLine(text: lastLine, delay: wait + 1.2)
             if ctx.isHost {
                 Button(L("party.playAgain")) {
                     again()
@@ -1082,8 +1122,10 @@ struct PartyFinal: View {
         }
         .onAppear {
             guard !onTV else { return }
-            PartyFX.sound("fanfare")
-            PartyFX.cheer()
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+                PartyFX.sound("fanfare")
+                PartyFX.cheer()
+            }
         }
     }
 }
