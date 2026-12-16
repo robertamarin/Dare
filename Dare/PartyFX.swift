@@ -1,0 +1,454 @@
+import SwiftUI
+
+// The show around the party games: cards that flip, a drumroll before every result,
+// scores that race up, confetti for the winner and a moving backdrop for each game.
+
+/// Sound and vibration for the party screens. Both follow the switches in Options.
+enum PartyFX {
+    static func sound(_ name: String) {
+        AppModel.current?.playSound(name)
+    }
+
+    static func tap() {
+        AppModel.current?.tap()
+    }
+
+    static func cheer() {
+        AppModel.current?.cheer()
+    }
+
+    static func warn() {
+        AppModel.current?.warn()
+    }
+
+    /// Animations are quick in the UI walkthrough so it does not wait on them.
+    static var slow: Bool { !AppModel.isUITest }
+}
+
+// MARK: Flip card
+
+/// Shows which face of a flip card is up as the card turns, so each face only shows on its own side.
+private struct FlipFace: ViewModifier, Animatable {
+    var angle: Double
+    let front: Bool
+
+    var animatableData: Double {
+        get { angle }
+        set { angle = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.opacity((angle < 90) == front ? 1 : 0)
+    }
+}
+
+/// A secret card that starts face down. One tap flips it over with a sound and a buzz.
+struct PartyFlipCard<Back: View>: View {
+    let game: PartyGame
+    var title = L("blend.flip")
+    var detail = L("blend.flip.detail")
+    var onFlip: () -> Void = {}
+    let back: Back
+    @State private var flipped = false
+
+    init(game: PartyGame, title: String = L("blend.flip"), detail: String = L("blend.flip.detail"),
+         onFlip: @escaping () -> Void = {}, @ViewBuilder back: () -> Back) {
+        self.game = game
+        self.title = title
+        self.detail = detail
+        self.onFlip = onFlip
+        self.back = back()
+    }
+
+    var body: some View {
+        let angle: Double = flipped ? 180 : 0
+        Button {
+            guard !flipped else { return }
+            PartyFX.sound("flip")
+            PartyFX.tap()
+            withAnimation(.spring(response: PartyFX.slow ? 0.6 : 0.2, dampingFraction: 0.78)) {
+                flipped = true
+            }
+            onFlip()
+        } label: {
+            ZStack {
+                cover
+                    .modifier(FlipFace(angle: angle, front: true))
+                back
+                    .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
+                    .modifier(FlipFace(angle: angle, front: false))
+            }
+            .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(flipped ? "flipped-card" : "flip-card")
+    }
+
+    private var cover: some View {
+        VStack(spacing: 14) {
+            StickerIcon(name: game.icon, size: 104)
+                .phaseAnimator([false, true]) { content, up in
+                    content
+                        .scaleEffect(up ? 1.06 : 0.97)
+                        .rotationEffect(.degrees(up ? 4 : -4))
+                } animation: { _ in
+                    .easeInOut(duration: 1.1)
+                }
+            Text(title)
+                .font(Theme.rounded(26, .black))
+                .hardShadow(2)
+                .multilineTextAlignment(.center)
+            Text(detail)
+                .font(Theme.rounded(15, .bold))
+                .opacity(0.85)
+                .multilineTextAlignment(.center)
+            Image(systemName: "hand.tap.fill")
+                .font(.system(size: 30, weight: .bold))
+                .padding(.top, 4)
+                .phaseAnimator([false, true]) { content, down in
+                    content.offset(y: down ? 5 : -3)
+                } animation: { _ in
+                    .easeInOut(duration: 0.6)
+                }
+        }
+        .foregroundStyle(.white)
+        .padding(26)
+        .frame(maxWidth: .infinity, minHeight: 300)
+        .background {
+            ZStack {
+                LinearGradient(colors: [game.accent, game.accent2], startPoint: .topLeading, endPoint: .bottomTrailing)
+                CardPattern()
+                    .opacity(0.18)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Theme.ink, lineWidth: 3))
+        .sticker(Theme.ink, radius: 28, depth: 6)
+        .padding(.bottom, 6)
+    }
+}
+
+/// Diagonal rows of small diamonds on the back of a card.
+private struct CardPattern: View {
+    var body: some View {
+        Canvas { context, size in
+            let step: CGFloat = 28
+            var y: CGFloat = -step
+            var row = 0
+            while y < size.height + step {
+                var x: CGFloat = row % 2 == 0 ? 0 : step / 2
+                while x < size.width + step {
+                    var diamond = Path()
+                    diamond.move(to: CGPoint(x: x, y: y - 6))
+                    diamond.addLine(to: CGPoint(x: x + 6, y: y))
+                    diamond.addLine(to: CGPoint(x: x, y: y + 6))
+                    diamond.addLine(to: CGPoint(x: x - 6, y: y))
+                    diamond.closeSubpath()
+                    context.fill(diamond, with: .color(.white))
+                    x += step
+                }
+                y += step / 2
+                row += 1
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+// MARK: Drumroll
+
+/// Holds a result back behind a short drumroll, then springs it in.
+private struct PartySuspense: ViewModifier {
+    let key: String?
+    let game: PartyGame
+    let title: String
+    @Environment(\.partyOnTV) private var onTV
+    @State private var shown: String?
+    @State private var waiting: Bool
+
+    init(key: String?, game: PartyGame, title: String) {
+        self.key = key
+        self.game = game
+        self.title = title
+        _waiting = State(initialValue: key != nil)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(waiting ? 0 : 1)
+            .scaleEffect(waiting ? 0.92 : 1, anchor: .top)
+            .overlay(alignment: .top) {
+                if waiting {
+                    SuspenseCard(game: game, title: title)
+                        .padding(.top, 60)
+                        .transition(.scale(scale: 0.8).combined(with: .opacity))
+                }
+            }
+            .onAppear {
+                start(key)
+            }
+            .onChange(of: key) { _, now in
+                start(now)
+            }
+    }
+
+    private func start(_ key: String?) {
+        guard let key = key, key != shown else { return }
+        shown = key
+        waiting = true
+        let quiet = onTV
+        if !quiet {
+            PartyFX.sound("drumroll")
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (PartyFX.slow ? 1.9 : 0.2)) {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.68)) {
+                waiting = false
+            }
+            if !quiet {
+                PartyFX.sound("reveal")
+                PartyFX.cheer()
+            }
+        }
+    }
+}
+
+private struct SuspenseCard: View {
+    let game: PartyGame
+    let title: String
+
+    var body: some View {
+        VStack(spacing: 18) {
+            StickerIcon(name: game.icon, size: 120)
+                .phaseAnimator([0, 1, 2, 3]) { content, step in
+                    content
+                        .scaleEffect(step % 2 == 0 ? 1.0 : 1.12)
+                        .rotationEffect(.degrees(step == 1 ? -8 : step == 3 ? 8 : 0))
+                } animation: { _ in
+                    .easeInOut(duration: 0.18)
+                }
+            Text(title)
+                .font(Theme.rounded(28, .black))
+                .hardShadow(3)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 10) {
+                ForEach(0..<3) { index in
+                    Circle()
+                        .fill(index == 1 ? game.accent2 : game.accent)
+                        .frame(width: 14, height: 14)
+                        .overlay(Circle().stroke(Theme.ink, lineWidth: 2.5))
+                        .phaseAnimator([false, true]) { content, up in
+                            content.offset(y: up ? -10 : 0)
+                        } animation: { _ in
+                            .easeInOut(duration: 0.3).delay(Double(index) * 0.1)
+                        }
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+extension View {
+    /// Plays a drumroll the first time `key` turns up, before showing the result underneath.
+    func partySuspense(_ key: String?, game: PartyGame, title: String = L("party.counting")) -> some View {
+        modifier(PartySuspense(key: key, game: game, title: title))
+    }
+
+    /// Springs in from a little smaller the first time it shows.
+    func partyPop(delay: Double = 0) -> some View {
+        modifier(PartyPop(delay: delay))
+    }
+}
+
+private struct PartyPop: ViewModifier {
+    let delay: Double
+    @State private var shown = !PartyFX.slow
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(shown ? 1 : 0.6)
+            .rotationEffect(.degrees(shown ? 0 : -6))
+            .opacity(shown ? 1 : 0)
+            .onAppear {
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.6).delay(delay)) {
+                    shown = true
+                }
+            }
+    }
+}
+
+// MARK: Scores
+
+/// A number that counts up to its value when it changes.
+struct CountUp: View, Animatable {
+    var value: Double
+    var animatableData: Double {
+        get { value }
+        set { value = newValue }
+    }
+
+    var body: some View {
+        Text(String(Int(value.rounded())))
+            .monospacedDigit()
+    }
+}
+
+/// One line of a scoreboard, with a bar that grows to the score.
+struct PartyScoreBar: View {
+    let rank: Int
+    let name: String
+    let score: Int
+    let top: Int
+    let color: Color
+    let grown: Bool
+
+    var body: some View {
+        let leader = rank == 1 && score > 0
+        let share = top > 0 ? Double(max(score, 0)) / Double(top) : 0
+        HStack(spacing: 10) {
+            Text(String(rank))
+                .font(Theme.rounded(15, .black))
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(leader ? Theme.ink.opacity(0.15) : Color.white.opacity(0.12)))
+            Text(name)
+                .font(Theme.rounded(16, .heavy))
+                .lineLimit(1)
+            if leader {
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 14, weight: .bold))
+                    .partyPop(delay: 0.9)
+            }
+            Spacer(minLength: 0)
+            CountUp(value: grown ? Double(score) : 0)
+                .font(Theme.rounded(20, .black))
+        }
+        .foregroundStyle(leader ? Theme.ink : .white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(alignment: .leading) {
+            GeometryReader { box in
+                Rectangle()
+                    .fill(leader ? Color.white.opacity(0.35) : color.opacity(0.55))
+                    .frame(width: box.size.width * (grown ? share : 0))
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .sticker(leader ? Theme.gold : Theme.surface2, radius: 16, depth: 3, line: 2.5)
+        .padding(.bottom, 3)
+    }
+}
+
+// MARK: Confetti
+
+/// A burst of sticker-colored confetti that falls once and then stops drawing.
+struct ConfettiBurst: View {
+    private struct Piece {
+        let x: Double
+        let speed: Double
+        let drift: Double
+        let spin: Double
+        let size: Double
+        let color: Color
+        let delay: Double
+    }
+
+    private let pieces: [Piece]
+    @State private var start = Date()
+
+    init(colors: [Color], count: Int = 90) {
+        pieces = (0..<count).map { _ in
+            Piece(
+                x: Double.random(in: 0...1),
+                speed: Double.random(in: 0.25...0.55),
+                drift: Double.random(in: -0.12...0.12),
+                spin: Double.random(in: -6...6),
+                size: Double.random(in: 7...13),
+                color: colors.randomElement() ?? Theme.gold,
+                delay: Double.random(in: 0...0.8)
+            )
+        }
+    }
+
+    var body: some View {
+        TimelineView(.animation(paused: !PartyFX.slow)) { timeline in
+            let elapsed = timeline.date.timeIntervalSince(start)
+            Canvas { context, size in
+                for piece in pieces {
+                    let t = elapsed - piece.delay
+                    guard t > 0 else { continue }
+                    let y = -0.05 + t * piece.speed
+                    guard y < 1.1 else { continue }
+                    let x = piece.x + sin(t * 2 + piece.spin) * piece.drift
+                    var copy = context
+                    copy.translateBy(x: x * size.width, y: y * size.height)
+                    copy.rotate(by: .radians(t * piece.spin))
+                    let rect = CGRect(x: -piece.size / 2, y: -piece.size / 4, width: piece.size, height: piece.size / 2)
+                    copy.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(piece.color))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .onAppear {
+            start = Date()
+        }
+    }
+}
+
+// MARK: Backdrop
+
+/// Slow shapes in the game's colors behind every party screen. After Dark gets a night sky.
+struct PartyBackdrop: View {
+    let game: PartyGame
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !PartyFX.slow)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            Canvas { context, size in
+                if game == .night {
+                    drawSky(context, size, t)
+                } else {
+                    drawBlobs(context, size, t)
+                }
+            }
+        }
+        .background {
+            LinearGradient(
+                colors: [game == .night ? Color(hex: "#0B0620") : game.accent.opacity(0.35), .clear],
+                startPoint: .top,
+                endPoint: .center
+            )
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+
+    private func drawBlobs(_ context: GraphicsContext, _ size: CGSize, _ t: Double) {
+        let colors = [game.accent, game.accent2, game.accent]
+        for index in 0..<3 {
+            let phase = Double(index) * 2.1
+            let x = size.width * (0.2 + 0.6 * (0.5 + 0.5 * sin(t * 0.11 + phase)))
+            let y = size.height * (0.15 + 0.7 * (0.5 + 0.5 * cos(t * 0.08 + phase * 1.3)))
+            let radius = size.width * (0.35 + 0.08 * sin(t * 0.2 + phase))
+            let rect = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
+            context.fill(Path(ellipseIn: rect), with: .color(colors[index].opacity(0.16)))
+        }
+    }
+
+    private func drawSky(_ context: GraphicsContext, _ size: CGSize, _ t: Double) {
+        // The same stars every time: a fixed pattern from the star's number.
+        for index in 0..<70 {
+            let seed = Double(index)
+            let x = (sin(seed * 12.9898) * 43758.5453).truncatingRemainder(dividingBy: 1)
+            let y = (sin(seed * 78.233) * 12345.678).truncatingRemainder(dividingBy: 1)
+            let twinkle = 0.35 + 0.65 * (0.5 + 0.5 * sin(t * (0.8 + seed.truncatingRemainder(dividingBy: 5) * 0.3) + seed))
+            let dot = 1.2 + seed.truncatingRemainder(dividingBy: 3) * 0.7
+            let rect = CGRect(x: abs(x) * size.width, y: abs(y) * size.height * 0.75, width: dot, height: dot)
+            context.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.75 * twinkle)))
+        }
+        let moon = CGRect(x: size.width * 0.72, y: size.height * 0.06, width: 70, height: 70)
+        context.fill(Path(ellipseIn: moon.insetBy(dx: -30, dy: -30)), with: .color(Theme.gold.opacity(0.06)))
+        context.fill(Path(ellipseIn: moon), with: .color(Theme.gold.opacity(0.22)))
+        context.fill(Path(ellipseIn: moon.offsetBy(dx: 16, dy: -10)), with: .color(Color(hex: "#0B0620").opacity(0.9)))
+    }
+}

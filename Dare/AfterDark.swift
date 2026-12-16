@@ -416,6 +416,8 @@ extension NightRules.Role {
 struct NightScreen: View {
     let view: NightRules.View
     let ctx: PartyContext
+    /// The role card has been turned over.
+    @State private var flipped = false
 
     private func send(_ action: NightRules.Action) {
         ctx.send(PartyCoder.encode(action))
@@ -423,7 +425,8 @@ struct NightScreen: View {
 
     private var kicker: String {
         switch view.phase {
-        case .reveal, .over: return PartyGame.night.title
+        case .reveal: return L("night.kicker.reveal")
+        case .over: return L("night.kicker.over")
         case .night: return L("night.kicker.night", ["n": String(view.day)])
         default: return L("night.kicker.day", ["n": String(view.day)])
         }
@@ -440,17 +443,38 @@ struct NightScreen: View {
             case .over: over
             }
         }
+        .partySuspense(suspense, game: .night, title: L(view.phase == .morning ? "night.suspense.morning" : "party.counting"))
+        .onChange(of: view.phase) { _, now in
+            if now == .reveal {
+                flipped = false
+            }
+        }
+    }
+
+    /// The morning news and the vote's result wait behind a drumroll.
+    private var suspense: String? {
+        switch view.phase {
+        case .morning: return "morning\(view.day)"
+        case .verdict: return "verdict\(view.day)"
+        case .over: return "over\(view.day)"
+        default: return nil
+        }
     }
 
     @ViewBuilder
     private var reveal: some View {
         if let role = view.role, !view.seen {
-            roleCard(role)
-            Button(L("night.hide")) {
-                send(.seen)
+            PartyFlipCard(game: .night, title: L("night.flip"), detail: L("blend.flip.detail"), onFlip: { flipped = true }) {
+                roleCard(role)
             }
-            .buttonStyle(BigButtonStyle.color(role.color))
-            .accessibilityIdentifier("night-seen")
+            if flipped {
+                Button(L("night.hide")) {
+                    send(.seen)
+                }
+                .buttonStyle(BigButtonStyle.color(role.color))
+                .accessibilityIdentifier("night-seen")
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         } else {
             PartyHeadline(L("night.reveal.title"), detail: L("night.reveal.detail"))
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
@@ -639,7 +663,7 @@ struct NightScreen: View {
         }
         .foregroundStyle(Theme.ink)
         .padding(24)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, minHeight: 300)
         .sticker(Theme.paper, radius: 28, depth: 6)
         .padding(.bottom, 6)
     }

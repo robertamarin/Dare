@@ -260,6 +260,7 @@ struct WhoSaidScreen: View {
             case .over: PartyFinal(scores: view.scores, game: .whosaid, ctx: ctx) { send(.again) }
             }
         }
+        .partySuspense(view.phase == .reveal ? "reveal\(view.round)-\(view.number)" : nil, game: .whosaid, title: L("whosaid.suspense"))
         .onChange(of: view.phase) { _, _ in
             text = ""
         }
@@ -364,7 +365,7 @@ struct WhoSaidScreen: View {
             )
         }
         PartySection(L("party.scores"))
-        PartyScores(scores: view.scores)
+        PartyScores(scores: view.scores, color: PartyGame.whosaid.accent)
         if ctx.isHost {
             Button(L(view.number >= view.total && view.round >= view.rounds ? "party.seeWinner" : "whosaid.next")) {
                 send(.next)

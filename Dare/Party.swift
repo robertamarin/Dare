@@ -10,7 +10,7 @@ import Observation
 
 /// The games played through a party room.
 enum PartyGame: String, Codable, CaseIterable, Identifiable {
-    /// Everyone gets the secret word except the Faker.
+    /// The imposter game: everyone gets the secret word except the Imposter.
     case blend
     /// Hidden roles: Devils at a house party after midnight.
     case night
@@ -20,6 +20,14 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
     case punch
     /// Everyone answers a question about themselves, then guesses who wrote what.
     case whosaid
+    /// Draw, guess, draw again: chains that travel around the group.
+    case doodle
+    /// Everyone rates themselves on a scale and guesses where the room lands.
+    case vibe
+    /// Quick trivia with everyone's phone as a buzzer.
+    case buzz
+    /// Two truths and a fib about yourself. The room hunts for the fib.
+    case fib
 
     var id: String { rawValue }
     var title: String { L("party.\(rawValue).title") }
@@ -28,7 +36,8 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
 
     var minPlayers: Int {
         switch self {
-        case .blend, .punch, .whosaid: return 3
+        case .buzz: return 2
+        case .blend, .punch, .whosaid, .doodle, .vibe, .fib: return 3
         case .links: return 4
         case .night: return 5
         }
@@ -38,14 +47,17 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
 
     /// Games where everyone types, which go much faster on everyone's own phone.
     var bestOnPhones: Bool {
-        self == .punch || self == .whosaid
+        switch self {
+        case .punch, .whosaid, .doodle, .buzz, .fib: return true
+        default: return false
+        }
     }
 
-    func makeRules(players: [String], content: ContentStore) -> PartyRules? {
+    func makeRules(players: [String], content: ContentStore, settings: PartySettings = PartySettings()) -> PartyRules? {
         switch self {
         case .blend:
             let file = content.partyFile("blend", as: BlendFile.self)
-            return BlendRules(players: players, topics: file?.topics ?? [])
+            return BlendRules(players: players, topics: file?.topics ?? [], undercover: settings.undercover)
         case .night:
             return NightRules(players: players)
         case .links:
@@ -57,6 +69,18 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
         case .whosaid:
             let file = content.partyFile("whosaid", as: PromptList.self)
             return WhoSaidRules(players: players, questions: file?.prompts ?? [])
+        case .doodle:
+            let file = content.partyFile("doodle", as: PromptList.self)
+            return DoodleRules(players: players, prompts: file?.prompts ?? [])
+        case .vibe:
+            let file = content.partyFile("vibe", as: VibeFile.self)
+            return VibeRules(players: players, scales: file?.scales ?? [])
+        case .buzz:
+            let file = content.partyFile("buzz", as: TriviaFile.self)
+            return BuzzRules(players: players, questions: file?.questions ?? [], timed: !settings.onePhone)
+        case .fib:
+            let file = content.partyFile("fib", as: PromptList.self)
+            return FibRules(players: players, ideas: file?.prompts ?? [])
         }
     }
 
@@ -78,8 +102,28 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
         case .whosaid:
             guard let decoded = PartyCoder.decode(WhoSaidRules.View.self, view), let action = WhoSaidRules.bot(decoded) else { return nil }
             return PartyCoder.encode(action)
+        case .doodle:
+            guard let decoded = PartyCoder.decode(DoodleRules.View.self, view), let action = DoodleRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .vibe:
+            guard let decoded = PartyCoder.decode(VibeRules.View.self, view), let action = VibeRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .buzz:
+            guard let decoded = PartyCoder.decode(BuzzRules.View.self, view), let action = BuzzRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .fib:
+            guard let decoded = PartyCoder.decode(FibRules.View.self, view), let action = FibRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
         }
     }
+}
+
+/// Choices the host makes before a game starts.
+struct PartySettings: Codable, Equatable {
+    /// Blend In: the Imposter gets a near-miss word instead of nothing.
+    var undercover = false
+    /// One phone passed around, so nothing is timed.
+    var onePhone = false
 }
 
 /// A list of words, for the files in Content/<language>/party.
@@ -209,6 +253,10 @@ final class PartyRoom {
     /// Host: the room is not visible to other phones (the network would not start).
     private(set) var hidden = false
     private(set) var refusal = ""
+    /// The host's choices for the next game, such as Undercover mode.
+    var settings = PartySettings()
+    /// Host: what the shared screen shows, for a TV hooked up to this phone.
+    private(set) var tableView: Data?
 
     @ObservationIgnored private let content: ContentStore
     @ObservationIgnored private let device: String
@@ -228,8 +276,10 @@ final class PartyRoom {
     // MARK: Starting
 
     /// One phone, passed around. The game starts straight away.
-    init?(pass game: PartyGame, names: [String], content: ContentStore = .shared) {
-        guard names.count >= game.minPlayers, let rules = game.makeRules(players: names, content: content) else {
+    init?(pass game: PartyGame, names: [String], content: ContentStore = .shared, settings: PartySettings = PartySettings()) {
+        var settings = settings
+        settings.onePhone = true
+        guard names.count >= game.minPlayers, let rules = game.makeRules(players: names, content: content, settings: settings) else {
             return nil
         }
         self.mode = .pass
@@ -311,7 +361,7 @@ final class PartyRoom {
     }
 
     func start() {
-        guard canStart, let rules = game.makeRules(players: players.map(\.name), content: content) else { return }
+        guard canStart, let rules = game.makeRules(players: players.map(\.name), content: content, settings: settings) else { return }
         self.rules = rules
         stage = .playing
         lastSent = [:]
@@ -324,6 +374,7 @@ final class PartyRoom {
         rules = nil
         stage = .lobby
         views = [:]
+        tableView = nil
         waiting = []
         // Phones that left during the game give up their seats now.
         for seat in players.indices.reversed() where !players[seat].connected {
@@ -498,6 +549,11 @@ final class PartyRoom {
     }
 
     /// Works out every view again and sends the ones that changed.
+    /// A TV was hooked up: fill in the shared screen for it.
+    func refreshTV() {
+        refresh()
+    }
+
     private func refresh() {
         guard let rules = rules else { return }
         let seats = Array(0..<rules.players.count)
@@ -513,6 +569,12 @@ final class PartyRoom {
             let mine = rules.viewData(for: 0)
             if views[0] != mine {
                 views = [0: mine]
+            }
+            if TVScreen.connected {
+                let table = rules.viewData(for: PartySeat.table)
+                if tableView != table {
+                    tableView = table
+                }
             }
             let now = seats.filter { rules.isWaiting(for: $0) && players.indices.contains($0) && players[$0].connected }
             if waiting != now {

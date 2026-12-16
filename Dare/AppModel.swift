@@ -20,6 +20,8 @@ struct Preferences: Codable, Equatable {
     /// The name this phone uses in party rooms, and an id that lets it rejoin the same seat.
     var myName = ""
     var deviceID = UUID().uuidString
+    /// Blend In's Undercover mode, remembered for next time.
+    var undercover = false
 
     init() {}
 
@@ -40,6 +42,7 @@ struct Preferences: Codable, Equatable {
         reviewAskedVersion = (try? values.decodeIfPresent(String.self, forKey: .reviewAskedVersion)) ?? ""
         myName = (try? values.decodeIfPresent(String.self, forKey: .myName)) ?? ""
         deviceID = (try? values.decodeIfPresent(String.self, forKey: .deviceID)) ?? UUID().uuidString
+        undercover = (try? values.decodeIfPresent(Bool.self, forKey: .undercover)) ?? false
     }
 }
 
@@ -59,6 +62,8 @@ final class AppModel {
     static let maxHouseCardLength = 140
     /// Set by the UI tests: short fuses, and no rating prompt.
     static let isUITest = ProcessInfo.processInfo.arguments.contains("-uitest")
+    /// The model the app is running on, for the TV screen and the party sounds.
+    static weak var current: AppModel?
 
     let content: ContentStore
     let store: Store
@@ -89,6 +94,7 @@ final class AppModel {
             self.prefs = saved
         }
         content.setHouse(prefs.house)
+        AppModel.current = self
         memory.onChange = { [weak self] seen in
             defaults.set(Array(seen), forKey: AppModel.seenKey)
             self?.rememberedCount = seen.count
@@ -284,6 +290,7 @@ final class AppModel {
         party?.close()
         if phones {
             let room = PartyRoom(host: hostName, device: prefs.deviceID, game: partyGame, network: !AppModel.isUITest)
+            room.settings = partySettings
             party = room
             if AppModel.isUITest {
                 // The walkthrough has one simulator, so pretend friends join the room.
@@ -294,12 +301,16 @@ final class AppModel {
                 }
             }
         } else {
-            guard let room = PartyRoom(pass: partyGame, names: prefs.names, content: content) else { return }
+            guard let room = PartyRoom(pass: partyGame, names: prefs.names, content: content, settings: partySettings) else { return }
             party = room
             playSound("Start")
         }
         game = nil
         guess = nil
+    }
+
+    var partySettings: PartySettings {
+        PartySettings(undercover: prefs.undercover)
     }
 
     /// Looks for a friend's room nearby.

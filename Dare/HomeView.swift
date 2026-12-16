@@ -20,13 +20,13 @@ enum HomeSheet: Identifiable {
 
 /// A game on the home screen. The deck games open their shelf of decks; the party games open a page.
 enum HomeGame: String, CaseIterable, Identifiable {
-    case night, blend, dares, peek, links, punch, whosaid, never
+    case blend, night, doodle, dares, buzz, peek, links, punch, vibe, whosaid, fib, never
 
     var id: String { rawValue }
     var party: PartyGame? { PartyGame(rawValue: rawValue) }
 
     /// The games in the big carousel at the top.
-    static let featured: [HomeGame] = [.night, .blend, .peek, .links, .dares]
+    static let featured: [HomeGame] = [.blend, .night, .doodle, .buzz, .peek, .links, .dares]
 
     var title: String { party?.title ?? L("home.game.\(rawValue)") }
     var tagline: String { party?.tagline ?? L("home.game.\(rawValue).tagline") }
@@ -817,6 +817,12 @@ struct PartyGameSheet: View {
                 .padding(16)
                 .sticker(Theme.surface2, radius: 20, depth: 4)
                 .padding(.bottom, 4)
+                if game == .blend {
+                    UndercoverSwitch(on: Binding(
+                        get: { model.prefs.undercover },
+                        set: { model.prefs.undercover = $0 }
+                    ))
+                }
                 Button {
                     onStart(true)
                 } label: {

@@ -221,6 +221,13 @@ final class PunchRules: PartyRules {
     static let botLines = [
         "A suspiciously confident raccoon", "My uncle's karaoke voice", "Three ducks in a trench coat",
         "Whatever is in the back of the fridge", "A strongly worded group chat", "Free samples, all of them",
+        "A haunted air fryer", "My browser history, read aloud", "Forty pigeons and a dream",
+        "An emotional support cactus", "Grandma's secret second family", "A sword fight in a Costco",
+        "The world's angriest mime", "One single, damp sock", "Interpretive dance about taxes",
+        "A motivational speech from a goat", "Accidentally liking a photo from 2014", "A tiny, furious hat",
+        "Getting knighted by a toddler", "The group project that ruined friendships", "A llama with a lawyer",
+        "Way too much glitter", "Reply all, but worse", "A mysterious smell with a personality",
+        "Crying at a car commercial", "The last slice, guarded by wolves",
     ]
 
     static func bot(_ view: View) -> Action? {
@@ -259,6 +266,7 @@ struct PunchScreen: View {
             case .over: PartyFinal(scores: view.scores, game: .punch, ctx: ctx) { send(.again) }
             }
         }
+        .partySuspense(view.phase == .results ? "results\(view.round)" : nil, game: .punch)
         .onChange(of: view.phase) { _, _ in
             picked = nil
             text = ""
@@ -388,7 +396,7 @@ struct PunchScreen: View {
                             .background(Theme.gold, in: Capsule())
                     }
                     Spacer(minLength: 0)
-                    Text(L("punch.votes", ["n": String(entry.votes ?? 0)]))
+                    Text(entry.votes == 1 ? L("punch.vote.one") : L("punch.votes", ["n": String(entry.votes ?? 0)]))
                         .font(Theme.rounded(13, .black))
                 }
                 Text(entry.text)
@@ -398,11 +406,12 @@ struct PunchScreen: View {
             .foregroundStyle(item.offset == 0 && (entry.votes ?? 0) > 0 ? Theme.ink : .white)
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .partyPop(delay: 0.15 * Double(item.offset))
             .sticker(item.offset == 0 && (entry.votes ?? 0) > 0 ? Theme.gold : Theme.surface2, radius: 18, depth: 4)
             .padding(.bottom, 4)
         }
         PartySection(L("party.scores"))
-        PartyScores(scores: view.scores)
+        PartyScores(scores: view.scores, color: PartyGame.punch.accent)
         if ctx.isHost {
             Button(L(view.round >= view.rounds ? "party.seeWinner" : "party.nextRound")) {
                 send(.next)

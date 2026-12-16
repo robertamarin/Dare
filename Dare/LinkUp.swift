@@ -355,6 +355,17 @@ struct LinksScreen: View {
         .onChange(of: view.phase) { _, _ in
             armed = nil
         }
+        .onChange(of: view.cards.filter(\.flipped).count) { before, now in
+            guard now > before, let word = view.lastFlip,
+                  let card = view.cards.first(where: { $0.word == word }) else { return }
+            switch card.tile {
+            case .devil: PartyFX.sound("boom"); PartyFX.warn()
+            case .gold: PartyFX.sound("reveal"); PartyFX.cheer()
+            case .plain: PartyFX.sound("skip")
+            default: PartyFX.sound("ding"); PartyFX.tap()
+            }
+        }
+        .partySuspense(view.phase == .over ? "over\(view.games.reduce(0, +))" : nil, game: .links, title: L("links.suspense"))
     }
 
     private var kicker: String {
@@ -543,6 +554,10 @@ struct LinksScreen: View {
                 }
             }
             .padding(.bottom, 3)
+            .rotation3DEffect(.degrees(card.flipped ? 360 : 0), axis: (x: 0, y: 1, z: 0))
+            .scaleEffect(isArmed ? 1.06 : 1)
+            .animation(.spring(response: 0.6, dampingFraction: 0.7), value: card.flipped)
+            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isArmed)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(card.word)
@@ -550,7 +565,7 @@ struct LinksScreen: View {
     }
 
     private func model_tap() {
-        Feedback.tap()
+        PartyFX.tap()
     }
 
     private func tileColor(_ tile: LinksRules.Tile?) -> Color {

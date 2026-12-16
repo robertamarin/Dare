@@ -151,6 +151,29 @@ final class DareUITests: XCTestCase {
         return turns
     }
 
+    /// Turns over a face-down secret card, if one is showing.
+    private func flipCard() {
+        let card = app.buttons["flip-card"]
+        if card.waitForExistence(timeout: 4) {
+            card.tap()
+            pause(0.9)
+        }
+    }
+
+    /// Draws a little house on the Doodle Chain pad, one line at a time.
+    private func doodle(on pad: XCUIElement) {
+        let lines: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
+            (0.25, 0.5, 0.75, 0.5), (0.75, 0.5, 0.75, 0.85), (0.75, 0.85, 0.25, 0.85), (0.25, 0.85, 0.25, 0.5),
+            (0.18, 0.54, 0.5, 0.2), (0.5, 0.2, 0.82, 0.54), (0.44, 0.85, 0.44, 0.66), (0.44, 0.66, 0.56, 0.66),
+            (0.56, 0.66, 0.56, 0.85),
+        ]
+        for (x1, y1, x2, y2) in lines {
+            pad.coordinate(withNormalizedOffset: CGVector(dx: x1, dy: y1))
+                .press(forDuration: 0.05, thenDragTo: pad.coordinate(withNormalizedOffset: CGVector(dx: x2, dy: y2)))
+        }
+        pause(0.4)
+    }
+
     /// Opens a party game's page from the home screen.
     private func openPartyGame(_ id: String) {
         tapDeck(id, element: app.buttons["wide-" + id])
@@ -500,6 +523,10 @@ final class DareUITests: XCTestCase {
         var firstCard = true
         let read = passAround {
             if firstCard {
+                shot("blend-card-cover")
+            }
+            flipCard()
+            if firstCard {
                 shot("blend-card")
                 firstCard = false
             }
@@ -540,7 +567,11 @@ final class DareUITests: XCTestCase {
         openRoom("night")
         shot("room-lobby")
         startRoom()
-        XCTAssertTrue(app.buttons["night-seen"].waitForExistence(timeout: 6), "no After Dark role card")
+        XCTAssertTrue(app.buttons["flip-card"].waitForExistence(timeout: 6), "no After Dark role card")
+        pause()
+        shot("night-role-cover")
+        flipCard()
+        XCTAssertTrue(app.buttons["night-seen"].waitForExistence(timeout: 4), "the After Dark role card did not turn over")
         shot("night-role")
         app.buttons["night-seen"].tap()
         XCTAssertTrue(firstChoice().waitForExistence(timeout: 10), "no night move")
@@ -621,6 +652,102 @@ final class DareUITests: XCTestCase {
         XCTAssertTrue(app.buttons["whosaid-next"].waitForExistence(timeout: 10), "no Who Said That reveal")
         pause()
         shot("whosaid-reveal")
+        leaveParty("Close the room")
+
+        // Doodle Chain on everyone's phone: five players, so write, draw, guess, draw, guess.
+        openRoom("doodle")
+        startRoom()
+        XCTAssertTrue(app.buttons["doodle-send"].waitForExistence(timeout: 6), "no Doodle Chain first word")
+        pause()
+        shot("doodle-write")
+        tapDeck("Start the chain", element: app.buttons["doodle-send"])
+        // How many turns depends on how many pretend friends made it in before the start.
+        let pad = app.descendants(matching: .any)["doodle-pad"]
+        let guessField = app.descendants(matching: .any)["doodle-field"]
+        var drawings = 0
+        while drawings < 3 && pad.waitForExistence(timeout: 10) {
+            pause()
+            doodle(on: pad)
+            if drawings == 0 {
+                shot("doodle-draw")
+            }
+            tapDeck("Done drawing", element: app.buttons["doodle-send-drawing"])
+            drawings += 1
+            guard guessField.waitForExistence(timeout: 10) else { break }
+            pause()
+            if drawings == 1 {
+                shot("doodle-guess")
+            }
+            guessField.tap()
+            guessField.typeText("A house with a door")
+            tapDeck("Send my guess", element: app.buttons["doodle-send"])
+        }
+        XCTAssertGreaterThanOrEqual(drawings, 1, "no Doodle Chain drawing pad")
+        let doodleNext = app.buttons["doodle-next"]
+        XCTAssertTrue(doodleNext.waitForExistence(timeout: 10), "no Doodle Chain replay")
+        pause()
+        tapDeck("Next step", element: doodleNext)
+        pause()
+        tapDeck("Next step", element: doodleNext)
+        pause()
+        if app.buttons["heart-1"].exists {
+            tapDeck("a heart", element: app.buttons["heart-1"])
+        }
+        shot("doodle-reveal")
+        leaveParty("Close the room")
+
+        // Vibe Check on everyone's phone.
+        openRoom("vibe")
+        startRoom()
+        XCTAssertTrue(app.buttons["vibe-send"].waitForExistence(timeout: 6), "no Vibe Check question")
+        pause()
+        shot("vibe-answer")
+        tapDeck("Lock it in", element: app.buttons["vibe-send"])
+        XCTAssertTrue(app.buttons["vibe-next"].waitForExistence(timeout: 10), "no Vibe Check reveal")
+        pause(1.2)
+        shot("vibe-reveal")
+        leaveParty("Close the room")
+
+        // Buzz In on everyone's phone.
+        openRoom("buzz")
+        startRoom()
+        let firstAnswer = app.buttons["buzz-answer-0"]
+        XCTAssertTrue(firstAnswer.waitForExistence(timeout: 6), "no Buzz In question")
+        pause()
+        shot("buzz-question")
+        tapDeck("an answer", element: firstAnswer)
+        XCTAssertTrue(app.buttons["buzz-next"].waitForExistence(timeout: 20), "no Buzz In answer")
+        pause(1.2)
+        shot("buzz-reveal")
+        leaveParty("Close the room")
+
+        // Spot the Fib on everyone's phone.
+        openRoom("fib")
+        startRoom()
+        let fibLines = ["I once met a famous chef", "I can't whistle", "I have been to Iceland"]
+        XCTAssertTrue(app.descendants(matching: .any)["fib-field-0"].waitForExistence(timeout: 6), "no Spot the Fib writing")
+        pause()
+        shot("fib-write")
+        for (index, line) in fibLines.enumerated() {
+            let field = app.descendants(matching: .any)["fib-field-\(index)"]
+            tap(field, "statement \(index + 1)")
+            field.typeText(line)
+        }
+        tapDeck("Mark as the fib", element: app.buttons["fib-lie-1"])
+        tapDeck("Send my three", element: app.buttons["fib-send"])
+        let fibNext = app.buttons["fib-next"]
+        let fibVote = app.buttons["fib-vote"]
+        let fibFirst = app.buttons["fib-statement-0"]
+        XCTAssertTrue(fibFirst.waitForExistence(timeout: 10), "no Spot the Fib vote")
+        pause()
+        if fibVote.exists {
+            shot("fib-vote")
+            tapDeck("a statement", element: fibFirst)
+            tapDeck("That's the fib", element: fibVote)
+        }
+        XCTAssertTrue(fibNext.waitForExistence(timeout: 10), "no Spot the Fib reveal")
+        pause(1.2)
+        shot("fib-reveal")
         leaveParty("Close the room")
 
         // Joining a friend's room.

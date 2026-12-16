@@ -337,6 +337,39 @@ ICONS = {
         fill('<path d="M60 26 L69 48 L93 49 L74 63 L81 86 L60 72 L39 86 L46 63 L27 49 L51 48 Z"/>', ORANGE),
         detail('<path d="M26 44 C30 32 40 22 52 18" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>', None, 0.7),
     ]),
+    # Doodle Chain: a pencil finishing a squiggle
+    "game-doodle": (4, [
+        line('<path d="M10 100 C22 82 34 112 48 96"/>', 7, "#C026D3"),
+        fill('<path d="M40 80 L84 36 L100 52 L56 96 Z"/>', YELLOW),
+        fill('<path d="M40 80 L56 96 L32 104 Z"/>', CREAM),
+        detail('<path d="M32 104 L36 94 L42 100 Z"/>', INK),
+        fill('<path d="M84 36 L92 28 L108 44 L100 52 Z"/>', PINK),
+        detail('<path d="M50 78 L86 42" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>', None, 0.55),
+    ]),
+    # Vibe Check: a meter from one end to the other
+    "game-vibe": (-6, [
+        fill('<path d="M8 94 L8 84 A52 52 0 0 1 112 84 L112 94 Z"/>', GREEN),
+        detail('<path d="M24 84 A36 36 0 0 1 60 48" fill="none" stroke="#3DB8FF" stroke-width="12"/>', None),
+        detail('<path d="M60 48 A36 36 0 0 1 96 84" fill="none" stroke="#FF6FB5" stroke-width="12"/>', None),
+        line('<path d="M60 84 L86 52"/>', 7),
+        fill('<circle cx="60" cy="84" r="10"/>', YELLOW),
+    ]),
+    # Buzz In: a big buzzer with a spark
+    "game-buzz": (-4, [
+        fill('<rect x="12" y="76" width="96" height="28" rx="10"/>', PURPLE),
+        fill('<path d="M24 78 C24 46 40 32 60 32 C80 32 96 46 96 78 Z"/>', RED),
+        detail('<path d="M38 56 C40 46 48 40 56 39" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>', None, 0.7),
+        fill('<path d="M96 2 L82 24 L94 24 L86 42 L108 16 L96 16 Z"/>', YELLOW),
+    ]),
+    # Spot the Fib: two true cards and the fib
+    "game-fib": (0, [
+        fill('<rect x="12" y="32" width="44" height="64" rx="8" transform="rotate(-16 34 64)"/>', GREEN),
+        fill('<rect x="64" y="32" width="44" height="64" rx="8" transform="rotate(16 86 64)"/>', GREEN),
+        fill('<rect x="38" y="18" width="44" height="68" rx="8"/>', RED),
+        detail('<path d="M17 66 L24 74 L33 60" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>', None),
+        detail('<path d="M88 76 L95 84 L104 70" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>', None),
+        line('<path d="M51 41 L69 63 M69 41 L51 63"/>', 7, WHITE),
+    ]),
     # Public Enemy award: a target
     "target": (0, [
         fill('<circle cx="60" cy="60" r="50"/>', WHITE),

@@ -11,6 +11,10 @@ extension PartyGame {
         case .links: return Color(hex: "#EA580C")
         case .punch: return Color(hex: "#DB2777")
         case .whosaid: return Color(hex: "#0284C7")
+        case .doodle: return Color(hex: "#C026D3")
+        case .vibe: return Color(hex: "#16A34A")
+        case .buzz: return Color(hex: "#D97706")
+        case .fib: return Color(hex: "#4F46E5")
         }
     }
 
@@ -21,6 +25,10 @@ extension PartyGame {
         case .links: return Color(hex: "#6366F1")
         case .punch: return Color(hex: "#FBBF24")
         case .whosaid: return Color(hex: "#F472B6")
+        case .doodle: return Color(hex: "#FDE047")
+        case .vibe: return Color(hex: "#F0ABFC")
+        case .buzz: return Color(hex: "#38BDF8")
+        case .fib: return Color(hex: "#FB7185")
         }
     }
 
@@ -66,6 +74,10 @@ struct PartyRootView: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .transition(.opacity)
+        }
+        .background {
+            PartyBackdrop(game: room.game)
+                .animation(.easeInOut(duration: 0.6), value: room.game)
         }
         .animation(.easeInOut(duration: 0.2), value: room.stage)
         .animation(.easeInOut(duration: 0.2), value: handed)
@@ -165,6 +177,7 @@ struct PartyRootView: View {
             } else {
                 PartyCurtain(name: room.name(seat), game: room.game) {
                     model.tap()
+                    model.playSound("whoosh")
                     handBack = false
                     handed = seat
                 }
@@ -266,6 +279,22 @@ struct PartyGameView: View {
         case .whosaid:
             if let view = PartyCoder.decode(WhoSaidRules.View.self, data) {
                 WhoSaidScreen(view: view, ctx: ctx)
+            }
+        case .doodle:
+            if let view = PartyCoder.decode(DoodleRules.View.self, data) {
+                DoodleScreen(view: view, ctx: ctx)
+            }
+        case .vibe:
+            if let view = PartyCoder.decode(VibeRules.View.self, data) {
+                VibeScreen(view: view, ctx: ctx)
+            }
+        case .buzz:
+            if let view = PartyCoder.decode(BuzzRules.View.self, data) {
+                BuzzScreen(view: view, ctx: ctx)
+            }
+        case .fib:
+            if let view = PartyCoder.decode(FibRules.View.self, data) {
+                FibScreen(view: view, ctx: ctx)
             }
         }
     }
@@ -380,6 +409,15 @@ struct PartyLobby: View {
                     PartySection(L("party.pickGame"))
                     ForEach(PartyGame.allCases) { game in
                         gameRow(game)
+                        if game == .blend && room.game == .blend {
+                            UndercoverSwitch(on: Binding(
+                                get: { room.settings.undercover },
+                                set: { value in
+                                    room.settings.undercover = value
+                                    model.prefs.undercover = value
+                                }
+                            ))
+                        }
                     }
                 } else {
                     PartySection(L("party.upNext"))
@@ -648,17 +686,39 @@ struct PartyPage<Content: View>: View {
     let game: PartyGame
     let kicker: String
     var dark = false
+    /// Off while drawing, so a finger on the pad never scrolls the page.
+    var scrolls = true
     let content: Content
 
-    init(game: PartyGame, kicker: String, dark: Bool = false, @ViewBuilder content: () -> Content) {
+    init(game: PartyGame, kicker: String, dark: Bool = false, scrolls: Bool = true, @ViewBuilder content: () -> Content) {
         self.game = game
         self.kicker = kicker
         self.dark = dark
+        self.scrolls = scrolls
         self.content = content()
     }
 
     var body: some View {
-        ScrollView {
+        Group {
+            if scrolls {
+                ScrollView {
+                    page
+                }
+                .scrollDismissesKeyboard(.interactively)
+            } else {
+                page
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
+        }
+        .background {
+            if dark {
+                Color.black.opacity(0.35)
+                    .ignoresSafeArea()
+            }
+        }
+    }
+
+    private var page: some View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     StickerIcon(name: game.icon, size: 44)
@@ -678,14 +738,32 @@ struct PartyPage<Content: View>: View {
             .padding(.horizontal, 20)
             .padding(.top, 4)
             .padding(.bottom, 30)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .background {
-            if dark {
-                Color.black.opacity(0.35)
-                    .ignoresSafeArea()
+    }
+}
+
+/// A text box for the games where everyone types.
+struct PartyField: View {
+    @Binding var text: String
+    let placeholder: String
+    let limit: Int
+    let id: String
+    var lines = 2
+    var typing: FocusState<Bool>.Binding
+
+    var body: some View {
+        TextField("", text: $text, prompt: Text(placeholder).foregroundColor(Color.white.opacity(0.45)), axis: .vertical)
+            .lineLimit(1...max(1, lines))
+            .font(Theme.rounded(20, .heavy))
+            .focused(typing)
+            .padding(16)
+            .sticker(Theme.surface2, radius: 18, depth: 4)
+            .padding(.bottom, 4)
+            .accessibilityIdentifier(id)
+            .onChange(of: text) { _, value in
+                if value.count > limit {
+                    text = String(value.prefix(limit))
+                }
             }
-        }
     }
 }
 
@@ -821,6 +899,7 @@ struct PartyPicker: View {
             let name = choices.first { $0.seat == selected }?.name ?? ""
             Button(selected == nil ? L("party.pickOne") : L(confirmKey, ["name": name])) {
                 if let selected = selected {
+                    PartyFX.sound("pop")
                     onPick(selected)
                 }
             }
@@ -857,6 +936,7 @@ struct PartyBanner: View {
         .padding(16)
         .sticker(color, radius: 24, depth: 5)
         .padding(.bottom, 5)
+        .partyPop()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("party-banner")
     }
@@ -893,20 +973,62 @@ struct PartyRow: View {
     }
 }
 
+/// The scoreboard. Bars grow and numbers count up the first time it shows.
 struct PartyScores: View {
     let scores: [PartyScore]
+    var color = Color(hex: "#7C5CFF")
+    @State private var grown = !PartyFX.slow
 
     var body: some View {
+        let top = scores.map(\.score).max() ?? 0
         VStack(spacing: 6) {
             ForEach(Array(scores.enumerated()), id: \.element.id) { item in
-                PartyRow(
-                    title: String(item.offset + 1) + ".  " + item.element.name,
-                    detail: "",
-                    value: String(item.element.score),
-                    highlight: item.offset == 0 && item.element.score > 0
+                PartyScoreBar(
+                    rank: rank(of: item.offset),
+                    name: item.element.name,
+                    score: item.element.score,
+                    top: top,
+                    color: color,
+                    grown: grown
                 )
             }
         }
+        .onAppear {
+            withAnimation(.spring(response: 1.1, dampingFraction: 0.85).delay(0.25)) {
+                grown = true
+            }
+        }
+    }
+
+    /// Tied players share a place.
+    private func rank(of index: Int) -> Int {
+        let score = scores[index].score
+        return (scores.firstIndex { $0.score == score } ?? index) + 1
+    }
+}
+
+/// Blend In's Undercover switch, in the room and on the game's page.
+struct UndercoverSwitch: View {
+    @Binding var on: Bool
+
+    var body: some View {
+        Toggle(isOn: $on) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L("blend.mode.undercover"))
+                    .font(Theme.rounded(16, .heavy))
+                Text(L("blend.mode.undercover.detail"))
+                    .font(Theme.rounded(12.5, .semibold))
+                    .opacity(0.75)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .tint(PartyGame.blend.accent2)
+        .foregroundStyle(.white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .sticker(Theme.surface, radius: 16, depth: 3, line: 2.5)
+        .padding(.bottom, 4)
+        .accessibilityIdentifier("undercover-switch")
     }
 }
 
@@ -916,22 +1038,40 @@ struct PartyFinal: View {
     let game: PartyGame
     let ctx: PartyContext
     let again: () -> Void
+    @Environment(\.partyOnTV) private var onTV
 
     var body: some View {
         let top = scores.first?.score ?? 0
         let winners = scores.filter { $0.score == top }.map(\.name)
         VStack(alignment: .leading, spacing: 12) {
             VStack(spacing: 10) {
-                StickerIcon(name: "Icon-fearless", size: 110)
+                StickerIcon(name: "Icon-fearless", size: 120)
+                    .partyPop()
+                    .phaseAnimator([false, true]) { content, up in
+                        content
+                            .offset(y: up ? -6 : 2)
+                            .rotationEffect(.degrees(up ? -5 : 5))
+                    } animation: { _ in
+                        .easeInOut(duration: 0.9)
+                    }
+                Text(L("party.final.kicker"))
+                    .font(Theme.rounded(15, .black))
+                    .foregroundStyle(Theme.gold)
                 Text(winners.count == 1 ? L("party.wins", ["name": winners[0]]) : L("party.tie", ["names": winners.joined(separator: " & ")]))
-                    .font(Theme.rounded(32, .black))
+                    .font(Theme.rounded(34, .black))
                     .hardShadow(3)
                     .multilineTextAlignment(.center)
+                    .partyPop(delay: 0.2)
                     .accessibilityIdentifier("party-winner")
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
-            PartyScores(scores: scores)
+            .overlay(alignment: .top) {
+                ConfettiBurst(colors: [game.accent, game.accent2, Theme.gold, Theme.pink, .white])
+                    .frame(height: 620)
+                    .offset(y: -80)
+            }
+            PartyScores(scores: scores, color: game.accent)
             if ctx.isHost {
                 Button(L("party.playAgain")) {
                     again()
@@ -939,6 +1079,11 @@ struct PartyFinal: View {
                 .buttonStyle(BigButtonStyle.color(game.accent))
                 .accessibilityIdentifier("party-again")
             }
+        }
+        .onAppear {
+            guard !onTV else { return }
+            PartyFX.sound("fanfare")
+            PartyFX.cheer()
         }
     }
 }

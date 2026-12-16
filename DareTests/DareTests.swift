@@ -576,6 +576,16 @@ final class DareTests: XCTestCase {
         XCTAssertTrue(punch.prompts.allSatisfy { $0.contains("____") })
         let questions = try XCTUnwrap(content.partyFile("whosaid", as: PromptList.self))
         XCTAssertGreaterThanOrEqual(questions.prompts.count, 80)
+        let trivia = try XCTUnwrap(content.partyFile("buzz", as: TriviaFile.self))
+        XCTAssertGreaterThanOrEqual(trivia.questions.count, 120)
+        XCTAssertTrue(trivia.questions.allSatisfy { Set($0.a).count == 4 && (0..<4).contains($0.c) })
+        let scales = try XCTUnwrap(content.partyFile("vibe", as: VibeFile.self))
+        XCTAssertGreaterThanOrEqual(scales.scales.count, 50)
+        let doodles = try XCTUnwrap(content.partyFile("doodle", as: PromptList.self))
+        XCTAssertGreaterThanOrEqual(doodles.prompts.count, 100)
+        XCTAssertTrue(doodles.prompts.allSatisfy { $0.count <= DoodleRules.maxText })
+        let ideas = try XCTUnwrap(content.partyFile("fib", as: PromptList.self))
+        XCTAssertGreaterThanOrEqual(ideas.prompts.count, 30)
         for game in PartyGame.allCases {
             let names = (0..<game.minPlayers).map { "P\($0)" }
             XCTAssertNotNil(game.makeRules(players: names, content: content), game.rawValue)
@@ -900,6 +910,235 @@ final class DareTests: XCTestCase {
         XCTAssertEqual(answered, 6, "two rounds of three answers")
         XCTAssertEqual(rules.phase, .over)
         XCTAssertEqual(rules.scores.reduce(0, +), 12)
+    }
+
+    func testBigGroupsGetTwoImposters() throws {
+        let six = try XCTUnwrap(BlendRules(players: (0..<6).map { "P\($0)" }, topics: topics))
+        XCTAssertEqual(six.fakers.count, 1)
+        let seven = try XCTUnwrap(BlendRules(players: (0..<7).map { "P\($0)" }, topics: topics))
+        XCTAssertEqual(seven.fakers.count, 2)
+        XCTAssertEqual(seven.view(for: 0).imposters, 2)
+        for seat in 0..<7 {
+            XCTAssertEqual(seven.view(for: seat).isFaker, seven.fakers.contains(seat))
+            act(seven, BlendRules.Action.seen, from: seat)
+        }
+        act(seven, BlendRules.Action.startVote, from: 0)
+        // Everyone votes for the first Imposter; the first Imposter votes for the second.
+        let first = seven.fakers[0]
+        let second = seven.fakers[1]
+        for seat in 0..<7 {
+            act(seven, BlendRules.Action.vote(seat == first ? second : first), from: seat)
+        }
+        XCTAssertEqual(seven.phase, .guess)
+        XCTAssertEqual(seven.caughtSeat, first)
+        XCTAssertTrue(seven.isWaiting(for: first))
+        XCTAssertFalse(seven.isWaiting(for: second))
+        act(seven, BlendRules.Action.guess("nothing like it"), from: first)
+        XCTAssertEqual(seven.phase, .result)
+        // The caught one scores nothing, the one who slipped by scores two,
+        // and second's vote for a fellow Imposter does not count as a find.
+        XCTAssertEqual(seven.scores[first], 0)
+        XCTAssertEqual(seven.scores[second], 2)
+        let result = seven.view(for: 0)
+        XCTAssertEqual(result.caughtName, "P\(first)")
+        XCTAssertEqual(result.escapedName, "P\(second)")
+        XCTAssertEqual(Set(result.fakerSeats), Set(seven.fakers))
+    }
+
+    func testUndercoverImpostersGetANearMissWord() throws {
+        let rules = try XCTUnwrap(BlendRules(players: ["Ann", "Bo", "Cy", "Di"], topics: topics, undercover: true))
+        let faker = rules.faker
+        let fakerView = rules.view(for: faker)
+        // The Imposter sees a real word from the topic, just not the secret, and doesn't know.
+        XCTAssertFalse(fakerView.isFaker)
+        XCTAssertEqual(fakerView.word, rules.decoy)
+        XCTAssertNotEqual(rules.decoy, rules.secret)
+        XCTAssertEqual(rules.view(for: (faker + 1) % 4).word, rules.secret)
+        for seat in 0..<4 {
+            act(rules, BlendRules.Action.seen, from: seat)
+        }
+        act(rules, BlendRules.Action.startVote, from: 0)
+        for seat in 0..<4 {
+            act(rules, BlendRules.Action.vote(seat == faker ? (faker + 1) % 4 : faker), from: seat)
+        }
+        // Caught: now they find out, and their own word is never one of the choices.
+        let caught = rules.view(for: faker)
+        XCTAssertTrue(caught.isFaker)
+        XCTAssertTrue(caught.options.contains(rules.secret))
+        XCTAssertFalse(caught.options.contains(rules.decoy))
+        act(rules, BlendRules.Action.guess(rules.secret), from: faker)
+        XCTAssertEqual(rules.view(for: 0).decoy, rules.decoy)
+    }
+
+    func testDoodleChainsMoveAroundTheGroup() throws {
+        let rules = try XCTUnwrap(DoodleRules(players: ["Ann", "Bo", "Cy"], prompts: ["Cat", "Dog", "Fish", "Bird"]))
+        XCTAssertEqual(rules.steps, 3)
+        XCTAssertEqual(rules.view(for: 0).task, .write)
+        XCTAssertNotNil(rules.view(for: 0).prompt)
+        for seat in 0..<3 {
+            act(rules, DoodleRules.Action.write("W\(seat)"), from: seat)
+        }
+        XCTAssertEqual(rules.step, 1)
+        // Seat 0 now draws the chain that seat 2 started.
+        let drawView = rules.view(for: 0)
+        XCTAssertEqual(drawView.task, .draw)
+        XCTAssertEqual(drawView.prompt, "W2")
+        act(rules, DoodleRules.Action.write("not a drawing"), from: 0)
+        XCTAssertTrue(rules.isWaiting(for: 0))
+        for seat in 0..<3 {
+            act(rules, DoodleRules.Action.draw(DoodleRules.botDrawing()), from: seat)
+        }
+        XCTAssertEqual(rules.view(for: 0).task, .guess)
+        XCTAssertNotNil(rules.view(for: 0).drawing)
+        for seat in 0..<3 {
+            act(rules, DoodleRules.Action.write("G\(seat)"), from: seat)
+        }
+        XCTAssertEqual(rules.phase, .reveal)
+        XCTAssertTrue(rules.chains.allSatisfy { $0.count == 3 })
+        XCTAssertEqual(rules.view(for: 1).shown.count, 1)
+        XCTAssertEqual(rules.view(for: 1).shown.first?.text, "W0")
+        // Hearts: not for your own, not for what hasn't been shown yet, and a second tap takes it back.
+        act(rules, DoodleRules.Action.like(0, 0), from: 0)
+        act(rules, DoodleRules.Action.like(2, 0), from: 0)
+        XCTAssertEqual(rules.scores, [0, 0, 0])
+        act(rules, DoodleRules.Action.like(0, 0), from: 1)
+        act(rules, DoodleRules.Action.like(0, 0), from: 2)
+        XCTAssertEqual(rules.scores[0], 2)
+        act(rules, DoodleRules.Action.like(0, 0), from: 2)
+        XCTAssertEqual(rules.scores[0], 1)
+        XCTAssertTrue(rules.view(for: 1).shown[0].liked)
+        // Three steps per chain, three chains, then the favorites.
+        for _ in 0..<9 {
+            act(rules, DoodleRules.Action.next, from: 0)
+        }
+        XCTAssertEqual(rules.phase, .over)
+        XCTAssertEqual(rules.view(for: 0).scores.first?.name, "Ann")
+    }
+
+    func testDoodleDoesNotWaitForSomeoneWhoLeft() throws {
+        let rules = try XCTUnwrap(DoodleRules(players: ["Ann", "Bo", "Cy"], prompts: ["Cat", "Dog", "Fish"]))
+        act(rules, DoodleRules.Action.write("Hat"), from: 0)
+        act(rules, DoodleRules.Action.skipWaiting, from: 0)
+        XCTAssertEqual(rules.step, 1)
+        XCTAssertTrue(rules.chains.allSatisfy { $0.count == 1 })
+        rules.setAway(2, true)
+        act(rules, DoodleRules.Action.draw(DoodleDrawing()), from: 0)
+        act(rules, DoodleRules.Action.draw(DoodleDrawing()), from: 1)
+        XCTAssertEqual(rules.step, 2)
+    }
+
+    func testADrawingIsKeptSmall() {
+        var drawing = DoodleDrawing()
+        drawing.strokes = [DoodleStroke(color: 99, width: -3, points: Array(repeating: 2000, count: 20000))]
+        let cleaned = drawing.cleaned()
+        XCTAssertLessThanOrEqual(cleaned.pointCount, DoodleDrawing.maxPoints)
+        XCTAssertEqual(cleaned.strokes[0].color, DoodleDrawing.palette.count - 1)
+        XCTAssertEqual(cleaned.strokes[0].width, 0)
+        XCTAssertTrue(cleaned.strokes[0].points.allSatisfy { $0 == 1000 })
+    }
+
+    func testVibeCheckScoresTheCloseGuesses() throws {
+        let scales = (0..<6).map { VibeScale(q: "Q\($0)", low: "Low", high: "High") }
+        let rules = try XCTUnwrap(VibeRules(players: ["Ann", "Bo", "Cy"], scales: scales))
+        act(rules, VibeRules.Action.answer(me: 20, guess: 50), from: 0)
+        act(rules, VibeRules.Action.answer(me: 50, guess: 40), from: 1)
+        XCTAssertEqual(rules.phase, .answer)
+        act(rules, VibeRules.Action.answer(me: 80, guess: 100), from: 2)
+        XCTAssertEqual(rules.phase, .reveal)
+        XCTAssertEqual(rules.average, 50)
+        XCTAssertEqual(rules.scores, [100, 60, 0])
+        let view = rules.view(for: 0)
+        XCTAssertEqual(view.closest, "Ann")
+        XCTAssertEqual(view.dots.count, 3)
+        for _ in 0..<4 {
+            act(rules, VibeRules.Action.next, from: 0)
+            for seat in 0..<3 {
+                act(rules, VibeRules.Action.answer(me: 50, guess: 50), from: seat)
+            }
+        }
+        act(rules, VibeRules.Action.next, from: 0)
+        XCTAssertEqual(rules.phase, .over)
+        XCTAssertEqual(rules.scores, [500, 460, 400])
+    }
+
+    func testBuzzInPoints() {
+        XCTAssertEqual(BuzzRules.points(right: true, time: 0, timed: true, double: false, streak: 1), 1000)
+        XCTAssertEqual(BuzzRules.points(right: true, time: 15, timed: true, double: false, streak: 1), 500)
+        XCTAssertEqual(BuzzRules.points(right: true, time: 7.5, timed: true, double: false, streak: 1), 750)
+        XCTAssertEqual(BuzzRules.points(right: true, time: 3, timed: false, double: false, streak: 1), 1000)
+        XCTAssertEqual(BuzzRules.points(right: true, time: 0, timed: false, double: false, streak: 3), 1100)
+        XCTAssertEqual(BuzzRules.points(right: true, time: 0, timed: false, double: true, streak: 1), 2000)
+        XCTAssertEqual(BuzzRules.points(right: false, time: 0, timed: false, double: true, streak: 0), -250)
+        XCTAssertEqual(BuzzRules.points(right: false, time: 0, timed: false, double: false, streak: 0), 0)
+    }
+
+    func testBuzzInPlaysTenQuestions() throws {
+        let questions = (0..<12).map { TriviaQuestion(q: "Q\($0)", a: ["Right", "B", "C", "D"], c: 0, cat: "Test") }
+        let rules = try XCTUnwrap(BuzzRules(players: ["Ann", "Bo"], questions: questions, timed: false))
+        XCTAssertEqual(rules.view(for: 0).timeLimit, 0)
+        let right = rules.correct
+        XCTAssertEqual(rules.view(for: 0).answers[right], "Right")
+        act(rules, BuzzRules.Action.answer(right, double: false), from: 0)
+        act(rules, BuzzRules.Action.answer((right + 1) % 4, double: true), from: 1)
+        XCTAssertEqual(rules.phase, .reveal)
+        XCTAssertEqual(rules.scores, [1000, 0])
+        XCTAssertEqual(rules.view(for: 1).correct, right)
+        XCTAssertFalse(rules.view(for: 1).doubleLeft, "the Double is used up")
+        XCTAssertEqual(rules.view(for: 0).fastest, "Ann")
+        // Time is only called by the host, and only on a timed game.
+        for _ in 0..<9 {
+            act(rules, BuzzRules.Action.next, from: 0)
+            act(rules, BuzzRules.Action.timeUp, from: 0)
+            XCTAssertEqual(rules.phase, .question)
+            act(rules, BuzzRules.Action.skipWaiting, from: 1)
+            XCTAssertEqual(rules.phase, .question)
+            act(rules, BuzzRules.Action.skipWaiting, from: 0)
+            XCTAssertEqual(rules.phase, .reveal)
+        }
+        act(rules, BuzzRules.Action.next, from: 0)
+        XCTAssertEqual(rules.phase, .over)
+    }
+
+    func testSpotTheFibFindsTheFib() throws {
+        let rules = try XCTUnwrap(FibRules(players: ["Ann", "Bo", "Cy"], ideas: ["A", "B", "C", "D"]))
+        XCTAssertEqual(rules.view(for: 0).ideas.count, 3)
+        act(rules, FibRules.Action.write(["One", "", "Three"], lie: 0), from: 0)
+        XCTAssertTrue(rules.isWaiting(for: 0), "all three are needed")
+        for seat in 0..<3 {
+            act(rules, FibRules.Action.write(["\(seat) one", "\(seat) two", "\(seat) three"], lie: seat), from: seat)
+        }
+        XCTAssertEqual(rules.phase, .vote)
+        for round in 0..<3 {
+            let writer = rules.order[round]
+            let lie = try XCTUnwrap(rules.lieShown)
+            XCTAssertEqual(rules.view(for: 0).statements[lie], "\(writer) " + ["one", "two", "three"][writer])
+            XCTAssertTrue(rules.view(for: writer).isMine)
+            XCTAssertFalse(rules.isWaiting(for: writer))
+            let voters = (0..<3).filter { $0 != writer }
+            let before = rules.scores
+            act(rules, FibRules.Action.vote(lie), from: voters[0])
+            act(rules, FibRules.Action.vote((lie + 1) % 3), from: voters[1])
+            XCTAssertEqual(rules.phase, .reveal)
+            XCTAssertEqual(rules.scores[voters[0]], before[voters[0]] + 1)
+            XCTAssertEqual(rules.scores[writer], before[writer] + 1)
+            XCTAssertEqual(rules.view(for: 0).finders, [rules.players[voters[0]]])
+            act(rules, FibRules.Action.next, from: 0)
+        }
+        XCTAssertEqual(rules.phase, .over)
+    }
+
+    func testFoolingEveryoneEarnsAPokerFace() throws {
+        let rules = try XCTUnwrap(FibRules(players: ["Ann", "Bo", "Cy"], ideas: ["A", "B", "C"]))
+        for seat in 0..<3 {
+            act(rules, FibRules.Action.write(["a", "b", "c"], lie: 2), from: seat)
+        }
+        let writer = rules.order[0]
+        let lie = try XCTUnwrap(rules.lieShown)
+        for seat in 0..<3 where seat != writer {
+            act(rules, FibRules.Action.vote((lie + 1) % 3), from: seat)
+        }
+        XCTAssertEqual(rules.scores[writer], 2 + FibRules.pokerFaceBonus)
+        XCTAssertTrue(rules.view(for: 0).pokerFace)
     }
 
     func testAPassedPhoneWaitsForEachPlayerInTurn() throws {

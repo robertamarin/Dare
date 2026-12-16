@@ -1,8 +1,9 @@
 import SwiftUI
 
-// Blend In: everyone gets the same secret word except the Faker, who only knows the topic.
-// Everyone says one word about it, then the group votes. A caught Faker can still steal
-// the round by guessing the word.
+// Blend In, the imposter game: everyone gets the same secret word except the Imposter, who
+// only knows the topic. Everyone says one word about it, then the group votes. A caught
+// Imposter can still steal the round by guessing the word. Groups of seven or more get two
+// Imposters, and in Undercover mode the Imposters get a near-miss word and don't know it.
 
 struct BlendTopic: Codable {
     let name: String
@@ -22,7 +23,7 @@ final class BlendRules: PartyRules {
         let seat: Int
         let name: String
         var voted: Bool
-        /// Shown once the votes are in.
+        /// Only filled in once the votes are counted.
         var votes: Int?
         var votedFor: String?
         var id: Int { seat }
@@ -37,16 +38,25 @@ final class BlendRules: PartyRules {
         var voters: [Voter]
         var scores: [PartyScore]
         var waitingFor: [String]
+        /// How many Imposters this round, and whether they were handed a near-miss word.
+        var imposters: Int
+        var undercover: Bool
         // This seat only.
         var seat: Int
+        /// The word on this phone. In Undercover mode an Imposter sees a near-miss word here.
         var word: String?
+        /// True once this phone knows it is an Imposter.
         var isFaker: Bool
         var seen: Bool
         var myVote: Int?
         var options: [String]
-        // Once the round is over.
+        // After the vote.
         var fakerName: String?
+        var fakerSeats: [Int]
+        var caughtName: String?
+        var escapedName: String?
         var secret: String?
+        var decoy: String?
         var caught: Bool
         var fakerGuess: String?
     }
@@ -63,15 +73,20 @@ final class BlendRules: PartyRules {
         case skipWaiting
     }
 
+    /// Groups this big get two Imposters.
+    static let twoImpostersFrom = 7
+
     let game = PartyGame.blend
     let players: [String]
+    let undercover: Bool
     private let topics: [BlendTopic]
     private var recent: [Int] = []
     private(set) var phase = Phase.reveal
     private(set) var round = 0
     private var topic = 0
     private(set) var secret = ""
-    private(set) var faker = 0
+    private(set) var decoy = ""
+    private(set) var fakers: [Int] = []
     private var starter = 0
     private var lap = 1
     private var seen: Set<Int> = []
@@ -79,18 +94,23 @@ final class BlendRules: PartyRules {
     private(set) var scores: [Int]
     private var away: Set<Int> = []
     private var options: [String] = []
-    private var caught = false
+    /// The Imposter the group voted out, if the vote found one.
+    private(set) var caughtSeat: Int?
     private var fakerGuess: String?
 
-    init?(players: [String], topics: [BlendTopic]) {
-        let usable = topics.filter { $0.words.count >= 8 }
+    init?(players: [String], topics: [BlendTopic], undercover: Bool = false) {
+        let usable = topics.filter { $0.words.count >= 9 }
         guard players.count >= PartyGame.blend.minPlayers, !usable.isEmpty else { return nil }
         self.players = players
         self.topics = usable
+        self.undercover = undercover
         self.scores = Array(repeating: 0, count: players.count)
         startRound()
     }
 
+    /// The first Imposter. Most rounds have only one.
+    var faker: Int { fakers.first ?? 0 }
+    private var caught: Bool { caughtSeat != nil }
     private var seats: Range<Int> { 0..<players.count }
     private var present: [Int] { seats.filter { !away.contains($0) } }
 
@@ -107,15 +127,18 @@ final class BlendRules: PartyRules {
         if recent.count > min(6, topics.count - 1) {
             recent.removeFirst()
         }
-        secret = topics[topic].words.randomElement() ?? ""
-        faker = Int.random(in: seats)
-        // The Faker never has to go first.
-        starter = seats.filter { $0 != faker }.randomElement() ?? 0
+        let words = topics[topic].words.shuffled()
+        secret = words[0]
+        decoy = words[1]
+        let count = players.count >= BlendRules.twoImpostersFrom ? 2 : 1
+        fakers = Array(Array(seats).shuffled().prefix(count)).sorted()
+        // An Imposter never has to go first.
+        starter = seats.filter { !fakers.contains($0) }.randomElement() ?? 0
         lap = 1
         seen = []
         votes = [:]
         options = []
-        caught = false
+        caughtSeat = nil
         fakerGuess = nil
         phase = .reveal
     }
@@ -125,7 +148,7 @@ final class BlendRules: PartyRules {
         switch phase {
         case .reveal: return !seen.contains(seat)
         case .vote: return votes[seat] == nil
-        case .guess: return seat == faker && fakerGuess == nil
+        case .guess: return seat == caughtSeat && fakerGuess == nil
         default: return false
         }
     }
@@ -152,7 +175,7 @@ final class BlendRules: PartyRules {
             votes[seat] = target
             moveOnIfReady()
         case let .guess(word):
-            guard phase == .guess, seat == faker else { return }
+            guard phase == .guess, seat == caughtSeat else { return }
             fakerGuess = word
             finishRound()
         case .anotherLap:
@@ -197,7 +220,7 @@ final class BlendRules: PartyRules {
                 countVotes()
             }
         case .guess:
-            if away.contains(faker) {
+            if let seat = caughtSeat, away.contains(seat) {
                 fakerGuess = ""
                 finishRound()
             }
@@ -207,9 +230,13 @@ final class BlendRules: PartyRules {
     }
 
     private func countVotes() {
-        caught = PartyTally.leaders(votes) == [faker]
-        if caught && !away.contains(faker) {
-            var pool = topics[topic].words.filter { $0 != secret }.shuffled()
+        let leaders = PartyTally.leaders(votes)
+        if leaders.count == 1, fakers.contains(leaders[0]) {
+            caughtSeat = leaders[0]
+        }
+        if let seat = caughtSeat, !away.contains(seat) {
+            // The caught Imposter's own word is never one of the options in Undercover mode.
+            var pool = topics[topic].words.filter { $0 != secret && !(undercover && $0 == decoy) }.shuffled()
             pool = Array(pool.prefix(7))
             options = (pool + [secret]).shuffled()
             phase = .guess
@@ -224,13 +251,15 @@ final class BlendRules: PartyRules {
     }
 
     private func finishRound() {
-        for (voter, target) in votes where voter != faker && target == faker {
+        for (voter, target) in votes where !fakers.contains(voter) && fakers.contains(target) {
             scores[voter] += 1
         }
-        if !caught {
-            scores[faker] += 2
-        } else if guessedRight {
-            scores[faker] += 1
+        for seat in fakers {
+            if seat != caughtSeat {
+                scores[seat] += 2
+            } else if guessedRight {
+                scores[seat] += 1
+            }
         }
         phase = .result
     }
@@ -251,6 +280,11 @@ final class BlendRules: PartyRules {
             )
         }
         let player = seats.contains(seat)
+        let imposter = player && fakers.contains(seat)
+        // In Undercover mode an Imposter only finds out when caught, or when the round ends.
+        let knows = imposter && (!undercover || phase == .guess || open)
+        let word: String? = !player ? nil : imposter ? (undercover ? decoy : nil) : secret
+        let escaped = fakers.filter { $0 != caughtSeat }.map { players[$0] }
         return View(
             phase: phase,
             round: round,
@@ -260,14 +294,20 @@ final class BlendRules: PartyRules {
             voters: voters,
             scores: PartyScore.ranked(players, scores),
             waitingFor: seats.filter { isWaiting(for: $0) }.map { players[$0] },
+            imposters: fakers.count,
+            undercover: undercover,
             seat: seat,
-            word: player && seat != faker ? secret : nil,
-            isFaker: player && seat == faker,
+            word: word,
+            isFaker: knows,
             seen: seen.contains(seat),
             myVote: votes[seat],
-            options: player && seat == faker && phase == .guess ? options : [],
-            fakerName: open || phase == .guess ? players[faker] : nil,
+            options: player && seat == caughtSeat && phase == .guess ? options : [],
+            fakerName: open ? fakers.map { players[$0] }.joined(separator: " & ") : nil,
+            fakerSeats: open ? fakers : [],
+            caughtName: open || phase == .guess ? caughtSeat.map { players[$0] } : nil,
+            escapedName: open && !escaped.isEmpty ? escaped.joined(separator: " & ") : nil,
             secret: open ? secret : nil,
+            decoy: open && undercover ? decoy : nil,
             caught: caught,
             fakerGuess: open ? fakerGuess : nil
         )
@@ -281,7 +321,7 @@ final class BlendRules: PartyRules {
             guard view.myVote == nil else { return nil }
             return view.voters.map(\.seat).filter { $0 != view.seat }.randomElement().map { .vote($0) }
         case .guess:
-            return view.isFaker ? view.options.randomElement().map { .guess($0) } : nil
+            return view.options.randomElement().map { .guess($0) }
         default:
             return nil
         }
@@ -294,6 +334,8 @@ struct BlendScreen: View {
     let view: BlendRules.View
     let ctx: PartyContext
     @State private var peek = false
+    /// The secret card has been turned over this round.
+    @State private var flipped = false
 
     private func send(_ action: BlendRules.Action) {
         ctx.send(PartyCoder.encode(action))
@@ -310,6 +352,11 @@ struct BlendScreen: View {
             case .over: over
             }
         }
+        .partySuspense(view.phase == .result ? "round\(view.round)" : nil, game: .blend)
+        .onChange(of: view.round) { _, _ in
+            // The card starts face down again next round.
+            flipped = false
+        }
     }
 
     // MARK: Phases
@@ -317,12 +364,17 @@ struct BlendScreen: View {
     @ViewBuilder
     private var reveal: some View {
         if ctx.seat >= 0 && !view.seen {
-            secretCard
-            Button(L("blend.hide")) {
-                send(.seen)
+            PartyFlipCard(game: .blend, onFlip: { flipped = true }) {
+                secretCard
             }
-            .buttonStyle(BigButtonStyle.color(PartyGame.blend.accent))
-            .accessibilityIdentifier("blend-seen")
+            if flipped {
+                Button(L("blend.hide")) {
+                    send(.seen)
+                }
+                .buttonStyle(BigButtonStyle.color(PartyGame.blend.accent))
+                .accessibilityIdentifier("blend-seen")
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         } else {
             PartyHeadline(L("blend.reveal.title"), detail: L("blend.reveal.detail"))
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
@@ -332,7 +384,15 @@ struct BlendScreen: View {
     @ViewBuilder
     private var clues: some View {
         PartyHeadline(L("blend.clues.title"), detail: L("blend.clues.detail", ["name": view.starter]))
-        PartyPill(text: L("blend.topic", ["topic": view.topic]), color: PartyGame.blend.accent)
+        FlowLayout(spacing: 8) {
+            PartyPill(text: L("blend.topic", ["topic": view.topic]), color: PartyGame.blend.accent)
+            if view.imposters > 1 {
+                PartyPill(text: L("blend.two"), color: Theme.danger)
+            }
+            if view.undercover {
+                PartyPill(text: L("blend.undercover"), color: Theme.surface2)
+            }
+        }
         if view.lap > 1 {
             PartyPill(text: L("blend.lap", ["n": String(view.lap)]), color: Theme.surface2)
         }
@@ -371,9 +431,14 @@ struct BlendScreen: View {
 
     @ViewBuilder
     private var guess: some View {
-        let faker = view.fakerName ?? ""
-        if view.isFaker {
-            PartyHeadline(L("blend.guess.title"), detail: L("blend.guess.detail", ["topic": view.topic]))
+        let faker = view.caughtName ?? ""
+        if !view.options.isEmpty {
+            PartyHeadline(
+                L("blend.guess.title"),
+                detail: view.undercover
+                    ? L("blend.guess.undercover", ["word": view.word ?? ""])
+                    : L("blend.guess.detail", ["topic": view.topic])
+            )
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 12) {
                 ForEach(view.options, id: \.self) { word in
                     Button(word) {
@@ -391,16 +456,24 @@ struct BlendScreen: View {
 
     @ViewBuilder
     private var result: some View {
-        let faker = view.fakerName ?? ""
+        let caught = view.caughtName ?? ""
         let stole = view.caught && (view.fakerGuess ?? "").caseInsensitiveCompare(view.secret ?? "") == .orderedSame
         PartyBanner(
-            title: !view.caught ? L("blend.result.escaped", ["name": faker]) : stole ? L("blend.result.stole", ["name": faker]) : L("blend.result.caught", ["name": faker]),
+            title: !view.caught
+                ? L("blend.result.escaped", ["name": view.fakerName ?? ""])
+                : stole ? L("blend.result.stole", ["name": caught]) : L("blend.result.caught", ["name": caught]),
             detail: L("blend.result.word", ["word": view.secret ?? ""]),
             color: view.caught && !stole ? Theme.success : Theme.danger,
             icon: PartyGame.blend.icon
         )
         if view.caught, let guess = view.fakerGuess, !guess.isEmpty {
-            PartyNote(L("blend.result.guessed", ["name": faker, "word": guess]))
+            PartyNote(L("blend.result.guessed", ["name": caught, "word": guess]))
+        }
+        if view.caught, let escaped = view.escapedName {
+            PartyNote(L("blend.result.escapedToo", ["name": escaped]))
+        }
+        if let decoy = view.decoy {
+            PartyNote(L("blend.result.decoy", ["word": decoy]))
         }
         PartySection(L("blend.result.votes"))
         ForEach(view.voters) { voter in
@@ -408,11 +481,11 @@ struct BlendScreen: View {
                 title: voter.name,
                 detail: voter.votedFor.map { L("blend.votedFor", ["name": $0]) } ?? L("blend.noVote"),
                 value: String(voter.votes ?? 0),
-                highlight: voter.name == faker
+                highlight: view.fakerSeats.contains(voter.seat)
             )
         }
         PartySection(L("party.scores"))
-        PartyScores(scores: view.scores)
+        PartyScores(scores: view.scores, color: PartyGame.blend.accent)
         if ctx.isHost {
             Button(L("party.nextRound")) {
                 send(.next)
@@ -447,6 +520,12 @@ struct BlendScreen: View {
                 Text(L("blend.you.faker.detail", ["topic": view.topic]))
                     .font(Theme.rounded(17, .bold))
                     .multilineTextAlignment(.center)
+                if view.imposters > 1 {
+                    Text(L("blend.two.detail"))
+                        .font(Theme.rounded(14, .heavy))
+                        .opacity(0.7)
+                        .multilineTextAlignment(.center)
+                }
             } else {
                 Text(L("blend.you.word"))
                     .font(Theme.rounded(15, .heavy))
@@ -463,7 +542,7 @@ struct BlendScreen: View {
         }
         .foregroundStyle(Theme.ink)
         .padding(24)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, minHeight: 300)
         .sticker(Theme.paper, radius: 28, depth: 6)
         .padding(.bottom, 6)
     }
