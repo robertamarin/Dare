@@ -190,6 +190,78 @@ ICONS = {
         detail('<path d="M55 99 L65 99 L60 110 Z" transform="rotate(40 60 60)"/>', INK),
         detail('<rect x="55" y="30" width="5" height="48" rx="2.5" transform="rotate(40 60 60)"/>', WHITE, 0.55),
     ]),
+    # No Peeking, Anything Goes: a light bulb
+    "peek-mix": (-6, [
+        fill('<rect x="42" y="84" width="36" height="24" rx="7"/>', "#8E86A8"),
+        fill('<path d="M60 8 C83 8 100 25 100 47 C100 62 91 71 82 80 L82 90 L38 90 L38 80 C29 71 20 62 20 47 C20 25 37 8 60 8 Z"/>', YELLOW),
+        line('<path d="M49 66 L55 52 L65 66 L71 52"/>', 3.5),
+        detail('<path d="M36 40 C38 29 45 22 55 19" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>', None, 0.8),
+    ]),
+    # No Peeking, No Talking: a zipped mouth
+    "peek-act": (6, [
+        fill('<circle cx="60" cy="60" r="48"/>', YELLOW),
+        detail('<ellipse cx="43" cy="48" rx="7" ry="9"/>', INK),
+        detail('<ellipse cx="77" cy="48" rx="7" ry="9"/>', INK),
+        line('<path d="M32 80 L80 80"/>', 5),
+        line('<path d="M40 73 L40 87 M50 73 L50 87 M60 73 L60 87 M70 73 L70 87"/>', 3.5),
+        fill('<rect x="78" y="72" width="13" height="22" rx="5"/>', "#8E86A8"),
+    ]),
+    # No Peeking, Zoo Break: a paw print
+    "peek-zoo": (-8, [
+        fill('<ellipse cx="24" cy="52" rx="11" ry="14"/>', ORANGE),
+        fill('<ellipse cx="46" cy="28" rx="11" ry="15"/>', ORANGE),
+        fill('<ellipse cx="74" cy="28" rx="11" ry="15"/>', ORANGE),
+        fill('<ellipse cx="96" cy="52" rx="11" ry="14"/>', ORANGE),
+        fill('<path d="M60 54 C80 54 96 72 94 90 C92 106 76 106 60 101 C44 106 28 106 26 90 C24 72 40 54 60 54 Z"/>', ORANGE),
+    ]),
+    # No Peeking, Snack Attack: a slice of pizza
+    "peek-food": (-10, [
+        fill('<path d="M22 38 C44 24 76 24 98 38 L60 114 Z"/>', YELLOW),
+        fill('<path d="M12 30 C40 6 80 6 108 30 L99 44 C76 28 44 28 21 44 Z"/>', "#E8A04A"),
+        detail('<circle cx="49" cy="50" r="8"/>', RED),
+        detail('<circle cx="72" cy="54" r="8"/>', RED),
+        detail('<circle cx="59" cy="76" r="7"/>', RED),
+    ]),
+    # No Peeking, Movie Night: a clapperboard
+    "peek-movies": (-5, [
+        fill('<rect x="16" y="48" width="88" height="58" rx="9"/>', "#4A3A82"),
+        fill('<rect x="16" y="24" width="90" height="20" rx="5" transform="rotate(-12 16 44)"/>', WHITE),
+        detail('<path d="M30 24 L44 24 L36 44 L22 44 Z" transform="rotate(-12 16 44)"/>', INK),
+        detail('<path d="M56 24 L70 24 L62 44 L48 44 Z" transform="rotate(-12 16 44)"/>', INK),
+        detail('<path d="M82 24 L96 24 L88 44 L74 44 Z" transform="rotate(-12 16 44)"/>', INK),
+        detail('<rect x="28" y="64" width="42" height="7" rx="3.5"/>', WHITE, 0.7),
+        detail('<rect x="28" y="82" width="62" height="7" rx="3.5"/>', WHITE, 0.7),
+    ]),
+    # No Peeking, Day Jobs: a briefcase
+    "peek-jobs": (5, [
+        line('<path d="M44 38 L44 26 C44 21 47 18 52 18 L68 18 C73 18 76 21 76 26 L76 38"/>', 7),
+        fill('<rect x="12" y="36" width="96" height="68" rx="13"/>', ORANGE),
+        line('<path d="M12 66 L50 66"/>', 4),
+        line('<path d="M70 66 L108 66"/>', 4),
+        fill('<rect x="50" y="56" width="20" height="20" rx="6"/>', YELLOW),
+    ]),
+    # No Peeking, Around the World: a globe
+    "peek-world": (-8, [
+        fill('<circle cx="60" cy="60" r="49"/>', BLUE),
+        detail('<path d="M32 30 C42 20 58 22 63 33 C66 43 53 46 49 56 C45 65 34 61 27 52 C22 44 25 36 32 30 Z"/>', GREEN),
+        detail('<path d="M70 58 C81 53 96 58 98 70 C98 83 88 94 77 92 C68 90 63 79 65 68 Z"/>', GREEN),
+        detail('<path d="M40 86 C46 82 54 84 56 92 C54 98 46 100 40 96 Z"/>', GREEN),
+        detail('<path d="M78 22 C88 28 95 36 98 46" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.6),
+    ]),
+    # No Peeking, Hum It: two beamed notes
+    "peek-hum": (-6, [
+        line('<path d="M44 30 L44 88"/>', 6),
+        line('<path d="M98 18 L98 76"/>', 6),
+        fill('<path d="M41 20 L101 8 L101 28 L41 40 Z"/>', YELLOW),
+        fill('<ellipse cx="30" cy="90" rx="17" ry="13"/>', YELLOW),
+        fill('<ellipse cx="84" cy="78" rx="17" ry="13"/>', YELLOW),
+    ]),
+    # No Peeking, Bad Decisions: a broken heart
+    "peek-adult": (-6, [
+        fill('<path d="M60 106 C20 78 6 54 14 34 C22 14 48 12 60 32 C72 12 98 14 106 34 C114 54 100 78 60 106 Z"/>', RED),
+        line('<path d="M60 32 L49 52 L67 64 L54 84"/>', 4.5),
+        detail('<path d="M24 44 C24 34 30 27 38 25" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.6),
+    ]),
     # Public Enemy award: a target
     "target": (0, [
         fill('<circle cx="60" cy="60" r="50"/>', WHITE),
@@ -269,6 +341,15 @@ DECKS = [
     ("questions", "Curious Questions", "#0D9488", "#3B82F6"),
     ("public", "Stranger Missions", "#475569", "#0EA5E9"),
     ("house", "House Deck", "#C026D3", "#FDE047"),
+    ("peek-mix", "Anything Goes", "#F97316", "#FACC15"),
+    ("peek-act", "No Talking", "#0891B2", "#A3E635"),
+    ("peek-zoo", "Zoo Break", "#15803D", "#FBBF24"),
+    ("peek-food", "Snack Attack", "#DC2626", "#FB923C"),
+    ("peek-movies", "Movie Night", "#6D28D9", "#F472B6"),
+    ("peek-jobs", "Day Jobs", "#2563EB", "#38BDF8"),
+    ("peek-world", "Around the World", "#0F766E", "#5EEAD4"),
+    ("peek-hum", "Hum It", "#DB2777", "#A78BFA"),
+    ("peek-adult", "Bad Decisions", "#9F1239", "#F59E0B"),
 ]
 AWARDS = [
     ("skull", "Game over"), ("fearless", "Fearless"), ("chicken", "Chicken"), ("untouchable", "Untouchable"),

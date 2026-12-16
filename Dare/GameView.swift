@@ -172,6 +172,8 @@ struct GameView: View {
             Text(L("chat.first", ["name": game.currentPlayer.name]))
                 .font(Theme.rounded(26, .black))
                 .hardShadow(2)
+        case .guess:
+            EmptyView()
         }
     }
 
@@ -252,6 +254,9 @@ struct GameView: View {
                 model.tap()
             }
             .buttonStyle(BigButtonStyle.deck(mainDeck))
+        case .guess:
+            // No Peeking has its own screen (GuessView).
+            EmptyView()
         }
     }
 

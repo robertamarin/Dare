@@ -313,7 +313,7 @@ function canPlay() { return app.names.length >= 2 && app.selected.length > 0; }
 
 function home() {
   const chips = app.names.map((n, i) => `<span class="chip">${esc(n)}<button data-act="drop" data-i="${i}" aria-label="Remove ${esc(n)}">✕</button></span>`).join("");
-  const tiles = manifest.decks.map(d => {
+  const tiles = manifest.decks.filter(d => d.mode !== "guess").map(d => {
     const info = decks[d.id], on = app.selected.includes(d.id), locked = d.premium && !app.unlocked;
     return `<button class="tile grad ${on ? "on" : ""}" style="${gradient(d)}" data-act="deck" data-id="${d.id}">
       <span class="badge">${locked ? "🔒" : on ? "✓" : ""}</span><span class="em">${icon(d.id, 64)}</span>

@@ -16,10 +16,19 @@ enum HomeSheet: Identifiable {
     }
 }
 
+/// The two kinds of game on the home screen.
+enum HomeTab {
+    /// The dare decks, Never Have I Ever and the question deck.
+    case dares
+    /// No Peeking, the forehead guessing game.
+    case guess
+}
+
 /// The first screen: who is playing and which decks.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var sheet: HomeSheet? = nil
+    @State private var tab = HomeTab.dares
     @State private var newName = ""
     @FocusState private var nameFocused: Bool
 
@@ -46,6 +55,12 @@ struct HomeView: View {
         .sheet(item: $sheet) { item in
             sheetContent(item)
                 .environment(model)
+        }
+        .onAppear {
+            // Come back to the kind of game that was last picked.
+            if model.isGuessSelection {
+                tab = .guess
+            }
         }
     }
 
@@ -144,12 +159,16 @@ struct HomeView: View {
             Text(L("home.decks"))
                 .font(Theme.rounded(24, .black))
                 .hardShadow(2)
-            Text(L("home.mixHint"))
+            modeSwitch
+                .padding(.top, 8)
+            Text(L(tab == .guess ? "guess.homeHint" : "home.mixHint"))
                 .font(Theme.rounded(14, .medium))
                 .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 10)
                 .padding(.bottom, 10)
             LazyVGrid(columns: columns, spacing: 18) {
-                ForEach(model.content.manifest.decks) { deck in
+                ForEach(shownDecks) { deck in
                     Button {
                         tapped(deck)
                     } label: {
@@ -162,7 +181,7 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                if !model.prefs.house.isEmpty {
+                if tab == .dares && !model.prefs.house.isEmpty {
                     Button {
                         tapped(ContentStore.houseInfo)
                     } label: {
@@ -177,9 +196,57 @@ struct HomeView: View {
                     .accessibilityIdentifier("deck-house")
                 }
             }
-            houseRow
-                .padding(.top, 24)
+            if tab == .dares {
+                houseRow
+                    .padding(.top, 24)
+            }
         }
+    }
+
+    /// The decks of the kind of game that is showing.
+    private var shownDecks: [DeckInfo] {
+        model.content.manifest.decks.filter { ($0.mode == .guess) == (tab == .guess) }
+    }
+
+    /// Dares on one side, No Peeking on the other.
+    private var modeSwitch: some View {
+        HStack(spacing: 10) {
+            modeButton(.dares, L("home.tab.dares"), badge: nil)
+            modeButton(.guess, L("guess.title"), badge: L("home.tab.new"))
+        }
+    }
+
+    private func modeButton(_ value: HomeTab, _ title: String, badge: String?) -> some View {
+        let on = tab == value
+        return Button {
+            model.tap()
+            withAnimation(.easeOut(duration: 0.15)) {
+                tab = value
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(Theme.rounded(16, .heavy))
+                    .lineLimit(1)
+                if let badge = badge {
+                    Text(badge)
+                        .font(Theme.rounded(10, .black))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Theme.danger, in: Capsule())
+                }
+            }
+            .foregroundStyle(on ? Theme.ink : Color.white)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .stickerCapsule(on ? Theme.gold : Theme.surface2, depth: on ? 1 : 4)
+            .offset(y: on ? 3 : 0)
+            .padding(.bottom, 4)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(value == .guess ? "tab-guess" : "tab-dares")
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     /// The way into the House Deck editor.
@@ -340,6 +407,11 @@ struct DeckTile: View {
     private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
     private let depth: CGFloat = 6
 
+    private var countKey: String {
+        if file?.cards.count == 1 { return "home.cards.one" }
+        return deck.mode == .guess ? "home.words" : "home.cards"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             DeckIcon(deck: deck, size: 74)
@@ -355,7 +427,7 @@ struct DeckTile: View {
                 .font(Theme.rounded(12.5, .bold))
                 .lineLimit(3)
                 .padding(.top, 4)
-            Text(L(file?.cards.count == 1 ? "home.cards.one" : "home.cards", ["n": String(file?.cards.count ?? 0)]).uppercased())
+            Text(L(countKey, ["n": String(file?.cards.count ?? 0)]).uppercased())
                 .font(Theme.rounded(11, .heavy))
                 .opacity(0.85)
                 .padding(.top, 8)

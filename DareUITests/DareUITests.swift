@@ -160,6 +160,33 @@ final class DareUITests: XCTestCase {
         pause(0.6)
     }
 
+    /// One turn of No Peeking. The simulator cannot be tilted, so the game shows buttons.
+    private func playGuessTurn(hits: Int, first: Bool) {
+        if first { shot("peek-ready") }
+        tap(app.buttons["I'm ready"], "the I'm ready button")
+        pause(0.6)
+        if first { shot("peek-place") }
+        tap(app.buttons["guess-start"], "the tap to start button")
+        let gotIt = app.buttons["Got it"]
+        guard gotIt.waitForExistence(timeout: 8) else {
+            XCTFail("No Peeking never showed a word")
+            return
+        }
+        if first { shot("peek-word") }
+        for _ in 0..<hits {
+            if gotIt.exists {
+                gotIt.tap()
+            }
+            pause(0.9)
+        }
+        if app.buttons["Pass"].exists {
+            app.buttons["Pass"].tap()
+        }
+        XCTAssertTrue(app.staticTexts["Time's up"].waitForExistence(timeout: 15), "the No Peeking turn did not end")
+        pause()
+        if first { shot("peek-summary") }
+    }
+
     // MARK: The walkthrough
 
     func testWalkthrough() throws {
@@ -321,6 +348,46 @@ final class DareUITests: XCTestCase {
         pause()
         shot("house-card")
         XCTAssertTrue(buttonStarting("Did it").exists, "the House Deck card has no Did it button")
+
+        // No Peeking: the forehead game has its own side of the home screen.
+        tap(app.buttons["End game"], "the close button")
+        pause()
+        let endHouse = app.buttons.matching(NSPredicate(format: "label == %@", "End game"))
+        tap(endHouse.element(boundBy: max(endHouse.count - 1, 0)), "End game in the scoreboard")
+        pause()
+        tapDeck("No Peeking", element: app.buttons["tab-guess"])
+        pause()
+        shot("home-no-peeking")
+        tapDeck("Zoo Break")
+        pause()
+        shot("home-no-peeking-picked")
+        tap(buttonStarting("Play"), "the Play button")
+        XCTAssertTrue(
+            app.staticTexts["Sam, you're up"].waitForExistence(timeout: 8),
+            "the No Peeking game did not start"
+        )
+        var turn = 0
+        while turn < 6 {
+            playGuessTurn(hits: turn == 0 ? 2 : 1, first: turn == 0)
+            turn += 1
+            if app.buttons["See the scores"].exists { break }
+            tap(buttonStarting("Hand the phone"), "the hand over button")
+            pause()
+        }
+        XCTAssertEqual(turn, 4, "everyone should get one turn")
+        tap(app.buttons["See the scores"], "See the scores")
+        XCTAssertTrue(app.staticTexts["Final scores"].waitForExistence(timeout: 5), "no final scores")
+        XCTAssertTrue(app.staticTexts["Sam wins"].exists, "Sam guessed the most and should win")
+        pause()
+        shot("peek-scores")
+        if button("Draw the forfeit").exists {
+            app.swipeUp()
+            tap(button("Draw the forfeit"), "Draw the forfeit")
+            pause()
+            shot("peek-forfeit")
+        }
+        tapDeck("Back to decks")
+        XCTAssertTrue(app.staticTexts["Who's playing?"].waitForExistence(timeout: 8), "did not get back home")
 
         // The Time Bomb turns up at random in the strikes game. Say so if this run never met one.
         if !sawBomb {

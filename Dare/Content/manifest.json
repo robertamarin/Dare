@@ -16,6 +16,15 @@
     { "id": "truths",    "mode": "strikes", "emoji": "👀", "colors": ["#8B5CF6", "#3B82F6"], "adult": true,  "premium": false },
     { "id": "family",    "mode": "strikes", "emoji": "🎈", "colors": ["#16A34A", "#84CC16"], "adult": false, "premium": false, "group": "family" },
     { "id": "questions", "mode": "chat",    "emoji": "💬", "colors": ["#0D9488", "#3B82F6"], "adult": false, "premium": false },
-    { "id": "public",    "mode": "strikes", "emoji": "🕵️", "colors": ["#475569", "#0EA5E9"], "adult": false, "premium": false}
+    { "id": "public",    "mode": "strikes", "emoji": "🕵️", "colors": ["#475569", "#0EA5E9"], "adult": false, "premium": false},
+    { "id": "peek-mix",    "mode": "guess", "emoji": "", "colors": ["#F97316", "#FACC15"], "adult": false, "premium": false },
+    { "id": "peek-act",    "mode": "guess", "emoji": "", "colors": ["#0891B2", "#A3E635"], "adult": false, "premium": false },
+    { "id": "peek-zoo",    "mode": "guess", "emoji": "", "colors": ["#15803D", "#FBBF24"], "adult": false, "premium": false },
+    { "id": "peek-food",   "mode": "guess", "emoji": "", "colors": ["#DC2626", "#FB923C"], "adult": false, "premium": false },
+    { "id": "peek-movies", "mode": "guess", "emoji": "", "colors": ["#6D28D9", "#F472B6"], "adult": false, "premium": false },
+    { "id": "peek-jobs",   "mode": "guess", "emoji": "", "colors": ["#2563EB", "#38BDF8"], "adult": false, "premium": false },
+    { "id": "peek-world",  "mode": "guess", "emoji": "", "colors": ["#0F766E", "#5EEAD4"], "adult": false, "premium": false },
+    { "id": "peek-hum",    "mode": "guess", "emoji": "", "colors": ["#DB2777", "#A78BFA"], "adult": false, "premium": false },
+    { "id": "peek-adult",  "mode": "guess", "emoji": "", "colors": ["#9F1239", "#F59E0B"], "adult": true,  "premium": false }
   ]
 }

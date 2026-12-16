@@ -358,6 +358,201 @@ final class DareTests: XCTestCase {
         XCTAssertFalse(model.shouldAskForRating())
     }
 
+    // MARK: No Peeking
+
+    private func words(_ count: Int, id: String = "w") -> LoadedDeck {
+        deck(id, mode: .guess, cards: (1...count).map {
+            card("\(id)-\($0)", level: nil, kind: .word, text: "Word \($0)")
+        })
+    }
+
+    func testNoPeekingNeedsTwoPlayersAndWords() {
+        XCTAssertNil(GuessGame(playerNames: ["Ann"], deck: words(5)))
+        XCTAssertNil(GuessGame(playerNames: ["Ann", "Bo"], deck: deck("empty", mode: .guess, cards: [])))
+        XCTAssertNotNil(GuessGame(playerNames: ["Ann", "Bo"], deck: words(5)))
+    }
+
+    func testNoPeekingScoresATurn() throws {
+        let game = try XCTUnwrap(GuessGame(playerNames: ["Ann", "Bo"], deck: words(30)))
+        XCTAssertEqual(game.phase, .ready)
+        // Nothing counts before the turn starts.
+        game.mark(correct: true)
+        XCTAssertEqual(game.players[0].score, 0)
+
+        game.startTurn()
+        XCTAssertEqual(game.phase, .playing)
+        XCTAssertFalse(game.word.isEmpty)
+        let first = game.word
+        game.mark(correct: true)
+        XCTAssertNotEqual(game.word, first)
+        game.mark(correct: false)
+        game.mark(correct: true)
+        let onScreen = game.word
+        game.endTurn()
+
+        XCTAssertEqual(game.phase, .summary)
+        XCTAssertEqual(game.turnScore, 2)
+        XCTAssertEqual(game.players[0].score, 2)
+        XCTAssertEqual(game.players[0].best, 2)
+        // The word that was up when time ran out is listed as missed.
+        XCTAssertEqual(game.answers.count, 4)
+        XCTAssertEqual(game.answers.last?.word, onScreen)
+        XCTAssertEqual(game.answers.last?.correct, false)
+        // Nothing counts after time is up either.
+        game.mark(correct: true)
+        XCTAssertEqual(game.players[0].score, 2)
+    }
+
+    func testNoPeekingGivesEveryoneATurnThenRanksThem() throws {
+        let game = try XCTUnwrap(GuessGame(playerNames: ["Ann", "Bo", "Cy"], deck: words(60)))
+        for (index, hits) in [1, 3, 0].enumerated() {
+            XCTAssertEqual(game.current, index)
+            game.startTurn()
+            for _ in 0..<hits {
+                game.mark(correct: true)
+            }
+            game.endTurn()
+            XCTAssertEqual(game.isLastTurnOfLap, index == 2)
+            XCTAssertFalse(game.isOver)
+            game.next()
+        }
+        XCTAssertTrue(game.isOver)
+        XCTAssertEqual(game.ranking.map { $0.name }, ["Bo", "Ann", "Cy"])
+        XCTAssertEqual(game.winners.map { $0.name }, ["Bo"])
+        XCTAssertEqual(game.losers.map { $0.name }, ["Cy"])
+
+        // One more round keeps the scores.
+        game.anotherLap()
+        XCTAssertEqual(game.phase, .ready)
+        XCTAssertEqual(game.lap, 2)
+        XCTAssertEqual(game.current, 0)
+        XCTAssertEqual(game.players[1].score, 3)
+        XCTAssertTrue(game.answers.isEmpty)
+    }
+
+    func testNoPeekingHasNoLoserWhenEveryoneIsLevel() throws {
+        let game = try XCTUnwrap(GuessGame(playerNames: ["Ann", "Bo"], deck: words(30)))
+        for _ in 0..<2 {
+            game.startTurn()
+            game.mark(correct: true)
+            game.endTurn()
+            game.next()
+        }
+        XCTAssertTrue(game.isOver)
+        XCTAssertEqual(game.winners.count, 2)
+        XCTAssertTrue(game.losers.isEmpty)
+    }
+
+    func testNoPeekingShowsEveryWordBeforeAnyRepeats() throws {
+        let memory = CardMemory()
+        let game = try XCTUnwrap(GuessGame(playerNames: ["Ann", "Bo"], deck: words(25), memory: memory))
+        game.startTurn()
+        var shown = [game.word]
+        for _ in 0..<24 {
+            game.mark(correct: true)
+            shown.append(game.word)
+        }
+        XCTAssertEqual(Set(shown).count, 25)
+        XCTAssertEqual(memory.seen.count, 25)
+        // The deck is used up: it starts over without stopping the turn.
+        game.mark(correct: true)
+        XCTAssertFalse(game.word.isEmpty)
+        XCTAssertNotEqual(game.word, shown.last)
+        XCTAssertEqual(memory.seen.count, 1)
+    }
+
+    func testASecondGameOfNoPeekingStartsWithNewWords() throws {
+        let memory = CardMemory()
+        var rounds: [[String]] = []
+        for _ in 0..<2 {
+            let game = try XCTUnwrap(GuessGame(playerNames: ["Ann", "Bo"], deck: words(40), memory: memory))
+            game.startTurn()
+            var shown = [game.word]
+            for _ in 0..<9 {
+                game.mark(correct: false)
+                shown.append(game.word)
+            }
+            rounds.append(shown)
+        }
+        XCTAssertEqual(rounds[0].count, 10)
+        XCTAssertTrue(Set(rounds[0]).isDisjoint(with: rounds[1]))
+    }
+
+    func testTheTiltReadingTurnsGravityIntoAnswers() {
+        var tilt = TiltReading()
+        // Sideways and upright: on a forehead, left edge down.
+        tilt.update(x: -1, z: 0)
+        XCTAssertEqual(tilt.lean, .level)
+        XCTAssertTrue(tilt.onForehead)
+        XCTAssertEqual(tilt.side, 1)
+        // Tipped toward the floor: a hit.
+        tilt.update(x: -0.55, z: 0.8)
+        XCTAssertEqual(tilt.lean, .down)
+        XCTAssertFalse(tilt.upright)
+        // Half way back is not level yet, so it cannot count twice.
+        tilt.update(x: -0.85, z: 0.5)
+        XCTAssertEqual(tilt.lean, .down)
+        tilt.update(x: -1, z: 0.1)
+        XCTAssertEqual(tilt.lean, .level)
+        // Tipped toward the ceiling: a pass.
+        tilt.update(x: -0.55, z: -0.8)
+        XCTAssertEqual(tilt.lean, .up)
+        // Held the other way round, the words turn the other way.
+        tilt.update(x: 1, z: 0)
+        XCTAssertEqual(tilt.lean, .level)
+        XCTAssertEqual(tilt.side, -1)
+        // Held upright the normal way is not on a forehead.
+        tilt.update(x: 0, z: -0.2)
+        XCTAssertTrue(tilt.upright)
+        XCTAssertFalse(tilt.onForehead)
+    }
+
+    func testNoPeekingDecksShipAndStartTheirOwnGame() throws {
+        let content = ContentStore.shared
+        let decks = content.manifest.decks.filter { $0.mode == .guess }
+        XCTAssertGreaterThanOrEqual(decks.count, 8)
+        for info in decks {
+            let cards = content.deck(info.id)?.cards ?? []
+            XCTAssertGreaterThanOrEqual(cards.count, 80, info.id)
+            XCTAssertTrue(cards.allSatisfy { $0.kind == .word && $0.level == nil }, info.id)
+            XCTAssertTrue(cards.allSatisfy { $0.text.count <= 36 }, info.id)
+            XCTAssertEqual(Set(cards.map { $0.text.lowercased() }).count, cards.count, info.id)
+        }
+        // No word cards in the dare decks, and the other way round.
+        for info in content.manifest.decks where info.mode != .guess {
+            XCTAssertFalse(content.deck(info.id)?.cards.contains { $0.kind == .word } ?? false, info.id)
+        }
+        for key in ["guess.title", "guess.ready.go", "guess.step.down", "guess.over.again", "home.words", "kind.word"] {
+            XCTAssertNotEqual(content.string(key), key)
+        }
+
+        let model = try freshModel()
+        model.addPlayer("Ann")
+        model.addPlayer("Bo")
+        let strikes = try XCTUnwrap(content.manifest.decks.first { $0.mode == .strikes && !$0.adult })
+        let peek = try XCTUnwrap(decks.first { !$0.adult })
+        _ = model.toggle(strikes)
+        XCTAssertFalse(model.isGuessSelection)
+        // A No Peeking deck plays on its own: picking it drops the dare deck.
+        _ = model.toggle(peek)
+        XCTAssertEqual(model.activeSelection, [peek.id])
+        XCTAssertTrue(model.isGuessSelection)
+        XCTAssertTrue(model.canPlay)
+        model.startGame()
+        XCTAssertNil(model.game)
+        let game = try XCTUnwrap(model.guess)
+        XCTAssertEqual(game.deck.id, peek.id)
+        game.startTurn()
+        XCTAssertEqual(model.rememberedCount, 1)
+        model.endGame()
+        XCTAssertNil(model.guess)
+        // Back to a dare deck, back to the dare game.
+        _ = model.toggle(strikes)
+        model.startGame()
+        XCTAssertNotNil(model.game)
+        XCTAssertNil(model.guess)
+    }
+
     // MARK: The card files in the app
 
     func testShippedContentLoads() {

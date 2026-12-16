@@ -332,6 +332,10 @@ enum Feedback {
         UINotificationFeedbackGenerator().notificationOccurred(.warning)
     }
 
+    static func success() {
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+
     static func keepAwake(_ on: Bool) {
         UIApplication.shared.isIdleTimerDisabled = on
     }

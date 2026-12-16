@@ -7,12 +7,15 @@ enum GameMode: String, Codable {
     case strikes   // do the card or take strikes; first to the limit loses
     case fingers   // Never Have I Ever; first to run out of fingers loses
     case chat      // questions only, no score
+    case guess     // No Peeking: the phone on a forehead, the others give clues
 }
 
 enum CardKind: String, Codable {
     case dare, truth, rule, vote, duel, never, question
     /// Time Bomb: the phone is passed around while a hidden fuse burns.
     case bomb
+    /// No Peeking: a word to guess. The text is the word.
+    case word
 }
 
 enum Heat: String, Codable, CaseIterable, Identifiable {

@@ -59,6 +59,8 @@ final class AppModel {
     let store: Store
     var prefs = Preferences()
     private(set) var game: GameEngine?
+    /// A game of No Peeking in progress. Never set at the same time as `game`.
+    private(set) var guess: GuessGame?
     /// The cards this group has already been dealt. Saved between launches.
     let memory: CardMemory
     /// How many cards are in the memory, for the Options screen.
@@ -204,7 +206,21 @@ final class AppModel {
         prefs.names.count >= 2 && !activeSelection.isEmpty
     }
 
+    /// True when the chosen deck is a No Peeking deck.
+    var isGuessSelection: Bool {
+        guard let id = activeSelection.first else { return false }
+        return content.info(id)?.mode == .guess
+    }
+
     func startGame() {
+        if isGuessSelection {
+            guard let id = activeSelection.first, let deck = content.loaded(id),
+                  let started = GuessGame(playerNames: prefs.names, deck: deck, memory: memory) else { return }
+            game = nil
+            guess = started
+            playSound("Start")
+            return
+        }
         var decks: [LoadedDeck] = []
         for id in activeSelection {
             if let deck = content.loaded(id) {
@@ -232,12 +248,14 @@ final class AppModel {
             memory: memory
         )
         guard let engine = engine else { return }
+        guess = nil
         game = engine
         playSound("Start")
     }
 
     func endGame() {
         game = nil
+        guess = nil
     }
 
     func forgetPlayedCards() {
@@ -281,6 +299,12 @@ final class AppModel {
     func warn() {
         if prefs.haptics {
             Feedback.warning()
+        }
+    }
+
+    func cheer() {
+        if prefs.haptics {
+            Feedback.success()
         }
     }
 }

@@ -5,10 +5,11 @@ struct ContentView: View {
     @Environment(AppModel.self) private var model
 
     private enum Screen: Equatable {
-        case home, game, over
+        case home, game, over, guess
     }
 
     private var screen: Screen {
+        if model.guess != nil { return .guess }
         guard let game = model.game else { return .home }
         return game.isOver ? .over : .game
     }
@@ -16,9 +17,7 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             ScreenBackground()
-            // On an iPad the game sits in a phone-width column instead of stretching edge to edge.
             content
-                .frame(maxWidth: 700)
         }
         .foregroundStyle(.white)
         .tint(.white)
@@ -31,17 +30,25 @@ struct ContentView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let game = model.game {
-            if game.isOver {
-                GameOverView(game: game)
-                    .transition(.opacity)
-            } else {
-                GameView(game: game)
-                    .transition(.opacity)
-            }
-        } else {
-            HomeView()
+        if let guess = model.guess {
+            // No Peeking fills the whole screen while a word is up, so it sets its own width.
+            GuessView(game: guess)
                 .transition(.opacity)
+        } else {
+            // On an iPad the game sits in a phone-width column instead of stretching edge to edge.
+            Group {
+                if let game = model.game {
+                    if game.isOver {
+                        GameOverView(game: game)
+                    } else {
+                        GameView(game: game)
+                    }
+                } else {
+                    HomeView()
+                }
+            }
+            .frame(maxWidth: 700)
+            .transition(.opacity)
         }
     }
 }
