@@ -383,6 +383,11 @@ struct FibScreen: View {
         }
     }
 
+    private func voteCount(_ index: Int) -> String {
+        let count = view.counts.indices.contains(index) ? view.counts[index] : 0
+        return count == 1 ? L("fib.vote.one") : L("fib.votes", ["n": String(count)])
+    }
+
     private func statementCard(_ index: Int) -> some View {
         let canPick = ctx.seat >= 0 && !view.isMine && view.myVote == nil && view.phase == .vote
         let chosen = picked == index || view.myVote == index
@@ -404,7 +409,7 @@ struct FibScreen: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     if view.phase == .reveal {
-                        Text(L(isLie ? "fib.thelie" : "fib.true") + "  " + L("fib.votes", ["n": String(view.counts.indices.contains(index) ? view.counts[index] : 0)]))
+                        Text(L(isLie ? "fib.thelie" : "fib.true") + "  " + voteCount(index))
                             .font(Theme.rounded(12.5, .black))
                             .opacity(0.85)
                     }

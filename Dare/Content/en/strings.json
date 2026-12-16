@@ -613,5 +613,6 @@
   "fib.next": "Next player",
   "whosaid.suspense": "Who wrote it?",
   "links.suspense": "Flipping the last word",
-  "party.final": "Final scores"
+  "party.final": "Final scores",
+  "fib.vote.one": "1 vote"
 }
