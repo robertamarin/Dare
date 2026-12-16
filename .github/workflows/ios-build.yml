@@ -65,7 +65,14 @@ jobs:
                   break
           EOF
 
+      # Booting first, and waiting for it, stops xcodebuild giving up on a slow simulator.
+      - name: Start the simulator
+        run: |
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+
       - name: Run the unit tests
+        shell: bash -eo pipefail {0}
         run: |
           echo "Simulator: $DEVICE_NAME"
           xcodebuild test \
@@ -75,7 +82,7 @@ jobs:
             -derivedDataPath build/derived \
             -only-testing:DareTests \
             CODE_SIGNING_ALLOWED=NO \
-            -quiet
+            2>&1 | grep -E "error:|failed|crash|Restarting|Executed|TEST (SUCCEEDED|FAILED)|Test Suite 'DareTests'"
 
       - name: Walk through the app and take screenshots
         shell: bash -eo pipefail {0}
