@@ -102,6 +102,21 @@
     {"id": "peek-jobs-097", "text": "Tour guide", "kind": "word"},
     {"id": "peek-jobs-098", "text": "Mall Santa", "kind": "word"},
     {"id": "peek-jobs-099", "text": "Game show host", "kind": "word"},
-    {"id": "peek-jobs-100", "text": "Auctioneer", "kind": "word"}
+    {"id": "peek-jobs-100", "text": "Auctioneer", "kind": "word"},
+    {"id": "peek-jobs-101", "text": "Ventriloquist", "kind": "word"},
+    {"id": "peek-jobs-102", "text": "Air traffic controller", "kind": "word"},
+    {"id": "peek-jobs-103", "text": "Crossing guard", "kind": "word"},
+    {"id": "peek-jobs-104", "text": "Mascot", "kind": "word"},
+    {"id": "peek-jobs-105", "text": "Beekeeper", "kind": "word"},
+    {"id": "peek-jobs-106", "text": "Dog groomer", "kind": "word"},
+    {"id": "peek-jobs-107", "text": "Valet", "kind": "word"},
+    {"id": "peek-jobs-108", "text": "Food critic", "kind": "word"},
+    {"id": "peek-jobs-109", "text": "Fortune teller", "kind": "word"},
+    {"id": "peek-jobs-110", "text": "Ghost hunter", "kind": "word"},
+    {"id": "peek-jobs-111", "text": "Sign spinner", "kind": "word"},
+    {"id": "peek-jobs-112", "text": "Infomercial host", "kind": "word"},
+    {"id": "peek-jobs-113", "text": "Lion tamer", "kind": "word"},
+    {"id": "peek-jobs-114", "text": "Wedding singer", "kind": "word"},
+    {"id": "peek-jobs-115", "text": "Car salesperson", "kind": "word"}
   ]
 }

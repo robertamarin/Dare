@@ -102,6 +102,21 @@
     {"id": "peek-mix-097", "text": "Waiting room", "kind": "word"},
     {"id": "peek-mix-098", "text": "Monday", "kind": "word"},
     {"id": "peek-mix-099", "text": "Tooth fairy", "kind": "word"},
-    {"id": "peek-mix-100", "text": "Fortune cookie", "kind": "word"}
+    {"id": "peek-mix-100", "text": "Fortune cookie", "kind": "word"},
+    {"id": "peek-mix-101", "text": "Photobomb", "kind": "word"},
+    {"id": "peek-mix-102", "text": "Pocket dial", "kind": "word"},
+    {"id": "peek-mix-103", "text": "Static shock", "kind": "word"},
+    {"id": "peek-mix-104", "text": "Paper cut", "kind": "word"},
+    {"id": "peek-mix-105", "text": "Wet sock", "kind": "word"},
+    {"id": "peek-mix-106", "text": "Whoopee cushion", "kind": "word"},
+    {"id": "peek-mix-107", "text": "Hold music", "kind": "word"},
+    {"id": "peek-mix-108", "text": "Self checkout", "kind": "word"},
+    {"id": "peek-mix-109", "text": "Wobbly table", "kind": "word"},
+    {"id": "peek-mix-110", "text": "Smoke alarm chirp", "kind": "word"},
+    {"id": "peek-mix-111", "text": "Spoiler alert", "kind": "word"},
+    {"id": "peek-mix-112", "text": "Wet paint", "kind": "word"},
+    {"id": "peek-mix-113", "text": "Car alarm", "kind": "word"},
+    {"id": "peek-mix-114", "text": "Silent disco", "kind": "word"},
+    {"id": "peek-mix-115", "text": "Sock puppet", "kind": "word"}
   ]
 }

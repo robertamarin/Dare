@@ -84,6 +84,24 @@
     {"id": "peek-hum-079", "text": "The Super Mario theme", "kind": "word"},
     {"id": "peek-hum-080", "text": "The Tetris theme", "kind": "word"},
     {"id": "peek-hum-081", "text": "The Wedding March", "kind": "word"},
-    {"id": "peek-hum-082", "text": "Chopsticks", "kind": "word"}
+    {"id": "peek-hum-082", "text": "Chopsticks", "kind": "word"},
+    {"id": "peek-hum-083", "text": "Careless Whisper", "kind": "word"},
+    {"id": "peek-hum-084", "text": "The Final Countdown", "kind": "word"},
+    {"id": "peek-hum-085", "text": "Who Let the Dogs Out", "kind": "word"},
+    {"id": "peek-hum-086", "text": "Cotton Eye Joe", "kind": "word"},
+    {"id": "peek-hum-087", "text": "The Chicken Dance", "kind": "word"},
+    {"id": "peek-hum-088", "text": "The Hokey Pokey", "kind": "word"},
+    {"id": "peek-hum-089", "text": "The Jeopardy! think music", "kind": "word"},
+    {"id": "peek-hum-090", "text": "The Imperial March", "kind": "word"},
+    {"id": "peek-hum-091", "text": "In the Hall of the Mountain King", "kind": "word"},
+    {"id": "peek-hum-092", "text": "Seven Nation Army", "kind": "word"},
+    {"id": "peek-hum-093", "text": "Mr. Brightside", "kind": "word"},
+    {"id": "peek-hum-094", "text": "The Addams Family theme", "kind": "word"},
+    {"id": "peek-hum-095", "text": "Ode to Joy", "kind": "word"},
+    {"id": "peek-hum-096", "text": "Mary Had a Little Lamb", "kind": "word"},
+    {"id": "peek-hum-097", "text": "Take Me Out to the Ball Game", "kind": "word"},
+    {"id": "peek-hum-098", "text": "Rudolph the Red-Nosed Reindeer", "kind": "word"},
+    {"id": "peek-hum-099", "text": "Funkytown", "kind": "word"},
+    {"id": "peek-hum-100", "text": "The Entertainer", "kind": "word"}
   ]
 }

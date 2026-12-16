@@ -102,6 +102,21 @@
     {"id": "peek-act-097", "text": "Walking into a spiderweb", "kind": "word"},
     {"id": "peek-act-098", "text": "Shoes two sizes too small", "kind": "word"},
     {"id": "peek-act-099", "text": "Assembling furniture", "kind": "word"},
-    {"id": "peek-act-100", "text": "Waiting for a text back", "kind": "word"}
+    {"id": "peek-act-100", "text": "Waiting for a text back", "kind": "word"},
+    {"id": "peek-act-101", "text": "Folding a fitted sheet", "kind": "word"},
+    {"id": "peek-act-102", "text": "Stepping on a Lego", "kind": "word"},
+    {"id": "peek-act-103", "text": "Opening a stuck jar", "kind": "word"},
+    {"id": "peek-act-104", "text": "Carrying all the groceries in one trip", "kind": "word"},
+    {"id": "peek-act-105", "text": "Walking into a glass door", "kind": "word"},
+    {"id": "peek-act-106", "text": "Untangling Christmas lights", "kind": "word"},
+    {"id": "peek-act-107", "text": "Getting caught singing in the car", "kind": "word"},
+    {"id": "peek-act-108", "text": "Setting up a tent in the wind", "kind": "word"},
+    {"id": "peek-act-109", "text": "Hunting a mosquito at 3am", "kind": "word"},
+    {"id": "peek-act-110", "text": "Biting into very hot pizza", "kind": "word"},
+    {"id": "peek-act-111", "text": "Opening chips quietly in class", "kind": "word"},
+    {"id": "peek-act-112", "text": "Waving back at the wrong person", "kind": "word"},
+    {"id": "peek-act-113", "text": "Dancing like an uncle at a wedding", "kind": "word"},
+    {"id": "peek-act-114", "text": "Talking on mute in a meeting", "kind": "word"},
+    {"id": "peek-act-115", "text": "Pretending to be asleep", "kind": "word"}
   ]
 }

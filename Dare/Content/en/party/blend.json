@@ -441,6 +441,176 @@
     "Paper gown",
     "Cough"
    ]
+  },
+  {
+   "name": "Things in a group chat",
+   "words": [
+    "Meme",
+    "Voice note",
+    "Read receipt",
+    "Poll",
+    "Typing bubble",
+    "Screenshot",
+    "Inside joke",
+    "Mute button",
+    "Thumbs up",
+    "Left on read",
+    "Chat name",
+    "Sticker"
+   ]
+  },
+  {
+   "name": "Bad first date spots",
+   "words": [
+    "Gas station",
+    "Laundromat",
+    "Mom's house",
+    "Dentist office",
+    "Cemetery",
+    "Ex's birthday party",
+    "Waiting room",
+    "Kids' party",
+    "Tax office",
+    "Car dealership",
+    "Parking garage",
+    "Work meeting"
+   ]
+  },
+  {
+   "name": "Excuses for being late",
+   "words": [
+    "Traffic",
+    "Phone died",
+    "Lost my keys",
+    "Flat tire",
+    "Overslept",
+    "Wrong address",
+    "Train delay",
+    "Dog emergency",
+    "No parking",
+    "Locked out",
+    "Long line",
+    "Wrong day"
+   ]
+  },
+  {
+   "name": "At a family reunion",
+   "words": [
+    "Potato salad",
+    "Name tag",
+    "Folding chair",
+    "Old photos",
+    "Distant cousin",
+    "Card table",
+    "Group photo",
+    "Awkward hug",
+    "Grill",
+    "Gossip",
+    "Lawn games",
+    "Leftovers"
+   ]
+  },
+  {
+   "name": "Little white lies",
+   "words": [
+    "On my way",
+    "I'm fine",
+    "Love it",
+    "Almost done",
+    "Just one more",
+    "Read the terms",
+    "No worries",
+    "Sounds great",
+    "I'm awake",
+    "It's not you",
+    "Totally agree",
+    "I'll call you"
+   ]
+  },
+  {
+   "name": "Things you do at 3 a.m.",
+   "words": [
+    "Midnight snack",
+    "Scrolling",
+    "Online shopping",
+    "Overthinking",
+    "Strange noise",
+    "Rewatching a show",
+    "Googling symptoms",
+    "Staring at ceiling",
+    "Life planning",
+    "Bathroom trip",
+    "Glass of water",
+    "Checking alarms"
+   ]
+  },
+  {
+   "name": "Things parents yell",
+   "words": [
+    "Close the door",
+    "Turn off the lights",
+    "Dinner's ready",
+    "Because I said so",
+    "Ask your father",
+    "Shoes off",
+    "Who left this here",
+    "Are you listening",
+    "Not in this house",
+    "Born in a barn?",
+    "Put a coat on",
+    "Go to bed"
+   ]
+  },
+  {
+   "name": "At grandma's house",
+   "words": [
+    "Candy dish",
+    "Doilies",
+    "Plastic couch cover",
+    "Family photos",
+    "Recliner",
+    "Knitting",
+    "Cookie tin",
+    "Crossword",
+    "Old TV",
+    "Cuckoo clock",
+    "Porcelain cat",
+    "Quilt"
+   ]
+  },
+  {
+   "name": "Disappointing gifts",
+   "words": [
+    "Socks",
+    "Scented candle",
+    "Fruitcake",
+    "Regifted mug",
+    "Calendar",
+    "Toothbrush",
+    "Self help book",
+    "Novelty tie",
+    "Lottery ticket",
+    "Ugly sweater",
+    "Air freshener",
+    "Fridge magnet"
+   ]
+  },
+  {
+   "name": "In a hotel room",
+   "words": [
+    "Mini bar",
+    "Ice bucket",
+    "Room service",
+    "Bathrobe",
+    "Do not disturb",
+    "Tiny shampoo",
+    "Key card",
+    "Safe",
+    "Wake up call",
+    "Ironing board",
+    "Coffee maker",
+    "Pull out couch"
+   ]
   }
  ]
 }

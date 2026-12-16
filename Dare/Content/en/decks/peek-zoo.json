@@ -104,6 +104,21 @@
     {"id": "peek-zoo-099", "text": "Caterpillar", "kind": "word"},
     {"id": "peek-zoo-100", "text": "Unicorn", "kind": "word"},
     {"id": "peek-zoo-101", "text": "Dragon", "kind": "word"},
-    {"id": "peek-zoo-102", "text": "T. rex", "kind": "word"}
+    {"id": "peek-zoo-102", "text": "T. rex", "kind": "word"},
+    {"id": "peek-zoo-103", "text": "Pufferfish", "kind": "word"},
+    {"id": "peek-zoo-104", "text": "Narwhal", "kind": "word"},
+    {"id": "peek-zoo-105", "text": "Mole", "kind": "word"},
+    {"id": "peek-zoo-106", "text": "Groundhog", "kind": "word"},
+    {"id": "peek-zoo-107", "text": "Opossum", "kind": "word"},
+    {"id": "peek-zoo-108", "text": "Pelican", "kind": "word"},
+    {"id": "peek-zoo-109", "text": "Vulture", "kind": "word"},
+    {"id": "peek-zoo-110", "text": "Toucan", "kind": "word"},
+    {"id": "peek-zoo-111", "text": "Hermit crab", "kind": "word"},
+    {"id": "peek-zoo-112", "text": "Praying mantis", "kind": "word"},
+    {"id": "peek-zoo-113", "text": "Cockroach", "kind": "word"},
+    {"id": "peek-zoo-114", "text": "Chihuahua", "kind": "word"},
+    {"id": "peek-zoo-115", "text": "Poodle", "kind": "word"},
+    {"id": "peek-zoo-116", "text": "Blobfish", "kind": "word"},
+    {"id": "peek-zoo-117", "text": "Komodo dragon", "kind": "word"}
   ]
 }

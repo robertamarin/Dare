@@ -102,6 +102,21 @@
     {"id": "peek-movies-097", "text": "Happy Feet", "kind": "word"},
     {"id": "peek-movies-098", "text": "Paddington", "kind": "word"},
     {"id": "peek-movies-099", "text": "Mary Poppins", "kind": "word"},
-    {"id": "peek-movies-100", "text": "Free Willy", "kind": "word"}
+    {"id": "peek-movies-100", "text": "Free Willy", "kind": "word"},
+    {"id": "peek-movies-101", "text": "Freaky Friday", "kind": "word"},
+    {"id": "peek-movies-102", "text": "Liar Liar", "kind": "word"},
+    {"id": "peek-movies-103", "text": "The Mask", "kind": "word"},
+    {"id": "peek-movies-104", "text": "Night at the Museum", "kind": "word"},
+    {"id": "peek-movies-105", "text": "Honey, I Shrunk the Kids", "kind": "word"},
+    {"id": "peek-movies-106", "text": "Big", "kind": "word"},
+    {"id": "peek-movies-107", "text": "Twister", "kind": "word"},
+    {"id": "peek-movies-108", "text": "Speed", "kind": "word"},
+    {"id": "peek-movies-109", "text": "Dodgeball", "kind": "word"},
+    {"id": "peek-movies-110", "text": "Zoolander", "kind": "word"},
+    {"id": "peek-movies-111", "text": "Meet the Parents", "kind": "word"},
+    {"id": "peek-movies-112", "text": "The Parent Trap", "kind": "word"},
+    {"id": "peek-movies-113", "text": "Gremlins", "kind": "word"},
+    {"id": "peek-movies-114", "text": "The Truman Show", "kind": "word"},
+    {"id": "peek-movies-115", "text": "Planet of the Apes", "kind": "word"}
   ]
 }

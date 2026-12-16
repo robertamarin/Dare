@@ -102,6 +102,21 @@
     {"id": "peek-adult-097", "text": "Unpaid parking tickets", "kind": "word"},
     {"id": "peek-adult-098", "text": "Uber rating", "kind": "word"},
     {"id": "peek-adult-099", "text": "Screen time report", "kind": "word"},
-    {"id": "peek-adult-100", "text": "Your blocked list", "kind": "word"}
+    {"id": "peek-adult-100", "text": "Your blocked list", "kind": "word"},
+    {"id": "peek-adult-101", "text": "Bar crawl", "kind": "word"},
+    {"id": "peek-adult-102", "text": "Tequila shot", "kind": "word"},
+    {"id": "peek-adult-103", "text": "Pretending to be sober", "kind": "word"},
+    {"id": "peek-adult-104", "text": "Drunk haircut", "kind": "word"},
+    {"id": "peek-adult-105", "text": "Drunk online shopping", "kind": "word"},
+    {"id": "peek-adult-106", "text": "Accidental video call", "kind": "word"},
+    {"id": "peek-adult-107", "text": "Running into your ex", "kind": "word"},
+    {"id": "peek-adult-108", "text": "Matching tattoos", "kind": "word"},
+    {"id": "peek-adult-109", "text": "Sexy Halloween costume", "kind": "word"},
+    {"id": "peek-adult-110", "text": "Babysitting a drunk friend", "kind": "word"},
+    {"id": "peek-adult-111", "text": "Defining the relationship", "kind": "word"},
+    {"id": "peek-adult-112", "text": "Hangover cure", "kind": "word"},
+    {"id": "peek-adult-113", "text": "Pregame", "kind": "word"},
+    {"id": "peek-adult-114", "text": "Couples costume", "kind": "word"},
+    {"id": "peek-adult-115", "text": "Breakup playlist", "kind": "word"}
   ]
 }

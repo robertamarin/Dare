@@ -102,6 +102,21 @@
     {"id": "peek-world-097", "text": "Courtroom", "kind": "word"},
     {"id": "peek-world-098", "text": "Prison", "kind": "word"},
     {"id": "peek-world-099", "text": "Space station", "kind": "word"},
-    {"id": "peek-world-100", "text": "Car dealership", "kind": "word"}
+    {"id": "peek-world-100", "text": "Car dealership", "kind": "word"},
+    {"id": "peek-world-101", "text": "Escape room", "kind": "word"},
+    {"id": "peek-world-102", "text": "Karaoke bar", "kind": "word"},
+    {"id": "peek-world-103", "text": "Ball pit", "kind": "word"},
+    {"id": "peek-world-104", "text": "Sauna", "kind": "word"},
+    {"id": "peek-world-105", "text": "Wax museum", "kind": "word"},
+    {"id": "peek-world-106", "text": "Petting zoo", "kind": "word"},
+    {"id": "peek-world-107", "text": "Trampoline park", "kind": "word"},
+    {"id": "peek-world-108", "text": "Laser tag arena", "kind": "word"},
+    {"id": "peek-world-109", "text": "Corn maze", "kind": "word"},
+    {"id": "peek-world-110", "text": "Flea market", "kind": "word"},
+    {"id": "peek-world-111", "text": "Bouncy castle", "kind": "word"},
+    {"id": "peek-world-112", "text": "Middle seat on a plane", "kind": "word"},
+    {"id": "peek-world-113", "text": "Loch Ness", "kind": "word"},
+    {"id": "peek-world-114", "text": "Mount Olympus", "kind": "word"},
+    {"id": "peek-world-115", "text": "Drive-in theater", "kind": "word"}
   ]
 }

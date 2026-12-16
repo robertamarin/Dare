@@ -102,6 +102,21 @@
     {"id": "peek-food-097", "text": "Hot chocolate", "kind": "word"},
     {"id": "peek-food-098", "text": "Orange juice", "kind": "word"},
     {"id": "peek-food-099", "text": "Sparkling water", "kind": "word"},
-    {"id": "peek-food-100", "text": "Energy drink", "kind": "word"}
+    {"id": "peek-food-100", "text": "Energy drink", "kind": "word"},
+    {"id": "peek-food-101", "text": "Turkey leg", "kind": "word"},
+    {"id": "peek-food-102", "text": "Sloppy joe", "kind": "word"},
+    {"id": "peek-food-103", "text": "Wasabi", "kind": "word"},
+    {"id": "peek-food-104", "text": "Ghost pepper", "kind": "word"},
+    {"id": "peek-food-105", "text": "Fondue", "kind": "word"},
+    {"id": "peek-food-106", "text": "Funnel cake", "kind": "word"},
+    {"id": "peek-food-107", "text": "Churro", "kind": "word"},
+    {"id": "peek-food-108", "text": "Oysters", "kind": "word"},
+    {"id": "peek-food-109", "text": "Crab legs", "kind": "word"},
+    {"id": "peek-food-110", "text": "Brussels sprouts", "kind": "word"},
+    {"id": "peek-food-111", "text": "Fruitcake", "kind": "word"},
+    {"id": "peek-food-112", "text": "Stinky cheese", "kind": "word"},
+    {"id": "peek-food-113", "text": "Sour candy", "kind": "word"},
+    {"id": "peek-food-114", "text": "Soft serve", "kind": "word"},
+    {"id": "peek-food-115", "text": "Pumpkin spice latte", "kind": "word"}
   ]
 }
