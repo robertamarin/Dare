@@ -100,8 +100,17 @@ jobs:
           fi
           ls -la shots/iphone
 
+      # Saved straight away, so a slow iPad run can't lose them.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-screenshots
+          path: shots/iphone
+          if-no-files-found: warn
+
       - name: Walk through the app on an iPad
         if: always() && env.IPAD != ''
+        timeout-minutes: 20
         shell: bash -eo pipefail {0}
         run: |
           echo "Simulator: $IPAD_NAME"
