@@ -114,21 +114,25 @@ struct PartyRootView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(L("party.exit"))
             .accessibilityIdentifier("party-exit")
+            Spacer(minLength: 0)
+            // Small and tidy: the stakes are a flame you tap to read, the room is just a head count.
             if !room.stakes.isEmpty {
                 StakesBadge(text: room.stakes)
-                    .frame(maxWidth: 240, alignment: .leading)
-                    .layoutPriority(-1)
             }
-            Spacer(minLength: 0)
             if room.mode != .pass && !room.roomName.isEmpty {
-                HStack(spacing: 6) {
-                    Image(systemName: "antenna.radiowaves.left.and.right")
-                    Text(L("party.roomCount", ["n": String(room.players.filter(\.connected).count)]))
+                let count = room.players.filter(\.connected).count
+                HStack(spacing: 5) {
+                    Image(systemName: "person.2.fill")
+                        .font(.system(size: 13, weight: .heavy))
+                    Text(String(count))
+                        .font(Theme.rounded(15, .black))
+                        .monospacedDigit()
                 }
-                .font(Theme.rounded(13, .heavy))
                 .padding(.horizontal, 12)
-                .padding(.vertical, 7)
+                .frame(height: 40)
                 .stickerCapsule(Theme.surface2)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(L("party.roomCount", ["n": String(count)]))
             }
         }
         .padding(.horizontal, 20)

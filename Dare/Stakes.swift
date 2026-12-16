@@ -104,25 +104,39 @@ struct StakesSheet: View {
     }
 }
 
-/// A small reminder of the stakes, at the top of a game.
+/// A small reminder of the stakes, at the top of a game: a flame that shows the full punishment when tapped.
 struct StakesBadge: View {
     let text: String
+    @State private var showing = false
 
     var body: some View {
-        HStack(spacing: 6) {
+        Button {
+            showing = true
+        } label: {
             Image(systemName: "flame.fill")
-                .foregroundStyle(Theme.danger)
-            Text(L("stakes.badge", ["text": text]))
-                .lineLimit(1)
-                .truncationMode(.tail)
+                .font(.system(size: 17, weight: .heavy))
+                .foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.danger), depth: 3, line: 2.5))
         }
-        .font(Theme.rounded(13, .heavy))
-        .foregroundStyle(Theme.ink)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-        .stickerCapsule(Theme.paper)
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("stakes.badge", ["text": text]))
         .accessibilityIdentifier("stakes-badge")
+        .popover(isPresented: $showing, arrowEdge: .top) {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(L("stakes.home"), systemImage: "flame.fill")
+                    .font(Theme.rounded(13, .black))
+                    .foregroundStyle(Theme.danger)
+                Text(text)
+                    .font(Theme.rounded(17, .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(16)
+            .frame(width: 280, alignment: .leading)
+            .presentationCompactAdaptation(.popover)
+            .presentationBackground(Theme.paper)
+        }
     }
 }
 

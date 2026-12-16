@@ -155,41 +155,40 @@ struct HomeView: View {
     // MARK: Top
 
     private var topBar: some View {
-        HStack(spacing: 10) {
+        // One line, nothing wraps: a smaller logo, a short Join pill and two equal round buttons.
+        HStack(spacing: 8) {
             Image("DareDaddy")
                 .resizable()
                 .scaledToFit()
-                .frame(height: 50)
+                .frame(height: 38)
                 .accessibilityLabel("Dare")
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
             Button {
                 model.tap()
                 model.joinParty()
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     Image(systemName: "antenna.radiowaves.left.and.right")
-                        .font(.system(size: 14, weight: .heavy))
-                    Text(L("home.join"))
+                        .font(.system(size: 13, weight: .heavy))
+                    Text(L("home.join.short"))
                         .font(Theme.rounded(15, .black))
+                        .lineLimit(1)
+                        .fixedSize()
                 }
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 14)
-                .frame(height: 42)
+                .frame(height: 40)
                 .stickerCapsule(Theme.gold)
                 .padding(.bottom, 3)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(L("home.join"))
             .accessibilityIdentifier("home-join")
             Button {
                 model.tap()
                 sheet = .shame
             } label: {
-                Image(systemName: "film.stack.fill")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.danger), depth: 3))
-                    .padding(.bottom, 3)
+                roundIcon("film.stack.fill", fill: Theme.danger)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L("shame.title"))
@@ -197,17 +196,23 @@ struct HomeView: View {
             Button {
                 sheet = .options
             } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.surface2), depth: 3))
-                    .padding(.bottom, 3)
+                roundIcon("gearshape.fill", fill: Theme.surface2)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L("options.title"))
         }
         .padding(.horizontal, 20)
+        .padding(.top, 4)
+        .padding(.bottom, 6)
+    }
+
+    private func roundIcon(_ symbol: String, fill: Color) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 16, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 40, height: 40)
+            .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(fill), depth: 3))
+            .padding(.bottom, 3)
     }
 
     private func heroCarousel(_ proxy: ScrollViewProxy) -> some View {

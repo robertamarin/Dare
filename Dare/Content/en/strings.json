@@ -209,6 +209,7 @@
   "guess.end.confirm": "End game",
   "guess.end.cancel": "Keep playing",
   "home.join": "Join a game",
+  "home.join.short": "Join",
   "home.hero.play": "Play",
   "home.players.hint": "For games played on one phone. Phone games ask everyone for their own name.",
   "home.kicker.pass": "One phone",
