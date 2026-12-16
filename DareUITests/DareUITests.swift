@@ -509,6 +509,13 @@ final class DareUITests: XCTestCase {
         // The home screen: a carousel of games, then shelves.
         scrollHomeToTop()
         shot("home-top")
+        // The Hall of Shame, empty before anyone has filmed a punishment.
+        tap(app.buttons["home-shame"], "the Hall of Shame button")
+        XCTAssertTrue(app.otherElements["shame-empty"].waitForExistence(timeout: 5) || app.staticTexts["Hall of Shame"].exists, "the Hall of Shame did not open")
+        pause()
+        shot("hall-of-shame")
+        tap(app.buttons["shame-close"], "close the Hall of Shame")
+        pause()
         reveal(app.buttons["poster-night"])
         shot("home-lineup")
         reveal(app.buttons["wide-blend"])
@@ -517,6 +524,13 @@ final class DareUITests: XCTestCase {
         // Blend In, one phone passed around.
         openPartyGame("blend")
         shot("blend-page")
+        // Set the stakes before playing.
+        if reveal(app.buttons["stakes-suggest"]) {
+            tap(app.buttons["stakes-suggest"], "Surprise me")
+            pause()
+            shot("blend-stakes")
+        }
+        reveal(app.buttons["play-pass"])
         tap(app.buttons["play-pass"], "Pass one phone around")
         XCTAssertTrue(app.buttons["curtain-ready"].waitForExistence(timeout: 5), "Blend In did not start")
         shot("blend-curtain")
@@ -561,6 +575,10 @@ final class DareUITests: XCTestCase {
         tapDeck("End the game", element: button("End the game"))
         XCTAssertTrue(app.staticTexts["party-winner"].waitForExistence(timeout: 5), "no Blend In final scores")
         shot("blend-final")
+        if reveal(app.staticTexts["punishment-text"]) {
+            pause()
+            shot("blend-punishment")
+        }
         leaveParty("End the game")
 
         // After Dark on everyone's phone. On the simulator, pretend friends join the room.

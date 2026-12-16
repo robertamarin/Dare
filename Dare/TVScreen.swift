@@ -108,7 +108,7 @@ private struct TVRoomView: View {
                         PartyGameView(
                             game: room.game,
                             data: data,
-                            ctx: PartyContext(seat: PartySeat.table, isHost: false, pass: false, hostName: room.name(0)) { _ in }
+                            ctx: PartyContext(seat: PartySeat.table, isHost: false, pass: false, hostName: room.name(0), stakes: room.stakes) { _ in }
                         )
                         .allowsHitTesting(false)
                     } else {

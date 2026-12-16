@@ -191,13 +191,15 @@ enum PartyMessage: Codable, Equatable {
     case watching(game: String)
     /// Your view of the game.
     case play(game: String, view: Data)
+    /// What the loser has to do, set by the host before the game. Empty for none.
+    case stakes(String)
     /// Guest to host.
     case action(Data)
     case bye
     /// The host closed the room.
     case closed
 
-    static let version = 1
+    static let version = 2
 }
 
 /// A connection to another phone. On the host there is one per guest; on a guest, one to the host.
@@ -255,6 +257,8 @@ final class PartyRoom {
     private(set) var refusal = ""
     /// The host's choices for the next game, such as Undercover mode.
     var settings = PartySettings()
+    /// What the loser has to do. Every phone in the room sees it.
+    private(set) var stakes = ""
     /// Host: what the shared screen shows, for a TV hooked up to this phone.
     private(set) var tableView: Data?
 
@@ -348,6 +352,15 @@ final class PartyRoom {
     func addBot(_ bot: BotLink) {
         accept(bot)
         bot.connect()
+    }
+
+    /// Host or pass mode: sets what the loser has to do, and tells every phone.
+    func setStakes(_ text: String) {
+        guard mode != .guest else { return }
+        let trimmed = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Stakes.maxLength))
+        guard trimmed != stakes else { return }
+        stakes = trimmed
+        broadcast(.stakes(trimmed))
     }
 
     func pick(_ game: PartyGame) {
@@ -452,6 +465,7 @@ final class PartyRoom {
             links[seat] = link
             lastSent[seat] = nil
             link.send(.welcome(seat: seat, room: roomName))
+            link.send(.stakes(stakes))
             sendRoster()
             if let rules = rules {
                 if seat < rules.players.count {
@@ -668,6 +682,8 @@ final class PartyRoom {
             game = PartyGame(rawValue: raw) ?? game
             views = [mySeat: view]
             stage = .playing
+        case let .stakes(text):
+            stakes = text
         case .closed:
             stage = .closed
             hostLink?.onClose = nil

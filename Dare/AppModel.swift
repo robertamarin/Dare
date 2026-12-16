@@ -73,6 +73,17 @@ final class AppModel {
     private(set) var guess: GuessGame?
     /// A party room: one phone passed around, a room on this phone, or someone else's room.
     private(set) var party: PartyRoom?
+    /// Tonight's stakes: what the loser of the next game has to do. Empty for none. Not saved.
+    var stakes: String {
+        get { stakesText }
+        set {
+            stakesText = String(newValue.prefix(Stakes.maxLength))
+            party?.setStakes(stakesText)
+        }
+    }
+    private var stakesText = ""
+    /// The videos of losers doing their punishment, kept on this phone.
+    let shame = ShameStore()
     /// The cards this group has already been dealt. Saved between launches.
     let memory: CardMemory
     /// How many cards are in the memory, for the Options screen.
@@ -291,6 +302,7 @@ final class AppModel {
         if phones {
             let room = PartyRoom(host: hostName, device: prefs.deviceID, game: partyGame, network: !AppModel.isUITest)
             room.settings = partySettings
+            room.setStakes(stakes)
             party = room
             if AppModel.isUITest {
                 // The walkthrough has one simulator, so pretend friends join the room.
@@ -302,6 +314,7 @@ final class AppModel {
             }
         } else {
             guard let room = PartyRoom(pass: partyGame, names: prefs.names, content: content, settings: partySettings) else { return }
+            room.setStakes(stakes)
             party = room
             playSound("Start")
         }

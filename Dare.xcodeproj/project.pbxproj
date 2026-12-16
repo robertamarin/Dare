@@ -33,6 +33,8 @@
 		DA7E00320000000000000000 /* VibeCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00310000000000000000 /* VibeCheck.swift */; };
 		DA7E00340000000000000000 /* BuzzIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00330000000000000000 /* BuzzIn.swift */; };
 		DA7E00360000000000000000 /* SpotTheFib.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00350000000000000000 /* SpotTheFib.swift */; };
+		DA7E00380000000000000000 /* Stakes.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00370000000000000000 /* Stakes.swift */; };
+		DA7E003A0000000000000000 /* HallOfShame.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00390000000000000000 /* HallOfShame.swift */; };
 		DA7E00160000000000000000 /* Content in Resources */ = {isa = PBXBuildFile; fileRef = DA7E00150000000000000000 /* Content */; };
 		0558BB152D716A3300693276 /* Start.wav in Resources */ = {isa = PBXBuildFile; fileRef = 0558BB142D716A3200693276 /* Start.wav */; };
 		055A49F52D6D9EAF00542E98 /* DareApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 055A49F42D6D9EAF00542E98 /* DareApp.swift */; };
@@ -89,6 +91,8 @@
 		DA7E00310000000000000000 /* VibeCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibeCheck.swift; sourceTree = "<group>"; };
 		DA7E00330000000000000000 /* BuzzIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuzzIn.swift; sourceTree = "<group>"; };
 		DA7E00350000000000000000 /* SpotTheFib.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotTheFib.swift; sourceTree = "<group>"; };
+		DA7E00370000000000000000 /* Stakes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stakes.swift; sourceTree = "<group>"; };
+		DA7E00390000000000000000 /* HallOfShame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HallOfShame.swift; sourceTree = "<group>"; };
 		DA7E00150000000000000000 /* Content */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Content; sourceTree = "<group>"; };
 		0558BB142D716A3200693276 /* Start.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Start.wav; sourceTree = "<group>"; };
 		055A49F12D6D9EAF00542E98 /* Dare.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Dare.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -180,6 +184,8 @@
 				DA7E00310000000000000000 /* VibeCheck.swift */,
 				DA7E00330000000000000000 /* BuzzIn.swift */,
 				DA7E00350000000000000000 /* SpotTheFib.swift */,
+				DA7E00370000000000000000 /* Stakes.swift */,
+				DA7E00390000000000000000 /* HallOfShame.swift */,
 				0558BB142D716A3200693276 /* Start.wav */,
 				05724A7A2D7052F800D41740 /* loserSound.wav */,
 				DA7E00150000000000000000 /* Content */,
@@ -375,6 +381,8 @@
 				DA7E00320000000000000000 /* VibeCheck.swift in Sources */,
 				DA7E00340000000000000000 /* BuzzIn.swift in Sources */,
 				DA7E00360000000000000000 /* SpotTheFib.swift in Sources */,
+				DA7E00380000000000000000 /* Stakes.swift in Sources */,
+				DA7E003A0000000000000000 /* HallOfShame.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -545,7 +553,9 @@
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_FILE = Dare/Info.plist;
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Saves your game results picture to your photos when you choose Save Image.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Films the loser doing their punishment, when you tap Film it. Videos stay on this phone in the Hall of Shame.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Records sound with the punishment videos you film.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Saves your game results picture or a punishment video to your photos when you choose to save it.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
@@ -577,7 +587,9 @@
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_FILE = Dare/Info.plist;
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Saves your game results picture to your photos when you choose Save Image.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Films the loser doing their punishment, when you tap Film it. Videos stay on this phone in the Hall of Shame.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Records sound with the punishment videos you film.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Saves your game results picture or a punishment video to your photos when you choose to save it.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;

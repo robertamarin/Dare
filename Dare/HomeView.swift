@@ -6,12 +6,16 @@ enum HomeSheet: Identifiable {
     case house
     case age(String)
     case game(PartyGame)
+    case stakes
+    case shame
 
     var id: String {
         switch self {
         case .options: return "options"
         case .paywall: return "paywall"
         case .house: return "house"
+        case .stakes: return "stakes"
+        case .shame: return "shame"
         case .age(let deckID): return "age." + deckID
         case .game(let game): return "game." + game.rawValue
         }
@@ -96,6 +100,9 @@ struct HomeView: View {
                     topBar
                     heroCarousel(proxy)
                     playersSection
+                    stakesRow
+                        .padding(.horizontal, 20)
+                        .padding(.top, 12)
                     lineupShelf(proxy)
                     phonesShelf
                     deckShelf(
@@ -173,6 +180,20 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("home-join")
+            Button {
+                model.tap()
+                sheet = .shame
+            } label: {
+                Image(systemName: "film.stack.fill")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.danger), depth: 3))
+                    .padding(.bottom, 3)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("shame.title"))
+            .accessibilityIdentifier("home-shame")
             Button {
                 sheet = .options
             } label: {
@@ -450,6 +471,44 @@ struct HomeView: View {
         .accessibilityIdentifier("house-row")
     }
 
+    /// Tonight's stakes, for every game: tap to set what the loser has to do.
+    private var stakesRow: some View {
+        Button {
+            model.tap()
+            sheet = .stakes
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "flame.fill")
+                    .font(.system(size: 20, weight: .black))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(Theme.danger))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("stakes.home"))
+                        .font(Theme.rounded(16, .black))
+                    Text(model.stakes.isEmpty ? L("stakes.home.none") : model.stakes)
+                        .font(Theme.rounded(13, .semibold))
+                        .opacity(0.8)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .heavy))
+                    .opacity(0.6)
+            }
+            .foregroundStyle(.white)
+            .padding(.leading, 8)
+            .padding(.trailing, 14)
+            .padding(.vertical, 8)
+            .sticker(Theme.surface2, radius: 22, depth: 5)
+            .padding(.bottom, 5)
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("stakes-row")
+    }
+
     private var bottomBar: some View {
         Button {
             if model.canPlay {
@@ -546,6 +605,10 @@ struct HomeView: View {
             PaywallView()
         case .house:
             HouseDeckView()
+        case .stakes:
+            StakesSheet()
+        case .shame:
+            HallOfShameView()
         case .game(let game):
             PartyGameSheet(game: game) { phones in
                 sheet = nil
@@ -823,6 +886,10 @@ struct PartyGameSheet: View {
                         set: { model.prefs.undercover = $0 }
                     ))
                 }
+                StakesCard(text: Binding(
+                    get: { model.stakes },
+                    set: { model.stakes = $0 }
+                ))
                 Button {
                     onStart(true)
                 } label: {

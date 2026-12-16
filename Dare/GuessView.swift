@@ -416,7 +416,7 @@ struct GuessView: View {
     @ViewBuilder
     private var forfeitCard: some View {
         let names = game.losers.map { $0.name }.joined(separator: " & ")
-        if !names.isEmpty, model.content.lineCount(forfeitKey) > 0 {
+        if !names.isEmpty, model.content.lineCount(forfeitKey) > 0 || !model.stakes.isEmpty {
             VStack(spacing: 10) {
                 Text(L("over.forfeit.title"))
                     .font(Theme.rounded(13, .heavy))
@@ -433,17 +433,32 @@ struct GuessView: View {
                     .frame(maxWidth: .infinity)
                     .id(forfeit ?? "")
                     .transition(.scale(scale: 0.85).combined(with: .opacity))
-                Button(forfeit == nil ? L("over.forfeit.draw") : L("over.forfeit.again")) {
-                    model.warn()
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
-                        forfeit = model.content.line(forfeitKey, ["name": names], not: forfeit)
+                if model.stakes.isEmpty {
+                    Button(forfeit == nil ? L("over.forfeit.draw") : L("over.forfeit.again")) {
+                        model.warn()
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
+                            forfeit = model.content.line(forfeitKey, ["name": names], not: forfeit)
+                        }
                     }
+                    .buttonStyle(forfeit == nil ? BigButtonStyle.danger : BigButtonStyle.plainCompact)
                 }
-                .buttonStyle(forfeit == nil ? BigButtonStyle.danger : BigButtonStyle.plainCompact)
+                if let forfeit = forfeit {
+                    RecordShameButton(
+                        loser: names,
+                        punishment: forfeit,
+                        game: model.content.deck(game.deck.id)?.title ?? L("home.shelf.peek")
+                    )
+                }
             }
             .padding(16)
             .sticker(Theme.paper, radius: 24, depth: 6)
             .padding(.bottom, 6)
+            .onAppear {
+                // The group agreed the stakes before the game: no drawing your way out of it.
+                if forfeit == nil && !model.stakes.isEmpty {
+                    forfeit = model.stakes
+                }
+            }
         }
     }
 

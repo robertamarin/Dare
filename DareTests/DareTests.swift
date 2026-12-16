@@ -1262,6 +1262,62 @@ final class DareTests: XCTestCase {
         XCTAssertNil(model.party)
     }
 
+    func testTheStakesGoWithThePartyAndCanChange() throws {
+        let model = try freshModel()
+        for name in ["Ann", "Bo", "Cy"] {
+            _ = model.addPlayer(name)
+        }
+        model.stakes = "Do the robot for 20 seconds"
+        model.startParty(.blend, phones: false)
+        let room = try XCTUnwrap(model.party)
+        XCTAssertEqual(room.stakes, "Do the robot for 20 seconds")
+        model.stakes = "  Sing your last text  "
+        XCTAssertEqual(room.stakes, "Sing your last text")
+        model.stakes = String(repeating: "a", count: 300)
+        XCTAssertEqual(room.stakes.count, Stakes.maxLength)
+        model.endParty()
+
+        // Only the host sets the stakes; a guest hears them from the host.
+        let guest = PartyRoom(guest: "Gus", device: "gus", network: false)
+        guest.setStakes("Nope")
+        XCTAssertEqual(guest.stakes, "")
+        let message = PartyMessage.stakes("Sing it")
+        let decoded = try JSONDecoder().decode(PartyMessage.self, from: JSONEncoder().encode(message))
+        XCTAssertEqual(decoded, message)
+    }
+
+    func testThereArePunishmentsToSuggest() throws {
+        let content = ContentStore.shared
+        XCTAssertGreaterThanOrEqual(content.lineCount("stakes"), 20)
+        let first = Stakes.suggestion(not: nil)
+        XCTAssertFalse(first.isEmpty)
+        XCTAssertNotEqual(Stakes.suggestion(not: first), first)
+        XCTAssertLessThanOrEqual(first.count, Stakes.maxLength)
+    }
+
+    func testTheHallOfShameKeepsVideos() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let video = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
+        try Data([1, 2, 3]).write(to: video)
+        defer { try? FileManager.default.removeItem(at: video) }
+
+        let store = ShameStore(folder: folder)
+        XCTAssertTrue(store.clips.isEmpty)
+        let clip = try XCTUnwrap(store.add(video: video, loser: "Bo", punishment: "Do the robot", game: "Punchline"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.url(for: clip).path))
+        XCTAssertNil(store.add(video: folder.appendingPathComponent("missing.mov"), loser: "Bo", punishment: "x", game: "y"))
+
+        // The list survives the app closing.
+        let reopened = ShameStore(folder: folder)
+        XCTAssertEqual(reopened.clips.map(\.id), [clip.id])
+        XCTAssertEqual(reopened.clips.first?.punishment, "Do the robot")
+        reopened.delete(clip)
+        XCTAssertTrue(reopened.clips.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: reopened.url(for: clip).path))
+        XCTAssertTrue(ShameStore(folder: folder).clips.isEmpty)
+    }
+
     // MARK: The card files in the app
 
     func testShippedContentLoads() {

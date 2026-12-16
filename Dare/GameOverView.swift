@@ -150,10 +150,10 @@ struct GameOverView: View {
         )
     }
 
-    /// Losing has consequences: the loser draws a forfeit.
+    /// Losing has consequences: the loser does the stakes the group set, or draws a forfeit.
     @ViewBuilder
     private var forfeitCard: some View {
-        if model.content.lineCount(forfeitKey) > 0 {
+        if model.content.lineCount(forfeitKey) > 0 || !model.stakes.isEmpty {
             VStack(spacing: 10) {
                 Text(L("over.forfeit.title"))
                     .font(Theme.rounded(13, .heavy))
@@ -170,17 +170,32 @@ struct GameOverView: View {
                     .frame(maxWidth: .infinity)
                     .id(forfeit ?? "")
                     .transition(.scale(scale: 0.85).combined(with: .opacity))
-                Button(forfeit == nil ? L("over.forfeit.draw") : L("over.forfeit.again")) {
-                    model.warn()
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
-                        forfeit = model.content.line(forfeitKey, ["name": loser?.name ?? ""], not: forfeit)
+                if model.stakes.isEmpty {
+                    Button(forfeit == nil ? L("over.forfeit.draw") : L("over.forfeit.again")) {
+                        model.warn()
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
+                            forfeit = model.content.line(forfeitKey, ["name": loser?.name ?? ""], not: forfeit)
+                        }
                     }
+                    .buttonStyle(forfeit == nil ? BigButtonStyle.danger : BigButtonStyle.plainCompact)
                 }
-                .buttonStyle(forfeit == nil ? BigButtonStyle.danger : BigButtonStyle.plainCompact)
+                if let forfeit = forfeit {
+                    RecordShameButton(
+                        loser: loser?.name ?? "",
+                        punishment: forfeit,
+                        game: model.content.deck(game.deckIDs.first ?? "")?.title ?? L("shame.game.dare")
+                    )
+                }
             }
             .padding(16)
             .sticker(Theme.paper, radius: 24, depth: 6)
             .padding(.bottom, 6)
+            .onAppear {
+                // The group agreed the stakes before the game: no drawing your way out of it.
+                if forfeit == nil && !model.stakes.isEmpty {
+                    forfeit = model.stakes
+                }
+            }
         }
     }
 

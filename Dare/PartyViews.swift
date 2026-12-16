@@ -46,6 +46,8 @@ struct PartyContext {
     /// One phone passed around.
     let pass: Bool
     let hostName: String
+    /// What the loser has to do, if the group set it before the game.
+    var stakes = ""
     let send: (Data) -> Void
 }
 
@@ -112,6 +114,11 @@ struct PartyRootView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(L("party.exit"))
             .accessibilityIdentifier("party-exit")
+            if !room.stakes.isEmpty {
+                StakesBadge(text: room.stakes)
+                    .frame(maxWidth: 240, alignment: .leading)
+                    .layoutPriority(-1)
+            }
             Spacer(minLength: 0)
             if room.mode != .pass && !room.roomName.isEmpty {
                 HStack(spacing: 6) {
@@ -240,7 +247,8 @@ struct PartyRootView: View {
                 seat: seat,
                 isHost: host,
                 pass: room.mode == .pass,
-                hostName: room.mode == .pass ? L("party.group") : room.name(0)
+                hostName: room.mode == .pass ? L("party.group") : room.name(0),
+                stakes: room.stakes
             ) { action in
                 room.send(action, seat: seat)
             }
@@ -419,9 +427,18 @@ struct PartyLobby: View {
                             ))
                         }
                     }
+                    StakesCard(text: Binding(
+                        get: { model.stakes },
+                        set: { model.stakes = $0 }
+                    ))
+                    .padding(.top, 6)
                 } else {
                     PartySection(L("party.upNext"))
                     gameRow(room.game)
+                    if !room.stakes.isEmpty {
+                        PartySection(L("stakes.title"))
+                        PartyPill(text: room.stakes, color: Theme.danger)
+                    }
                     PartyNote(L("party.waitHost", ["name": room.name(0)]))
                 }
             }
@@ -1069,6 +1086,12 @@ struct PartyFinal: View {
         return HostSays(moment, ["name": names.joined(separator: " & "), "second": scores[1].name], salt: game.rawValue + scores.map(\.name).joined())
     }
 
+    /// Whoever came last, tied ones together. Nil when everyone tied.
+    private var losers: String? {
+        guard scores.count > 1, let last = scores.last, last.score < scores[0].score else { return nil }
+        return scores.filter { $0.score == last.score }.map(\.name).joined(separator: " & ")
+    }
+
     /// The host, gently, about whoever came last.
     private var lastLine: String? {
         guard scores.count > 2, let last = scores.last, last.score < scores[0].score else { return nil }
@@ -1112,6 +1135,10 @@ struct PartyFinal: View {
             HostLine(text: winnerLine, delay: wait + 0.6)
             PartyScores(scores: scores, color: game.accent, podium: true)
             HostLine(text: lastLine, delay: wait + 1.2)
+            if let losers = losers {
+                PunishmentCard(loser: losers, stakes: ctx.stakes, game: game.title, canRecord: !onTV)
+                    .partyPop(delay: wait + 1.5)
+            }
             if ctx.isHost {
                 Button(L("party.playAgain")) {
                     again()
