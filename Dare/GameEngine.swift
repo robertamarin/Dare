@@ -51,6 +51,15 @@ struct Award: Identifiable, Equatable {
     var id: String { kind.rawValue }
 }
 
+/// How close a player is to losing: safe, close (a few strikes or fingers left), or on the edge (one left).
+enum Danger: Int, Comparable {
+    case safe, close, edge
+
+    static func < (lhs: Danger, rhs: Danger) -> Bool {
+        lhs.rawValue < rhs.rawValue
+    }
+}
+
 @Observable
 final class GameEngine {
     let mode: GameMode
@@ -67,6 +76,9 @@ final class GameEngine {
     private(set) var rules: [ActiveRule] = []
     /// Everyone who lost. Usually one player; Never Have I Ever can knock out two on the same card.
     private(set) var losers: [Int] = []
+    /// The Host's Challenge: the card on screen is double or nothing for the player on turn.
+    /// Doing it takes off up to two strikes; skipping it costs double.
+    private(set) var isChallenge = false
 
     @ObservationIgnored private let allCards: [GameCard]
     @ObservationIgnored private var pool: [GameCard]
@@ -74,6 +86,10 @@ final class GameEngine {
     @ObservationIgnored private var sinceGroup = 0
     @ObservationIgnored private var ruleCounter = 0
     @ObservationIgnored private let memory: CardMemory?
+    /// Cards dealt since the last Host's Challenge.
+    @ObservationIgnored private var sinceChallenge = 0
+    /// The chance that a card which could be a Host's Challenge is one. Tests set it to 0 or 1.
+    @ObservationIgnored var challengeOdds = GameEngine.challengeChance
     /// The last few moves, newest last, so a wrong tap can be taken back.
     private var history: [Snapshot] = []
 
@@ -91,10 +107,18 @@ final class GameEngine {
         let groupPool: [GameCard]
         let sinceGroup: Int
         let ruleCounter: Int
+        let isChallenge: Bool
+        let sinceChallenge: Int
     }
 
     /// Strikes for holding the phone when a Time Bomb goes off.
     static let bombStrikes = 2
+    /// Strikes a Host's Challenge takes off when the player does it.
+    static let challengeRemoves = 2
+    /// At least this many cards between two Host's Challenges.
+    static let challengeGap = 5
+    /// How often a card that could be a Host's Challenge becomes one.
+    static let challengeChance = 0.3
     /// With fewer unseen cards than this left, a deck starts over.
     static let freshMinimum = 12
     /// How many moves can be taken back.
@@ -217,17 +241,79 @@ final class GameEngine {
     }
 
     /// Strikes taken for skipping the current card. Easy cards cost the most to skip.
+    /// A Host's Challenge costs double.
     var skipCost: Int {
+        let cost: Int
         switch current.card.level {
-        case 1: return 3
-        case 2: return 2
-        default: return 1
+        case 1: cost = 3
+        case 2: cost = 2
+        default: cost = 1
         }
+        return isChallenge ? cost * 2 : cost
+    }
+
+    /// Strikes the player on turn gets back for doing the card: one for a hard card,
+    /// up to two for a Host's Challenge, never more than they have.
+    var strikesRemovedByDoing: Int {
+        guard current.card.kind != .rule else { return 0 }
+        let have = players[turn].strikes
+        if isChallenge {
+            return min(GameEngine.challengeRemoves, have)
+        }
+        return current.card.level == 3 ? min(1, have) : 0
     }
 
     /// Doing a hard card earns a strike back.
     var completingRemovesStrike: Bool {
-        current.card.level == 3 && current.card.kind != .rule && players[turn].strikes > 0
+        strikesRemovedByDoing > 0
+    }
+
+    /// Whether a card could be dealt as a Host's Challenge: a dare or truth that is not easy, in the
+    /// strikes game, after everyone has had a turn, to a player with strikes to win back,
+    /// and not too soon after the last one.
+    static func canChallenge(_ card: Card, mode: GameMode, strikes: Int, turnCount: Int, playerCount: Int, since: Int) -> Bool {
+        guard mode == .strikes, card.kind == .dare || card.kind == .truth else { return false }
+        guard let level = card.level, level >= 2 else { return false }
+        return strikes > 0 && turnCount >= playerCount && since >= challengeGap
+    }
+
+    /// How close a player is to losing. Strikes: on the edge with one strike left, close with a few
+    /// left (a quarter of the limit, at least two). Fingers: on the edge with one, close with two.
+    func danger(_ index: Int) -> Danger {
+        guard players.indices.contains(index) else { return .safe }
+        switch mode {
+        case .strikes:
+            let limit = settings.strikeLimit
+            let left = limit - players[index].strikes
+            if left <= 1 { return .edge }
+            if left <= max(2, (limit + 2) / 4) { return .close }
+            return .safe
+        case .fingers:
+            let left = players[index].fingers
+            if left <= 1 { return .edge }
+            if left <= 2 { return .close }
+            return .safe
+        case .chat, .guess:
+            return .safe
+        }
+    }
+
+    /// Sudden death: everyone at the table is close to losing. The Host calls it, and Time Bombs
+    /// come up more often while it lasts.
+    var isSuddenDeath: Bool {
+        guard mode == .strikes, players.count >= 2, !isOver else { return false }
+        return players.indices.allSatisfy { danger($0) >= .close }
+    }
+
+    /// Where Heat Up has got to: 0 is easy and medium cards, 1 is the first hard cards, 2 more of them,
+    /// 3 is as wild as it gets. Always 0 for the other heat settings, which do not climb.
+    var heatTier: Int {
+        guard mode == .strikes, settings.heat == .rising else { return 0 }
+        let step = heatStep
+        if step <= 2 { return 0 }
+        if step <= 4 { return 1 }
+        if step <= 6 { return 2 }
+        return 3
     }
 
     /// The card text with player names filled in, split so names can be highlighted.
@@ -302,24 +388,25 @@ final class GameEngine {
 
     // MARK: Moves
 
-    /// The current player did the card. Returns how many strikes were removed (0 or 1).
+    /// The current player did the card. Returns how many strikes were removed:
+    /// 0 or 1, or up to 2 on a Host's Challenge.
     @discardableResult
     func complete() -> Int {
         guard !isOver else { return 0 }
         remember()
-        let removes = completingRemovesStrike
+        let removes = strikesRemovedByDoing
         players[turn].done += 1
         if current.card.level == 3 {
             players[turn].hardDone += 1
         }
-        if removes {
-            players[turn].strikes -= 1
+        if removes > 0 {
+            players[turn].strikes -= removes
         }
         if current.card.kind == .rule {
             addRule()
         }
         advance()
-        return removes ? 1 : 0
+        return removes
     }
 
     /// The current player skipped the card. Returns the strikes they took.
@@ -384,6 +471,33 @@ final class GameEngine {
         advance()
     }
 
+    /// Who loses if the game ends right now: the most strikes, or the fewest fingers left.
+    /// Empty when nobody is behind (everyone level, or nobody has a strike yet).
+    var leadingLosers: [Int] {
+        switch mode {
+        case .strikes:
+            let top = players.map(\.strikes).max() ?? 0
+            guard top > 0 else { return [] }
+            let behind = players.indices.filter { players[$0].strikes == top }
+            return behind.count == players.count ? [] : behind
+        case .fingers:
+            let low = players.map(\.fingers).min() ?? 0
+            let behind = players.indices.filter { players[$0].fingers == low }
+            return behind.count == players.count ? [] : behind
+        case .chat, .guess:
+            return []
+        }
+    }
+
+    /// Ends the game now. Whoever is furthest behind loses, and the night goes on to the
+    /// loser's punishment the same way as a game played to the end.
+    func finishNow() {
+        guard !isOver else { return }
+        let behind = leadingLosers
+        guard !behind.isEmpty else { return }
+        losers = behind
+    }
+
     /// Curious Questions: move to the next question.
     func nextQuestion() {
         guard !isOver else { return }
@@ -407,6 +521,8 @@ final class GameEngine {
         groupPool = last.groupPool
         sinceGroup = last.sinceGroup
         ruleCounter = last.ruleCounter
+        isChallenge = last.isChallenge
+        sinceChallenge = last.sinceChallenge
     }
 
     // MARK: Internals
@@ -425,7 +541,9 @@ final class GameEngine {
             pool: pool,
             groupPool: groupPool,
             sinceGroup: sinceGroup,
-            ruleCounter: ruleCounter
+            ruleCounter: ruleCounter,
+            isChallenge: isChallenge,
+            sinceChallenge: sinceChallenge
         ))
         if history.count > GameEngine.undoLimit {
             history.removeFirst(history.count - GameEngine.undoLimit)
@@ -467,11 +585,12 @@ final class GameEngine {
         case .wild:
             return [1: 0.1, 2: 0.4, 3: 0.5]
         case .rising:
-            let step = heatStep
-            if step <= 2 { return [1: 0.7, 2: 0.3, 3: 0.0] }
-            if step <= 4 { return [1: 0.4, 2: 0.45, 3: 0.15] }
-            if step <= 6 { return [1: 0.2, 2: 0.45, 3: 0.35] }
-            return [1: 0.1, 2: 0.4, 3: 0.5]
+            switch heatTier {
+            case 0: return [1: 0.7, 2: 0.3, 3: 0.0]
+            case 1: return [1: 0.4, 2: 0.45, 3: 0.15]
+            case 2: return [1: 0.2, 2: 0.45, 3: 0.35]
+            default: return [1: 0.1, 2: 0.4, 3: 0.5]
+            }
         }
     }
 
@@ -524,8 +643,20 @@ final class GameEngine {
         rules.removeAll { $0.owner == turn }
 
         var next: GameCard?
-        if !groupPool.isEmpty && sinceGroup >= 2 && Double.random(in: 0..<1) < 0.3 {
-            next = takeRandom(from: &groupPool)
+        // In sudden death the group cards come round more often, Time Bombs first.
+        let sudden = isSuddenDeath
+        if !groupPool.isEmpty && sinceGroup >= (sudden ? 1 : 2) && Double.random(in: 0..<1) < (sudden ? 0.5 : 0.3) {
+            var bombs: [Int] = []
+            if sudden {
+                for index in groupPool.indices where groupPool[index].card.kind == .bomb {
+                    bombs.append(index)
+                }
+            }
+            if let bomb = bombs.randomElement() {
+                next = groupPool.remove(at: bomb)
+            } else {
+                next = takeRandom(from: &groupPool)
+            }
             sinceGroup = 0
         }
         if next == nil {
@@ -571,6 +702,17 @@ final class GameEngine {
         if let next = next {
             current = next
             memory?.mark(next.card.id)
+        }
+
+        // Now and then the Host makes a card double or nothing.
+        sinceChallenge += 1
+        isChallenge = false
+        if GameEngine.canChallenge(
+            current.card, mode: mode, strikes: players[turn].strikes,
+            turnCount: turnCount, playerCount: players.count, since: sinceChallenge
+        ), Double.random(in: 0..<1) < challengeOdds {
+            isChallenge = true
+            sinceChallenge = 0
         }
 
         var others: [Int] = []

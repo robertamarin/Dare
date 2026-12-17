@@ -120,6 +120,10 @@ struct DareScreen: Codable, Equatable {
     var isOver: Bool
     var loserCount: Int
     var loserNames: String
+    /// The Host's Challenge: double or nothing on this card.
+    var challenge: Bool
+    /// Everyone is close to losing.
+    var suddenDeath: Bool
 
     init(game: GameEngine, content: ContentStore) {
         let deck = content.info(game.current.deckID) ?? content.info(game.deckIDs.first ?? "")
@@ -141,6 +145,8 @@ struct DareScreen: Codable, Equatable {
         self.isOver = game.isOver
         self.loserCount = game.losers.count
         self.loserNames = game.loserNames
+        self.challenge = game.isChallenge
+        self.suddenDeath = game.isSuddenDeath
     }
 
     /// The card text the way CardView takes it.
@@ -527,7 +533,16 @@ private struct TVDareView: View {
                     .hardShadow(4)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                CardView(card: screen.card, segments: screen.segments, deck: screen.deck, deckTitle: screen.deckTitle)
+                if screen.challenge || screen.suddenDeath {
+                    Text(L(screen.challenge ? "game.challenge" : "game.sudden").uppercased())
+                        .font(Theme.rounded(24, .black))
+                        .tracking(1.5)
+                        .foregroundStyle(screen.challenge ? Theme.ink : .white)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(screen.challenge ? Theme.gold : Theme.danger))
+                }
+                CardView(card: screen.card, segments: screen.segments, deck: screen.deck, deckTitle: screen.deckTitle, challenge: screen.challenge)
                     .id(screen.turnCount)
                     .transition(.asymmetric(insertion: .scale(scale: 0.9).combined(with: .opacity), removal: .opacity))
             }

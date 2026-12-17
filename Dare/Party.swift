@@ -62,14 +62,14 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
             let file = content.partyFile("blend", as: BlendFile.self)
             return BlendRules(players: players, topics: WildMix.mix(file?.topics ?? [], file?.wild, share: share), undercover: settings.undercover, onePhone: settings.onePhone)
         case .night:
-            return NightRules(players: players)
+            return NightRules(players: players, onePhone: settings.onePhone)
         case .links:
             let file = content.partyFile("links", as: WordList.self)
             // A board needs plenty of words, so wild words join the regular ones rather than replace them.
             return LinksRules(players: players, words: WildMix.mix(file?.words ?? [], file?.wild, share: min(share, 0.5)), onePhone: settings.onePhone)
         case .punch:
             let file = content.partyFile("punch", as: PromptList.self)
-            return PunchRules(players: players, prompts: WildMix.mix(file?.prompts ?? [], file?.wild, share: share))
+            return PunchRules(players: players, prompts: WildMix.mix(file?.prompts ?? [], file?.wild, share: share), onePhone: settings.onePhone)
         case .whosaid:
             let file = content.partyFile("whosaid", as: PromptList.self)
             return WhoSaidRules(players: players, questions: WildMix.mix(file?.prompts ?? [], file?.wild, share: share), onePhone: settings.onePhone)
@@ -216,10 +216,18 @@ protocol PartyRules: AnyObject {
     func setAway(_ seat: Int, _ away: Bool)
     /// On one phone: what this seat is being handed the phone for, like "to guess who wrote it".
     func stepTitle(for seat: Int) -> String
+    /// True when the host can end the game right now and go straight to the final scores
+    /// (or the final reveal) with whatever has been played so far.
+    var canFinish: Bool { get }
+    /// Ends the game now: jump to the game's own final screen, scored as it stands.
+    /// Called only by the host (or on one phone), only when `canFinish` is true.
+    func finishNow()
 }
 
 extension PartyRules {
     func stepTitle(for seat: Int) -> String { "" }
+    var canFinish: Bool { false }
+    func finishNow() {}
 }
 
 enum PartyCoder {
@@ -263,7 +271,7 @@ enum PartyMessage: Codable, Equatable {
     case closed
 
     /// Goes up whenever a message, or any game's view or action, changes shape.
-    static let version = 4
+    static let version = 5
 }
 
 /// A connection to another phone. On the host there is one per guest; on a guest, one to the host.
@@ -602,6 +610,18 @@ final class PartyRoom {
         stage = .playing
         lastSent = [:]
         setForfeit("")
+        refresh()
+    }
+
+    /// Host or one phone: this game can end now and show its final scores.
+    var canFinish: Bool {
+        mode != .guest && isPlaying && (rules?.canFinish ?? false)
+    }
+
+    /// Host or one phone: ends the game now and shows everyone the final scores.
+    func finishNow() {
+        guard mode != .guest, let rules = rules, rules.canFinish else { return }
+        rules.finishNow()
         refresh()
     }
 

@@ -9,6 +9,8 @@ final class TiltSensor {
     /// False on a device with no motion sensor (and in the simulator). The game then shows buttons.
     let available: Bool
     @ObservationIgnored private let manager: CMMotionManager
+    /// The latest gravity z, kept out of `reading` so thirty updates a second don't redraw the screen.
+    @ObservationIgnored private var lastZ = 0.0
 
     init() {
         let manager = CMMotionManager()
@@ -21,12 +23,23 @@ final class TiltSensor {
         manager.deviceMotionUpdateInterval = 1.0 / 30.0
         manager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
             guard let self = self, let gravity = motion?.gravity else { return }
+            self.lastZ = gravity.z
             var next = self.reading
             next.update(x: gravity.x, z: gravity.z)
             // Only a real change is published, not thirty identical readings a second.
             if next != self.reading {
                 self.reading = next
             }
+        }
+    }
+
+    /// Takes the way the phone sits on this forehead right now as level, for the turn about to start.
+    func calibrate() {
+        guard available, manager.isDeviceMotionActive else { return }
+        var next = reading
+        next.calibrate(z: lastZ)
+        if next != reading {
+            reading = next
         }
     }
 
@@ -61,18 +74,24 @@ struct GuessView: View {
 
     @State private var sensor = TiltSensor()
     @State private var stage = Stage.upright
-    @State private var remaining = GuessView.turnLength
+    @State private var remaining = 0
     @State private var flash: Flash? = nil
     /// True for the first moment of a flash, so a quick answer is still seen.
     @State private var flashHeld = false
+    /// Counts answers, so a late timer can tell whether the flash it was waiting on is still up.
+    @State private var flashCount = 0
     @State private var clock: Task<Void, Never>? = nil
     @State private var confirmEnd = false
     @State private var forfeit: String? = nil
     @State private var crowned = false
+    /// The Host's reaction to the turn that just ended.
+    @State private var hostReaction: String? = nil
+    /// The winner's name is held back for a drumroll on the final scores. Shown at once in the walkthrough.
+    @State private var revealed = AppModel.isUITest
 
-    /// The walkthrough plays short turns.
-    private static var turnLength: Int {
-        AppModel.isUITest ? 10 : GuessGame.turnSeconds
+    /// The walkthrough plays short turns. A lightning lap has shorter ones.
+    private var turnLength: Int {
+        AppModel.isUITest ? 10 : game.secondsPerTurn
     }
 
     private var forfeitKeys: [String] {
@@ -112,16 +131,25 @@ struct GuessView: View {
             }
         }
         .onChange(of: game.phase) { _, phase in
-            if phase == .over {
-                model.playSound("Start")
-                model.cheer()
+            switch phase {
+            case .summary:
+                hostReaction = reaction()
+            case .over:
                 model.gameFinished(model.nightResult(for: game))
                 crowned = true
-            } else {
+                revealWinner()
+            case .ready, .playing:
                 crowned = false
+                revealed = AppModel.isUITest
+                hostReaction = nil
             }
         }
         .confirmationDialog(L("guess.end.title"), isPresented: $confirmEnd, titleVisibility: .visible) {
+            if game.canFinish {
+                Button(L("guess.end.finish")) {
+                    game.finishNow()
+                }
+            }
             Button(L("guess.end.confirm"), role: .destructive) {
                 model.endGame()
             }
@@ -183,13 +211,16 @@ struct GuessView: View {
         }
     }
 
-    /// The phone is on its way to the next player.
+    /// The phone is on its way to the next player: whose turn it is, big enough to read across
+    /// the room, where the lap is up to, and how to hold it.
     private var readyScreen: some View {
         scrolling {
             topBar
             Spacer(minLength: 12)
-            DeckIcon(deck: game.deck, size: 112)
-            Text(game.title)
+            turnOrder
+                .padding(.bottom, 16)
+            DeckIcon(deck: game.deck, size: 92)
+            Text(game.lightning ? L("guess.lightning") : game.title)
                 .font(Theme.rounded(14, .heavy))
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 14)
@@ -197,12 +228,21 @@ struct GuessView: View {
                 .stickerCapsule(Theme.gold)
                 .rotationEffect(.degrees(-3))
             Text(L("guess.ready.name", ["name": game.currentPlayer.name]))
-                .font(Theme.rounded(40, .black))
+                .font(Theme.rounded(46, .black))
                 .hardShadow(4)
                 .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.6)
+                .lineLimit(2)
+                .minimumScaleFactor(0.5)
                 .padding(.top, 14)
-            Text(game.hint)
+                .id(game.current)
+                .transition(.scale(scale: 1.4).combined(with: .opacity))
+            Text(L("guess.ready.forehead"))
+                .font(Theme.rounded(19, .black))
+                .foregroundStyle(Theme.gold)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 4)
+            Text(game.lightning ? L("guess.lightning.detail", ["n": String(turnLength)]) : game.hint)
                 .font(Theme.rounded(16, .bold))
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
@@ -217,7 +257,7 @@ struct GuessView: View {
                 } else {
                     step("tap", L("guess.noTilt"))
                 }
-                step("timer", L("guess.step.time", ["n": String(GuessView.turnLength)]))
+                step("timer", L("guess.step.time", ["n": String(turnLength)]))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
@@ -228,7 +268,7 @@ struct GuessView: View {
             Spacer(minLength: 20)
             Button(L("guess.ready.go")) {
                 model.tap()
-                remaining = GuessView.turnLength
+                remaining = turnLength
                 stage = .placing
                 // Already on a forehead? Then there is nothing to wait for.
                 if sensor.reading.onForehead {
@@ -253,6 +293,44 @@ struct GuessView: View {
         }
     }
 
+    /// Where the lap is up to: "Turn 2 of 4" and everyone in order, the ones who have gone with
+    /// their score, the one up now in gold.
+    private var turnOrder: some View {
+        VStack(spacing: 8) {
+            Text(L("guess.turn", ["n": String(game.turnNumber), "total": String(game.players.count)]).uppercased())
+                .font(Theme.rounded(12, .black))
+                .tracking(0.8)
+                .foregroundStyle(Theme.muted)
+            FlowLayout(spacing: 6) {
+                ForEach(game.players) { player in
+                    let gone = player.id < game.current
+                    let up = player.id == game.current
+                    HStack(spacing: 5) {
+                        if gone {
+                            Glyph("check", size: 11)
+                        }
+                        Text(player.name)
+                            .font(Theme.rounded(13, .heavy))
+                            .lineLimit(1)
+                        if gone || game.lap > 1 {
+                            Text(String(player.score))
+                                .font(Theme.rounded(13, .black))
+                                .monospacedDigit()
+                                .opacity(0.75)
+                        }
+                    }
+                    .foregroundStyle(up ? Theme.ink : Color.white.opacity(gone ? 0.65 : 1))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .stickerCapsule(up ? Theme.gold : Theme.surface2, depth: up ? 3 : 2, line: 2)
+                    .padding(.bottom, 2)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
     /// What the player just guessed and missed.
     private var summaryScreen: some View {
         scrolling {
@@ -269,6 +347,18 @@ struct GuessView: View {
                 .font(Theme.rounded(110, .black))
                 .hardShadow(6)
                 .accessibilityIdentifier("guess-turn-score")
+                .overlay(alignment: .topTrailing) {
+                    if game.lightning && game.turnScore > 0 {
+                        Text(L("guess.double"))
+                            .font(Theme.rounded(18, .black))
+                            .foregroundStyle(Theme.ink)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .stickerCapsule(Theme.gold, depth: 2, line: 2)
+                            .rotationEffect(.degrees(8))
+                            .offset(x: 46, y: 18)
+                    }
+                }
             Text(
                 game.turnScore == 0
                     ? L("guess.summary.none", ["name": game.currentPlayer.name])
@@ -279,19 +369,36 @@ struct GuessView: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
 
-            FlowLayout(spacing: 8) {
-                ForEach(game.answers) { answer in
-                    answerChip(answer)
-                }
-            }
-            .padding(.top, 20)
+            HostLine(text: hostReaction, delay: 0.3)
+                .padding(.top, 16)
+
+            answerGroup(L("guess.got", ["n": String(game.turnScore)]), correct: true)
+                .padding(.top, 16)
+            answerGroup(L("guess.passed", ["n": String(game.turnPassed)]), correct: false)
+                .padding(.top, 12)
+
+            standingsSoFar
+                .padding(.top, 20)
 
             Spacer(minLength: 24)
+        }
+        // The hand over stays in reach however long the recap is.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             Button(nextLabel) {
                 model.tap()
                 game.next()
             }
             .buttonStyle(BigButtonStyle.deck(game.deck))
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+            .padding(.bottom, 10)
+            .background(
+                LinearGradient(
+                    colors: [Theme.backgroundDeep.opacity(0), Theme.backgroundDeep.opacity(0.92)],
+                    startPoint: .top,
+                    endPoint: .center
+                )
+            )
         }
     }
 
@@ -300,6 +407,64 @@ struct GuessView: View {
             return L("guess.next", ["name": next.name])
         }
         return L("guess.scores")
+    }
+
+    /// The words got, or the words passed, under a heading with the count. Nothing when there are none.
+    @ViewBuilder
+    private func answerGroup(_ title: String, correct: Bool) -> some View {
+        let words = game.answers.filter { $0.correct == correct }
+        if !words.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title.uppercased())
+                    .font(Theme.rounded(12, .black))
+                    .tracking(0.8)
+                    .foregroundStyle(correct ? Theme.success : Theme.muted)
+                FlowLayout(spacing: 8) {
+                    ForEach(Array(words.enumerated()), id: \.element.id) { item in
+                        answerChip(item.element)
+                            // The words got land one after another, like a tally.
+                            .partyPop(delay: correct ? 0.15 + 0.07 * Double(min(item.offset, 12)) : 0.5)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// Everyone's score so far, so the next player knows what they are up against.
+    private var standingsSoFar: some View {
+        let ranked = game.ranking
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(L("guess.standings").uppercased())
+                .font(Theme.rounded(12, .black))
+                .tracking(0.8)
+                .foregroundStyle(Theme.muted)
+            ForEach(Array(ranked.enumerated()), id: \.element.id) { item in
+                let player = item.element
+                let place = (ranked.firstIndex { $0.score == player.score } ?? item.offset) + 1
+                let mine = player.id == game.current
+                HStack(spacing: 10) {
+                    Text(String(place))
+                        .font(Theme.rounded(13, .black))
+                        .monospacedDigit()
+                        .frame(width: 22)
+                    Text(player.name)
+                        .font(Theme.rounded(15, .heavy))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(String(player.score))
+                        .font(Theme.rounded(17, .black))
+                        .monospacedDigit()
+                }
+                .foregroundStyle(mine ? Theme.ink : .white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .sticker(mine ? Theme.gold : Theme.surface2, radius: 14, depth: 2, line: 2)
+                .padding(.bottom, 2)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func answerChip(_ answer: GuessGame.Answer) -> some View {
@@ -321,9 +486,11 @@ struct GuessView: View {
         scrolling {
             topBar
             Spacer(minLength: 12)
-            StickerIcon(name: "Icon-fearless", size: 130)
-                .scaleEffect(crowned ? 1 : 0.3)
-                .rotationEffect(.degrees(crowned ? 0 : -30))
+            // The trophy waits, small and tilted, through the drumroll, then lands with the winner's name.
+            StickerIcon(name: "Icon-trophy", size: 130)
+                .scaleEffect(revealed ? 1 : (crowned ? 0.8 : 0.3))
+                .rotationEffect(.degrees(revealed ? 0 : -12))
+                .animation(.spring(response: 0.45, dampingFraction: 0.45), value: revealed)
                 .animation(.spring(response: 0.5, dampingFraction: 0.5), value: crowned)
             Text(L("guess.over.title"))
                 .font(Theme.rounded(14, .heavy))
@@ -332,23 +499,35 @@ struct GuessView: View {
                 .padding(.vertical, 6)
                 .stickerCapsule(Theme.gold)
                 .rotationEffect(.degrees(-3))
-            Text(winnerLine)
-                .font(Theme.rounded(40, .black))
+            Text(revealed ? winnerLine : L("guess.over.drumroll"))
+                .font(Theme.rounded(revealed ? 40 : 28, .black))
                 .hardShadow(4)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.6)
+                .id(revealed)
+                .transition(.asymmetric(insertion: .scale(scale: 2.2).combined(with: .opacity), removal: .opacity))
                 .padding(.top, 12)
-                .padding(.bottom, 16)
+                .padding(.bottom, revealed ? 8 : 16)
+            if revealed {
+                HostLine(text: finalLine, delay: 0.4)
+                    .padding(.bottom, 12)
+            }
 
+            // Last place first, counting up to the winner.
             VStack(spacing: 10) {
-                ForEach(Array(game.ranking.enumerated()), id: \.element.id) { item in
+                let ranked = game.ranking
+                let step = rowStep
+                ForEach(Array(ranked.enumerated()), id: \.element.id) { item in
                     // Tied players share a place.
-                    scoreRow(place: (game.ranking.firstIndex { $0.score == item.element.score } ?? item.offset) + 1, player: item.element)
+                    scoreRow(place: (ranked.firstIndex { $0.score == item.element.score } ?? item.offset) + 1, player: item.element)
+                        .partyPop(delay: 0.3 + step * Double(ranked.count - 1 - item.offset))
                 }
             }
 
-            forfeitCard
-                .padding(.top, 18)
+            if revealed {
+                forfeitCard
+                    .padding(.top, 18)
+            }
 
             Spacer(minLength: 22)
             VStack(spacing: 10) {
@@ -361,6 +540,17 @@ struct GuessView: View {
                 }
                 .buttonStyle(BigButtonStyle.deck(game.deck))
 
+                // The comeback round: shorter turns, every word worth two.
+                Button {
+                    model.tap()
+                    forfeit = nil
+                    game.anotherLap(lightning: true)
+                } label: {
+                    Label(L("guess.over.lightning"), glyph: "flame")
+                }
+                .buttonStyle(BigButtonStyle.plain)
+                .accessibilityIdentifier("guess-lightning")
+
                 Button(L("over.home")) {
                     if model.shouldAskForRating() {
                         requestReview()
@@ -370,6 +560,49 @@ struct GuessView: View {
                 .buttonStyle(BigButtonStyle.plain)
             }
         }
+        .overlay {
+            if revealed {
+                ConfettiBurst(colors: [Theme.gold, game.deck.accent, game.deck.accent2, Theme.paper])
+                    .ignoresSafeArea()
+            }
+        }
+    }
+
+    /// The Host's word on the final scores. The same line on every replay of this lap.
+    private var finalLine: String? {
+        let cue = game.finalCue
+        return HostSays(cue.moment, cue.values, salt: game.title + String(game.lap))
+    }
+
+    /// How long apart the score rows land: they all land within about a second and a half.
+    private var rowStep: Double {
+        min(0.25, 1.3 / Double(max(game.players.count, 1)))
+    }
+
+    /// The final scores: the rows land from last place up, a drumroll plays, then the winner's
+    /// name slams in with a fanfare and confetti. All at once in the walkthrough.
+    private func revealWinner() {
+        guard !AppModel.isUITest else {
+            revealed = true
+            return
+        }
+        revealed = false
+        model.playSound("drumroll")
+        let wait = 0.6 + rowStep * Double(game.players.count)
+        let lap = game.lap
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+            guard game.phase == .over, game.lap == lap else { return }
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.55)) {
+                revealed = true
+            }
+            PartyFX.play(.win)
+        }
+    }
+
+    /// The Host's one-liner about the turn that just ended, from lines.json.
+    private func reaction() -> String? {
+        let values = ["name": game.currentPlayer.name, "n": String(game.turnScore)]
+        return model.content.line("peek." + game.turnVerdict.rawValue, values)
     }
 
     private var winnerLine: String {
@@ -576,7 +809,7 @@ struct GuessView: View {
                     .stickerCapsule(Theme.paper)
                     .accessibilityLabel(L("guess.left", ["n": String(remaining)]))
                 Spacer()
-                Text(game.title.uppercased())
+                Text((game.lightning ? L("guess.lightning") : game.title).uppercased())
                     .font(Theme.rounded(14, .heavy))
                     .opacity(0.85)
                 Spacer()
@@ -648,9 +881,11 @@ struct GuessView: View {
                 try? await Task.sleep(nanoseconds: beat)
                 if Task.isCancelled { return }
             }
-            remaining = GuessView.turnLength
+            remaining = turnLength
             flash = nil
             flashHeld = false
+            // However this head holds the phone right now counts as level for this turn.
+            sensor.calibrate()
             game.startTurn()
             stage = .live
             model.playSound("Start")
@@ -695,10 +930,19 @@ struct GuessView: View {
             model.playSound("skip")
             model.tap()
         }
+        flashCount += 1
+        let mine = flashCount
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 650_000_000)
             flashHeld = false
             clearFlash()
+            // The phone never read level again (a head held at an odd angle, a shaky sensor):
+            // show the next word anyway rather than leave the turn stuck on the flash.
+            // The tip still has to come back to level before it can answer again.
+            try? await Task.sleep(nanoseconds: 1_100_000_000)
+            if flashCount == mine, flash != nil, stage == .live {
+                flash = nil
+            }
         }
     }
 

@@ -34,6 +34,12 @@ struct GameView: View {
     /// A box, because a leaving card keeps the transition it last drew with: the box lets it
     /// read the move that is sending it away.
     @State private var lastMove = CardMoveBox()
+    /// What the Host says as the card comes up, when there is something worth saying.
+    @State private var hostNote: HostNote? = nil
+    /// The highest Heat Up step the Host has announced, so each one is announced once.
+    @State private var heatAnnounced = 0
+    /// True once the Host has called sudden death, so he calls it once.
+    @State private var suddenAnnounced = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.padCanvas) private var pad
 
@@ -65,6 +71,12 @@ struct GameView: View {
                 index >= firstNew && index < strikes
             }
         }
+    }
+
+    /// The Host's word as a card comes up: a challenge, a player on the edge, the heat going up.
+    private struct HostNote: Equatable {
+        let text: String
+        let mood: HostMood
     }
 
     private let moveAnimation = Animation.spring(response: 0.35, dampingFraction: 0.82)
@@ -105,6 +117,7 @@ struct GameView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             topBar
                             header
+                            tableStrip
                             cardStack
                                 .padding(.vertical, 16)
                             actions
@@ -124,6 +137,8 @@ struct GameView: View {
         .onAppear {
             Feedback.keepAwake(true)
             showHowToTheFirstTime()
+            heatAnnounced = max(heatAnnounced, game.heatTier)
+            refreshHostNote(opening: game.turnCount == 0)
         }
         .onDisappear {
             Feedback.keepAwake(false)
@@ -133,13 +148,160 @@ struct GameView: View {
             bombTask?.cancel()
             bomb = .idle
             lockedUntil = Date().addingTimeInterval(turnLock)
+            refreshHostNote()
         }
+    }
+
+    // MARK: The Host and the table
+
+    /// What the Host has to say as a new card comes up: a Host's Challenge, a player one strike from
+    /// losing, the heat going up, or a word to open the game. Most turns he keeps quiet.
+    private func refreshHostNote(opening: Bool = false) {
+        guard game.mode == .strikes, !game.isOver else {
+            hostNote = nil
+            return
+        }
+        let name = game.currentPlayer.name
+        let tier = game.heatTier
+        var next: HostNote? = nil
+        var cue: PartyFX.Moment? = nil
+        if game.isChallenge {
+            next = note("challenge", name, mood: .sideeye)
+            cue = .reveal
+        } else if game.isSuddenDeath && !suddenAnnounced {
+            next = note("sudden", name, mood: .cackle)
+            cue = .twist
+            suddenAnnounced = true
+        } else if !isEveryoneCard && game.danger(game.turn) == .edge {
+            next = note("turn.edge", name, mood: .gasp)
+            cue = .tick
+        } else if tier > heatAnnounced {
+            next = note("heat.\(tier)", name, mood: .cackle)
+            cue = .reveal
+        } else if opening {
+            next = note("start", name, mood: .smug)
+        }
+        heatAnnounced = max(heatAnnounced, tier)
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
+            hostNote = next
+        }
+        // A beat after the card lands, so the cue does not drown in the move's own sound.
+        if next != nil, let cue = cue {
+            let turn = game.turnCount
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                if game.turnCount == turn {
+                    PartyFX.play(cue)
+                }
+            }
+        }
+    }
+
+    private func note(_ key: String, _ name: String, mood: HostMood) -> HostNote? {
+        guard let text = model.content.line(key, ["name": name], not: hostNote?.text) else { return nil }
+        return HostNote(text: text, mood: mood)
+    }
+
+    /// The Host's note under the player's name: his face and one line.
+    @ViewBuilder
+    private var hostNoteView: some View {
+        if let shown = hostNote {
+            HStack(alignment: .center, spacing: 8) {
+                HostFace(mood: shown.mood, size: 34)
+                Text(shown.text)
+                    .font(Theme.rounded(13.5, .heavy))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, 6)
+            .padding(.trailing, 12)
+            .padding(.vertical, 6)
+            .sticker(game.isChallenge ? Theme.surface2 : Theme.surface, radius: 16, depth: 3, line: 2.5)
+            .padding(.top, 10)
+            .id(shown.text)
+            .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("game-host-note")
+        }
+    }
+
+    /// The Host's Challenge, over the player's name: double or nothing.
+    private var challengeBanner: some View {
+        HStack(spacing: 6) {
+            Glyph("flame", size: 15)
+            Text(L("game.challenge").uppercased())
+                .tracking(0.8)
+            Text(L("game.challenge.banner"))
+                .opacity(0.75)
+        }
+        .font(Theme.rounded(12, .black))
+        .foregroundStyle(Theme.ink)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+        .stickerCapsule(Theme.gold, depth: 2, line: 2)
+        .rotationEffect(.degrees(-2))
+        .padding(.bottom, 8)
+        .transition(.scale(scale: 0.6).combined(with: .opacity))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The order players sit in, starting with the player on turn.
+    private var seatingFromTurn: [PlayerState] {
+        let count = game.players.count
+        guard count > 0 else { return [] }
+        return (0..<count).map { game.players[(game.turn + $0) % count] }
+    }
+
+    /// Everyone's strikes at a glance under the player's name, so the table can see who is close to
+    /// losing. Starts with the player on turn. Phones only: an iPad on its side has the standings column.
+    @ViewBuilder
+    private var tableStrip: some View {
+        if game.mode == .strikes && game.players.count > 1 {
+            let limit = game.settings.strikeLimit
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(seatingFromTurn) { player in
+                        let up = player.id == game.turn && !isEveryoneCard
+                        let danger = game.danger(player.id)
+                        HStack(spacing: 6) {
+                            Text(player.name)
+                                .font(Theme.rounded(12, .heavy))
+                                .lineLimit(1)
+                            StrikeMeter(strikes: player.strikes, limit: limit, danger: danger, width: 34)
+                            Text(L("game.strikes.short", ["n": String(player.strikes), "limit": String(limit)]))
+                                .font(Theme.rounded(11, .bold))
+                                .monospacedDigit()
+                                .opacity(0.8)
+                        }
+                        .foregroundStyle(up ? Theme.ink : .white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .stickerCapsule(chipColor(up: up, danger: danger), depth: 2, line: 2)
+                        .padding(.bottom, 2)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(.vertical, 2)
+                .animation(moveAnimation, value: game.turn)
+            }
+            .padding(.top, 12)
+        }
+    }
+
+    /// Gold for the player on turn, red for anyone one strike from losing, plain for the rest.
+    private func chipColor(up: Bool, danger: Danger) -> Color {
+        if up { return Theme.gold }
+        if danger == .edge { return Theme.danger }
+        return Theme.surface2
     }
 
     /// The card in play on its pile, with the banner that drops onto it.
     private var cardStack: some View {
         ZStack {
-            CardView(card: card, segments: game.segments, deck: cardDeck, deckTitle: cardDeckTitle, pile: false, big: pad != nil)
+            CardView(card: card, segments: game.segments, deck: cardDeck, deckTitle: cardDeckTitle, pile: false, big: pad != nil, challenge: game.isChallenge)
                 .id(game.turnCount)
                 // The card leaving stays on top while the next one comes off the pile under it.
                 .zIndex(-Double(game.turnCount))
@@ -198,28 +360,35 @@ struct GameView: View {
                     .foregroundStyle(Theme.muted)
                 ForEach(game.players) { player in
                     let up = player.id == game.currentPlayer.id && !isEveryoneCard
-                    HStack(spacing: 8) {
-                        Text(player.name)
-                            .font(Theme.rounded(14, .heavy))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Spacer(minLength: 4)
+                    let danger = game.danger(player.id)
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 8) {
+                            Text(player.name)
+                                .font(Theme.rounded(14, .heavy))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                            Spacer(minLength: 4)
+                            if game.mode == .strikes {
+                                Text(L("game.strikes", ["n": String(player.strikes), "limit": String(limit)]))
+                                    .font(Theme.rounded(12, .bold))
+                                    .monospacedDigit()
+                                    .opacity(0.8)
+                            } else {
+                                Text(L("never.fingers", ["n": String(max(player.fingers, 0))]))
+                                    .font(Theme.rounded(12, .bold))
+                                    .opacity(0.8)
+                            }
+                        }
                         if game.mode == .strikes {
-                            Text(L("game.strikes", ["n": String(player.strikes), "limit": String(limit)]))
-                                .font(Theme.rounded(12, .bold))
-                                .monospacedDigit()
-                                .opacity(0.8)
-                        } else {
-                            Text(L("never.fingers", ["n": String(max(player.fingers, 0))]))
-                                .font(Theme.rounded(12, .bold))
-                                .opacity(0.8)
+                            StrikeMeter(strikes: player.strikes, limit: limit, danger: danger)
                         }
                     }
                     .foregroundStyle(up ? Theme.ink : .white)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .sticker(up ? Theme.gold : Theme.surface2, radius: 14, depth: 3, line: 2.5)
+                    .sticker(chipColor(up: up, danger: danger), radius: 14, depth: 3, line: 2.5)
                     .padding(.bottom, 2)
+                    .animation(moveAnimation, value: player.strikes)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -351,10 +520,24 @@ struct GameView: View {
             .accessibilityIdentifier("game-undo")
         }
         .overlay {
-            Text(L("game.round", ["n": String(game.round)]))
-                .font(Theme.rounded(14, .bold))
-                .foregroundStyle(Theme.muted)
-                .allowsHitTesting(false)
+            if game.isSuddenDeath {
+                // Everyone is close to losing: the round number gives way to a warning.
+                Text(L("game.sudden").uppercased())
+                    .font(Theme.rounded(13, .black))
+                    .tracking(0.8)
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .stickerCapsule(Theme.danger, depth: 2, line: 2)
+                    .modifier(EdgePulse(calm: reduceMotion || AppModel.isUITest, low: 0.7))
+                    .allowsHitTesting(false)
+            } else {
+                Text(L("game.round", ["n": String(game.round)]))
+                    .font(Theme.rounded(14, .bold))
+                    .foregroundStyle(Theme.muted)
+                    .allowsHitTesting(false)
+            }
         }
         .padding(.bottom, 14)
     }
@@ -404,6 +587,9 @@ struct GameView: View {
         let player = game.currentPlayer
         let limit = game.settings.strikeLimit
         return VStack(alignment: .leading, spacing: 0) {
+            if game.isChallenge && !isEveryoneCard {
+                challengeBanner
+            }
             Text(isEveryoneCard ? L("game.everyone") : player.name)
                 .font(Theme.rounded(36, .black))
                 .hardShadow(3)
@@ -431,6 +617,7 @@ struct GameView: View {
                     .foregroundStyle(Theme.muted)
                     .contentTransition(.numericText())
             }
+            hostNoteView
             if !game.rules.isEmpty {
                 rulesRow
                 Text(L("game.rules.hint"))
@@ -699,7 +886,9 @@ struct GameView: View {
 
     private var doneLabel: String {
         if card.kind == .rule { return L("game.rule.accept") }
-        if game.completingRemovesStrike { return L("game.didHard") }
+        let removes = game.strikesRemovedByDoing
+        if removes > 1 { return L("game.didChallenge", ["n": String(removes)]) }
+        if removes > 0 { return L("game.didHard") }
         return L("game.did")
     }
 
@@ -720,13 +909,20 @@ struct GameView: View {
         guard isUnlocked else { return }
         let name = game.currentPlayer.name
         let wasHard = card.level == 3 && card.kind != .rule
+        let wasChallenge = game.isChallenge
         deal(.done) {
             var removed = 0
             withAnimation(moveAnimation) {
                 removed = game.complete()
             }
             PartyFX.play(.done)
-            if removed > 0 {
+            if wasChallenge {
+                // Double or nothing, and they took the double.
+                let title = removed > 1
+                    ? L("toast.removedMany", ["n": String(removed)])
+                    : (removed == 1 ? L("toast.removed") : L("toast.challenge"))
+                show(title, roast: roast("challenge.won", name) ?? roast("hard", name))
+            } else if removed > 0 {
                 show(L("toast.removed"), roast: roast("hard", name))
             } else if wasHard {
                 show(L("toast.hard"), roast: roast("hard", name))
@@ -740,6 +936,7 @@ struct GameView: View {
         guard isUnlocked else { return }
         let index = game.turn
         let name = game.currentPlayer.name
+        let wasChallenge = game.isChallenge
         deal(.skip) {
             var cost = 0
             withAnimation(moveAnimation) {
@@ -747,7 +944,8 @@ struct GameView: View {
             }
             PartyFX.play(.strike)
             let title = cost == 1 ? L("toast.strike") : L("toast.strikes", ["n": String(cost)])
-            show(title, roast: roast(isOnTheEdge(index) ? "edge" : "skip", name), marks: marks(index, gained: cost))
+            let key = isOnTheEdge(index) ? "edge" : (wasChallenge ? "challenge.lost" : "skip")
+            show(title, roast: roast(key, name) ?? roast("skip", name), marks: marks(index, gained: cost))
         }
     }
 
@@ -907,6 +1105,11 @@ struct GameView: View {
                 onEnd: {
                     sheet = nil
                     model.endGame()
+                },
+                onFinish: {
+                    sheet = nil
+                    PartyFX.play(.reveal)
+                    game.finishNow()
                 }
             )
         case .rule(let rule):
@@ -936,7 +1139,7 @@ struct HowToSheet: View {
     /// The string keys of the steps, in order.
     static func steps(_ mode: GameMode) -> [String] {
         switch mode {
-        case .strikes: return (1...4).map { "howto.strikes.\($0)" }
+        case .strikes: return (1...5).map { "howto.strikes.\($0)" }
         case .fingers: return (1...3).map { "howto.fingers.\($0)" }
         case .chat: return (1...2).map { "howto.chat.\($0)" }
         case .guess: return []
@@ -983,6 +1186,9 @@ struct CardView: View {
 
     /// The iPad's dare game: the card is much bigger than a phone's, so its words grow with it.
     var big = false
+
+    /// A Host's Challenge: the card gets a gold tag and a dashed border, like a coupon nobody wants.
+    var challenge = false
 
     @Environment(AppModel.self) private var model
     @State private var remaining: Int? = nil
@@ -1038,10 +1244,18 @@ struct CardView: View {
                 .padding(.trailing, 10)
                 .padding(.vertical, 4)
                 .stickerCapsule(accent, depth: 2, line: 2)
+                if challenge {
+                    // The tag row has room for one more: the challenge takes the kind's place.
+                    Text(L("game.challenge"))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .stickerCapsule(Theme.gold, depth: 2, line: 2)
+                }
                 if let level = card.level {
                     tag(L("level.\(level)"))
                 }
-                if showsKind {
+                if showsKind && !challenge {
                     tag(L("kind." + card.kind.rawValue))
                 }
                 Spacer(minLength: 0)
@@ -1101,6 +1315,11 @@ struct CardView: View {
                 }
                 .clipShape(shape)
             shape.strokeBorder(Theme.ink, lineWidth: 3)
+            if challenge {
+                RoundedRectangle(cornerRadius: 21, style: .continuous)
+                    .strokeBorder(Theme.ink.opacity(0.55), style: StrokeStyle(lineWidth: 2.5, dash: [9, 6]))
+                    .padding(8)
+            }
         }
     }
 
@@ -1140,6 +1359,8 @@ struct ScoreboardSheet: View {
     let game: GameEngine
     let onKeep: () -> Void
     let onEnd: () -> Void
+    /// Ends the game now with whoever is furthest behind as the loser.
+    var onFinish: (() -> Void)? = nil
 
     private var ranked: [PlayerState] {
         if game.mode == .fingers {
@@ -1176,6 +1397,13 @@ struct ScoreboardSheet: View {
             Button(L("game.keep"), action: onKeep)
                 .buttonStyle(BigButtonStyle.white)
                 .padding(.top, 6)
+            let behind = game.leadingLosers
+            if let onFinish = onFinish, !behind.isEmpty {
+                let names = behind.map { game.players[$0].name }
+                Button(L(names.count == 1 ? "game.finish.one" : "game.finish.many", ["names": PartyNames.list(names)]), action: onFinish)
+                    .buttonStyle(BigButtonStyle.color(Theme.gold))
+                    .accessibilityIdentifier("game-finish")
+            }
             Button(L("game.end"), action: onEnd)
                 .buttonStyle(BigButtonStyle.danger)
         }
@@ -1299,6 +1527,42 @@ struct StrikeMark: View {
     }
 }
 
+/// A player's strikes as a bar that fills toward the limit: gold while they are safe,
+/// red when they are close to losing.
+struct StrikeMeter: View {
+    let strikes: Int
+    let limit: Int
+    var danger: Danger = .safe
+    /// A fixed width, or nil to fill the room it is given.
+    var width: CGFloat? = nil
+    var height: CGFloat = 7
+
+    private var share: CGFloat {
+        guard limit > 0 else { return 0 }
+        return CGFloat(min(max(strikes, 0), limit)) / CGFloat(limit)
+    }
+
+    var body: some View {
+        let filled = share
+        let tall = height
+        Capsule()
+            .fill(Theme.ink.opacity(0.45))
+            .overlay(alignment: .leading) {
+                GeometryReader { box in
+                    Capsule()
+                        .fill(danger == .safe ? Theme.gold : Theme.danger)
+                        .frame(width: filled > 0 ? max(box.size.width * filled, tall) : 0, height: tall)
+                }
+            }
+            .clipShape(Capsule())
+            .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: 1.5))
+            .frame(width: width, height: height)
+            .frame(maxWidth: width == nil ? CGFloat.infinity : nil)
+            .animation(.spring(response: 0.4, dampingFraction: 0.7), value: strikes)
+            .accessibilityHidden(true)
+    }
+}
+
 /// Where a strike stamp is in its landing.
 private struct StampPose {
     var scale: Double = 1
@@ -1308,13 +1572,15 @@ private struct StampPose {
 /// A red glow that pulses on and off. Holds still under Reduce Motion.
 private struct EdgePulse: ViewModifier {
     let calm: Bool
+    /// How far it fades between pulses.
+    var low = 0.15
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if calm {
-            content.opacity(0.55)
+            content.opacity(max(0.55, low))
         } else {
-            content.phaseAnimator([0.15, 0.9]) { view, level in
+            content.phaseAnimator([low, 0.9]) { view, level in
                 view.opacity(level)
             } animation: { _ in
                 .easeInOut(duration: 0.55)

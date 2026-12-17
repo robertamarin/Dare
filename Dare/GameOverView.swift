@@ -98,11 +98,10 @@ struct GameOverView: View {
                     Text(loserDetail)
                         .font(Theme.rounded(13, .semibold))
                         .foregroundStyle(Theme.muted)
-                    if let verdict = verdict {
-                        Text(verdict)
-                            .font(Theme.rounded(16, .bold))
-                            .multilineTextAlignment(.center)
-                            .padding(.top, 8)
+                    // The Host has the last word, once the name is out.
+                    if revealed {
+                        HostLine(text: verdict, delay: 0.45, mood: .cackle)
+                            .padding(.top, 14)
                     }
 
                     forfeitCard
@@ -110,6 +109,11 @@ struct GameOverView: View {
                         .opacity(revealed ? 1 : 0)
                         .offset(y: revealed ? 0 : 30)
                         .animation(.spring(response: 0.5, dampingFraction: 0.8).delay(0.35), value: revealed)
+
+                    if revealed {
+                        finalStandings
+                            .padding(.top, 18)
+                    }
 
                     VStack(spacing: 10) {
                         ForEach(game.awards) { award in
@@ -160,6 +164,13 @@ struct GameOverView: View {
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
+        }
+        // The room cheers as the name lands: somebody lost, so everyone else won.
+        .overlay {
+            if revealed {
+                ConfettiBurst(colors: [Theme.gold, Theme.danger, Theme.pink, Theme.paper], count: 70)
+                    .ignoresSafeArea()
+            }
         }
         .onAppear {
             appeared = true
@@ -243,6 +254,79 @@ struct GameOverView: View {
                 }
             }
         }
+    }
+
+    /// Everyone, from the cleanest record down to whoever went out, so the whole table sees how it ended.
+    private var ranked: [PlayerState] {
+        game.players.sorted { first, second in
+            if game.mode == .fingers {
+                return first.fingers != second.fingers ? first.fingers > second.fingers : first.id < second.id
+            }
+            return first.strikes != second.strikes ? first.strikes < second.strikes : first.id < second.id
+        }
+    }
+
+    @ViewBuilder
+    private var finalStandings: some View {
+        if game.mode == .strikes || game.mode == .fingers {
+            let rows = ranked
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("over.standings").uppercased())
+                    .font(Theme.rounded(12, .black))
+                    .tracking(0.8)
+                    .foregroundStyle(Theme.muted)
+                    .padding(.leading, 4)
+                ForEach(Array(rows.enumerated()), id: \.element.id) { item in
+                    standingRow(item.element, first: item.offset == 0)
+                        // The table fills in from the top, a beat after the forfeit card.
+                        .partyPop(delay: 0.6 + 0.1 * Double(item.offset))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func standingRow(_ player: PlayerState, first: Bool) -> some View {
+        let out = game.losers.contains(player.id)
+        let limit = game.settings.strikeLimit
+        return HStack(spacing: 10) {
+            if out {
+                StickerIcon(name: "IconSmall-stamp-strike", size: 26)
+            } else if first {
+                StickerIcon(name: "IconSmall-crown", size: 26)
+            } else {
+                Color.clear.frame(width: 26, height: 26)
+            }
+            Text(player.name)
+                .font(Theme.rounded(16, .heavy))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            if out {
+                Text(L("over.out").uppercased())
+                    .font(Theme.rounded(11, .black))
+                    .foregroundStyle(Theme.danger)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Theme.paper))
+            }
+            Spacer(minLength: 6)
+            if game.mode == .strikes {
+                StrikeMeter(strikes: player.strikes, limit: limit, danger: game.danger(player.id), width: 64)
+                Text(L("game.strikes.short", ["n": String(player.strikes), "limit": String(limit)]))
+                    .font(Theme.rounded(14, .black))
+                    .monospacedDigit()
+                    .frame(minWidth: 40, alignment: .trailing)
+            } else {
+                Text(L("never.fingers", ["n": String(max(player.fingers, 0))]))
+                    .font(Theme.rounded(14, .black))
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .sticker(out ? Theme.danger.opacity(0.85) : Theme.surface2, radius: 16, depth: 3, line: 2.5)
+        .padding(.bottom, 2)
+        .accessibilityElement(children: .combine)
     }
 
     /// The forfeit draw is a slot machine: punishments flick past, slow down, and one lands.
@@ -341,10 +425,7 @@ struct PosterView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Image("DareDaddy")
-                .resizable()
-                .scaledToFit()
-                .frame(height: 54)
+            DareWordmark(size: 30)
             Text(L("poster.tag"))
                 .font(Theme.rounded(12, .heavy))
                 .foregroundStyle(Theme.ink)
@@ -629,10 +710,7 @@ struct NightAwardsCard: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Image("DareDaddy")
-                .resizable()
-                .scaledToFit()
-                .frame(height: compact ? 34 : 40)
+            DareWordmark(size: compact ? 24 : 30)
             Text(L("awards.title"))
                 .font(Theme.rounded(compact ? 28 : 31, .black))
                 .hardShadow(3)

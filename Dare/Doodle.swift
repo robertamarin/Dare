@@ -316,6 +316,10 @@ final class DoodleRules: PartyRules {
     private(set) var revealCount = 1
     /// Each book's picks by its owner: the entries of its best drawing and its best guess.
     private(set) var picks: [Int: [Int]] = [:]
+    /// The host ended the game early: how far the replay had got (the book on show, how many of its
+    /// pages were out, and whether its owner's picks were in). Nothing past it scores. Nil when the
+    /// game ran to its end, so every book counts.
+    private var stoppedAt: (chain: Int, count: Int, picks: Bool)?
     /// The time now. The tests move it on to run the clock out.
     var now: () -> Date = { Date() }
 
@@ -345,6 +349,7 @@ final class DoodleRules: PartyRules {
         revealChain = 0
         revealCount = 1
         picks = [:]
+        stoppedAt = nil
         startClock(DoodleRules.seconds(for: .write))
     }
 
@@ -624,7 +629,9 @@ final class DoodleRules: PartyRules {
     private func isRevealed(_ chain: Int, _ entry: Int) -> Bool {
         switch phase {
         case .play: return false
-        case .over: return true
+        case .over:
+            guard let stop = stoppedAt else { return true }
+            return chain < stop.chain || (chain == stop.chain && entry < stop.count)
         default: return chain < revealChain || (chain == revealChain && entry < revealCount)
         }
     }
@@ -633,9 +640,37 @@ final class DoodleRules: PartyRules {
     private func picksAreIn(_ chain: Int) -> Bool {
         switch phase {
         case .play: return false
-        case .over: return true
+        case .over:
+            guard let stop = stoppedAt else { return true }
+            return chain < stop.chain || (chain == stop.chain && stop.picks)
         default: return chain < revealChain || (chain == revealChain && phase == .results)
         }
+    }
+
+    /// The host can end the game at any point before the final scores.
+    var canFinish: Bool {
+        phase != .over
+    }
+
+    /// Ends the game now, on the final scores as they stand. Points that were on the scoreboard stay:
+    /// nailed-it guesses already shown in the replay, the ending of a book already out, and picks already
+    /// in. Books still going around, pages not yet shown and picks half made score nothing.
+    func finishNow() {
+        guard canFinish else { return }
+        switch phase {
+        case .play:
+            stoppedAt = (chain: 0, count: 0, picks: false)
+        case .pick:
+            // The owner had not finished picking: their picks so far are dropped.
+            picks[revealChain] = nil
+            stoppedAt = (chain: revealChain, count: revealCount, picks: false)
+        case .reveal, .results:
+            stoppedAt = (chain: revealChain, count: revealCount, picks: phase == .results)
+        case .over:
+            break
+        }
+        phase = .over
+        stopClock()
     }
 
     /// A guess that got the drawing right: who drew it and who guessed it. Turns that were

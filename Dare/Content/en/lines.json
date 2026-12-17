@@ -263,6 +263,123 @@
     "The bomb didn’t hesitate. {name} did.",
     "{name} treated a time bomb like a slow Sunday."
   ],
+  "start": [
+    "{name} goes first. Somebody at this table is doing a forfeit tonight.",
+    "Welcome. {name} goes first, which is either an honor or a warning.",
+    "{name} is up first. Everyone else, watch and learn what not to do.",
+    "First card goes to {name}. No pressure. Some pressure.",
+    "Good evening. {name} opens the show. Phones down, dignity off.",
+    "{name} goes first. The strikes are already looking at you, {name}.",
+    "Let’s begin. {name}, the room is watching. The room is always watching.",
+    "{name} starts. Somebody here loses tonight, and it might be {name}."
+  ],
+  "challenge": [
+    "{name}, double or nothing. Do it and two strikes vanish. Skip it and it costs double.",
+    "I’ve got a deal for you, {name}. Two strikes off. All you have to do is the card.",
+    "Host’s Challenge, {name}. Brave people get strikes back. Everyone else gets more.",
+    "{name}, this one is double or nothing. I’d love to see you sweat.",
+    "Special offer for {name}: do this card, erase two strikes. Terms and conditions: your dignity.",
+    "{name}, you look like someone who could use two strikes back. Prove it.",
+    "Double or nothing, {name}. The table will remember either way.",
+    "{name}, I’m feeling generous. Two strikes off if you don’t chicken out. I think you’ll chicken out.",
+    "This one’s on me, {name}. Do it and the strikes come off. Skip it and I collect double."
+  ],
+  "challenge.won": [
+    "{name} took the deal and walked away richer.",
+    "Strikes gone. {name} is back from the dead.",
+    "{name} beat the house. The house is furious.",
+    "Double or nothing, and {name} picked double. Respect.",
+    "{name} bought back their dignity at full price.",
+    "The comeback has begun. Nobody tell {name} it’s temporary.",
+    "{name} just cashed in. Everyone else, take notes.",
+    "I made {name} an offer and {name} called my bluff."
+  ],
+  "challenge.lost": [
+    "{name} skipped a challenge. That’s double strikes and a lifetime of regret.",
+    "Double or nothing, and {name} chose double. The wrong double.",
+    "{name} looked at a free comeback and said no thank you.",
+    "The house always wins. Ask {name}.",
+    "{name} had a way out and walked straight past it.",
+    "That skip cost double, {name}. Worth it? It was not.",
+    "{name} folded on a challenge. The table saw everything.",
+    "I offered {name} a lifeline. {name} used it as a jump rope."
+  ],
+  "turn.edge": [
+    "{name}, one strike left. Read this one very carefully.",
+    "Everyone go quiet. {name} is one strike from the forfeit.",
+    "{name} is up with one strike to spare. This is the good part.",
+    "One more skip and it’s over, {name}. I’ve already warmed up the forfeit.",
+    "{name}, the whole night comes down to this card. Probably. Maybe. Yes.",
+    "Last strike, {name}. Whatever this card says, I’d do it.",
+    "{name} is on their final strike. Somebody hold their hand. Nobody will.",
+    "This is it, {name}. Do the card or start writing your speech.",
+    "{name}, one strike left. Your fate is in the hands of a card I picked."
+  ],
+  "sudden": [
+    "Sudden death. Everyone here is close to losing, and I love it.",
+    "Look at you all, one bad card from the forfeit. Sudden death starts now.",
+    "Sudden death. Nobody is safe, {name}. Especially not you.",
+    "Everyone is in trouble at once. My favorite part of the night. Sudden death.",
+    "It’s sudden death. Do the cards. All of them. Trust me."
+  ],
+  "heat.1": [
+    "The hard cards are out of the box now. Good luck, {name}.",
+    "Things are heating up. Hard cards are in play from here.",
+    "The warm up is over. I’m dealing the hard ones now.",
+    "A round of applause for the easy cards. They’re leaving now."
+  ],
+  "heat.2": [
+    "Turning it up again. More hard cards, fewer excuses.",
+    "The cards just got meaner. I did that. You’re welcome.",
+    "Hotter. The easy cards have mostly left the building.",
+    "Heat check: rising. {name}, you picked a great time to be up."
+  ],
+  "heat.3": [
+    "Full heat. Every card from here is a story for later.",
+    "This is as wild as it gets. Nobody leave.",
+    "Maximum heat. If you were saving a skip, now is the time to regret that.",
+    "We’ve hit the hot part of the night. {name}, you’re up. Of course you are."
+  ],
+  "peek.blank": [
+    "Zero. {name}, the clues were right there, shouting at you.",
+    "{name} got nothing, but looked fantastic doing it.",
+    "A whole turn, zero words. {name}, that’s almost impressive.",
+    "{name} held a phone to their forehead for a while. That’s all that happened.",
+    "Not one. The clue givers would like to file a complaint, {name}.",
+    "{name}’s brain was on airplane mode."
+  ],
+  "peek.low": [
+    "{name} got {n}. A warm up lap. Hopefully.",
+    "{name} scored {n}. The clue givers did their best. It was not enough.",
+    "{n} for {name}. Respectable, if you squint.",
+    "{name} got {n} and blamed the clues. Fair, honestly.",
+    "{n}. {name} was clearly saving themselves for later.",
+    "{name} got {n}. Somewhere, a dictionary is disappointed."
+  ],
+  "peek.good": [
+    "{name} got {n}. Solid. Not legendary, but solid.",
+    "{n} for {name}. The forehead is warming up.",
+    "{name} with {n}. The clue givers deserve a small raise.",
+    "{n}! {name} has clearly done this before.",
+    "{name} got {n}. Nobody is scared yet, but they’re paying attention.",
+    "{n} words for {name}. Good brain. Good forehead."
+  ],
+  "peek.hot": [
+    "{n}! {name} is reading minds now.",
+    "{name} got {n}. Somebody check that forehead for a second screen.",
+    "{n} words. {name} was on fire, and so were the clue givers.",
+    "{name} just got {n}. That was a performance.",
+    "{n} for {name}. The rest of you have some work to do.",
+    "{name} got {n}. I’ve hosted worse game shows with better prizes."
+  ],
+  "peek.record": [
+    "{n}! New high score. {name} just raised the bar for everyone.",
+    "{name} got {n}, the best turn tonight. The scoreboard is shaking.",
+    "Record! {name} got {n}. Everyone after this is in trouble.",
+    "{n} words. Nobody has done better tonight. {name}, take a bow.",
+    "{name} set the bar at {n}. Good luck, everyone else.",
+    "That’s the best turn yet: {n} for {name}."
+  ],
   "stakes": [
     "Give a 30 second acceptance speech for the Worst Player award. Cry if you can.",
     "Narrate the room for one minute like a nature documentary.",

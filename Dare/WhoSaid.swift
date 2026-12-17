@@ -51,6 +51,9 @@ final class WhoSaidRules: PartyRules {
         /// One phone: every answer but this seat's own, to guess in one go.
         var cards: [Card]
         var lockedIn: Bool
+        /// Seconds on the clock for this step, and which clock it is (bumped when time is added). No clock on one phone.
+        var timeLimit: Int
+        var clock: Int
     }
 
     enum Action: Codable, Equatable {
@@ -61,10 +64,16 @@ final class WhoSaidRules: PartyRules {
         case next
         case again
         case skipWaiting(step: Int)
+        /// Host: the clock for this step ran out.
+        case timeUp(step: Int, clock: Int)
     }
 
     static let rounds = 2
     static let maxAnswer = 80
+    static let writeSeconds = 60
+    static let guessSeconds = 20
+    /// Added when the clock runs out before there are two answers to guess between.
+    static let extraSeconds = 20
     /// From this many players, one round is plenty.
     static let bigGroup = 8
 
@@ -88,6 +97,10 @@ final class WhoSaidRules: PartyRules {
     private var decoys: Set<Int> = []
     /// One phone: each guesser's picks, one per answer in reveal order.
     private var allGuesses: [Int: [Int]] = [:]
+    /// Which clock is running for this step. Bumped whenever a step starts or time is added,
+    /// so every screen restarts it and a late "time's up" for an old clock is ignored.
+    private(set) var clock = 0
+    private var extra = false
 
     init?(players: [String], questions: [String], onePhone: Bool = false) {
         guard players.count >= PartyGame.whosaid.minPlayers, questions.count >= WhoSaidRules.rounds else { return nil }
@@ -133,6 +146,18 @@ final class WhoSaidRules: PartyRules {
         decoys = []
         allGuesses = [:]
         phase = .write
+        extra = false
+        clock += 1
+    }
+
+    /// Seconds on the clock right now. None when one phone is passed around.
+    var timeLimit: Int {
+        guard !onePhone else { return 0 }
+        switch phase {
+        case .write: return extra ? WhoSaidRules.extraSeconds : WhoSaidRules.writeSeconds
+        case .guess: return WhoSaidRules.guessSeconds
+        default: return 0
+        }
     }
 
     /// Who a seat may guess: everyone who answered, except themselves.
@@ -216,6 +241,23 @@ final class WhoSaidRules: PartyRules {
             case .guessAll: startReveals()
             default: break
             }
+        case let .timeUp(at, which):
+            guard host, !onePhone, at == step, which == clock else { return }
+            switch phase {
+            case .write:
+                if answers.count >= 2 || extra {
+                    // With fewer than two answers even after the extra time, this moves on to the next question.
+                    startGuessing()
+                } else {
+                    // Not enough to guess between yet: a little more time instead of a dead end.
+                    extra = true
+                    clock += 1
+                }
+            case .guess:
+                reveal()
+            default:
+                break
+            }
         case .next:
             guard host, phase == .reveal else { return }
             if current + 1 < order.count {
@@ -228,6 +270,7 @@ final class WhoSaidRules: PartyRules {
                     guesses = [:]
                     decoys = []
                     phase = .guess
+                    clock += 1
                     moveOnIfReady()
                 }
             } else if round < rounds {
@@ -241,6 +284,26 @@ final class WhoSaidRules: PartyRules {
             round = 0
             startRound()
         }
+    }
+
+    /// The host can end the game at any point before the final scores.
+    var canFinish: Bool {
+        phase != .over
+    }
+
+    /// Ends the game now. Answers already revealed have been scored and count. Guesses on the answer
+    /// being guessed, and one phone's guesses for answers not yet revealed, are dropped unscored.
+    func finishNow() {
+        guard canFinish else { return }
+        if phase != .reveal {
+            guesses = [:]
+        }
+        decoys = []
+        allGuesses = [:]
+        phase = .over
+        // Stops every clock still running, so a late time up is ignored.
+        clock += 1
+        extra = false
     }
 
     private func moveOnIfReady() {
@@ -269,6 +332,7 @@ final class WhoSaidRules: PartyRules {
             return
         }
         phase = onePhone ? .guessAll : .guess
+        clock += 1
         moveOnIfReady()
     }
 
@@ -298,6 +362,8 @@ final class WhoSaidRules: PartyRules {
             }
         }
         phase = .reveal
+        // Stops every clock still running for the guess.
+        clock += 1
     }
 
     func viewData(for seat: Int) -> Data {
@@ -339,7 +405,9 @@ final class WhoSaidRules: PartyRules {
             choices: picking ? choices(for: seat).map { PartyChoice(seat: $0, name: players[$0]) } : [],
             myGuess: guesses[seat].map { players[$0] },
             cards: cards,
-            lockedIn: allGuesses[seat] != nil
+            lockedIn: allGuesses[seat] != nil,
+            timeLimit: timeLimit,
+            clock: clock
         )
     }
 
@@ -382,10 +450,17 @@ struct WhoSaidScreen: View {
     @State private var text = ""
     /// One phone: the name picked for each answer, by its place in the reveal order.
     @State private var picks: [Int: Int] = [:]
+    @State private var startedAt = Date()
     @FocusState private var typing: Bool
+    @Environment(\.partyOnTV) private var onTV
 
     private func send(_ action: WhoSaidRules.Action) {
         ctx.send(PartyCoder.encode(action))
+    }
+
+    /// The screen the whole room watches: a TV, or the phone lying on the table when it's passed around.
+    private var big: Bool {
+        ctx.seat == PartySeat.table
     }
 
     /// The host's "Don't wait" for this step. The rules ignore it until there is enough to go on.
@@ -404,7 +479,9 @@ struct WhoSaidScreen: View {
             case .write: write
             case .guess: guess
             case .guessAll: guessAll
-            case .reveal: reveal
+            case .reveal:
+                WhoSaidReveal(view: view, ctx: ctx, big: big, quiet: onTV)
+                    .id(view.number)
             case .over: PartyFinal(scores: view.scores, game: .whosaid, ctx: ctx) { ctx.playAgain(PartyCoder.encode(WhoSaidRules.Action.again)) }
             }
         }
@@ -413,24 +490,85 @@ struct WhoSaidScreen: View {
             text = ""
             picks = [:]
         }
+        .onChange(of: view.clock, initial: true) { _, _ in
+            startedAt = Date()
+        }
+        .task(id: view.clock) {
+            await runClock()
+        }
     }
+
+    // MARK: Clock
+
+    /// A game on everyone's own phone plays against the clock, and every screen shows it, the TV too.
+    /// One phone passed around has no clock (the rules give it none).
+    private var clockShown: Bool {
+        !ctx.pass && (view.phase == .write || view.phase == .guess) && view.timeLimit > 0
+    }
+
+    /// Only the phones act when time runs out. Never the TV, and never in the UI walkthrough.
+    private var clockFires: Bool {
+        clockShown && !onTV && !AppModel.isUITest
+    }
+
+    @ViewBuilder
+    private var clockBar: some View {
+        if clockShown {
+            PartyClockBar(limit: view.timeLimit, startedAt: startedAt)
+        }
+    }
+
+    /// When the clock runs out: send whatever is typed, then the host moves the game on.
+    private func runClock() async {
+        guard clockFires else { return }
+        let step = view.step
+        let clock = view.clock
+        let limit = view.timeLimit
+        let phase = view.phase
+        try? await Task.sleep(for: .seconds(limit))
+        guard !Task.isCancelled else { return }
+        if phase == .write && ctx.seat >= 0 && !view.answered {
+            let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !typed.isEmpty {
+                typing = false
+                send(.answer(typed))
+            }
+        }
+        // A moment for the last answers to arrive before the host calls time.
+        try? await Task.sleep(for: .seconds(1.5))
+        guard !Task.isCancelled, ctx.isHost else { return }
+        send(.timeUp(step: step, clock: clock))
+    }
+
+    // MARK: Write
 
     private var questionCard: some View {
         Text(view.question)
-            .font(Theme.rounded(23, .black))
+            .font(Theme.rounded(big ? 34 : 23, .black))
             .foregroundStyle(Theme.ink)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
+            .padding(big ? 24 : 20)
             .sticker(Theme.paper, radius: 26, depth: 6)
             .padding(.bottom, 6)
             .accessibilityIdentifier("whosaid-question")
     }
 
+    /// What to do right now, in one short line.
+    private func nowLine(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.rounded(17, .heavy))
+            .foregroundStyle(Theme.gold)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     @ViewBuilder
     private var write: some View {
         questionCard
+        clockBar
         if ctx.seat >= 0 && !view.answered {
+            nowLine(L("whosaid.now.write"))
             TextField("", text: $text, prompt: Text(L("whosaid.placeholder")).foregroundColor(Color.white.opacity(0.45)), axis: .vertical)
                 .lineLimit(2...4)
                 .font(Theme.rounded(20, .heavy))
@@ -458,35 +596,22 @@ struct WhoSaidScreen: View {
             .disabled(!ready)
             .accessibilityIdentifier("whosaid-send")
             PartyNote(L("whosaid.trick"))
+        } else if big {
+            PartyHeadline(L("whosaid.table.write"), detail: L("whosaid.table.write.detail"))
+            HostLine(text: HostSays("whosaid.write", salt: view.question), delay: 0.5)
+            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: view.canSkip ? skip : nil)
         } else {
             PartyHeadline(L("whosaid.writing"), detail: L("whosaid.writing.detail"))
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: view.canSkip ? skip : nil)
         }
     }
 
-    private var answerCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L("whosaid.count", ["n": String(view.number), "of": String(view.total)]))
-                .font(Theme.rounded(12, .black))
-                .opacity(0.7)
-            Text("\u{201C}" + (view.answer ?? "") + "\u{201D}")
-                .font(Theme.rounded(26, .black))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("whosaid-answer")
-            Text(view.question)
-                .font(Theme.rounded(13, .bold))
-                .opacity(0.7)
-        }
-        .foregroundStyle(Theme.ink)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .sticker(Theme.gold, radius: 26, depth: 6)
-        .padding(.bottom, 6)
-    }
+    // MARK: Guess
 
     @ViewBuilder
     private var guess: some View {
-        answerCard
+        WhoSaidAnswerCard(view: view, big: big)
+        clockBar
         if view.isMine && ctx.seat >= 0 && !view.decoyDone && view.choices.count >= 2 {
             // A pretend pick, so whoever is watching can't tell this one is yours.
             PartyHeadline(L("whosaid.yours"), detail: L("whosaid.decoy"))
@@ -497,10 +622,14 @@ struct WhoSaidScreen: View {
             PartyHeadline(L("whosaid.yours"), detail: L("whosaid.yours.detail"))
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: view.canSkip ? skip : nil)
         } else if ctx.seat >= 0 && view.myGuess == nil && view.choices.count >= 2 {
-            PartyHeadline(L("whosaid.guess.title"), detail: L("whosaid.guess.detail"))
+            PartyHeadline(L("whosaid.guess.title"), detail: L("whosaid.rule"))
             PartyPicker(choices: view.choices, accent: PartyGame.whosaid.accent, confirmKey: "whosaid.confirm") { seat in
                 send(.guess(seat, step: view.step))
             }
+        } else if big {
+            PartyHeadline(L("whosaid.table.guess"), detail: L("whosaid.rule"))
+            HostLine(text: HostSays("whosaid.guess", salt: (view.answer ?? "") + String(view.number)), delay: 0.5)
+            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: view.canSkip ? skip : nil)
         } else {
             PartyHeadline(L("whosaid.guessing"), detail: view.myGuess.map { L("whosaid.mine", ["name": $0]) } ?? "")
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: view.canSkip ? skip : nil)
@@ -519,13 +648,14 @@ struct WhoSaidScreen: View {
             }
             let ready = view.cards.allSatisfy { picks[$0.id] != nil }
             Button(ready ? L("whosaid.all.send") : L("whosaid.all.pick")) {
-                PartyFX.sound("pop")
+                PartyFX.play(.send)
                 let targets = (0..<view.total).map { picks[$0] ?? -1 }
                 send(.guessAll(targets, step: view.step))
             }
             .buttonStyle(ready ? BigButtonStyle.color(PartyGame.whosaid.accent) : BigButtonStyle.off)
             .disabled(!ready)
             .accessibilityIdentifier("whosaid-send-all")
+            PartyNote(L("whosaid.rule"))
         } else {
             PartyHeadline(L("whosaid.guessing"), detail: L("whosaid.all.waiting"))
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: view.canSkip ? skip : nil)
@@ -563,22 +693,195 @@ struct WhoSaidScreen: View {
         .sticker(Theme.paper, radius: 22, depth: 5)
         .padding(.bottom, 4)
     }
+}
 
-    // MARK: Reveal
+/// The answer everyone is guessing about, on a gold card. Huge on the big screen.
+private struct WhoSaidAnswerCard: View {
+    let view: WhoSaidRules.View
+    let big: Bool
 
-    /// The host's take: the author fooled everyone, nobody, or some of the room.
-    private var hostLine: String? {
-        let fooled = view.guesses.filter { !$0.right }.count
-        guard !view.guesses.isEmpty else { return nil }
-        let moment = fooled == view.guesses.count ? "whosaid.fooledAll" : fooled == 0 ? "whosaid.obvious" : "whosaid.some"
-        let author = view.author ?? ""
-        return HostSays(moment, ["name": author], salt: author + String(view.round) + String(view.number))
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("whosaid.count", ["n": String(view.number), "of": String(view.total)]))
+                .font(Theme.rounded(big ? 15 : 12, .black))
+                .opacity(0.7)
+            Text("\u{201C}" + (view.answer ?? "") + "\u{201D}")
+                .font(Theme.rounded(big ? 38 : 26, .black))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("whosaid-answer")
+            Text(view.question)
+                .font(Theme.rounded(big ? 17 : 13, .bold))
+                .opacity(0.7)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(Theme.ink)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(big ? 24 : 20)
+        .sticker(Theme.gold, radius: 26, depth: 6)
+        .padding(.bottom, 6)
+    }
+}
+
+// MARK: Reveal
+
+/// One answer's reveal, played as a show. The guesses come in one by one with no verdict,
+/// a mystery card holds the room for a beat, then the writer's name slams down, every guess turns
+/// right or wrong, the points land and the Host reacts. Then the scores and the host's button.
+private struct WhoSaidReveal: View {
+    let view: WhoSaidRules.View
+    let ctx: PartyContext
+    let big: Bool
+    /// The TV stays quiet: sounds come from the phones.
+    let quiet: Bool
+    @State private var unmasked = !PartyFX.slow
+    @State private var finished = !PartyFX.slow
+
+    private func send(_ action: WhoSaidRules.Action) {
+        ctx.send(PartyCoder.encode(action))
     }
 
-    /// What the author scored: a point for every wrong guess.
+    /// The gap between guesses coming in.
+    private var gap: Double {
+        PartyFX.slow ? 0.35 : 0
+    }
+
+    /// When the writer is named: after the last guess is in and a held breath.
+    private var unmaskAt: Double {
+        PartyFX.slow ? 0.5 + gap * Double(view.guesses.count) + 0.7 : 0
+    }
+
+    private var author: String {
+        view.author ?? ""
+    }
+
+    /// Wrong guesses: each one is a point for the writer.
+    private var fooled: Int {
+        view.guesses.filter { !$0.right }.count
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            WhoSaidAnswerCard(view: view, big: big)
+            if !view.guesses.isEmpty {
+                PartySection(L("whosaid.guesses"))
+                ForEach(Array(view.guesses.enumerated()), id: \.element.id) { item in
+                    guessRow(item.element)
+                        .partyPop(delay: gap * Double(item.offset))
+                }
+            }
+            authorCard
+            // The line only exists once the writer is named, so its delay counts from then.
+            HostLine(text: hostLine, delay: 0.7)
+            if finished {
+                PartySection(L("party.scores"))
+                PartyScores(scores: view.scores, color: PartyGame.whosaid.accent)
+                nextButton
+            }
+        }
+        .task {
+            guard !unmasked else { return }
+            try? await Task.sleep(for: .seconds(unmaskAt))
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.62)) {
+                unmasked = true
+            }
+            if !quiet {
+                PartyFX.play(.land)
+            }
+            try? await Task.sleep(for: .seconds(1.8))
+            withAnimation(.easeOut(duration: 0.3)) {
+                finished = true
+            }
+        }
+    }
+
+    /// One guess. No verdict until the writer is named, then gold and +1 if right.
+    private func guessRow(_ line: WhoSaidRules.Guess) -> some View {
+        let right = unmasked && line.right
+        let wrong = unmasked && !line.right
+        return HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(line.name)
+                    .font(Theme.rounded(big ? 21 : 16, .heavy))
+                    .lineLimit(1)
+                Text(L("whosaid.guessed", ["name": line.guessed]))
+                    .font(Theme.rounded(big ? 16 : 12.5, .semibold))
+                    .opacity(0.75)
+            }
+            Spacer(minLength: 0)
+            if right {
+                Text(L("whosaid.plusOne"))
+                    .font(Theme.rounded(big ? 26 : 20, .black))
+                    .transition(.scale(scale: 0.3).combined(with: .opacity))
+            } else if wrong {
+                Text(L("whosaid.fooledBy", ["name": author]))
+                    .font(Theme.rounded(big ? 15 : 12, .black))
+                    .opacity(0.8)
+                    .transition(.opacity)
+            }
+        }
+        .foregroundStyle(right ? Theme.ink : .white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .sticker(right ? Theme.gold : (wrong ? Theme.surface : Theme.surface2), radius: 16, depth: 3, line: 2.5)
+        .padding(.bottom, 3)
+    }
+
+    /// What the writer scored: a point for every wrong guess.
     private var fooledLine: String {
-        let fooled = view.guesses.filter { !$0.right }.count
+        if view.guesses.isEmpty { return L("whosaid.noGuesses") }
         return fooled == 0 ? L("whosaid.fooled.none") : L("whosaid.fooled", ["n": String(fooled)])
+    }
+
+    @ViewBuilder
+    private var authorCard: some View {
+        if unmasked {
+            HStack(spacing: 14) {
+                StickerIcon(name: PartyGame.whosaid.icon, size: big ? 84 : 64)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L("whosaid.reveal", ["name": author]))
+                        .font(Theme.rounded(big ? 36 : 27, .black))
+                        .hardShadow(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(fooledLine)
+                        .font(Theme.rounded(big ? 19 : 15, .bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.white)
+            .padding(16)
+            .sticker(PartyGame.whosaid.accent, radius: 24, depth: 5)
+            .padding(.bottom, 5)
+            .transition(.scale(scale: 1.6).combined(with: .opacity))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("party-banner")
+        } else {
+            HStack(spacing: 14) {
+                StickerIcon(name: "Icon-question", size: big ? 84 : 64)
+                    .phaseAnimator([false, true]) { content, up in
+                        content.rotationEffect(.degrees(up ? 8 : -8))
+                    } animation: { _ in
+                        .easeInOut(duration: 0.35)
+                    }
+                Text(L("whosaid.mystery"))
+                    .font(Theme.rounded(big ? 30 : 23, .black))
+                    .hardShadow(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.white)
+            .padding(16)
+            .sticker(Theme.surface2, radius: 24, depth: 5)
+            .padding(.bottom, 5)
+            .transition(.opacity)
+        }
+    }
+
+    /// The host's take: the writer fooled everyone, nobody, or some of the room.
+    private var hostLine: String? {
+        guard unmasked, !view.guesses.isEmpty else { return nil }
+        let moment = fooled == view.guesses.count ? "whosaid.fooledAll" : fooled == 0 ? "whosaid.obvious" : "whosaid.some"
+        return HostSays(moment, ["name": author], salt: author + String(view.round) + String(view.number))
     }
 
     private var nextKey: String {
@@ -589,25 +892,7 @@ struct WhoSaidScreen: View {
     }
 
     @ViewBuilder
-    private var reveal: some View {
-        answerCard
-        PartyBanner(
-            title: L("whosaid.reveal", ["name": view.author ?? ""]),
-            detail: fooledLine,
-            color: PartyGame.whosaid.accent,
-            icon: PartyGame.whosaid.icon
-        )
-        HostLine(text: hostLine)
-        ForEach(view.guesses) { line in
-            PartyRow(
-                title: line.name,
-                detail: L("whosaid.guessed", ["name": line.guessed]),
-                value: line.right ? "+1" : "",
-                highlight: line.right
-            )
-        }
-        PartySection(L("party.scores"))
-        PartyScores(scores: view.scores, color: PartyGame.whosaid.accent)
+    private var nextButton: some View {
         if ctx.isHost {
             Button(L(nextKey)) {
                 send(.next)

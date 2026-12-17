@@ -32,7 +32,30 @@ final class GuessGame {
         let correct: Bool
     }
 
+    /// How a finished turn went, for the Host's reaction on the turn summary.
+    enum TurnVerdict: String, Equatable {
+        /// Not a single word.
+        case blank
+        /// One or two.
+        case low
+        case good
+        /// A big turn: `hotTurn` words or more.
+        case hot
+        /// The best turn of the game so far, beating every earlier turn.
+        case record
+    }
+
+    /// One of the Host's moments from party/host.json, with what to fill in.
+    struct HostCue: Equatable {
+        let moment: String
+        let values: [String: String]
+    }
+
     static let turnSeconds = 60
+    /// The lightning lap: a shorter turn where every word counts double.
+    static let lightningSeconds = 30
+    /// A turn with this many words is a big one.
+    static let hotTurn = 8
     /// With fewer unseen words than this left, the deck starts over.
     static let freshMinimum = 20
 
@@ -49,6 +72,12 @@ final class GuessGame {
     private(set) var lap = 1
     /// Goes up with every word shown, so the screen can tell two words apart.
     private(set) var wordCount = 0
+    /// Every finished turn's words, in the order they were played, across laps.
+    private(set) var turnScores: [Int] = []
+    /// A lightning lap is on: shorter turns, and every word scores two points.
+    private(set) var lightning = false
+    /// When the turn in progress started, so a big screen can run the same clock. Nil between turns.
+    private(set) var turnStarted: Date? = nil
 
     @ObservationIgnored private let allWords: [Card]
     @ObservationIgnored private var pool: [Card] = []
@@ -90,6 +119,62 @@ final class GuessGame {
         answers.filter { $0.correct }.count
     }
 
+    /// Points for each word guessed: two in a lightning lap.
+    var pointsPerWord: Int { lightning ? 2 : 1 }
+
+    /// Points the turn in progress has scored.
+    var turnPoints: Int { turnScore * pointsPerWord }
+
+    /// How long a turn lasts in this lap.
+    var secondsPerTurn: Int { lightning ? GuessGame.lightningSeconds : GuessGame.turnSeconds }
+
+    /// Words passed in the turn in progress, including the one on screen when time ran out.
+    var turnPassed: Int {
+        answers.count - turnScore
+    }
+
+    /// Whose turn it is in this lap, counting from 1.
+    var turnNumber: Int { current + 1 }
+
+    /// How the turn that just ended went. Only meaningful on the turn summary.
+    var turnVerdict: TurnVerdict {
+        let score = turnScore
+        if score == 0 { return .blank }
+        // The turn that just ended is the last one in the list. A record beats every turn before it.
+        let earlier = turnScores.dropLast()
+        if let top = earlier.max(), score > top, score >= 3 { return .record }
+        if score >= GuessGame.hotTurn { return .hot }
+        if score <= 2 { return .low }
+        return .good
+    }
+
+    /// What the Host says over the final scores: everyone level, a tie at the top, a runaway win,
+    /// a photo finish, or a word for whoever came last.
+    var finalCue: HostCue {
+        let ranked = ranking
+        let top = winners
+        let names = top.map { $0.name }.joined(separator: " & ")
+        if top.count == players.count {
+            return HostCue(moment: "final.everyone", values: [:])
+        }
+        if top.count > 1 {
+            return HostCue(moment: "final.tie", values: ["name": names])
+        }
+        let first = ranked[0]
+        let second = ranked[1]
+        let margin = first.score - second.score
+        if margin <= 1 {
+            return HostCue(moment: "final.close", values: ["name": first.name, "second": second.name])
+        }
+        if margin >= max(4, first.score / 2) {
+            return HostCue(moment: "final.blowout", values: ["name": first.name, "second": second.name])
+        }
+        if let last = losers.first, losers.count == 1 {
+            return HostCue(moment: "final.last", values: ["name": last.name])
+        }
+        return HostCue(moment: "final.blowout", values: ["name": first.name, "second": second.name])
+    }
+
     /// Everyone, best score first. Ties keep the seating order.
     var ranking: [Player] {
         players.sorted { first, second in
@@ -116,6 +201,7 @@ final class GuessGame {
         guard phase == .ready else { return }
         answers = []
         phase = .playing
+        turnStarted = Date()
         draw()
     }
 
@@ -124,7 +210,7 @@ final class GuessGame {
         guard phase == .playing else { return }
         answers.append(Answer(id: answers.count, word: word, correct: correct))
         if correct {
-            players[current].score += 1
+            players[current].score += pointsPerWord
         }
         draw()
     }
@@ -137,6 +223,8 @@ final class GuessGame {
             answers.append(Answer(id: answers.count, word: word, correct: false))
         }
         players[current].best = max(players[current].best, turnScore)
+        turnScores.append(turnScore)
+        turnStarted = nil
         word = ""
         phase = .summary
     }
@@ -153,9 +241,23 @@ final class GuessGame {
         }
     }
 
-    /// Everyone goes again and the scores carry on.
-    func anotherLap() {
+    /// True between turns once someone has played: the game can stop here and show the scores.
+    var canFinish: Bool {
+        (phase == .ready || phase == .summary) && !turnScores.isEmpty
+    }
+
+    /// Stops the game between turns and goes straight to the final scores.
+    func finishNow() {
+        guard canFinish else { return }
+        answers = []
+        phase = .over
+    }
+
+    /// Everyone goes again and the scores carry on. A lightning lap has shorter turns and
+    /// every word counts double, so whoever is behind can still catch up.
+    func anotherLap(lightning: Bool = false) {
         guard phase == .over else { return }
+        self.lightning = lightning
         lap += 1
         current = 0
         answers = []
@@ -191,9 +293,15 @@ struct TiltReading: Equatable {
     static let tipped = 0.72
     /// Back inside this much, it counts as level again.
     static let settled = 0.4
-    static let uprightLimit = 0.45
+    static let uprightLimit = 0.5
+    /// The most a resting head tilt is allowed to move "level", about 20 degrees either way.
+    static let restLimit = 0.35
 
     private(set) var lean = Lean.level
+    /// Where the phone rests on this forehead, as gravity z, taken when the turn starts. People hold
+    /// their heads tipped back a little, so tips are measured from here and not from straight up.
+    /// Without it, a head held back far enough could never read level again and the words would stop.
+    private(set) var rest = 0.0
     /// True while the screen faces forward rather than the floor or the ceiling.
     private(set) var upright = false
     /// True while the phone is turned on its side.
@@ -207,15 +315,17 @@ struct TiltReading: Equatable {
     /// x and z are gravity in the phone's own frame: z is 1 with the screen facing the floor,
     /// -1 facing the ceiling. x is -1 with the left edge down, 1 with the right edge down.
     mutating func update(x: Double, z: Double) {
+        // Compared as angles, so a tip from a tilted rest takes the same turn of the head as from upright.
+        let tilt = TiltReading.degrees(z) - TiltReading.degrees(rest)
         switch lean {
         case .level:
-            if z > TiltReading.tipped {
+            if tilt > TiltReading.degrees(TiltReading.tipped) {
                 lean = .down
-            } else if z < -TiltReading.tipped {
+            } else if tilt < -TiltReading.degrees(TiltReading.tipped) {
                 lean = .up
             }
         case .down, .up:
-            if abs(z) < TiltReading.settled {
+            if abs(tilt) < TiltReading.degrees(TiltReading.settled) {
                 lean = .level
             }
         }
@@ -226,5 +336,18 @@ struct TiltReading: Equatable {
         } else if x > 0.5 {
             side = -1
         }
+    }
+
+    /// Takes the phone's tilt right now (gravity z) as its rest, for the turn about to start.
+    /// A rest further back than `restLimit` is held at the limit, so a tip still reaches the threshold.
+    mutating func calibrate(z: Double) {
+        // The lean is left as it is: a phone already tipped (or lying flat) must come back
+        // to level before a tip counts, so starting a turn never answers a word by itself.
+        rest = min(max(z, -TiltReading.restLimit), TiltReading.restLimit)
+    }
+
+    /// Gravity z as the angle of the screen from upright, in degrees.
+    static func degrees(_ z: Double) -> Double {
+        asin(min(max(z, -1), 1)) * 180 / Double.pi
     }
 }

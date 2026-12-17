@@ -2,8 +2,10 @@ import SwiftUI
 
 // Fishbowl: everyone drops three words or names into the bowl, then Team Goldfish and Team
 // Jellyfish race through the same bowl three times. Round 1, describe it. Round 2, one word
-// only. Round 3, act it out without a sound. A clue giver gets 45 seconds a turn: every word
-// their team guesses is a point, and a skipped word goes back in the bowl.
+// only. Round 3, act it out without a sound, and every word counts double. A clue giver gets
+// 45 seconds a turn: every word their team guesses scores, and a skipped word goes back in
+// the bowl. If the bowl runs dry mid-turn, the clue giver keeps the seconds left and carries
+// straight on into the next round.
 
 final class FishbowlRules: PartyRules {
     enum Team: Int, Codable, CaseIterable {
@@ -30,6 +32,8 @@ final class FishbowlRules: PartyRules {
         /// The bowl ran dry during this turn, which ended the round.
         let emptied: Bool
         let round: Int
+        /// Points each word scored.
+        let worth: Int
     }
 
     struct View: Codable, Equatable {
@@ -49,9 +53,18 @@ final class FishbowlRules: PartyRules {
         var left: Int
         var total: Int
         var turnNumber: Int
+        /// Seconds in this turn, or in the turn about to start.
         var timeLimit: Int
+        /// Seconds the clue giver carried over from the last round, or zero.
+        var bonus: Int
+        /// Points a word scores this round.
+        var worth: Int
         var gotThisTurn: Int
         var recap: Recap?
+        /// The clue givers after this one, in order.
+        var nextUp: [Member]
+        /// Seats that dropped out.
+        var away: [Int]
         var winner: Team?
         /// The clue giver whose team guessed the most words, at the end.
         var star: String?
@@ -91,10 +104,19 @@ final class FishbowlRules: PartyRules {
     static let turnSeconds = 45
     static let maxWord = 32
     static let ideasEach = 9
+    /// Fewer seconds than this left when the bowl runs dry aren't worth carrying over.
+    static let minCarry = 5
+    /// How many clue givers the screens list as coming up.
+    static let nextUpCount = 3
+
+    /// Points a word scores: the last round counts double, so a team that's behind can catch up.
+    static func worth(round: Int) -> Int {
+        round >= rounds ? 2 : 1
+    }
 
     let game = PartyGame.fishbowl
     let players: [String]
-    /// Seconds in a turn.
+    /// Seconds in a normal turn.
     let turnSeconds: Int
     private let library: [String]
     private(set) var teams: [Team]
@@ -116,6 +138,10 @@ final class FishbowlRules: PartyRules {
     private(set) var draw = 0
     private(set) var turnNumber = 0
     private var turnStarted = Date()
+    /// Seconds in the turn being played.
+    private(set) var turnLimit: Int
+    /// Seconds the clue giver carries into the next round after emptying the bowl.
+    private(set) var carry: Int?
     private var turnWords: [Int] = []
     private var fresh = true
     private var recap: Recap?
@@ -136,6 +162,7 @@ final class FishbowlRules: PartyRules {
         self.players = players
         self.library = unique
         self.turnSeconds = max(0, seconds)
+        self.turnLimit = max(0, seconds)
         self.teams = players.indices.map { $0 % 2 == 0 ? .goldfish : .jellyfish }
         self.given = Array(repeating: 0, count: players.count)
         makeTeams()
@@ -186,16 +213,37 @@ final class FishbowlRules: PartyRules {
         }
     }
 
+    /// On one phone: what the phone is being handed over for.
+    func stepTitle(for seat: Int) -> String {
+        switch phase {
+        case .fill:
+            return L("fishbowl.step.fill")
+        case .ready, .turn:
+            return seat == giver ? L("fishbowl.step.give", ["team": turnTeam.title]) : ""
+        default:
+            return ""
+        }
+    }
+
     func setAway(_ seat: Int, _ isAway: Bool) {
         if isAway {
             away.insert(seat)
         } else {
             away.remove(seat)
         }
-        // A clue giver who left before starting the clock hands the turn to a teammate.
-        if isAway && phase == .ready && seat == giver {
-            nextGiver[turnTeam.rawValue] += 1
-            pickGiver()
+        if isAway && seat == giver {
+            switch phase {
+            case .ready:
+                // A clue giver who left before starting the clock hands the turn to a teammate.
+                carry = nil
+                nextGiver[turnTeam.rawValue] += 1
+                pickGiver()
+            case .turn:
+                // A clue giver who left mid-turn ends it, so the room isn't stuck watching a dead clock.
+                endTurn()
+            default:
+                break
+            }
         }
         moveOnIfReady()
     }
@@ -223,9 +271,10 @@ final class FishbowlRules: PartyRules {
         case let .got(number):
             guard phase == .turn, seat == giver, number == draw, let slip = current else { return }
             let team = turnTeam.rawValue
-            scores[team] += 1
+            let points = FishbowlRules.worth(round: round)
+            scores[team] += points
             if roundScores.indices.contains(round - 1) {
-                roundScores[round - 1][team] += 1
+                roundScores[round - 1][team] += points
             }
             if given.indices.contains(giver) {
                 given[giver] += 1
@@ -245,7 +294,7 @@ final class FishbowlRules: PartyRules {
             drawSlip()
         case let .timeUp(number):
             guard phase == .turn, number == turnNumber, seat == giver || host,
-                  Date().timeIntervalSince(turnStarted) >= Double(turnSeconds) - 1 else { return }
+                  Date().timeIntervalSince(turnStarted) >= Double(turnLimit) - 1 else { return }
             endTurn()
         case .again:
             guard host, phase == .over else { return }
@@ -255,6 +304,8 @@ final class FishbowlRules: PartyRules {
             remaining = []
             current = nil
             recap = nil
+            carry = nil
+            turnLimit = turnSeconds
             dealIdeas()
             phase = .teams
         case .skipWaiting:
@@ -264,6 +315,7 @@ final class FishbowlRules: PartyRules {
                 beginPlay()
             case .ready:
                 // The clue giver isn't here: the next teammate takes the turn.
+                carry = nil
                 nextGiver[turnTeam.rawValue] += 1
                 pickGiver()
             case .turn:
@@ -297,6 +349,8 @@ final class FishbowlRules: PartyRules {
         given = Array(repeating: 0, count: players.count)
         winner = nil
         recap = nil
+        carry = nil
+        turnLimit = turnSeconds
         fresh = true
         turnWords = []
         let hostTeam = teams.first ?? .goldfish
@@ -305,25 +359,67 @@ final class FishbowlRules: PartyRules {
         pickGiver()
     }
 
-    /// The next clue giver on the team whose turn it is, passing over phones that dropped out.
-    private func pickGiver() {
-        let team = turnTeam.rawValue
-        let list = lineup[team]
-        guard !list.isEmpty else { return }
+    /// The first player on `team` who is still here, starting at place `from` in its lineup,
+    /// and how many places on from there they are.
+    private func firstHere(on team: Team, from: Int) -> (seat: Int, step: Int)? {
+        let list = lineup[team.rawValue]
+        guard !list.isEmpty else { return nil }
         for step in 0..<list.count {
-            let place = (nextGiver[team] + step) % list.count
-            if !away.contains(list[place]) {
-                nextGiver[team] += step
-                giver = list[place]
-                return
+            let seat = list[(from + step) % list.count]
+            if !away.contains(seat) {
+                return (seat, step)
             }
         }
-        giver = list[nextGiver[team] % list.count]
+        return nil
+    }
+
+    /// The next clue giver on the team whose turn it is, passing over phones that dropped out.
+    /// A team with nobody left hands its turn to the other team, so the game never waits on an empty side.
+    private func pickGiver() {
+        for _ in 0..<2 {
+            if let found = firstHere(on: turnTeam, from: nextGiver[turnTeam.rawValue]) {
+                nextGiver[turnTeam.rawValue] += found.step
+                giver = found.seat
+                return
+            }
+            turnTeam = turnTeam.other
+        }
+        // Nobody at all is here: keep whoever is next, and the host can move on.
+        let list = lineup[turnTeam.rawValue]
+        if !list.isEmpty {
+            giver = list[nextGiver[turnTeam.rawValue] % list.count]
+        }
+    }
+
+    /// The clue givers after the one up now, worked out the same way the turns will go.
+    private func upcoming(_ count: Int) -> [Member] {
+        guard phase == .ready || phase == .turn else { return [] }
+        var next = nextGiver
+        var team = turnTeam
+        var found: [Member] = []
+        for _ in 0..<count {
+            next[team.rawValue] += 1
+            team = team.other
+            var chosen: Int?
+            for _ in 0..<2 {
+                if let hit = firstHere(on: team, from: next[team.rawValue]) {
+                    next[team.rawValue] += hit.step
+                    chosen = hit.seat
+                    break
+                }
+                team = team.other
+            }
+            guard let seat = chosen else { break }
+            found.append(Member(seat: seat, name: players[seat], team: teams[seat]))
+        }
+        return found
     }
 
     private func startTurn() {
         turnNumber += 1
         turnStarted = Date()
+        turnLimit = carry ?? turnSeconds
+        carry = nil
         turnWords = []
         remaining.shuffle()
         phase = .turn
@@ -345,7 +441,8 @@ final class FishbowlRules: PartyRules {
             giver: players.indices.contains(giver) ? players[giver] : "",
             words: turnWords.map { bowl[$0] },
             emptied: emptied,
-            round: round
+            round: round,
+            worth: FishbowlRules.worth(round: round)
         )
     }
 
@@ -363,24 +460,57 @@ final class FishbowlRules: PartyRules {
         pickGiver()
     }
 
-    /// The bowl is empty: the round is over. Unused time does not carry over.
+    /// The bowl is empty: the round is over. With enough time left, the same clue giver
+    /// carries straight on into the next round; otherwise the other team starts it.
     private func endRound() {
         recap = turnRecap(emptied: true)
-        nextGiver[turnTeam.rawValue] += 1
         current = nil
+        let left = turnLimit > 0 ? Double(turnLimit) - Date().timeIntervalSince(turnStarted) : 0
         if round >= FishbowlRules.rounds {
+            nextGiver[turnTeam.rawValue] += 1
             finish()
             return
         }
         round += 1
         remaining = Array(bowl.indices).shuffled()
-        turnTeam = turnTeam.other
         fresh = true
         phase = .ready
+        if left >= Double(FishbowlRules.minCarry) && !away.contains(giver) {
+            carry = Int(left.rounded(.down))
+            return
+        }
+        carry = nil
+        nextGiver[turnTeam.rawValue] += 1
+        turnTeam = turnTeam.other
         pickGiver()
     }
 
+    /// The host can end the game once the bowl is in play, until the final scores.
+    var canFinish: Bool {
+        phase == .ready || phase == .turn
+    }
+
+    /// Ends the game now. Every word a team already got stays scored, since each one counted the
+    /// moment it was guessed. The slip in the clue giver's hand goes back unscored, the clock stops,
+    /// and the higher team score wins, or it is a tie, as at the end of round three.
+    func finishNow() {
+        guard canFinish else { return }
+        if phase == .turn {
+            if let slip = current {
+                remaining.append(slip)
+                current = nil
+            }
+            recap = turnRecap(emptied: false)
+            // This clue giver had their turn, so the next game starts with their teammate.
+            nextGiver[turnTeam.rawValue] += 1
+        }
+        // A new turn number, so a late time up for the turn that was running is ignored.
+        turnNumber += 1
+        finish()
+    }
+
     private func finish() {
+        carry = nil
         if scores[0] == scores[1] {
             winner = nil
         } else {
@@ -400,6 +530,7 @@ final class FishbowlRules: PartyRules {
         let isGiver = player && seat == giver && (phase == .ready || phase == .turn)
         let top = given.max() ?? 0
         let starSeat: Int? = phase == .over && top > 0 ? given.firstIndex(of: top) : nil
+        let bonus = phase == .ready ? (carry ?? 0) : 0
         return View(
             phase: phase,
             round: round,
@@ -413,9 +544,13 @@ final class FishbowlRules: PartyRules {
             left: remaining.count + (current == nil ? 0 : 1),
             total: bowl.count,
             turnNumber: turnNumber,
-            timeLimit: turnSeconds,
+            timeLimit: phase == .turn ? turnLimit : (carry ?? turnSeconds),
+            bonus: bonus,
+            worth: FishbowlRules.worth(round: round),
             gotThisTurn: turnWords.count,
             recap: recap,
+            nextUp: upcoming(FishbowlRules.nextUpCount),
+            away: away.sorted(),
             winner: winner,
             star: starSeat.map { players[$0] },
             starCount: top,
@@ -458,6 +593,8 @@ extension FishbowlRules.Team {
     var teamName: String { L("fishbowl.teamName", ["team": title]) }
     var color: Color { self == .goldfish ? Color(hex: "#FF8A3D") : Color(hex: "#EC4899") }
     var symbol: String { self == .goldfish ? "fish" : "jelly" }
+    /// The team's full-color sticker.
+    var sticker: String { self == .goldfish ? "Icon-fishbowl-goldfish" : "Icon-fishbowl-jellyfish" }
 }
 
 struct FishbowlScreen: View {
@@ -469,6 +606,9 @@ struct FishbowlScreen: View {
     @State private var startedAt = Date()
     @FocusState private var typing: Bool
     @Environment(\.partyOnTV) private var onTV
+
+    /// A real big screen, which nobody can scroll: the stage layout, everything at once.
+    private var stage: Bool { onTV && ctx.seat < 0 }
 
     private func send(_ action: FishbowlRules.Action) {
         ctx.send(PartyCoder.encode(action))
@@ -509,7 +649,10 @@ struct FishbowlScreen: View {
         switch view.phase {
         case .teams: return L("fishbowl.kicker.teams")
         case .fill: return L("fishbowl.kicker.fill")
-        case .ready, .turn: return L("party.roundOf", ["n": String(view.round), "of": String(view.rounds)])
+        case .ready, .turn:
+            return L("fishbowl.kicker.round", [
+                "n": String(view.round), "of": String(view.rounds), "title": L("fishbowl.round\(view.round).title"),
+            ])
         case .over: return L("party.final")
         }
     }
@@ -521,6 +664,16 @@ struct FishbowlScreen: View {
     private func secondsLeft(at date: Date) -> Int {
         let left = Double(view.timeLimit) - date.timeIntervalSince(startedAt)
         return max(0, Int(left.rounded(.up)))
+    }
+
+    /// What to do right now, in one short line.
+    private func cue(_ text: String, glyph: String = "tap") -> some View {
+        Label(text, glyph: glyph, size: stage ? 20 : 16)
+            .font(Theme.rounded(stage ? 19 : 15, .heavy))
+            .foregroundStyle(Theme.gold)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("fishbowl-cue")
     }
 
     // MARK: Clock
@@ -563,7 +716,8 @@ struct FishbowlScreen: View {
         PartyHeadline(L("fishbowl.teams.title"), detail: L("fishbowl.teams.detail"))
         teamColumns
         roundsList
-        if ctx.isHost {
+        if ctx.isHost && !onTV {
+            cue(L("fishbowl.cue.teams"))
             Button(L("fishbowl.teams.go")) {
                 PartyFX.sound("pop")
                 send(.start)
@@ -577,6 +731,9 @@ struct FishbowlScreen: View {
             .buttonStyle(BigButtonStyle.plain)
             .accessibilityIdentifier("fishbowl-shuffle")
         } else {
+            if let mine = view.myTeam {
+                cue(L("fishbowl.cue.myTeam", ["team": mine.title]), glyph: mine.symbol)
+            }
             PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
         }
     }
@@ -585,15 +742,21 @@ struct FishbowlScreen: View {
         HStack(alignment: .top, spacing: 12) {
             ForEach(FishbowlRules.Team.allCases, id: \.rawValue) { team in
                 VStack(alignment: .leading, spacing: 8) {
-                    Label(team.title, glyph: team.symbol)
-                        .font(Theme.rounded(18, .black))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                    HStack(spacing: 8) {
+                        StickerIcon(name: team.sticker, size: stage ? 40 : 32)
+                        Text(team.title)
+                            .font(Theme.rounded(stage ? 22 : 18, .black))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
                     ForEach(view.members.filter { $0.team == team }) { member in
                         HStack(spacing: 6) {
+                            // Someone who dropped out is crossed off, so the room knows why their turn was skipped.
                             Text(member.name)
-                                .font(Theme.rounded(15, .bold))
+                                .font(Theme.rounded(stage ? 18 : 15, .bold))
+                                .strikethrough(view.away.contains(member.seat))
                                 .lineLimit(1)
+                                .opacity(view.away.contains(member.seat) ? 0.45 : 1)
                             if member.seat == view.seat {
                                 youBadge
                             }
@@ -631,8 +794,13 @@ struct FishbowlScreen: View {
                         .frame(width: 28, height: 28)
                         .background(Theme.gold, in: Circle())
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(L("fishbowl.round\(number).title"))
-                            .font(Theme.rounded(16, .black))
+                        HStack(spacing: 8) {
+                            Text(L("fishbowl.round\(number).title"))
+                                .font(Theme.rounded(16, .black))
+                            if FishbowlRules.worth(round: number) > 1 {
+                                doubleTag
+                            }
+                        }
                         Text(L("fishbowl.round\(number).rule"))
                             .font(Theme.rounded(13, .semibold))
                             .opacity(0.8)
@@ -646,6 +814,17 @@ struct FishbowlScreen: View {
         .padding(16)
         .sticker(Theme.surface2, radius: 20, depth: 4)
         .padding(.bottom, 4)
+    }
+
+    /// "Double points", on the last round.
+    private var doubleTag: some View {
+        Text(L("fishbowl.round.double"))
+            .font(Theme.rounded(11, .black))
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(Theme.gold))
+            .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: 1.5))
     }
 
     // MARK: Filling the bowl
@@ -683,13 +862,20 @@ struct FishbowlScreen: View {
             .accessibilityIdentifier("fishbowl-send")
             PartyNote(L("fishbowl.fill.secret"))
         } else {
-            PartyHeadline(
-                L("fishbowl.filling"),
-                detail: L("fishbowl.filling.detail", ["n": String(view.filledCount), "of": String(view.members.count)])
-            )
+            HStack(spacing: 14) {
+                StickerIcon(name: PartyGame.fishbowl.icon, size: stage ? 110 : 76)
+                PartyHeadline(
+                    L("fishbowl.filling"),
+                    detail: L("fishbowl.filling.detail", ["n": String(view.filledCount), "of": String(view.members.count)])
+                )
+            }
             if !view.myWords.isEmpty {
                 PartySection(L("fishbowl.mine"))
                 slipChips(view.myWords)
+            }
+            if stage {
+                teamColumns
+                cue(L("fishbowl.cue.fill"), glyph: "phone")
             }
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
         }
@@ -709,11 +895,11 @@ struct FishbowlScreen: View {
         PartyFX.tap()
     }
 
-    private func slipChips(_ words: [String]) -> some View {
+    private func slipChips(_ words: [String], big: Bool = false) -> some View {
         FlowLayout(spacing: 6) {
             ForEach(Array(words.enumerated()), id: \.offset) { item in
                 Text(item.element)
-                    .font(Theme.rounded(13, .heavy))
+                    .font(Theme.rounded(big ? 16 : 13, .heavy))
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
@@ -724,51 +910,114 @@ struct FishbowlScreen: View {
 
     // MARK: Between turns
 
+    /// The Host explains the new round's rule in one line, at the start of every round.
+    private var roundLine: String? {
+        HostSays(
+            "fishbowl.round\(view.round)",
+            ["name": view.giver, "team": view.turnTeam.title],
+            salt: String(view.round) + "-" + String(view.turnNumber) + view.giver
+        )
+    }
+
     @ViewBuilder
     private var readyStage: some View {
-        if view.fresh {
-            roundCard(big: true)
-        }
-        if let recap = view.recap {
-            recapCard(recap)
-            HostLine(text: hostLine(recap))
-        }
-        if !view.fresh {
-            roundCard(big: false)
-        }
-        scoreStrip
-        if view.isGiver {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(L("fishbowl.you.up"))
-                    .font(Theme.rounded(30, .black))
-                    .hardShadow(3)
-                Text(L("fishbowl.you.up.detail", ["team": view.turnTeam.title, "n": String(view.timeLimit)]))
-                    .font(Theme.rounded(15, .bold))
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                PartyFX.sound("whoosh")
-                PartyFX.tap()
-                send(.go)
-            } label: {
-                Label(L("fishbowl.go"), glyph: "timer")
-            }
-            .buttonStyle(BigButtonStyle.color(view.turnTeam.color))
-            .accessibilityIdentifier("fishbowl-go")
+        if stage {
+            stageReady
         } else {
-            upNext
-            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
+            if view.fresh {
+                roundCard(big: true)
+                HostLine(text: roundLine)
+            }
+            if let recap = view.recap {
+                recapCard(recap)
+                if !view.fresh {
+                    HostLine(text: hostLine(recap))
+                }
+            }
+            if !view.fresh {
+                roundCard(big: false)
+            }
+            scoreStrip
+            if view.isGiver {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L("fishbowl.you.up"))
+                        .font(Theme.rounded(30, .black))
+                        .hardShadow(3)
+                    Text(giverDetail)
+                        .font(Theme.rounded(15, .bold))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button {
+                    PartyFX.sound("whoosh")
+                    PartyFX.tap()
+                    send(.go)
+                } label: {
+                    Label(L("fishbowl.go"), glyph: "timer")
+                }
+                .buttonStyle(BigButtonStyle.color(view.turnTeam.color))
+                .accessibilityIdentifier("fishbowl-go")
+            } else {
+                upNext
+                if let mine = view.myTeam {
+                    cue(L(mine == view.turnTeam ? "fishbowl.cue.guessNext" : "fishbowl.cue.watchNext", ["name": view.giver]))
+                } else {
+                    cue(L("fishbowl.cue.stage", ["name": view.giver]), glyph: "phone")
+                }
+                PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
+            }
         }
+    }
+
+    private var giverDetail: String {
+        if view.bonus > 0 {
+            return L("fishbowl.you.up.bonus", ["team": view.turnTeam.title, "n": String(view.bonus)])
+        }
+        return L("fishbowl.you.up.detail", ["team": view.turnTeam.title, "n": String(view.timeLimit)])
+    }
+
+    /// Between turns on a TV: the round and the Host on the left, the room on the right.
+    @ViewBuilder
+    private var stageReady: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 12) {
+                if view.fresh {
+                    roundCard(big: true)
+                    HostLine(text: roundLine)
+                }
+                if let recap = view.recap {
+                    recapCard(recap)
+                    if !view.fresh {
+                        HostLine(text: hostLine(recap))
+                    }
+                }
+                if !view.fresh {
+                    roundCard(big: false)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .top)
+            VStack(alignment: .leading, spacing: 10) {
+                stageScores
+                upNext
+                nextUpList
+            }
+            .frame(width: 270)
+        }
+        cue(L("fishbowl.cue.stage", ["name": view.giver]), glyph: "phone")
     }
 
     /// The round's rule. Big at the start of a round, small as a reminder after that.
     private func roundCard(big: Bool) -> some View {
         VStack(alignment: big ? .center : .leading, spacing: big ? 8 : 4) {
-            Text(L("fishbowl.round.kicker", ["n": String(view.round), "of": String(view.rounds)]))
-                .font(Theme.rounded(big ? 14 : 12, .black))
-                .opacity(0.6)
+            HStack(spacing: 8) {
+                Text(L("fishbowl.round.kicker", ["n": String(view.round), "of": String(view.rounds)]))
+                    .font(Theme.rounded(big ? 14 : 12, .black))
+                    .opacity(0.6)
+                if view.worth > 1 {
+                    doubleTag
+                }
+            }
             Text(L("fishbowl.round\(view.round).title"))
                 .font(Theme.rounded(big ? 44 : 24, .black))
                 .lineLimit(1)
@@ -776,6 +1025,15 @@ struct FishbowlScreen: View {
             Text(L("fishbowl.round\(view.round).rule"))
                 .font(Theme.rounded(big ? 17 : 14, .bold))
                 .fixedSize(horizontal: false, vertical: true)
+            if big && view.bonus > 0 {
+                Text(L("fishbowl.carry", ["name": view.giver, "n": String(view.bonus)]))
+                    .font(Theme.rounded(15, .black))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .stickerCapsule(view.turnTeam.color)
+                    .padding(.top, 4)
+            }
         }
         .foregroundStyle(Theme.ink)
         .multilineTextAlignment(big ? .center : .leading)
@@ -790,7 +1048,7 @@ struct FishbowlScreen: View {
             }
         }
         .padding(.bottom, big ? 7 : 5)
-        .partyPop()
+        .partyPop(slam: big)
         .id("round-\(view.round)-\(big)")
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("fishbowl-round")
@@ -822,6 +1080,9 @@ struct FishbowlScreen: View {
     }
 
     private func recapTitle(_ recap: FishbowlRules.Recap) -> String {
+        if recap.worth > 1 && !recap.words.isEmpty {
+            return L("fishbowl.recap.points", ["name": recap.giver, "n": String(recap.words.count), "points": String(recap.words.count * recap.worth)])
+        }
         if recap.words.count == 1 {
             return L("fishbowl.recap.one", ["name": recap.giver])
         }
@@ -846,15 +1107,14 @@ struct FishbowlScreen: View {
     private var upNext: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L("fishbowl.upNext", ["name": view.giver]))
-                .font(Theme.rounded(24, .black))
+                .font(Theme.rounded(stage ? 26 : 24, .black))
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
             Label(L("fishbowl.upNext.team", ["team": view.turnTeam.title]), glyph: view.turnTeam.symbol)
                 .font(Theme.rounded(14, .heavy))
-            if let mine = view.myTeam {
-                Text(L(mine == view.turnTeam ? "fishbowl.guessing" : "fishbowl.watching"))
-                    .font(Theme.rounded(14, .semibold))
-                    .opacity(0.85)
+            if view.bonus > 0 {
+                Text(L("fishbowl.upNext.bonus", ["n": String(view.bonus)]))
+                    .font(Theme.rounded(14, .black))
             }
         }
         .foregroundStyle(.white)
@@ -862,6 +1122,35 @@ struct FishbowlScreen: View {
         .padding(16)
         .sticker(view.turnTeam.color, radius: 22, depth: 5)
         .padding(.bottom, 5)
+    }
+
+    /// The next few clue givers, so everyone knows who's on deck.
+    @ViewBuilder
+    private var nextUpList: some View {
+        if !view.nextUp.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("fishbowl.nextUp").uppercased())
+                    .font(Theme.rounded(12, .black))
+                    .foregroundStyle(Theme.muted)
+                FlowLayout(spacing: 6) {
+                    ForEach(Array(view.nextUp.enumerated()), id: \.offset) { item in
+                        HStack(spacing: 4) {
+                            Glyph(item.element.team.symbol, size: 13)
+                            Text(item.element.name)
+                                .font(Theme.rounded(14, .heavy))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .stickerCapsule(item.element.team.color, depth: 2, line: 2)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("fishbowl-next-up")
+        }
     }
 
     private var scoreStrip: some View {
@@ -898,12 +1187,87 @@ struct FishbowlScreen: View {
         .padding(.top, 4)
     }
 
+    /// The two team scores on a TV, stacked and big.
+    private var stageScores: some View {
+        VStack(spacing: 8) {
+            ForEach(FishbowlRules.Team.allCases, id: \.rawValue) { team in
+                let points = score(team)
+                let up = view.turnTeam == team
+                HStack(spacing: 10) {
+                    StickerIcon(name: team.sticker, size: 40)
+                    Text(team.title)
+                        .font(Theme.rounded(19, .black))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                    Text(String(points))
+                        .font(Theme.rounded(40, .black))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .animation(.spring(response: 0.4, dampingFraction: 0.7), value: points)
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .sticker(team.color.opacity(up ? 1 : 0.5), radius: 18, depth: up ? 5 : 2)
+                .padding(.bottom, 3)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("fishbowl-scores")
+    }
+
+    /// How much of the bowl is left this round, as a bar.
+    private var bowlMeter: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L("fishbowl.left", ["n": String(view.left)]))
+                .font(Theme.rounded(stage ? 17 : 14, .heavy))
+            GeometryReader { box in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.surface2)
+                    Capsule()
+                        .fill(Theme.gold)
+                        .frame(width: box.size.width * CGFloat(view.total > 0 ? Double(view.left) / Double(view.total) : 0))
+                }
+            }
+            .frame(height: 12)
+            .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: 2))
+            .animation(.easeOut(duration: 0.3), value: view.left)
+        }
+        .foregroundStyle(.white)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The round's rule, short, for while the clock is running.
+    private var ruleLine: some View {
+        HStack(spacing: 8) {
+            Text(L("fishbowl.round\(view.round).title").uppercased())
+                .font(Theme.rounded(stage ? 16 : 13, .black))
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Theme.gold))
+            Text(L("fishbowl.round\(view.round).short"))
+                .font(Theme.rounded(stage ? 19 : 15, .heavy))
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if view.worth > 1 {
+                doubleTag
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("fishbowl-rule")
+    }
+
     // MARK: A turn
 
     @ViewBuilder
     private var turnStage: some View {
         if view.isGiver {
             giverStage
+        } else if stage {
+            stageTurn
         } else {
             watchStage
         }
@@ -919,7 +1283,9 @@ struct FishbowlScreen: View {
                 .contentTransition(.numericText())
                 .animation(.spring(response: 0.3, dampingFraction: 0.7), value: view.gotThisTurn)
         }
-        clockBar
+        if view.timeLimit > 0 {
+            PartyClockBar(limit: view.timeLimit, startedAt: startedAt)
+        }
         ZStack {
             if let word = view.word {
                 wordCard(word)
@@ -946,7 +1312,7 @@ struct FishbowlScreen: View {
             .buttonStyle(BigButtonStyle.color(view.turnTeam.color))
             .accessibilityIdentifier("fishbowl-got")
         }
-        PartyNote(L("fishbowl.round\(view.round).rule"))
+        ruleLine
         PartyNote(L("fishbowl.left", ["n": String(view.left)]))
     }
 
@@ -977,49 +1343,25 @@ struct FishbowlScreen: View {
         ))
     }
 
-    /// A bar that runs down while the clue giver talks.
-    private var clockBar: some View {
-        TimelineView(.periodic(from: .now, by: 0.1)) { timeline in
-            let left = max(0, Double(view.timeLimit) - timeline.date.timeIntervalSince(startedAt))
-            let share = left / Double(max(1, view.timeLimit))
-            HStack(spacing: 10) {
-                Glyph("timer", size: 19)
-                Text(String(Int(left.rounded(.up))))
-                    .font(Theme.rounded(18, .black))
-                    .monospacedDigit()
-                    .frame(width: 30)
-                GeometryReader { box in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Theme.surface2)
-                        Capsule()
-                            .fill(share < 0.25 ? Theme.danger : Theme.gold)
-                            .frame(width: box.size.width * share)
-                    }
-                }
-                .frame(height: 14)
-                .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: 2))
-            }
-        }
-        .padding(.bottom, 4)
-    }
-
-    @ViewBuilder
-    private var watchStage: some View {
+    /// The countdown in the clue giver's team color: who's giving clues, the seconds, the haul.
+    private func countdownCard(big: Bool) -> some View {
         TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
             let left = secondsLeft(at: timeline.date)
             VStack(spacing: 4) {
                 Label(L("fishbowl.watch.giving", ["name": view.giver]), glyph: view.turnTeam.symbol)
-                    .font(Theme.rounded(17, .heavy))
+                    .font(Theme.rounded(big ? 22 : 17, .heavy))
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                 Text(String(left))
-                    .font(Theme.rounded(86, .black))
+                    .font(Theme.rounded(big ? 150 : 86, .black))
                     .monospacedDigit()
                     .foregroundStyle(left <= 5 ? Theme.gold : Color.white)
-                    .hardShadow(4)
+                    .hardShadow(big ? 6 : 4)
                 Text(L("fishbowl.watch.got", ["n": String(view.gotThisTurn)]))
-                    .font(Theme.rounded(15, .heavy))
+                    .font(Theme.rounded(big ? 20 : 15, .heavy))
                     .opacity(0.9)
+                    .contentTransition(.numericText())
+                    .animation(.spring(response: 0.3, dampingFraction: 0.7), value: view.gotThisTurn)
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
@@ -1029,7 +1371,12 @@ struct FishbowlScreen: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("fishbowl-watch")
-        roundCard(big: false)
+    }
+
+    @ViewBuilder
+    private var watchStage: some View {
+        countdownCard(big: false)
+        ruleLine
         if let mine = view.myTeam {
             PartyPill(
                 text: L(mine == view.turnTeam ? "fishbowl.guessing" : "fishbowl.watching"),
@@ -1037,7 +1384,23 @@ struct FishbowlScreen: View {
             )
         }
         scoreStrip
-        PartyNote(L("fishbowl.left", ["n": String(view.left)]))
+        bowlMeter
+    }
+
+    /// A turn on a TV: a giant clock, the round's rule, the scores, the bowl, and who's on deck.
+    @ViewBuilder
+    private var stageTurn: some View {
+        ruleLine
+        HStack(alignment: .top, spacing: 14) {
+            countdownCard(big: true)
+            VStack(alignment: .leading, spacing: 12) {
+                stageScores
+                bowlMeter
+                nextUpList
+            }
+            .frame(width: 270)
+        }
+        cue(L("fishbowl.cue.shout", ["team": view.turnTeam.title]), glyph: "mic")
     }
 
     // MARK: Over

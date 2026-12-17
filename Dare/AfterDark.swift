@@ -4,6 +4,7 @@ import SwiftUI
 // at the same time, and everyone confirms, so nobody can tell who is doing what: the Mafia
 // picks who gets whacked, the Doctor saves someone, the Detective checks someone, and
 // everyone else marks who they suspect. In the day the town talks and votes someone out.
+// The night, the talk and the vote each run against a clock, so nobody can stall the game.
 
 final class NightRules: PartyRules {
     enum Role: String, Codable {
@@ -35,6 +36,10 @@ final class NightRules: PartyRules {
         /// Shown when the player is out, at the end, or to a fellow Mafia member.
         var role: Role?
         var votes: Int?
+        /// The day (or night) this player went out. Everyone hears about it, so it is public.
+        var outDay: Int? = nil
+        /// True when the town voted them out, false when the Mafia whacked them.
+        var outByVote: Bool? = nil
         var id: Int { seat }
     }
 
@@ -42,6 +47,8 @@ final class NightRules: PartyRules {
         var out: String?
         var outRole: Role?
         var saved = false
+        /// The Mafia never picked anyone (the clock ran out on them).
+        var slept = false
         var suspect: String?
         /// True when the town voted this out in the day, false for a night's whacking.
         var byVote = false
@@ -62,8 +69,24 @@ final class NightRules: PartyRules {
         /// This game's lineup: how many Mafia, and whether there is a Jester.
         var mafia: Int
         var jester: Bool
+        /// Mafia still in. Public: everyone knows the lineup and sees the role of everyone who is out.
+        var mafiaLeft: Int
+        /// In the day: vote out the wrong person and the Mafia can win tonight.
+        var decisive: Bool
         /// Votes for nobody, once the votes are counted.
         var nobodyVotes: Int
+        /// Three or fewer left: the last call. The talk is half as long and the vote is out loud.
+        var lastCall: Bool
+        /// In an out loud vote, who voted for whom, live, for everyone to see.
+        var ballots: [String]
+        /// Seconds on the clock for this step, 0 for no clock, and which clock it is.
+        /// The clock number goes up whenever a new step starts, so every screen starts it again.
+        /// Added time raises `timeLimit` on the same clock.
+        var timeLimit: Int
+        var clock: Int
+        /// At the end, for everyone: the Detective's notes and how many times the Doctor saved someone.
+        var notes: [String]
+        var saves: Int
         // This seat only.
         var seat: Int
         var role: Role?
@@ -90,6 +113,10 @@ final class NightRules: PartyRules {
         case nextNight
         case skipWaiting
         case again
+        /// Host: the clock for this step ran out. `step` is the day, `clock` the clock that ran out.
+        case timeUp(step: Int, clock: Int)
+        /// Host: thirty more seconds to talk before the vote.
+        case moreTime
     }
 
     /// One night's investigation.
@@ -98,12 +125,32 @@ final class NightRules: PartyRules {
         let seat: Int
     }
 
+    /// Seconds for everyone to make their night move and confirm it.
+    static let nightSeconds = 45
+    /// Seconds to vote.
+    static let voteSeconds = 30
+    /// Seconds the host adds to the talk with each tap.
+    static let moreSeconds = 30
+    /// The last call starts with this many players left, or fewer.
+    static let lastCallPlayers = 3
+
+    /// Seconds to talk before the vote: more for a bigger table, two to three minutes.
+    /// Half that at the last call.
+    static func talkSeconds(living: Int) -> Int {
+        let full = min(180, max(120, 60 + 15 * living))
+        return living <= lastCallPlayers ? full / 2 : full
+    }
+
     let game = PartyGame.night
     let players: [String]
+    /// One phone passed around: nothing is timed.
+    let onePhone: Bool
     private(set) var roles: [Role] = []
     private(set) var alive: [Bool]
     private(set) var phase = Phase.reveal
     private(set) var day = 1
+    /// Which clock is running. Never goes back down, not even for a new game, so screens always restart it.
+    private(set) var clock = 0
     private var seen: Set<Int> = []
     private var picks: [Int: Int] = [:]
     private var acked: Set<Int> = []
@@ -114,10 +161,20 @@ final class NightRules: PartyRules {
     private(set) var winner: Winner?
     private var away: Set<Int> = []
     private var checked: [Check] = []
+    /// Seconds the host added to today's talk.
+    private var added = 0
+    /// Today's vote is out loud: it started at the last call.
+    private var openVote = false
+    /// When each player went out, and which of them the town voted out.
+    private var outOn: [Int: Int] = [:]
+    private var votedOut: Set<Int> = []
+    /// Nights the Doctor saved the Mafia's pick.
+    private(set) var saves = 0
 
-    init?(players: [String]) {
+    init?(players: [String], onePhone: Bool = false) {
         guard players.count >= PartyGame.night.minPlayers else { return nil }
         self.players = players
+        self.onePhone = onePhone
         self.alive = Array(repeating: true, count: players.count)
         deal()
     }
@@ -143,7 +200,6 @@ final class NightRules: PartyRules {
         }
         roles = hand.shuffled()
         alive = Array(repeating: true, count: count)
-        phase = .reveal
         day = 1
         seen = []
         picks = [:]
@@ -154,6 +210,55 @@ final class NightRules: PartyRules {
         news = nil
         winner = nil
         checked = []
+        outOn = [:]
+        votedOut = []
+        saves = 0
+        openVote = false
+        enter(.reveal)
+    }
+
+    /// Moves to a new step. Every step gets a fresh clock.
+    private func enter(_ next: Phase) {
+        phase = next
+        added = 0
+        clock += 1
+    }
+
+    /// Seconds on the clock right now, counting any time the host added. Nothing is timed on one phone passed around.
+    var timeLimit: Int {
+        guard !onePhone else { return 0 }
+        switch phase {
+        case .night: return NightRules.nightSeconds
+        case .morning: return NightRules.talkSeconds(living: living.count) + added
+        case .vote: return NightRules.voteSeconds
+        default: return 0
+        }
+    }
+
+    /// Three or fewer left: the talk is half as long and the vote is out loud.
+    private var lastCall: Bool {
+        living.count <= NightRules.lastCallPlayers
+    }
+
+    /// An out loud vote, as it stands: who voted for whom, in seat order.
+    private var ballots: [String] {
+        guard openVote, phase == .vote || phase == .verdict || phase == .over else { return [] }
+        return seats.compactMap { seat -> String? in
+            if let target = votes[seat] {
+                return L("night.ballot", ["name": players[seat], "target": players[target]])
+            }
+            if skipped.contains(seat) {
+                return L("night.ballot.nobody", ["name": players[seat]])
+            }
+            return nil
+        }
+    }
+
+    /// Get today's vote wrong and the Mafia can win tonight: an innocent voted out and one more
+    /// whacked tonight would leave the Mafia matching everyone else.
+    private var decisive: Bool {
+        let mafia = devils.count
+        return mafia > 0 && 2 * mafia >= living.count - 2
     }
 
     /// Who a seat may pick at night, or vote for in the day.
@@ -225,9 +330,7 @@ final class NightRules: PartyRules {
             moveOnIfReady()
         case .startVote:
             guard host, phase == .morning else { return }
-            votes = [:]
-            skipped = []
-            phase = .vote
+            startVote()
         case .nextNight:
             guard host, phase == .verdict else { return }
             day += 1
@@ -240,6 +343,19 @@ final class NightRules: PartyRules {
             case .vote: endVote()
             default: break
             }
+        case let .timeUp(step, which):
+            // Only the clock that is running counts, and only once: a late or repeated call does nothing.
+            guard host, step == day, which == clock else { return }
+            switch phase {
+            case .night: endNight()
+            case .morning: startVote()
+            case .vote: endVote()
+            default: break
+            }
+        case .moreTime:
+            // The same clock with more on it, so every screen keeps counting from where it was.
+            guard host, phase == .morning, !onePhone else { return }
+            added += NightRules.moreSeconds
         case .again:
             guard host, phase == .over else { return }
             deal()
@@ -249,7 +365,15 @@ final class NightRules: PartyRules {
     private func startNight() {
         picks = [:]
         acked = []
-        phase = .night
+        enter(.night)
+        moveOnIfReady()
+    }
+
+    private func startVote() {
+        votes = [:]
+        skipped = []
+        openVote = lastCall
+        enter(.vote)
         moveOnIfReady()
     }
 
@@ -273,6 +397,8 @@ final class NightRules: PartyRules {
         }
     }
 
+    /// Ends the night with whatever moves are in. A move that never came does nothing:
+    /// no pick from the Mafia means nobody gets whacked, no pick from the Doctor means nobody is saved.
     private func endNight() {
         var report = News()
         // The Detective's answer goes in their notes, for the rest of the game.
@@ -290,11 +416,15 @@ final class NightRules: PartyRules {
         if let target = target {
             if target == protected {
                 report.saved = true
+                saves += 1
             } else {
                 alive[target] = false
+                outOn[target] = day
                 report.out = players[target]
                 report.outRole = roles[target]
             }
+        } else {
+            report.slept = !devils.isEmpty
         }
         // Everyone else's picks become the anonymous "most suspected".
         var hunches: [Int: Int] = [:]
@@ -308,9 +438,10 @@ final class NightRules: PartyRules {
             report.suspect = players[suspects[0]]
         }
         news = report
-        phase = checkWinner() ? .over : .morning
+        enter(checkWinner() ? .over : .morning)
     }
 
+    /// Counts the votes that came in. Anyone who never voted simply doesn't count.
     private func endVote() {
         var report = News()
         report.byVote = true
@@ -319,12 +450,14 @@ final class NightRules: PartyRules {
         if leaders.count == 1, top > skipped.count {
             let out = leaders[0]
             alive[out] = false
+            outOn[out] = day
+            votedOut.insert(out)
             report.out = players[out]
             report.outRole = roles[out]
             if roles[out] == .crasher {
                 winner = .crasher
                 news = report
-                phase = .over
+                enter(.over)
                 return
             }
         } else if votes.isEmpty && skipped.isEmpty {
@@ -335,7 +468,27 @@ final class NightRules: PartyRules {
             report.noneReason = .tie
         }
         news = report
-        phase = checkWinner() ? .over : .verdict
+        enter(checkWinner() ? .over : .verdict)
+    }
+
+    /// The host can end the game at any point until a side has won.
+    var canFinish: Bool {
+        phase != .over
+    }
+
+    /// Ends the game now with no winning side: Mafia has no score to go by. Every role comes out on
+    /// the ending, as it always does. The night's moves or the day's votes still coming in are dropped.
+    func finishNow() {
+        guard canFinish else { return }
+        picks = [:]
+        acked = []
+        votes = [:]
+        skipped = []
+        openVote = false
+        news = nil
+        winner = nil
+        // A fresh clock number, so a late time up from the step that was running is ignored.
+        enter(.over)
     }
 
     /// Ends the game when the Mafia is all out, or when it matches everyone else.
@@ -348,6 +501,12 @@ final class NightRules: PartyRules {
             winner = .devils
         }
         return winner != nil
+    }
+
+    /// One line of the Detective's notes.
+    private func note(_ check: Check) -> String {
+        let result = L(roles[check.seat] == .devil ? "night.snoop.devil" : "night.snoop.clean", ["name": players[check.seat]])
+        return L("night.finding", ["n": String(check.day), "result": result])
     }
 
     func viewData(for seat: Int) -> Data {
@@ -367,7 +526,9 @@ final class NightRules: PartyRules {
                 name: players[index],
                 alive: alive[index],
                 role: show ? roles[index] : nil,
-                votes: counting && !votes.isEmpty ? PartyTally.count(votes, for: index) : nil
+                votes: counting && !votes.isEmpty ? PartyTally.count(votes, for: index) : nil,
+                outDay: alive[index] ? nil : outOn[index],
+                outByVote: alive[index] ? nil : votedOut.contains(index)
             )
         }
         var partners: [String] = []
@@ -392,13 +553,11 @@ final class NightRules: PartyRules {
                     notes.append(Check(day: day, seat: pick))
                 }
             }
-            findings = notes.map { check in
-                let result = L(roles[check.seat] == .devil ? "night.snoop.devil" : "night.snoop.clean", ["name": players[check.seat]])
-                return L("night.finding", ["n": String(check.day), "result": result])
-            }
+            findings = notes.map { note($0) }
         }
         let mine: Int? = player ? (phase == .night ? picks[seat] : votes[seat]) : nil
         let waiting = seats.filter { isWaiting(for: $0) }
+        let daytime = phase == .morning || phase == .vote
         return View(
             phase: phase,
             day: day,
@@ -409,7 +568,15 @@ final class NightRules: PartyRules {
             winner: winner,
             mafia: roles.filter { $0 == .devil }.count,
             jester: roles.contains(.crasher),
+            mafiaLeft: devils.count,
+            decisive: daytime && decisive,
             nobodyVotes: counting ? skipped.count : 0,
+            lastCall: (phase == .morning && lastCall) || ((phase == .vote || phase == .verdict) && openVote),
+            ballots: ballots,
+            timeLimit: timeLimit,
+            clock: clock,
+            notes: open ? checked.map { note($0) } : [],
+            saves: open ? saves : 0,
             seat: seat,
             role: myRole,
             alive: player ? alive[seat] : true,
@@ -469,6 +636,15 @@ extension NightRules.Role {
         case .crasher: return Theme.pink
         }
     }
+
+    /// True when this role is on the side that won.
+    func won(_ winner: NightRules.Winner) -> Bool {
+        switch winner {
+        case .devils: return self == .devil
+        case .crasher: return self == .crasher
+        case .guests: return self != .devil && self != .crasher
+        }
+    }
 }
 
 struct NightScreen: View {
@@ -477,9 +653,23 @@ struct NightScreen: View {
     @Environment(\.partyOnTV) private var onTV
     /// The role card has been turned over.
     @State private var flipped = false
+    /// When this screen saw the current clock start, and which clock that was. Each phone keeps
+    /// its own start time, so phones with slightly different clocks still agree.
+    @State private var startedAt = Date()
+    @State private var startedClock = -1
+    /// The clock the Host has warned about (thirty seconds left to talk).
+    @State private var warnedClock: Int?
+
+    /// The Host warns when this many seconds of talk are left.
+    private static let warnAt = 30
 
     private func send(_ action: NightRules.Action) {
         ctx.send(PartyCoder.encode(action))
+    }
+
+    /// The shared screen: a TV, an iPad, or the phone in the middle on one phone.
+    private var isTable: Bool {
+        view.seat == PartySeat.table
     }
 
     private var kicker: String {
@@ -487,6 +677,7 @@ struct NightScreen: View {
         case .reveal: return L("night.kicker.reveal")
         case .over: return L("night.kicker.over")
         case .night: return L("night.kicker.night", ["n": String(view.day)])
+        case .vote: return L("night.kicker.vote", ["n": String(view.day)])
         default: return L("night.kicker.day", ["n": String(view.day)])
         }
     }
@@ -502,20 +693,93 @@ struct NightScreen: View {
             case .over: over
             }
         }
-        .partySuspense(suspense, game: .night, title: L(sunrise ? "night.suspense.morning" : "party.counting"))
+        .partySuspense(suspense, game: .night, title: L(sunrise ? "night.suspense.morning" : "party.counting"), bad: badNews)
         .onChange(of: view.phase) { _, now in
             if now == .reveal {
                 flipped = false
             }
         }
+        .onChange(of: view.clock, initial: true) { _, now in
+            startedAt = Date()
+            startedClock = now
+        }
+        // Outside the drumroll, so the clock keeps running while the morning news waits behind it.
+        // Added time changes the key too, and the clock picks up with what is left.
+        .partyClock(key: "night-clock-\(view.clock)-\(view.timeLimit)", seconds: callsTime ? secondsLeft + 1 : 0) { [day = view.day, clock = view.clock] in
+            timeUp(day: day, clock: clock)
+        }
+        .task(id: "night-warn-\(view.clock)-\(view.timeLimit)") {
+            await warnLater()
+        }
     }
+
+    // MARK: Clock
+
+    /// Everyone on their own phone plays against the clock, and the big screen shows it.
+    /// One phone passed around does not.
+    private var timed: Bool {
+        !ctx.pass && view.timeLimit > 0 && (view.phase == .night || view.phase == .morning || view.phase == .vote)
+    }
+
+    /// Only the host's own phone calls time. Never the TV, and never in the UI walkthrough.
+    private var callsTime: Bool {
+        timed && ctx.isHost && !onTV && !AppModel.isUITest
+    }
+
+    /// When the running clock started on this screen. A clock that has only just changed starts now.
+    private var clockStart: Date {
+        startedClock == view.clock ? startedAt : Date()
+    }
+
+    /// Whole seconds left on the running clock.
+    private var secondsLeft: Int {
+        let left = Double(view.timeLimit) - Date().timeIntervalSince(clockStart)
+        return max(0, Int(left.rounded(.up)))
+    }
+
+    /// A moment after the clock runs out (for the last taps to land), the host moves the game on.
+    private func timeUp(day: Int, clock: Int) {
+        guard ctx.isHost, !ctx.pass, !onTV, !AppModel.isUITest else { return }
+        send(.timeUp(step: day, clock: clock))
+    }
+
+    /// Thirty seconds before the talk ends, the Host says so on every screen.
+    private func warnLater() async {
+        guard timed, view.phase == .morning else { return }
+        let clock = view.clock
+        let wait = secondsLeft - NightScreen.warnAt
+        if wait > 0 {
+            // Time was added: the old warning no longer holds.
+            if warnedClock == clock {
+                warnedClock = nil
+            }
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled else { return }
+        } else if warnedClock == clock || secondsLeft < 5 {
+            return
+        }
+        warnedClock = clock
+        if ctx.isHost && !onTV {
+            PartyFX.play(.tick)
+        }
+    }
+
+    @ViewBuilder
+    private var clockBar: some View {
+        if timed {
+            PartyClockBar(limit: view.timeLimit, startedAt: clockStart, color: view.phase == .night ? PartyGame.night.accent2 : Theme.gold)
+        }
+    }
+
+    // MARK: Drumroll
 
     /// The morning news and the vote's result wait behind a drumroll.
     private var suspense: String? {
         switch view.phase {
         case .morning: return "morning\(view.day)"
         case .verdict: return "verdict\(view.day)"
-        case .over: return "over\(view.day)"
+        // A game the host ended early has nothing to drum up.
+        case .over: return view.winner == nil ? nil : "over\(view.day)"
         default: return nil
         }
     }
@@ -525,10 +789,67 @@ struct NightScreen: View {
         view.phase == .morning || (view.phase == .over && view.news?.byVote == false)
     }
 
+    /// News the room won't like gets the sting: someone whacked, an innocent voted out, the town losing.
+    private var badNews: Bool {
+        switch view.phase {
+        case .morning: return view.news?.out != nil
+        case .verdict: return view.news?.out != nil && view.news?.outRole != .devil
+        case .over: return view.winner != .guests
+        default: return false
+        }
+    }
+
+    // MARK: Host
+
+    /// The same salt on every phone, so the whole room hears the same line.
+    private func salt(_ moment: String) -> String {
+        moment + String(view.day) + view.seats.map(\.name).joined()
+    }
+
+    private var revealLine: String? {
+        HostSays("night.reveal", ["n": String(view.mafia)], salt: salt("reveal"))
+    }
+
+    private var nightLine: String? {
+        HostSays("night.fall", ["n": String(view.day)], salt: salt("fall"))
+    }
+
+    private var voteLine: String? {
+        let moment = view.lastCall ? "night.lastcall" : view.decisive ? "night.decisive" : "night.vote"
+        return HostSays(moment, [:], salt: salt("vote"))
+    }
+
+    private func morningLine(_ news: NightRules.News) -> String? {
+        let moment: String
+        if news.out != nil {
+            moment = "night.morning.out"
+        } else if news.saved {
+            moment = "night.morning.saved"
+        } else if news.slept {
+            moment = "night.morning.slept"
+        } else {
+            moment = "night.morning.quiet"
+        }
+        return HostSays(moment, ["name": news.out ?? ""], salt: "morning" + String(view.day) + (news.out ?? ""))
+    }
+
+    /// The host on a day vote: a hit, a miss, or why nobody went out.
+    private func verdictLine(_ news: NightRules.News) -> String? {
+        let values = ["name": news.out ?? ""]
+        let salt = "verdict" + String(view.day) + (news.out ?? "")
+        guard news.out != nil else {
+            let reason = (news.noneReason ?? .tie).rawValue
+            return HostSays("night.verdict.none.\(reason)", values, salt: salt) ?? HostSays("night.verdict.none", values, salt: salt)
+        }
+        return HostSays(news.outRole == .devil ? "night.verdict.devil" : "night.verdict.wrong", values, salt: salt)
+    }
+
     /// This game's lineup, so everyone knows how many Mafia to hunt.
     private var lineup: String {
         L(view.jester ? "night.lineup.jester" : "night.lineup", ["n": String(view.mafia)])
     }
+
+    // MARK: Phases
 
     @ViewBuilder
     private var reveal: some View {
@@ -545,13 +866,17 @@ struct NightScreen: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         } else {
-            PartyHeadline(L("night.reveal.title"), detail: L("night.reveal.detail"))
+            PartyHeadline(L("night.reveal.title"), detail: L(view.role == nil ? "night.reveal.detail" : "night.reveal.done"))
+            HostLine(text: revealLine)
+            PartyNote(lineup)
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
+            myRoleStrip
         }
     }
 
     @ViewBuilder
     private var night: some View {
+        clockBar
         if let role = view.role, view.alive {
             if view.votedFor == nil {
                 PartyHeadline(L("night.do.\(role.rawValue)"), detail: L("night.do.\(role.rawValue).detail"))
@@ -586,12 +911,18 @@ struct NightScreen: View {
                 .accessibilityIdentifier("night-ack")
             } else {
                 PartyHeadline(L("night.done"), detail: L("night.done.detail"))
+                HostLine(text: nightLine)
                 NightWaiting(left: view.nightLeft, ctx: ctx, skip: { send(.skipWaiting) })
             }
             myRoleStrip
         } else {
-            PartyHeadline(L(view.role == nil ? "night.table" : "night.out"), detail: L("night.table.detail"))
+            // The big screen, and anyone who is out: nothing to do but watch the dark.
+            PartyHeadline(L(view.role == nil ? "night.table" : "night.out"), detail: L(view.role == nil ? "night.table.detail" : "night.out.detail"))
+            HostLine(text: nightLine)
             NightWaiting(left: view.nightLeft, ctx: ctx, skip: { send(.skipWaiting) })
+            if isTable {
+                townBoard
+            }
             myRoleStrip
         }
     }
@@ -599,43 +930,80 @@ struct NightScreen: View {
     @ViewBuilder
     private var morning: some View {
         if let news = view.news {
-            if let out = news.out {
-                PartyBanner(
-                    title: L("night.morning.out", ["name": out]),
-                    detail: news.outRole.map { L("night.wasA", ["role": $0.title]) } ?? "",
-                    color: Theme.danger,
-                    icon: news.outRole?.icon ?? PartyGame.night.icon
-                )
-            } else {
-                PartyBanner(
-                    title: L("night.morning.safe"),
-                    detail: L(news.saved ? "night.morning.saved" : "night.morning.quiet"),
-                    color: Theme.success,
-                    icon: NightRules.Role.angel.icon
-                )
-            }
+            nightNews(news)
             if let suspect = news.suspect {
                 PartyPill(text: L("night.suspect", ["name": suspect]), color: Theme.gold)
             }
-            HostLine(text: HostSays(
-                news.out != nil ? "night.morning.out" : news.saved ? "night.morning.saved" : "night.morning.quiet",
-                ["name": news.out ?? ""],
-                salt: "morning" + String(view.day) + (news.out ?? "")
-            ))
+            HostLine(text: morningLine(news))
         }
+        clockBar
+        if timed && warnedClock == view.clock {
+            HostLine(text: HostSays("night.talk.warn", [:], salt: salt("warn")), delay: 0, mood: .gasp)
+        }
+        PartyHeadline(L("night.talk"), detail: talkDetail)
+        stakesPill
+        townBoard
         myRoleStrip
-        PartyHeadline(L("night.talk"), detail: L(ctx.pass ? "night.talk.detail.pass" : "night.talk.detail"))
-        PartyNote(lineup)
-        livingList
         if ctx.isHost {
             Button(L("night.vote.start")) {
                 send(.startVote)
             }
             .buttonStyle(BigButtonStyle.color(PartyGame.night.accent))
             .accessibilityIdentifier("night-start-vote")
-        } else {
+            if timed {
+                Button(L("night.more")) {
+                    PartyFX.tap()
+                    send(.moreTime)
+                }
+                .buttonStyle(BigButtonStyle.plainCompact)
+                .accessibilityIdentifier("night-more-time")
+            }
+        } else if !onTV {
             PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
         }
+    }
+
+    /// What rides on today, in one pill: the last call, or a vote that could end the game.
+    @ViewBuilder
+    private var stakesPill: some View {
+        if view.lastCall {
+            PartyPill(text: L("night.lastCall"), color: Theme.danger)
+        } else if view.decisive {
+            PartyPill(text: L("night.decisive"), color: Theme.danger)
+        }
+    }
+
+    /// The out loud vote at the last call: every ballot as it comes in.
+    @ViewBuilder
+    private var ballotList: some View {
+        if !view.ballots.isEmpty {
+            PartySection(L("night.ballots"))
+            FlowLayout(spacing: 8) {
+                ForEach(view.ballots, id: \.self) { line in
+                    Text(line)
+                        .font(Theme.rounded(14, .heavy))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .stickerCapsule(Theme.gold)
+                        .padding(.bottom, 3)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            .animation(.spring(response: 0.4, dampingFraction: 0.6), value: view.ballots)
+        }
+    }
+
+    /// What the talk is for, in one line, for whoever is looking.
+    private var talkDetail: String {
+        if view.role != nil && !view.alive {
+            return L("night.talk.detail.out")
+        }
+        if timed {
+            return L("night.talk.detail.timed")
+        }
+        return L(ctx.pass ? "night.talk.detail.pass" : "night.talk.detail")
     }
 
     /// What a phone that is not voting says while the votes come in.
@@ -651,8 +1019,11 @@ struct NightScreen: View {
 
     @ViewBuilder
     private var vote: some View {
+        clockBar
         if view.role != nil, view.alive, !view.acted {
-            PartyHeadline(L("night.vote.title"), detail: L("night.vote.detail"))
+            PartyHeadline(L("night.vote.title"), detail: L(timed ? "night.vote.detail.timed" : "night.vote.detail"))
+            stakesPill
+            ballotList
             PartyPicker(
                 choices: view.choices.map { PartyChoice(seat: $0, name: name($0)) },
                 accent: PartyGame.night.accent,
@@ -666,48 +1037,42 @@ struct NightScreen: View {
             .buttonStyle(BigButtonStyle.plain)
         } else {
             PartyHeadline(L("night.vote.waiting"), detail: voteDetail)
+            HostLine(text: voteLine)
+            ballotList
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
+            if isTable {
+                townBoard
+            }
+            myRoleStrip
         }
-    }
-
-    /// The host on a day vote: a hit, a miss, or why nobody went out.
-    private func verdictLine(_ news: NightRules.News) -> String? {
-        let values = ["name": news.out ?? ""]
-        let salt = "verdict" + String(view.day) + (news.out ?? "")
-        guard news.out != nil else {
-            let reason = (news.noneReason ?? .tie).rawValue
-            return HostSays("night.verdict.none.\(reason)", values, salt: salt) ?? HostSays("night.verdict.none", values, salt: salt)
-        }
-        return HostSays(news.outRole == .devil ? "night.verdict.devil" : "night.verdict.wrong", values, salt: salt)
     }
 
     @ViewBuilder
     private var verdict: some View {
         if let news = view.news {
             if let out = news.out {
-                PartyBanner(
+                NightFate(
                     title: L("night.verdict.out", ["name": out]),
                     detail: news.outRole.map { L("night.wasA", ["role": $0.title]) } ?? "",
-                    color: news.outRole == .devil ? Theme.success : Theme.danger,
-                    icon: news.outRole?.icon ?? PartyGame.night.icon
+                    icon: news.outRole?.icon ?? PartyGame.night.icon,
+                    color: news.outRole == .devil ? Theme.success : Theme.danger
                 )
             } else {
-                PartyBanner(
+                NightFate(
                     title: L("night.verdict.none"),
                     detail: L("night.verdict.none.\((news.noneReason ?? .tie).rawValue)"),
-                    color: Theme.surface2,
-                    icon: PartyGame.night.icon
+                    icon: PartyGame.night.icon,
+                    color: Theme.surface2
                 )
             }
             HostLine(text: verdictLine(news))
         }
-        PartySection(L("night.votes"))
-        ForEach(view.seats.filter { ($0.votes ?? 0) > 0 }) { seat in
-            PartyRow(title: seat.name, detail: "", value: String(seat.votes ?? 0), highlight: seat.name == view.news?.out)
+        if !tally.isEmpty {
+            PartySection(L("night.votes"))
+            NightTally(lines: tally)
         }
-        if view.nobodyVotes > 0 {
-            PartyRow(title: L("night.nobody"), detail: "", value: String(view.nobodyVotes))
-        }
+        ballotList
+        townBoard
         myRoleStrip
         if ctx.isHost {
             Button(L("night.next")) {
@@ -715,14 +1080,25 @@ struct NightScreen: View {
             }
             .buttonStyle(BigButtonStyle.color(PartyGame.night.accent))
             .accessibilityIdentifier("night-next")
-        } else {
+        } else if !onTV {
             PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
         }
     }
 
+    /// The day's vote, most votes first, with the votes for nobody at the bottom.
+    private var tally: [NightTally.Line] {
+        var lines = view.seats
+            .filter { ($0.votes ?? 0) > 0 }
+            .sorted { ($0.votes ?? 0) > ($1.votes ?? 0) }
+            .map { NightTally.Line(id: String($0.seat), name: $0.name, votes: $0.votes ?? 0, out: $0.name == view.news?.out) }
+        if view.nobodyVotes > 0 {
+            lines.append(NightTally.Line(id: "nobody", name: L("night.nobody"), votes: view.nobodyVotes, out: false))
+        }
+        return lines
+    }
+
     @ViewBuilder
     private var over: some View {
-        let winner = view.winner ?? .guests
         // The move that ended the game: a last whacking, or the vote that settled it.
         if let news = view.news, let out = news.out {
             PartyBanner(
@@ -732,37 +1108,110 @@ struct NightScreen: View {
                 icon: news.outRole?.icon ?? PartyGame.night.icon
             )
         }
-        PartyBanner(
-            title: L("night.win.\(winner.rawValue)"),
-            detail: L("night.win.\(winner.rawValue).detail"),
-            color: winner == .devils ? Theme.danger : winner == .crasher ? Theme.pink : Theme.success,
-            icon: winner == .devils ? NightRules.Role.devil.icon : winner == .crasher ? NightRules.Role.crasher.icon : NightRules.Role.angel.icon
-        )
-        HostLine(text: HostSays(
-            "night.over.\(winner.rawValue)",
-            ["name": view.seats.filter { $0.role == (winner == .crasher ? NightRules.Role.crasher : NightRules.Role.devil) }.map(\.name).joined(separator: " & ")],
-            salt: view.seats.map(\.name).joined() + String(view.day)
-        ))
+        if let winner = view.winner {
+            NightFate(
+                title: L("night.win.\(winner.rawValue)"),
+                detail: L("night.win.\(winner.rawValue).detail"),
+                icon: winnerRole(winner).icon,
+                color: winner == .guests ? Theme.success : winnerRole(winner).color
+            )
+            .overlay(alignment: .top) {
+                ConfettiBurst(colors: winnerColors(winner))
+                    .frame(height: 560)
+                    .offset(y: -60)
+                    .allowsHitTesting(false)
+            }
+            HostLine(text: overLine(winner))
+        } else {
+            // The host ended the game early: no side wins, and every role comes out.
+            NightFate(
+                title: L("night.win.none"),
+                detail: L("night.mafiaLeft", ["n": String(view.mafiaLeft)]),
+                icon: PartyGame.night.icon,
+                color: Theme.surface2
+            )
+        }
         PartySection(L("night.everyone"))
-        ForEach(view.seats) { seat in
-            PartyRow(
-                title: seat.name,
-                detail: (seat.role?.title ?? "") + (seat.alive ? "" : ", " + L("night.wentHome")),
-                value: "",
-                highlight: seat.role == .devil
+        ForEach(Array(view.seats.enumerated()), id: \.element.id) { item in
+            NightRoleRow(seat: item.element, fate: fate(item.element), won: view.winner.map { item.element.role?.won($0) ?? false } ?? false)
+                .partyPop(delay: Double(min(item.offset, 10)) * 0.12)
+        }
+        if !view.notes.isEmpty {
+            PartySection(L("night.notes"))
+            ForEach(view.notes, id: \.self) { line in
+                PartyNote(line)
+            }
+        }
+        if view.saves > 0 {
+            PartyPill(
+                text: view.saves == 1 ? L("night.saves.one") : L("night.saves", ["n": String(view.saves)]),
+                color: NightRules.Role.angel.color
             )
         }
         if !onTV {
             NightAwardsButton(result: NightResult.mafia(view))
         }
+        PartyNote(L("night.again.note"))
         if ctx.isHost {
             PartyAgainButtons(ctx: ctx, accent: PartyGame.night.accent, again: PartyCoder.encode(NightRules.Action.again))
-        } else {
+        } else if !onTV {
             PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
         }
     }
 
+    /// The host on how it ended, naming the Mafia (or the Jester).
+    private func overLine(_ winner: NightRules.Winner) -> String? {
+        let named: NightRules.Role = winner == .crasher ? .crasher : .devil
+        let names = view.seats.filter { $0.role == named }.map(\.name)
+        return HostSays("night.over.\(winner.rawValue)", ["name": PartyNames.list(names)], salt: view.seats.map(\.name).joined() + String(view.day))
+    }
+
+    /// The face of the winning side: the Mafia, the Jester, or the Doctor for the town.
+    private func winnerRole(_ winner: NightRules.Winner) -> NightRules.Role {
+        switch winner {
+        case .devils: return .devil
+        case .crasher: return .crasher
+        case .guests: return .angel
+        }
+    }
+
+    private func winnerColors(_ winner: NightRules.Winner) -> [Color] {
+        switch winner {
+        case .devils: return [Theme.danger, PartyGame.night.accent, .white]
+        case .crasher: return [Theme.pink, Theme.gold, .white]
+        case .guests: return [Theme.success, Theme.gold, PartyGame.night.accent2, .white]
+        }
+    }
+
+    /// How a player's night ended, for the role reveal.
+    private func fate(_ seat: NightRules.Seat) -> String {
+        guard !seat.alive, let day = seat.outDay else {
+            return L("night.fate.alive")
+        }
+        return L(seat.outByVote == true ? "night.fate.voted" : "night.fate.whacked", ["n": String(day)])
+    }
+
     // MARK: Pieces
+
+    /// The morning's big news: who got whacked, or who made it.
+    @ViewBuilder
+    private func nightNews(_ news: NightRules.News) -> some View {
+        if let out = news.out {
+            NightFate(
+                title: L("night.morning.out", ["name": out]),
+                detail: news.outRole.map { L("night.wasA", ["role": $0.title]) } ?? "",
+                icon: news.outRole?.icon ?? PartyGame.night.icon,
+                color: Theme.danger
+            )
+        } else {
+            NightFate(
+                title: L("night.morning.safe"),
+                detail: L(news.saved ? "night.morning.saved" : news.slept ? "night.morning.slept" : "night.morning.quiet"),
+                icon: NightRules.Role.angel.icon,
+                color: Theme.success
+            )
+        }
+    }
 
     private func name(_ seat: Int) -> String {
         view.seats.first { $0.seat == seat }?.name ?? ""
@@ -834,19 +1283,23 @@ struct NightScreen: View {
         }
     }
 
-    private var livingList: some View {
-        FlowLayout(spacing: 8) {
-            ForEach(view.seats) { seat in
-                Text(seat.name)
-                    .font(Theme.rounded(15, .bold))
-                    .strikethrough(!seat.alive)
-                    .foregroundStyle(seat.alive ? Theme.ink : Color.white.opacity(0.6))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .stickerCapsule(seat.alive ? Theme.paper : Theme.surface)
-                    .padding(.bottom, 3)
+    /// Everyone at the table: who is still in, and the role of everyone who is out.
+    /// Topped with the head count and how many Mafia are still hiding among them.
+    private var townBoard: some View {
+        let still = view.seats.filter(\.alive).count
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                NightChip(glyph: "people", text: L("night.alive", ["n": String(still)]), color: Theme.surface2)
+                NightChip(glyph: "masks", text: L("night.mafiaLeft", ["n": String(view.mafiaLeft)]), color: Theme.danger)
+                Spacer(minLength: 0)
+            }
+            FlowLayout(spacing: 8) {
+                ForEach(view.seats) { seat in
+                    NightSeatChip(seat: seat)
+                }
             }
         }
+        .padding(.top, 4)
     }
 }
 
@@ -876,5 +1329,173 @@ private struct NightWaiting: View {
             }
             .padding(.top, 4)
         }
+    }
+}
+
+/// A big reveal: who got whacked, who got voted out, who won. Slams in after the drumroll.
+private struct NightFate: View {
+    let title: String
+    let detail: String
+    let icon: String
+    let color: Color
+
+    var body: some View {
+        VStack(spacing: 10) {
+            StickerIcon(name: icon, size: 96)
+                .partyPop(delay: 0.1, slam: true)
+            Text(title)
+                .font(Theme.rounded(30, .black))
+                .hardShadow(3)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if !detail.isEmpty {
+                Text(detail)
+                    .font(Theme.rounded(17, .heavy))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .sticker(color, radius: 26, depth: 6)
+        .padding(.bottom, 6)
+        .partyPop()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("party-banner")
+    }
+}
+
+/// A small label with a glyph, for the head count above the town.
+private struct NightChip: View {
+    let glyph: String
+    let text: String
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Glyph(glyph, size: 15)
+            Text(text)
+                .font(Theme.rounded(14, .heavy))
+                .lineLimit(1)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .stickerCapsule(color)
+        .padding(.bottom, 3)
+    }
+}
+
+/// One person in the town: a bright name while they're in, their role once they're out.
+private struct NightSeatChip: View {
+    let seat: NightRules.Seat
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if !seat.alive, let role = seat.role {
+                StickerIcon(name: role.icon, size: 22)
+            }
+            Text(seat.name)
+                .font(Theme.rounded(15, .bold))
+                .strikethrough(!seat.alive)
+                .lineLimit(1)
+            if !seat.alive, let role = seat.role {
+                Text(role.title)
+                    .font(Theme.rounded(12, .black))
+                    .foregroundStyle(role.color)
+                    .lineLimit(1)
+            }
+        }
+        .foregroundStyle(seat.alive ? Theme.ink : Color.white.opacity(0.65))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .stickerCapsule(seat.alive ? Theme.paper : Theme.surface)
+        .padding(.bottom, 3)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The day's votes as bars that grow, the one who went out in gold.
+private struct NightTally: View {
+    struct Line: Identifiable {
+        let id: String
+        let name: String
+        let votes: Int
+        let out: Bool
+    }
+
+    let lines: [Line]
+    @State private var grown = !PartyFX.slow
+
+    var body: some View {
+        let top = max(1, lines.map(\.votes).max() ?? 1)
+        VStack(spacing: 6) {
+            ForEach(Array(lines.enumerated()), id: \.element.id) { item in
+                let line = item.element
+                let share = grown ? Double(line.votes) / Double(top) : 0
+                HStack(spacing: 10) {
+                    Text(line.name)
+                        .font(Theme.rounded(16, .heavy))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(String(line.votes))
+                        .font(Theme.rounded(20, .black))
+                        .monospacedDigit()
+                }
+                .foregroundStyle(line.out ? Theme.ink : .white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(alignment: .leading) {
+                    GeometryReader { box in
+                        Rectangle()
+                            .fill(line.out ? Color.white.opacity(0.35) : PartyGame.night.accent.opacity(0.6))
+                            .frame(width: box.size.width * share)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .sticker(line.out ? Theme.gold : Theme.surface2, radius: 16, depth: 3, line: 2.5)
+                .padding(.bottom, 3)
+                .partyPop(delay: Double(item.offset) * 0.15)
+            }
+        }
+        .onAppear {
+            withAnimation(.spring(response: 1.0, dampingFraction: 0.85).delay(0.35)) {
+                grown = true
+            }
+        }
+    }
+}
+
+/// One line of the final role reveal: the role, the name, and how their night ended.
+private struct NightRoleRow: View {
+    let seat: NightRules.Seat
+    let fate: String
+    let won: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            StickerIcon(name: seat.role?.icon ?? PartyGame.night.icon, size: 42)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(seat.name)
+                    .font(Theme.rounded(17, .heavy))
+                    .lineLimit(1)
+                Text(fate)
+                    .font(Theme.rounded(12.5, .semibold))
+                    .opacity(0.8)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Text(seat.role?.title ?? "")
+                .font(Theme.rounded(16, .black))
+                .foregroundStyle(won ? Theme.ink : (seat.role?.color ?? .white))
+                .lineLimit(1)
+        }
+        .foregroundStyle(won ? Theme.ink : .white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .sticker(won ? Theme.gold : Theme.surface2, radius: 16, depth: 3, line: 2.5)
+        .padding(.bottom, 3)
+        .accessibilityElement(children: .combine)
     }
 }

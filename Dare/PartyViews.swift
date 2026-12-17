@@ -216,10 +216,20 @@ struct PartyRootView: View {
     private var exitButtons: some View {
         switch room.mode {
         case .pass:
+            if room.canFinish {
+                Button(L("party.exit.finish")) {
+                    room.finishNow()
+                }
+            }
             Button(L("party.exit.end"), role: .destructive) {
                 model.endParty()
             }
         case .host:
+            if room.canFinish {
+                Button(L("party.exit.finish")) {
+                    room.finishNow()
+                }
+            }
             if room.isPlaying {
                 Button(L("party.exit.lobby")) {
                     room.backToLobby()

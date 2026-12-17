@@ -82,8 +82,8 @@
   "It's telephone with drawings. Your word goes around the table and comes back unrecognizable. Points for drawings that land and guesses that nail it."
  ],
  "intro.vibe": [
-  "I ask a question, you put yourself on the scale. Then everyone guesses where you landed. Closer guess, more points.",
-  "Rate yourself honestly. Your friends will guess where you put yourself. Then we find out who actually knows you."
+  "I ask a question, you put yourself on the scale, then guess where the whole room lands on average. Closer guess, more points.",
+  "Rate yourself honestly, then guess the room. Last round, I put one of you in the Spotlight and we find out who actually knows you."
  ],
  "intro.buzz": [
   "I ask, you tap. Right answers score, fast right answers score more. Wrong answers get roasted by me, personally.",
@@ -150,6 +150,12 @@
   "Some of you fell for that. We'll talk later.",
   "A respectable lie, {name}. A few of you need to wake up."
  ],
+ "fib.double": [
+  "Last one, and it counts double. {name}, no pressure. Huge pressure.",
+  "Final set, double points. {name}, lie like the trophy depends on it. It does.",
+  "Double points on {name}'s three. Look them in the eye. All of them.",
+  "Last chance and it's worth twice as much. {name}, make it count."
+ ],
  "whosaid.fooledAll": [
   "Nobody guessed {name}. Who even are you, {name}?",
   "{name} fooled the entire room. Identity theft is not a joke, {name}.",
@@ -179,6 +185,20 @@
   "A few of you got it. The rest should spend more time with {name}.",
   "{name} split the room right down the middle.",
   "Some of you were way off. {name} is taking notes."
+ ],
+ "whosaid.write": [
+  "Answer honestly. Or don't. Fooling your friends is worth points.",
+  "Write it like you, or write it like someone else. I'll be watching either way.",
+  "Somebody in this room is about to overshare. I can't wait.",
+  "Keep it short and keep a straight face. Your friends are already watching you type.",
+  "One answer each. Then we find out how well you really know each other."
+ ],
+ "whosaid.guess": [
+  "Look around. Somebody is trying very hard to look innocent.",
+  "One of you wrote that. Check the faces.",
+  "Whoever wrote this, stop smiling. You're giving it away.",
+  "Trust your gut. Your gut has met these people.",
+  "Somebody here is sweating. Find them."
  ],
  "punch.silence": [
   "Not a single vote. Tough room. Tough, tough room.",
@@ -224,6 +244,49 @@
   "{name} gets the most laughs. Write that on your résumé.",
   "{name} wins this one. Everyone else, sharpen your pencils."
  ],
+ "punch.final": [
+  "Final round. Every vote counts double, so whoever's losing, this is your moment.",
+  "Last round, double points. Dig deep. Deeper than that.",
+  "This is it. Double points. Write like your reputation depends on it. It does.",
+  "Final round. Anyone can still win, which is a terrifying thing to say about this group.",
+  "Double points on the line. No pressure. Lots of pressure."
+ ],
+ "punch.final.leader": [
+  "{name} is in the lead. Double points exist so the rest of you can ruin that.",
+  "Final round, double points. {name}, enjoy first place while it lasts.",
+  "{name} thinks this is over. Double points say it isn't.",
+  "Everyone, the target is {name}. Every vote counts double. Go.",
+  "{name} is winning. Somebody write something so good it hurts."
+ ],
+ "punch.write": [
+  "Take your time. Actually, don't. The clock is right there.",
+  "I can hear you all typing. I can also hear some of you panicking.",
+  "Somebody's about to write something they'll regret. I can feel it.",
+  "Write it, read it back, laugh at yourself, send it anyway.",
+  "First thought, best thought. Second thought, also fine. Third thought, send it.",
+  "Remember, nobody knows who wrote what. Be brave. Be stupid."
+ ],
+ "punch.empty": [
+  "One answer. That's not a contest, that's a monologue.",
+  "Not enough answers to vote on. I've seen livelier funerals.",
+  "Barely anyone wrote anything. I'll pretend I didn't see that.",
+  "That round was so quiet I could hear the phones judging you.",
+  "Next round, type anything. A word. A letter. A cry for help."
+ ],
+ "punch.safe": [
+  "{name} won with a line I wrote. You're welcome, {name}. Half the points are mine.",
+  "{name} let me write that one. Still won. I'm hilarious.",
+  "That winning line? Mine. {name} just pressed the button.",
+  "{name} took the round with my material. I want royalties.",
+  "The room loved {name}'s answer. Which I wrote. Just saying."
+ ],
+ "punch.jinx": [
+  "Jinx! {name} and {other} wrote the same thing, so neither of them scores.",
+  "{name} and {other}, same answer. Same brain. Zero points.",
+  "Great minds think alike. {name} and {other} just proved it, for nothing.",
+  "{name} and {other} wrote the exact same line. That cancels out. Sorry.",
+  "Jinx. {name} and {other} owe each other a soda and get no points."
+ ],
  "vibe.outlier": [
   "{name} is out there on their own. Nobody here thinks like {name}, and that's probably fine.",
   "{name}, the rest of the room would like a word.",
@@ -247,6 +310,43 @@
   "{n}. That's who you are as a group. Live with it.",
   "The verdict is {n}. Somebody here is lying about their number.",
   "{n} on average. A very normal number from a not very normal group."
+ ],
+ "vibe.bullseye": [
+  "{name} nailed it to the number. Frankly, that's a little creepy.",
+  "Bullseye, {name}. You know this room better than it knows itself.",
+  "{name} called it exactly. Someone check {name} for a wire.",
+  "Dead on, {name}. Are you in all of our group chats?",
+  "{name} hit the number. Mind reader, stalker, or both."
+ ],
+ "vibe.nobody": [
+  "Nobody scored. You don't know each other at all. Beautiful.",
+  "Not a single point. Do you people ever actually talk?",
+  "Zero points across the board. This room is a mystery even to itself.",
+  "Everyone missed. The room says {n} and none of you saw it coming."
+ ],
+ "vibe.double": [
+  "This round counts double. Whoever's losing, this is your moment.",
+  "Double points. Read the room like your rent depends on it.",
+  "Points double now. Somebody's comeback starts here.",
+  "Double or nothing. Well, double or a little. Same thing."
+ ],
+ "vibe.spotlight": [
+  "Final round. {name}, you've been the hardest to read all night, so you're in the Spotlight. Everyone else: where did {name} land?",
+  "Spotlight on {name}. Nobody has figured you out yet. Let's fix that, for triple points.",
+  "{name}, step into the light. Be honest. The rest of you, prove you actually know {name}.",
+  "Last round, triple points, and it's all about {name}. No pressure, {name}. Lots of pressure."
+ ],
+ "vibe.spotlight.read": [
+  "The room has your number, {name}. Literally.",
+  "{name}, you are an open book, and everyone here has read it.",
+  "They know you, {name}. Whether that's comforting is up to you.",
+  "Close guesses all round. {name}, you're not as mysterious as you think."
+ ],
+ "vibe.spotlight.fooled": [
+  "{name} kept everyone guessing. Who even are you, {name}?",
+  "Way off. {name}, your friends have no idea who you are.",
+  "{name} just proved nobody in this room is paying attention.",
+  "A total mystery. {name}, I respect it. I'm also a little scared."
  ],
  "buzz.nobody": [
   "Not one of you. Incredible, really.",
@@ -291,6 +391,62 @@
   "{n} correct. The smart ones know who they are, and so do we.",
   "{n} of you knew it. Everyone else is being carried tonight.",
   "{n} got it. The rest of you guessed with your whole heart."
+ ],
+ "buzz.silent": [
+  "Nobody even tapped. Are your phones on, or are you all just scared?",
+  "Not one answer. I've seen livelier rooms at the dentist.",
+  "Zero taps. Bold of you to come to trivia night and not play.",
+  "Silence. I asked a question and the whole room pretended to be furniture."
+ ],
+ "buzz.doubleFlop": [
+  "{name} doubled down on the wrong answer. Bold. Expensive. Mostly expensive.",
+  "{name} hit Double It with total confidence. Confidence was wrong.",
+  "{name} bet big and lost big. That's not a strategy, that's a cry for help.",
+  "Double It, {name}? On that? I respect the chaos.",
+  "{name} doubled it. The points have left the building.",
+  "{name} went all in on a guess. The guess did not go all in back."
+ ],
+ "buzz.streakOver": [
+  "And {name}'s streak of {n} is dead. Hold a small funeral.",
+  "{n} in a row, and then that. {name}, it was nice while it lasted.",
+  "The {name} streak ends at {n}. The room breathes again.",
+  "{name} had {n} straight and threw it away on that one. Tragic.",
+  "Streak over, {name}. {n} was a good run. Now you're one of us."
+ ],
+ "buzz.lonely": [
+  "Everyone got it except {name}. Everyone, {name}.",
+  "The whole room knew that. {name}, where were you?",
+  "{name}, the only wrong answer in the building. Iconic.",
+  "One person missed it, and it was {name}. We'll be gentle. No we won't.",
+  "{name} zigged while the whole room zagged. The room was right.",
+  "Literally everyone but {name}. Somebody give {name} a hug."
+ ],
+ "buzz.trap": [
+  "{n} of you went for {answer}. A group decision, and a wrong one.",
+  "{answer}? {n} of you? I set that trap and you all walked in.",
+  "{n} people picked {answer}. That's not a guess, that's a cult.",
+  "{answer} got {n} votes. Confidently, beautifully wrong.",
+  "{n} of you fell for {answer}. I'm not mad, I'm thrilled."
+ ],
+ "buzz.onFire": [
+  "{name} has {n} in a row. Somebody stop them.",
+  "{n} straight for {name}. Is {name} reading the answers off my card?",
+  "{name} is on fire. {n} in a row. The rest of you are kindling.",
+  "That's {n} in a row for {name}. Somebody check their sleeves.",
+  "{name}, {n} straight. Insufferable, and correct."
+ ],
+ "buzz.doubleWin": [
+  "{name} doubled it and nailed it. Ice cold.",
+  "Double It, and right. {name} just printed money.",
+  "{name} called their shot and hit it. Show-off.",
+  "{name} doubled down and cashed in. The rest of you, take notes."
+ ],
+ "buzz.finalNext": [
+  "One question left, and it's worth triple. {name}, you're not safe.",
+  "Final question coming. Triple points. Whoever's losing, this is your moment.",
+  "Last one, worth three times the points. {name}, I'd start sweating.",
+  "Here comes the final. Triple points, so everything you did so far was a warm up.",
+  "The final question counts triple. {name} is in front, for now."
  ],
  "blend.escaped": [
   "{name} walked right past you. Nobody knew. Nobody.",
@@ -338,6 +494,68 @@
   "A steal! {name} pieced it together. Blame whoever said the giveaway clue.",
   "{name} lost the vote and won the round. That's a comeback."
  ],
+ "blend.cards": [
+  "Check your card, then put on your best poker face.",
+  "Read your word. Don't smile. Don't frown. Don't do whatever that face was.",
+  "One of you is about to find out they know nothing. Act natural.",
+  "Cards up. Somebody in this room just felt their stomach drop."
+ ],
+ "blend.clues": [
+  "{name} goes first. One word each. Too obvious and the Imposter learns the word, too vague and you look guilty.",
+  "{name}, kick us off. One word, no saying the secret word, no speeches.",
+  "One word each, starting with {name}. I'm watching every face in this room.",
+  "{name} starts. Prove you know the word without giving it away. Easy. Ha.",
+  "Clue time. {name} first, then around the room. Hesitation is suspicious."
+ ],
+ "blend.voting": [
+  "Point the finger. Someone in this room has been bluffing.",
+  "Vote with your gut. Your gut has been suspicious since the first clue.",
+  "Who said the weird word? You know who said the weird word.",
+  "Secret votes. Nobody sees a thing until everyone's in."
+ ],
+ "blend.guessing": [
+  "{name}, one guess. Get the word right and you steal the round.",
+  "Caught, but not finished. {name} gets one shot at the word.",
+  "{name} is thinking very hard right now. Your clues had better not have been obvious.",
+  "Last chance, {name}. One guess, and the whole room is watching."
+ ],
+ "blend.escaped.silent": [
+  "Nobody voted. {name} didn't even have to try.",
+  "Zero votes. {name} walks out the front door, waving.",
+  "Not one vote cast. {name} thanks you for your trust.",
+  "Silence from the jury, and {name} goes free."
+ ],
+ "blend.escaped.wrong": [
+  "You voted out {out}. The Imposter was {name}. {out} would like an apology.",
+  "Poor {out}. Innocent the whole time, while {name} watched you do it.",
+  "{out} took the fall. {name} is trying very hard not to laugh.",
+  "Wrong person! {out} knew the word. {name} did not.",
+  "The room turned on {out}, and {name} just let it happen."
+ ],
+ "blend.debate": [
+  "Now argue. Somebody's word was a little too vague.",
+  "Talk it out. Whoever explains themselves the most is usually guilty.",
+  "Discuss. Point fingers. Ruin friendships. You have the floor.",
+  "Everyone has spoken. One of you was improvising. Find them."
+ ],
+ "blend.double": [
+  "Final round. Could be one Imposter, could be two, could be nobody. Points count double.",
+  "Last round, and I'm not telling you how many liars there are. Maybe zero. Good luck.",
+  "Double Agent. Trust nobody, including the possibility of nobody. Double points.",
+  "The final round. The Imposters don't know how many of them there are either. Enjoy."
+ ],
+ "blend.none.called": [
+  "No Imposter, and you knew it. Suspiciously trusting group.",
+  "Nobody was lying, and you all called it. I'm a little disappointed, honestly.",
+  "Correct, there was no Imposter. I made you sweat for nothing.",
+  "You saw through my trick. Zero Imposters, full marks."
+ ],
+ "blend.none.fooled": [
+  "There was no Imposter. You turned on each other anyway.",
+  "Nobody was lying. You just voted out a friend for fun.",
+  "Zero Imposters. The only thing fake this round was your trust.",
+  "No Imposter at all. I just wanted to see what you'd do. Now I know."
+ ],
  "night.morning.out": [
   "{name} got whacked. Nobody saw it coming. Well, one person did.",
   "Rest in peace to {name}'s night out.",
@@ -359,6 +577,51 @@
   "Nothing happened. That's the scariest thing that could happen.",
   "Everyone's still here. The Mafia is planning something.",
   "Nobody got whacked. Suspicious, honestly."
+ ],
+ "night.morning.slept": [
+  "The Mafia overslept. Nobody got whacked. Professional standards are slipping.",
+  "No hit last night. The Mafia couldn't pick a target in time. Embarrassing.",
+  "Everyone's alive because the Mafia forgot to do their one job.",
+  "A quiet night, brought to you by a very lazy Mafia."
+ ],
+ "night.reveal": [
+  "Roles are out. Somebody just found out they're Mafia and is trying very hard to look normal.",
+  "Poker faces, everyone. Somebody here is lying already.",
+  "Read it, hide it, then lie about it all night.",
+  "Everyone looks so innocent right now. That won't last.",
+  "Somebody here just smirked at their phone. I saw it. Don't worry, I won't tell. Yet."
+ ],
+ "night.fall": [
+  "Night {n}. Everyone taps, so nobody knows who's doing the dirty work.",
+  "The lights are off. The Mafia is shopping for a target.",
+  "Night falls. If you hear whispering, that's the Mafia. Or the fridge.",
+  "Shh. Night {n}. Somebody here is about to make a terrible decision.",
+  "Act natural. Tap something. Everyone looks guilty in the dark."
+ ],
+ "night.vote": [
+  "Fingers out. Who's Mafia?",
+  "Vote time. Remember, the Mafia votes too.",
+  "Votes stay secret until I count them. Choose wisely.",
+  "Whoever argued the loudest, I'm looking at you. Now vote.",
+  "Time to point at a liar. With your phone. Be polite."
+ ],
+ "night.lastcall": [
+  "Last call. Three of you left, and everyone votes out loud. No hiding now.",
+  "This is it. Votes are public. Look your friends in the eye and point.",
+  "Last call at the party. Whoever you vote for, they'll know it was you.",
+  "Down to the wire. Vote out loud, and may your friendships survive."
+ ],
+ "night.talk.warn": [
+  "Thirty seconds. Accuse someone. Anyone.",
+  "Thirty seconds left. If you have a theory, now's the time to yell it.",
+  "Half a minute. The Mafia is hoping you keep chatting.",
+  "Thirty seconds, people. Pick a suspect and commit."
+ ],
+ "night.decisive": [
+  "Careful. Get this vote wrong and the Mafia could take the town tonight.",
+  "This is the big one. Vote out the wrong person and it might be over.",
+  "No pressure, but the whole town is riding on this vote.",
+  "One wrong vote from here and the Mafia starts measuring the curtains."
  ],
  "night.verdict.none": [
   "No decision. The Mafia is thrilled.",
@@ -439,8 +702,121 @@
   "The bowl is empty! {name} scraped the bottom like a pro.",
   "That's the round. {name} took the last slip home.",
   "{name} finished the bowl. Same words next round, and it only gets harder.",
-  "Empty bowl, thanks to {name}. Fewer words next round, more chaos.",
+  "Empty bowl, thanks to {name}. Same words next round, new rule, more chaos.",
   "And the bowl is dry. Team {team} drank it."
+ ],
+ "fishbowl.round1": [
+  "Round one: describe it. Say anything but the word. Spelling it is cheating, and I will know.",
+  "Describe it round. Use your words, all of them, except that one.",
+  "Round one is the easy one. Enjoy it, because I'm about to take your words away.",
+  "Talk your team to the answer. No saying it, no rhymes, no pointing at the guy wearing it."
+ ],
+ "fishbowl.round2": [
+  "Round two: one word. One. Choose it like your dignity depends on it, because it does.",
+  "Same bowl, but now you get one word per clue. You remember the words, right? Right?",
+  "One word only. Grunting counts as a word. It's a bad word, but it counts.",
+  "Round two. One word. Then stare at your team until somebody cracks."
+ ],
+ "fishbowl.round3": [
+  "Final round: act it out. No words, no sounds, double points. Embarrass yourselves for glory.",
+  "Round three. Silent, double points, and someone is about to mime a toaster. I can't wait.",
+  "Act it out, no sounds. Every word is worth double now, so commit to the bit.",
+  "Last round, double points, zero talking. This is where friendships end."
+ ],
+ "links.great": [
+  "{name} said {clue} and Team {team} found {n}. That's not a clue, that's telepathy.",
+  "{n} in one go off {clue}. {name}, are you reading their minds or their diaries?",
+  "{clue} for {n}. {name}, frame that clue and hang it in a museum.",
+  "Team {team} just cashed in {n} words. Team {other}, start sweating.",
+  "{name} gave one word and Team {team} ran a marathon with it. {n} found.",
+  "{n} words off {clue}. I'd clap, but I'm a microphone."
+ ],
+ "links.gift": [
+  "Team {team} flipped {word} and gave it straight to Team {other}. How generous.",
+  "{word} belonged to Team {other}. Team {team}, that's called helping the enemy.",
+  "A gift for Team {other}, wrapped and delivered by Team {team}. {word}, everybody.",
+  "Team {team} picked {word}. Team {other} would like to send a thank you card.",
+  "{name}'s clue led to {word}, which was the other team's. Awkward silence, please.",
+  "{word}? That's Team {other}'s. Team {team}, are you working for them now?"
+ ],
+ "links.whiff": [
+  "Team {team} went straight for {word}. Nobody's word. Bold. Wrong, but bold.",
+  "Zero found. {name}, your team heard {clue} and thought of something else entirely.",
+  "{clue} led to {word}? I need someone to walk me through that one.",
+  "Team {team} missed with the very first flip. {name} is staring at the ceiling.",
+  "{word}. Of all the words on this board. Team {team}, why.",
+  "Nothing found. {name}, maybe try a clue from this planet next time."
+ ],
+ "links.timeUp": [
+  "Time! Team {team} talked so long the turn left without them.",
+  "The clock beat Team {team}. It's undefeated, by the way.",
+  "Out of time. Team {team}, less debating, more flipping.",
+  "And that's the buzzer. Team {team} was still arguing about it.",
+  "Time's up for Team {team}. Somebody had a great idea three seconds too late."
+ ],
+ "links.slowClue": [
+  "{name} ran out of time before giving a clue. Team {team} just watched the clock.",
+  "No clue from {name}. Thinking that hard should come with a warning.",
+  "{name}, that's the whole turn gone. One word. That's all we needed.",
+  "The clock wins again. {name} is still workshopping a single word.",
+  "Team {team} lost a turn waiting on {name}. Somebody bring them a dictionary."
+ ],
+ "links.gold": [
+  "Gold! {word} flipped for free. Team {team} is getting spoiled.",
+  "The Gold word! Team {team} gets {word} for nothing. Must be nice.",
+  "Free word for Team {team}. {word} just walked in on its own.",
+  "Jackpot. Team {team} found the Gold and {word} came with it.",
+  "Gold for Team {team}. Somebody check if they bribed the board."
+ ],
+ "links.sudden": [
+  "Both teams are nearly there. Sudden death. One wrong word and it's over.",
+  "Sudden death. Breathe. Don't touch anything you're not sure about.",
+  "We're in sudden death now. Captains, choose your words like your life depends on it.",
+  "Sudden death! Every flip could end this. I love it here.",
+  "It's close. So close that one wrong word loses the whole thing. No pressure."
+ ],
+ "links.devil": [
+  "Team {other} flipped {word}. That was the Devil. Game over, immediately.",
+  "{word}! The Devil! Team {other}, you had one job: don't touch that.",
+  "Team {team} wins without lifting a finger. Team {other} found the Devil for them.",
+  "Of twenty words, Team {other} picked {word}. The Devil thanks you for your service.",
+  "The Devil was {word}, and Team {other} walked right into it. Brutal.",
+  "Team {other} touched the Devil. Team {team} would like to thank them personally."
+ ],
+ "links.suddenLoss": [
+  "Sudden death, and Team {other} blinked. {word} was wrong. Team {team} wins.",
+  "{word}. In sudden death. Team {other}, that's going to sting for a while.",
+  "One wrong word was all it took. Team {team} takes it.",
+  "Team {other} cracked under the pressure. Team {team} didn't. That's the game.",
+  "Sudden death claims Team {other}. Team {team}, you can breathe now."
+ ],
+ "links.comeback": [
+  "Team {team} was way behind and came back anyway. What a comeback.",
+  "Nobody believed in Team {team}. Team {team} didn't care. Comeback complete.",
+  "Team {other} had this. Had. Past tense. Team {team} stole it back.",
+  "From way behind to winners. Team {team}, that's a movie.",
+  "Team {other} was cruising, then Team {team} remembered how to play."
+ ],
+ "links.blowout": [
+  "Team {team} wins and Team {other} still had {n} words left. That was a clinic.",
+  "That wasn't close. Team {other}, {n} words still on the board. Ouch.",
+  "Team {team} ran away with it. Team {other}, you can come out now.",
+  "A blowout. Team {other} had {n} words to go. Rematch, and swap captains.",
+  "Team {team} made that look easy. Team {other}, that's {n} words of regret."
+ ],
+ "links.close": [
+  "Team {team} wins by a whisker. Team {other} was one word away.",
+  "One word. Team {other} was one word from winning. Team {team} got there first.",
+  "Photo finish! Team {team} wins, and Team {other} is going to demand a rematch.",
+  "That was close. Team {team} by a single word. Somebody get the smelling salts.",
+  "Team {other} could taste it. Team {team} ate it first."
+ ],
+ "links.won": [
+  "Team {team} found every word. Team {other}, {n} to go. Next board, new captains.",
+  "Team {team} wins! Team {other}, that was decent. Decent is not winning.",
+  "That's the board. Team {team} on top, Team {other} on notice.",
+  "Team {team} takes it. Team {other} had {n} left. Run it back.",
+  "Clean win for Team {team}. Team {other}, the rematch is waiting."
  ],
  "final.tie": [
   "A tie. {name} share the win, and nobody up there will ever let it go.",

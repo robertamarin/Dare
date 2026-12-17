@@ -2166,6 +2166,732 @@
    ],
    "c": 0,
    "cat": "Weird but true"
+  },
+  {
+   "q": "Which planet has the most known moons?",
+   "a": [
+    "Saturn",
+    "Jupiter",
+    "Neptune",
+    "Mars"
+   ],
+   "c": 0,
+   "cat": "Space"
+  },
+  {
+   "q": "Sunlight takes about how long to reach Earth?",
+   "a": [
+    "About 8 minutes",
+    "About 8 seconds",
+    "About 8 hours",
+    "About 8 days"
+   ],
+   "c": 0,
+   "cat": "Space"
+  },
+  {
+   "q": "Which planet rolls around the Sun on its side?",
+   "a": [
+    "Uranus",
+    "Neptune",
+    "Saturn",
+    "Mercury"
+   ],
+   "c": 0,
+   "cat": "Space"
+  },
+  {
+   "q": "Olympus Mons, the tallest volcano in the solar system, is on which planet?",
+   "a": [
+    "Mars",
+    "Venus",
+    "Earth",
+    "Jupiter"
+   ],
+   "c": 0,
+   "cat": "Space"
+  },
+  {
+   "q": "A day on Mars lasts about how long?",
+   "a": [
+    "About 24 and a half hours",
+    "About 12 hours",
+    "About 3 Earth days",
+    "About a week"
+   ],
+   "c": 0,
+   "cat": "Space"
+  },
+  {
+   "q": "What is the Sun mostly made of?",
+   "a": [
+    "Hydrogen",
+    "Oxygen",
+    "Molten iron",
+    "Very angry helium"
+   ],
+   "c": 0,
+   "cat": "Space"
+  },
+  {
+   "q": "Which mammal has the longest pregnancy?",
+   "a": [
+    "The elephant",
+    "The blue whale",
+    "The giraffe",
+    "The rhino"
+   ],
+   "c": 0,
+   "cat": "Animals"
+  },
+  {
+   "q": "Where is a shrimp's heart?",
+   "a": [
+    "In its head",
+    "In its tail",
+    "In its legs",
+    "It doesn't have one"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "What color is a polar bear's skin?",
+   "a": [
+    "Black",
+    "White",
+    "Pink",
+    "Yellow"
+   ],
+   "c": 0,
+   "cat": "Animals"
+  },
+  {
+   "q": "Which bird can fly backwards?",
+   "a": [
+    "The hummingbird",
+    "The kingfisher",
+    "The swallow",
+    "The owl"
+   ],
+   "c": 0,
+   "cat": "Animals"
+  },
+  {
+   "q": "What is a group of crows called?",
+   "a": [
+    "A murder",
+    "A riot",
+    "A gang",
+    "A cackle"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "What is a group of owls called?",
+   "a": [
+    "A parliament",
+    "A senate",
+    "A council",
+    "A jury"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "Which animal has the strongest bite ever measured?",
+   "a": [
+    "The saltwater crocodile",
+    "The great white shark",
+    "The lion",
+    "The hippo"
+   ],
+   "c": 0,
+   "cat": "Animals behaving badly"
+  },
+  {
+   "q": "How many eyes does a honeybee have?",
+   "a": [
+    "5",
+    "2",
+    "4",
+    "8"
+   ],
+   "c": 0,
+   "cat": "Animals"
+  },
+  {
+   "q": "An ostrich's eye is bigger than its what?",
+   "a": [
+    "Its brain",
+    "Its heart",
+    "Its foot",
+    "Its egg"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "Which of these mammals lays eggs?",
+   "a": [
+    "The platypus",
+    "The otter",
+    "The beaver",
+    "The armadillo"
+   ],
+   "c": 0,
+   "cat": "Animals"
+  },
+  {
+   "q": "About how many teeth can a garden snail have?",
+   "a": [
+    "Thousands",
+    "None",
+    "About 10",
+    "Exactly 32"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "A koala sleeps about how many hours a day?",
+   "a": [
+    "Around 20",
+    "Around 8",
+    "Around 12",
+    "Around 4"
+   ],
+   "c": 0,
+   "cat": "Animals"
+  },
+  {
+   "q": "What is a baby kangaroo called?",
+   "a": [
+    "A joey",
+    "A kit",
+    "A cub",
+    "A pup"
+   ],
+   "c": 0,
+   "cat": "Animals"
+  },
+  {
+   "q": "Peanuts aren't really nuts. What are they?",
+   "a": [
+    "Legumes",
+    "Palm seeds",
+    "Tree fruit",
+    "Tiny potatoes"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "The croissant grew out of the kipferl, a pastry from which country?",
+   "a": [
+    "Austria",
+    "France",
+    "Italy",
+    "Belgium"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "Which nut is ground up to make marzipan?",
+   "a": [
+    "Almond",
+    "Cashew",
+    "Peanut",
+    "Walnut"
+   ],
+   "c": 0,
+   "cat": "Food"
+  },
+  {
+   "q": "The earliest sushi used rice to do what?",
+   "a": [
+    "Ferment and preserve the fish",
+    "Decorate the plate",
+    "Soak up soy sauce",
+    "Keep the chef's hands warm"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "Before the 1600s, most carrots were what color?",
+   "a": [
+    "Purple or yellow",
+    "Blue",
+    "Bright red",
+    "Striped"
+   ],
+   "c": 0,
+   "cat": "Food crimes"
+  },
+  {
+   "q": "Which fruit floats in water because it's about a quarter air?",
+   "a": [
+    "The apple",
+    "The banana",
+    "The grape",
+    "The mango"
+   ],
+   "c": 0,
+   "cat": "Food"
+  },
+  {
+   "q": "Which organ can grow back after part of it is removed?",
+   "a": [
+    "The liver",
+    "The heart",
+    "The kidney",
+    "The spleen"
+   ],
+   "c": 0,
+   "cat": "Human body"
+  },
+  {
+   "q": "What is the smallest bone in the human body?",
+   "a": [
+    "The stapes, in the ear",
+    "The pinky toe bone",
+    "The tailbone",
+    "The kneecap"
+   ],
+   "c": 0,
+   "cat": "The human body is gross"
+  },
+  {
+   "q": "About how much of an adult's body is water?",
+   "a": [
+    "About 60%",
+    "About 30%",
+    "About 90%",
+    "About 10%"
+   ],
+   "c": 0,
+   "cat": "Human body"
+  },
+  {
+   "q": "Goosebumps are left over from our ancestors doing what?",
+   "a": [
+    "Puffing up their fur",
+    "Shedding their skin",
+    "Changing color",
+    "Growing feathers"
+   ],
+   "c": 0,
+   "cat": "The human body is gross"
+  },
+  {
+   "q": "What is the most common blood type?",
+   "a": [
+    "O positive",
+    "A negative",
+    "AB positive",
+    "B negative"
+   ],
+   "c": 0,
+   "cat": "Human body"
+  },
+  {
+   "q": "How many bones does an adult human have?",
+   "a": [
+    "206",
+    "300",
+    "186",
+    "250"
+   ],
+   "c": 0,
+   "cat": "Human body"
+  },
+  {
+   "q": "Some ancient Romans rinsed their mouths with what to whiten their teeth?",
+   "a": [
+    "Pee",
+    "Wine",
+    "Olive oil",
+    "Sea water"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "Which of the Seven Wonders of the Ancient World is still standing?",
+   "a": [
+    "The Great Pyramid of Giza",
+    "The Colossus of Rhodes",
+    "The Lighthouse of Alexandria",
+    "The Hanging Gardens of Babylon"
+   ],
+   "c": 0,
+   "cat": "History"
+  },
+  {
+   "q": "Which empire covered the most land in history?",
+   "a": [
+    "The British Empire",
+    "The Roman Empire",
+    "The Ottoman Empire",
+    "The Persian Empire"
+   ],
+   "c": 0,
+   "cat": "History"
+  },
+  {
+   "q": "How long did the Hundred Years' War last?",
+   "a": [
+    "116 years",
+    "100 years",
+    "99 years",
+    "87 years"
+   ],
+   "c": 0,
+   "cat": "History was strange"
+  },
+  {
+   "q": "What is the Mona Lisa famously missing?",
+   "a": [
+    "Eyebrows",
+    "Hands",
+    "A smile",
+    "A background"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "Which country gave the Statue of Liberty to the United States?",
+   "a": [
+    "France",
+    "England",
+    "Spain",
+    "The Netherlands"
+   ],
+   "c": 0,
+   "cat": "Places"
+  },
+  {
+   "q": "When it was new, what color was the Statue of Liberty?",
+   "a": [
+    "Shiny copper brown",
+    "Green",
+    "White",
+    "Gold"
+   ],
+   "c": 0,
+   "cat": "Places"
+  },
+  {
+   "q": "What is the smallest country in the world?",
+   "a": [
+    "Vatican City",
+    "Monaco",
+    "San Marino",
+    "Liechtenstein"
+   ],
+   "c": 0,
+   "cat": "Places"
+  },
+  {
+   "q": "What is the largest desert in the world?",
+   "a": [
+    "Antarctica",
+    "The Sahara",
+    "The Gobi",
+    "The Arabian Desert"
+   ],
+   "c": 0,
+   "cat": "Places"
+  },
+  {
+   "q": "What is the capital of New Zealand?",
+   "a": [
+    "Wellington",
+    "Auckland",
+    "Christchurch",
+    "Queenstown"
+   ],
+   "c": 0,
+   "cat": "Places"
+  },
+  {
+   "q": "What is the capital of Turkey?",
+   "a": [
+    "Ankara",
+    "Istanbul",
+    "Izmir",
+    "Antalya"
+   ],
+   "c": 0,
+   "cat": "Places"
+  },
+  {
+   "q": "Which country has more lakes than the rest of the world combined?",
+   "a": [
+    "Canada",
+    "Finland",
+    "Russia",
+    "Brazil"
+   ],
+   "c": 0,
+   "cat": "Places"
+  },
+  {
+   "q": "Which continent has no native ants?",
+   "a": [
+    "Antarctica",
+    "Australia",
+    "Europe",
+    "South America"
+   ],
+   "c": 0,
+   "cat": "Weird but true"
+  },
+  {
+   "q": "What is the main language spoken in Brazil?",
+   "a": [
+    "Portuguese",
+    "Spanish",
+    "Brazilian",
+    "French"
+   ],
+   "c": 0,
+   "cat": "Places"
+  },
+  {
+   "q": "The sauna comes from which country?",
+   "a": [
+    "Finland",
+    "Sweden",
+    "Russia",
+    "Japan"
+   ],
+   "c": 0,
+   "cat": "Places"
+  },
+  {
+   "q": "How many players does a soccer team have on the field?",
+   "a": [
+    "11",
+    "9",
+    "10",
+    "12"
+   ],
+   "c": 0,
+   "cat": "Sports"
+  },
+  {
+   "q": "How long is an Olympic swimming pool?",
+   "a": [
+    "50 meters",
+    "25 meters",
+    "100 meters",
+    "75 meters"
+   ],
+   "c": 0,
+   "cat": "Sports"
+  },
+  {
+   "q": "What is a perfect score in ten-pin bowling?",
+   "a": [
+    "300",
+    "200",
+    "250",
+    "500"
+   ],
+   "c": 0,
+   "cat": "Sports"
+  },
+  {
+   "q": "How many rings are on the Olympic flag?",
+   "a": [
+    "5",
+    "4",
+    "6",
+    "7"
+   ],
+   "c": 0,
+   "cat": "Sports"
+  },
+  {
+   "q": "What was the first thing ever sold on eBay?",
+   "a": [
+    "A broken laser pointer",
+    "A signed baseball",
+    "A used car",
+    "A Beanie Baby"
+   ],
+   "c": 0,
+   "cat": "Internet life"
+  },
+  {
+   "q": "What does GIF stand for?",
+   "a": [
+    "Graphics Interchange Format",
+    "Graphic Image File",
+    "Good Internet Fun",
+    "General Image Format"
+   ],
+   "c": 0,
+   "cat": "Internet life"
+  },
+  {
+   "q": "In what year did the first iPhone come out?",
+   "a": [
+    "2007",
+    "2005",
+    "2009",
+    "2010"
+   ],
+   "c": 0,
+   "cat": "Internet life"
+  },
+  {
+   "q": "How many strings does a standard guitar have?",
+   "a": [
+    "6",
+    "4",
+    "5",
+    "8"
+   ],
+   "c": 0,
+   "cat": "Music"
+  },
+  {
+   "q": "In Finding Nemo, what kind of fish is Dory?",
+   "a": [
+    "A blue tang",
+    "A clownfish",
+    "An angelfish",
+    "A pufferfish"
+   ],
+   "c": 0,
+   "cat": "Pop culture"
+  },
+  {
+   "q": "Which Disney princess has a pet tiger named Rajah?",
+   "a": [
+    "Jasmine",
+    "Mulan",
+    "Pocahontas",
+    "Ariel"
+   ],
+   "c": 0,
+   "cat": "Pop culture"
+  },
+  {
+   "q": "In The Lion King, what is the name of Simba's dad?",
+   "a": [
+    "Mufasa",
+    "Scar",
+    "Rafiki",
+    "Zazu"
+   ],
+   "c": 0,
+   "cat": "Pop culture"
+  },
+  {
+   "q": "Which Hogwarts house is Harry Potter sorted into?",
+   "a": [
+    "Gryffindor",
+    "Slytherin",
+    "Ravenclaw",
+    "Hufflepuff"
+   ],
+   "c": 0,
+   "cat": "Pop culture"
+  },
+  {
+   "q": "What is the chemical symbol for gold?",
+   "a": [
+    "Au",
+    "Go",
+    "Gd",
+    "Ag"
+   ],
+   "c": 0,
+   "cat": "Science"
+  },
+  {
+   "q": "At sea level, water boils at how many degrees Fahrenheit?",
+   "a": [
+    "212",
+    "100",
+    "180",
+    "451"
+   ],
+   "c": 0,
+   "cat": "Science"
+  },
+  {
+   "q": "A bolt of lightning is about how hot compared with the surface of the Sun?",
+   "a": [
+    "About 5 times hotter",
+    "About the same",
+    "Half as hot",
+    "A thousand times hotter"
+   ],
+   "c": 0,
+   "cat": "Science"
+  },
+  {
+   "q": "What is the only number whose English name has as many letters as its value?",
+   "a": [
+    "Four",
+    "Three",
+    "Five",
+    "Seven"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "Which of these words can you type using only the top row of letters on a keyboard?",
+   "a": [
+    "Typewriter",
+    "Keyboard",
+    "Computer",
+    "Password"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "Which letter shows up most often in English writing?",
+   "a": [
+    "E",
+    "A",
+    "T",
+    "S"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "RSVP on an invitation comes from which language?",
+   "a": [
+    "French",
+    "Latin",
+    "German",
+    "Italian"
+   ],
+   "c": 0,
+   "cat": "Words"
+  },
+  {
+   "q": "Which country was the first to use paper money?",
+   "a": [
+    "China",
+    "Italy",
+    "England",
+    "Egypt"
+   ],
+   "c": 0,
+   "cat": "Money"
   }
  ],
  "wild": [
