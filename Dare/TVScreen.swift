@@ -305,6 +305,9 @@ private struct TVRoomView: View {
                             )
                         )
                         .allowsHitTesting(false)
+                        .overlay {
+                            PartyIntro(game: room.game, onScreen: true)
+                        }
                     } else {
                         TVIdle()
                     }

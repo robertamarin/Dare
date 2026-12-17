@@ -452,6 +452,8 @@ struct PartyRootView: View {
 /// so Play again goes straight in. Tap anywhere, or it gets out of the way after a few seconds.
 struct PartyIntro: View {
     let game: PartyGame
+    /// True on the big screen, which gets its own intro even when it runs on the host's device.
+    var onScreen = false
     /// Games the Host has already introduced since the app opened.
     private static var introduced: Set<String> = []
     @State private var showing = false
@@ -499,13 +501,16 @@ struct PartyIntro: View {
             close()
         }
         .onAppear {
-            guard !AppModel.isUITest, !PartyIntro.introduced.contains(game.rawValue) else { return }
-            PartyIntro.introduced.insert(game.rawValue)
+            let key = game.rawValue + (onScreen ? ".screen" : "")
+            guard !AppModel.isUITest, !PartyIntro.introduced.contains(key) else { return }
+            PartyIntro.introduced.insert(key)
             withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
                 showing = true
             }
-            PartyFX.play(.reveal)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+            if !onScreen {
+                PartyFX.play(.reveal)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (onScreen ? 10 : 8)) {
                 close()
             }
         }
