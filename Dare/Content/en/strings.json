@@ -1443,7 +1443,7 @@
   "kings.strike.many": "{n} strikes",
   "kings.final.kicker": "LONG LIVE THE KING",
   "kings.final.fourth": "{name} drew the fourth King",
-  "kings.final.early": "Game over early. {name} takes the Crown with the most strikes",
+  "kings.final.early": "Game over early. The Crown goes to {name}, with the most strikes",
   "kings.final.nobody": "Game over. Nobody takes the Crown",
   "kings.final.pot": "{name}, do every one of these:",
   "kings.final.potEmpty": "The Crown is empty. Lucky.",

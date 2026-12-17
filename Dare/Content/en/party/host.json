@@ -1138,9 +1138,9 @@
  ],
  "kings.early": [
   "We're ending early, so the Crown goes to the most strikes. That's {name}.",
-  "No fourth King tonight, but {name} has the most strikes. Close enough.",
-  "Game called. {name} collected the most strikes, so {name} gets the Crown.",
-  "The deck survives, {name} doesn't. Most strikes takes the Crown."
+  "No fourth King tonight, so most strikes wins it. Close enough, {name}.",
+  "Game called. Most strikes gets the Crown, and that means {name}.",
+  "The deck survives. Can't say the same for {name}. Most strikes takes the Crown."
  ],
  "kings.clean": [
   "Nobody took a single strike. Either you're all saints or nobody was paying attention.",

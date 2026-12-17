@@ -71,7 +71,7 @@ def page(shot, kicker, lines, colour, blob, art, tilt, width, height, kind):
             f'<img class="art" src="{art.as_uri()}" style="{side}:{(1.5 if phone else 4) * u}px;'
             f'transform:rotate({-tilt * 3}deg)">'
         )
-    head = "".join(f"<div>{line}</div>" for line in lines)
+    head = "".join(f"<div><span>{line}</span></div>" for line in lines)
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face {{ font-family: Round; src: url("{FONT.as_uri()}"); }}
 html, body {{ margin: 0; width: {width}px; height: {height}px; overflow: hidden; }}
@@ -82,19 +82,20 @@ body {{ background: {colour}; font-family: Round, "Arial Rounded MT Bold", sans-
 .blob {{ position: absolute; border-radius: 50%; background: {blob}; }}
 .b1 {{ width: {96 * u}px; height: {96 * u}px; right: {-34 * u}px; top: {(40 if phone else 22) * u}px; opacity: .95; }}
 .b2 {{ width: {62 * u}px; height: {62 * u}px; left: {-26 * u}px; bottom: {-14 * u}px; opacity: .55; }}
-.top {{ position: absolute; left: 0; right: 0; top: {(8.2 if phone else 4.6) * u}px; text-align: center; }}
+.top {{ position: absolute; left: 0; right: 0; top: {(7.2 if phone else 4.2) * u}px; text-align: center; }}
 .kicker {{ display: inline-block; background: #fff; color: {INK}; border: {0.55 * u}px solid {INK};
   border-radius: {5 * u}px; padding: {0.9 * u}px {3 * u}px {0.75 * u}px; font-size: {(3.5 if phone else 2.3) * u}px;
   letter-spacing: {0.22 * u}px; box-shadow: 0 {0.7 * u}px 0 {INK}; }}
-.head {{ margin-top: {(3.0 if phone else 1.8) * u}px; color: #fff; line-height: 1.08; white-space: nowrap;
-  font-size: {(9.4 if phone else 6.2) * u}px;
+.head span {{ display: inline-block; }}
+.head {{ margin-top: {(2.6 if phone else 1.6) * u}px; color: #fff; line-height: 1.08; white-space: nowrap;
+  font-size: {(9.0 if phone else 6.0) * u}px; -webkit-text-stroke: {0.22 * u}px #fff; paint-order: stroke fill;
   text-shadow: 0 {0.75 * u}px 0 {INK}, {0.35 * u}px 0 0 {INK}, {-0.35 * u}px 0 0 {INK}, 0 {-0.3 * u}px 0 {INK}; }}
-.frame {{ position: absolute; left: 50%; top: {(42 if phone else 27.5) * u}px; width: {frame_w}px;
+.frame {{ position: absolute; left: 50%; top: {(45 if phone else 28.5) * u}px; width: {frame_w}px;
   margin-left: {-frame_w / 2}px; transform: rotate({tilt}deg); transform-origin: 50% 30%;
   border: {bezel}px solid {INK}; border-radius: {radius + bezel}px; background: {INK}; overflow: hidden;
   box-shadow: 0 {2.6 * u}px 0 rgba(20, 8, 50, .45); }}
 .frame img {{ display: block; width: 100%; border-radius: {radius}px; }}
-.art {{ position: absolute; top: {(27.5 if phone else 15) * u}px; width: {(25 if phone else 17) * u}px;
+.art {{ position: absolute; top: {(35.5 if phone else 21.5) * u}px; width: {(24 if phone else 15) * u}px;
   filter: drop-shadow(0 {0.8 * u}px 0 rgba(20, 8, 50, .45)); z-index: 3; }}
 </style></head><body>
 <div class="blob b1"></div><div class="blob b2"></div><div class="dots"></div>
@@ -104,7 +105,8 @@ body {{ background: {colour}; font-family: Round, "Arial Rounded MT Bold", sans-
 <script>
 // Shrink the headline until its widest line fits.
 var head = document.getElementById('head'), size = parseFloat(getComputedStyle(head).fontSize);
-while (head.scrollWidth > {width * 0.92} && size > 20) {{ size -= 2; head.style.fontSize = size + 'px'; }}
+function widest() {{ var w = 0; head.querySelectorAll('span').forEach(function (s) {{ w = Math.max(w, s.offsetWidth); }}); return w; }}
+while (widest() > {width * 0.88} && size > 20) {{ size -= 2; head.style.fontSize = size + 'px'; }}
 </script></body></html>"""
 
 
