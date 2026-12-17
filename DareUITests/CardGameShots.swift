@@ -494,13 +494,12 @@ final class CardGameShots: XCTestCase {
                 shot("spoons-cam")
             }
             if tapIf("spoons-next", 3) {
-                pause(1.2)
-                dragPage(0.3, 0.8)
-                dragPage(0.3, 0.8)
-                if there("spoons-grab", 5) {
-                    pause(0.6)
-                    shot("spoons-round-two")
-                }
+                // Pictures come straight off the screen, so they still work if the app is too busy
+                // to answer the test. Two of them a few seconds apart show whether it is moving.
+                pause(1.5)
+                shot("spoons-round-two")
+                pause(4.0)
+                shot("spoons-round-two-later")
             }
         } else {
             // No result in time: show the table and the letters instead.

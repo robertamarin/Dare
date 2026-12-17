@@ -929,7 +929,7 @@
  "bus.right": [
   "Nice. The pot is up to {n}. Get off now or keep climbing, {name}?",
   "{name} called it. {n} in the pot and the next rung is shakier.",
-  "Look at {name} go. {n} strikes ready to hand out, if you dare stop.",
+  "Look at {name} go. {n} in the pot, ready to hand out, if you dare stop.",
   "Right again. {name}, the smart move and the fun move are different moves.",
   "Correct. The room is getting nervous, {name}. That pot is aimed at them."
  ],
@@ -943,20 +943,20 @@
  "bus.miss": [
   "Ouch. {name} takes {n} and the ladder falls over.",
   "Wrong card, {name}. That's {n} for you and nothing for anyone else.",
-  "The deck said no. {name} eats {n} strikes.",
-  "{name} slipped off the ladder. {n} strikes, gently applied.",
+  "The deck said no. {name} eats {n}.",
+  "{name} slipped off the ladder. That's {n}, gently applied.",
   "So close to looking clever. {name}, that's {n}."
  ],
  "bus.post": [
   "Same rank. A tie goes to the bus, {name}. That's {n}.",
   "Right on the edge. House rule, {name}: that's a miss. Take {n}.",
   "A tie! The cruelest miss there is. {n} for {name}.",
-  "{name} hit the post. The house always wins ties. {n} strikes."
+  "{name} hit the post. The house always wins ties. That costs {n}."
  ],
  "bus.cashout": [
   "{name} got off with {n} to hand out. Cowardly. Effective.",
   "Smart. {name} banks {n} and walks away. Somebody is about to suffer.",
-  "{name} took the money and ran. {n} strikes, coming right up.",
+  "{name} took the pot and ran. {n} to hand out, coming right up.",
   "No suit, no risk. {name} hands out {n}. Very responsible. Very boring."
  ],
  "bus.cleared": [
@@ -966,10 +966,10 @@
   "Unbelievable. {name} climbed all four and the room is in trouble."
  ],
  "bus.rider": [
-  "{name}, with {n} strikes, this bus was always yours.",
-  "Step aboard, {name}. {n} strikes buys you a one way ticket.",
+  "{name}, top of the strike table with {n}. This bus was always yours.",
+  "Step aboard, {name}. A strike total of {n} buys you a one way ticket.",
   "Ladies and gentlemen, your bus rider: {name}. Wave goodbye.",
-  "{name} collected {n} strikes and earned the window seat.",
+  "{name} finished on {n}, the most strikes in the room, and earned the window seat.",
   "The bus is here and it has {name}'s name on it. In big letters."
  ],
  "bus.tie": [

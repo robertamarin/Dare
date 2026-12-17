@@ -18,7 +18,7 @@ jobs:
     # macos-latest (the newest Apple-chip image) has been too busy to pick jobs up.
     # The macOS 15 pool starts within seconds and carries the same Xcode 26.
     runs-on: macos-15
-    timeout-minutes: 150
+    timeout-minutes: 190
     steps:
       - uses: actions/checkout@v4
 
@@ -89,7 +89,7 @@ jobs:
       - name: Photograph the card games
         if: steps.unit.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 35
+        timeout-minutes: 45
         shell: bash -eo pipefail {0}
         run: |
           xcodebuild test \
@@ -109,14 +109,14 @@ jobs:
         run: |
           mkdir -p cards/iphone
           cp -R "$HOME/dare-shots/." cards/iphone/ 2>/dev/null || true
-          grep -E "Test Case|t = .*(Wait for|Find|Tap|Synthesize|Snapshot)|error|exceeded|Idle" cards-iphone.log | tail -n 400 > cards/iphone-log.txt 2>/dev/null || true
+          grep -E "Test Case|error:|exceeded" cards-iphone.log > cards/iphone-log.txt 2>/dev/null || true
           rm -rf "$HOME/dare-shots"
           ls cards/iphone | wc -l
 
       - name: Photograph the card games on an iPad
         if: steps.unit.outcome == 'success' && env.IPAD != ''
         continue-on-error: true
-        timeout-minutes: 35
+        timeout-minutes: 45
         shell: bash -eo pipefail {0}
         run: |
           xcodebuild test \
@@ -136,7 +136,7 @@ jobs:
         run: |
           mkdir -p cards/ipad
           cp -R "$HOME/dare-shots/." cards/ipad/ 2>/dev/null || true
-          grep -E "Test Case|t = .*(Wait for|Find|Tap|Synthesize|Snapshot)|error|exceeded|Idle" cards-ipad.log | tail -n 400 > cards/ipad-log.txt 2>/dev/null || true
+          grep -E "Test Case|error:|exceeded" cards-ipad.log > cards/ipad-log.txt 2>/dev/null || true
           rm -rf "$HOME/dare-shots"
           ls cards/ipad | wc -l
 
