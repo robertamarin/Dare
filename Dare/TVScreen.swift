@@ -329,32 +329,20 @@ private struct TVRoomView: View {
 struct TVButton: View {
     @Environment(AppModel.self) private var model
     @State private var open = false
+    /// The small pill in the home screen's Tonight card: the big screen is Off, On, or how many
+    /// screens are watching. Stop lives in the guide it opens.
+    var compact = false
 
     var body: some View {
         VStack(spacing: 8) {
             Button {
                 open = true
             } label: {
-                HStack(spacing: 14) {
-                    StickerIcon(name: "Icon-tv", size: 54)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L(TVScreen.connected ? "tv.button.on" : "tv.button"))
-                            .font(Theme.rounded(18, .black))
-                        Text(L("tv.button.detail"))
-                            .font(Theme.rounded(13, .bold))
-                            .opacity(0.75)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .foregroundStyle(.white)
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .sticker(Theme.surface2, radius: 20, depth: 4, line: 2.5)
+                label
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("tv-button")
-            if let caster = model.caster {
+            if !compact, let caster = model.caster {
                 ScreenCastBar(caster: caster) {
                     model.tap()
                     model.stopScreens()
@@ -365,6 +353,40 @@ struct TVButton: View {
             TVGuide()
                 .environment(model)
         }
+    }
+
+    @ViewBuilder
+    private var label: some View {
+        if compact {
+            HomePill(icon: "Icon-tv", title: L("home.pill.screen"), value: status)
+        } else {
+            HStack(spacing: 14) {
+                StickerIcon(name: "Icon-tv", size: 54)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L(TVScreen.connected ? "tv.button.on" : "tv.button"))
+                        .font(Theme.rounded(18, .black))
+                    Text(L("tv.button.detail"))
+                        .font(Theme.rounded(13, .bold))
+                        .opacity(0.75)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.white)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .sticker(Theme.surface2, radius: 20, depth: 4, line: 2.5)
+        }
+    }
+
+    /// Off, On, or how many screens are showing this phone's game.
+    private var status: String {
+        if let caster = model.caster {
+            if caster.screens == 1 { return L("home.pill.screens.one") }
+            if caster.screens > 1 { return L("home.pill.screens", ["n": String(caster.screens)]) }
+            return L("home.pill.on")
+        }
+        return L(TVScreen.connected ? "home.pill.on" : "home.pill.off")
     }
 }
 

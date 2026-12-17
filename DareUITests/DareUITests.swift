@@ -176,7 +176,7 @@ final class DareUITests: XCTestCase {
 
     /// Opens a party game's page from the home screen.
     private func openPartyGame(_ id: String) {
-        tapDeck(id, element: app.buttons["wide-" + id])
+        tapDeck(id, element: app.buttons["poster-" + id])
         XCTAssertTrue(app.buttons["play-phones"].waitForExistence(timeout: 5), "the \(id) page did not open")
         pause()
     }
@@ -526,7 +526,7 @@ final class DareUITests: XCTestCase {
         pause()
         reveal(app.buttons["poster-night"])
         shot("home-lineup")
-        reveal(app.buttons["wide-blend"])
+        reveal(app.buttons["poster-blend"])
         shot("home-phone-games")
 
         // Blend In, one phone passed around.
@@ -572,10 +572,17 @@ final class DareUITests: XCTestCase {
             pickSomeone()
         }
         XCTAssertGreaterThanOrEqual(voted, 4, "everyone should vote")
-        // The Faker may be the last to vote and still holding the phone.
-        if app.buttons["blend-option"].firstMatch.exists {
-            app.buttons["blend-option"].firstMatch.tap()
-            passAround {}
+        // A caught Imposter is shown to the table first, then the phone goes to them for one guess.
+        if app.buttons["blend-pass"].waitForExistence(timeout: 3) {
+            shot("blend-caught")
+            reveal(app.buttons["blend-pass"])
+            app.buttons["blend-pass"].tap()
+            passAround {
+                if app.buttons["blend-option"].firstMatch.waitForExistence(timeout: 3) {
+                    shot("blend-faker-guess")
+                    app.buttons["blend-option"].firstMatch.tap()
+                }
+            }
         }
         XCTAssertTrue(app.buttons["blend-next"].waitForExistence(timeout: 5), "no Blend In result")
         pause()
