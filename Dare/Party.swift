@@ -28,6 +28,8 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
     case buzz
     /// Two truths and a fib about yourself. The room hunts for the fib.
     case fib
+    /// Everyone fills the bowl with words, then two teams describe, one-word and act them out.
+    case fishbowl
 
     var id: String { rawValue }
     var title: String { L("party.\(rawValue).title") }
@@ -38,7 +40,7 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .buzz: return 2
         case .blend, .punch, .whosaid, .doodle, .vibe, .fib: return 3
-        case .links: return 4
+        case .links, .fishbowl: return 4
         case .night: return 5
         }
     }
@@ -58,19 +60,19 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .blend:
             let file = content.partyFile("blend", as: BlendFile.self)
-            return BlendRules(players: players, topics: WildMix.mix(file?.topics ?? [], file?.wild, share: share), undercover: settings.undercover)
+            return BlendRules(players: players, topics: WildMix.mix(file?.topics ?? [], file?.wild, share: share), undercover: settings.undercover, onePhone: settings.onePhone)
         case .night:
             return NightRules(players: players)
         case .links:
             let file = content.partyFile("links", as: WordList.self)
             // A board needs plenty of words, so wild words join the regular ones rather than replace them.
-            return LinksRules(players: players, words: WildMix.mix(file?.words ?? [], file?.wild, share: min(share, 0.5)))
+            return LinksRules(players: players, words: WildMix.mix(file?.words ?? [], file?.wild, share: min(share, 0.5)), onePhone: settings.onePhone)
         case .punch:
             let file = content.partyFile("punch", as: PromptList.self)
             return PunchRules(players: players, prompts: WildMix.mix(file?.prompts ?? [], file?.wild, share: share))
         case .whosaid:
             let file = content.partyFile("whosaid", as: PromptList.self)
-            return WhoSaidRules(players: players, questions: WildMix.mix(file?.prompts ?? [], file?.wild, share: share))
+            return WhoSaidRules(players: players, questions: WildMix.mix(file?.prompts ?? [], file?.wild, share: share), onePhone: settings.onePhone)
         case .doodle:
             let file = content.partyFile("doodle", as: PromptList.self)
             return DoodleRules(players: players, prompts: WildMix.mix(file?.prompts ?? [], file?.wild, share: share))
@@ -79,10 +81,19 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
             return VibeRules(players: players, scales: WildMix.mix(file?.scales ?? [], file?.wild, share: share))
         case .buzz:
             let file = content.partyFile("buzz", as: TriviaFile.self)
-            return BuzzRules(players: players, questions: WildMix.mix(file?.questions ?? [], file?.wild, share: share), timed: !settings.onePhone)
+            return BuzzRules(
+                players: players,
+                questions: WildMix.mix(file?.questions ?? [], file?.wild, share: share),
+                timed: !settings.onePhone,
+                questionsPerGame: BuzzRules.questionCount(players: players.count, onePhone: settings.onePhone)
+            )
         case .fib:
             let file = content.partyFile("fib", as: PromptList.self)
-            return FibRules(players: players, ideas: WildMix.mix(file?.prompts ?? [], file?.wild, share: share))
+            return FibRules(players: players, ideas: WildMix.mix(file?.prompts ?? [], file?.wild, share: share), onePhone: settings.onePhone)
+        case .fishbowl:
+            let file = content.partyFile("fishbowl", as: WordList.self)
+            // "Fill it for me" draws from these, so the heat setting decides how wild the bowl gets.
+            return FishbowlRules(players: players, words: WildMix.mix(file?.words ?? [], file?.wild, share: share))
         }
     }
 
@@ -115,6 +126,9 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
             return PartyCoder.encode(action)
         case .fib:
             guard let decoded = PartyCoder.decode(FibRules.View.self, view), let action = FibRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .fishbowl:
+            guard let decoded = PartyCoder.decode(FishbowlRules.View.self, view), let action = FishbowlRules.bot(decoded) else { return nil }
             return PartyCoder.encode(action)
         }
     }
@@ -200,6 +214,12 @@ protocol PartyRules: AnyObject {
     func isWaiting(for seat: Int) -> Bool
     /// A phone dropped out (true) or came back (false). The game does not wait for absent players.
     func setAway(_ seat: Int, _ away: Bool)
+    /// On one phone: what this seat is being handed the phone for, like "to guess who wrote it".
+    func stepTitle(for seat: Int) -> String
+}
+
+extension PartyRules {
+    func stepTitle(for seat: Int) -> String { "" }
 }
 
 enum PartyCoder {
@@ -234,13 +254,16 @@ enum PartyMessage: Codable, Equatable {
     case play(game: String, view: Data)
     /// What the loser has to do, set by the host before the game. Empty for none.
     case stakes(String)
+    /// The punishment the host drew at the end of a game with no stakes set. Empty for none yet.
+    case forfeit(String)
     /// Guest to host.
     case action(Data)
     case bye
     /// The host closed the room.
     case closed
 
-    static let version = 2
+    /// Goes up whenever a message, or any game's view or action, changes shape.
+    static let version = 3
 }
 
 /// A connection to another phone. On the host there is one per guest; on a guest, one to the host.
@@ -249,6 +272,15 @@ protocol PartyLink: AnyObject {
     var onClose: (() -> Void)? { get set }
     func send(_ message: PartyMessage)
     func close()
+    /// Sends one last message, then closes once it has gone out.
+    func sendAndClose(_ message: PartyMessage)
+}
+
+extension PartyLink {
+    func sendAndClose(_ message: PartyMessage) {
+        send(message)
+        close()
+    }
 }
 
 /// The host's room, a guest's place in someone else's room, or one phone passed around.
@@ -302,10 +334,27 @@ final class PartyRoom {
     private(set) var stakes = ""
     /// Host: what the shared screen shows, for a TV hooked up to this phone.
     private(set) var tableView: Data?
+    /// The punishment drawn at the end of a game when no stakes were set. The host (or the passed phone)
+    /// draws it once and every phone shows the same one. Empty until it is drawn.
+    private(set) var forfeit = ""
+    /// Guest: this phone can't look for rooms (Wi-Fi is off, or Local Network access is turned off).
+    private(set) var blocked = false
 
     @ObservationIgnored private let content: ContentStore
     @ObservationIgnored private let device: String
     @ObservationIgnored private var rules: PartyRules?
+
+    /// On one phone: what the next person is being handed the phone for.
+    func stepTitle(for seat: Int) -> String {
+        rules?.stepTitle(for: seat) ?? ""
+    }
+
+    /// On one phone: someone left the table, so the game goes on without them.
+    func sitOut(_ seat: Int) {
+        guard mode == .pass, let rules = rules else { return }
+        rules.setAway(seat, true)
+        refresh()
+    }
     @ObservationIgnored private var links: [Int: PartyLink] = [:]
     @ObservationIgnored private var newcomers: [PartyLink] = []
     @ObservationIgnored private var devices: [Int: String] = [:]
@@ -314,6 +363,19 @@ final class PartyRoom {
     @ObservationIgnored private var finder: PartyFinder?
     @ObservationIgnored private var hostLink: PartyLink?
     @ObservationIgnored private var joined: FoundRoom?
+    /// False in the tests and the simulator walkthrough: nothing touches the network.
+    @ObservationIgnored private var network = false
+    /// Host: tries at opening the room again since it last worked.
+    @ObservationIgnored private var restarts = 0
+    @ObservationIgnored private var restartWork: DispatchWorkItem?
+    /// Guest: tries at getting back in since the connection dropped.
+    @ObservationIgnored private var retries = 0
+    @ObservationIgnored private var retryWork: DispatchWorkItem?
+
+    /// How many times in a row the host tries to open the room again, a second apart.
+    static let maxRestarts = 5
+    /// How many times a guest tries to get back in by itself, after 1, 2, 4 and 8 seconds.
+    static let maxRetries = 4
 
     var isHost: Bool { mode != .guest }
     var isPlaying: Bool { stage == .playing }
@@ -351,16 +413,9 @@ final class PartyRoom {
         self.players = [PartyPlayer(id: 0, name: name)]
         let code = String(Int.random(in: 1000...9999))
         self.roomName = name + " #" + code
+        self.network = network
         if network {
-            let server = PartyServer()
-            server.onLink = { [weak self] link in
-                self?.accept(link)
-            }
-            server.onFailed = { [weak self] in
-                self?.hidden = true
-            }
-            server.start(name: roomName)
-            self.server = server
+            openServer()
         }
     }
 
@@ -373,10 +428,15 @@ final class PartyRoom {
         self.game = .blend
         self.content = content
         self.device = device
+        self.network = network
         if network {
             let finder = PartyFinder()
             finder.onRooms = { [weak self] rooms in
                 self?.found = rooms
+            }
+            finder.onBlocked = { [weak self] blocked in
+                guard let self = self, self.blocked != blocked else { return }
+                self.blocked = blocked
             }
             finder.start()
             self.finder = finder
@@ -404,6 +464,128 @@ final class PartyRoom {
         broadcast(.stakes(trimmed))
     }
 
+    /// Host or pass mode: the punishment drawn at the end of a game with no stakes set, shown on every phone.
+    /// An empty text takes it away again.
+    func setForfeit(_ text: String) {
+        guard mode != .guest else { return }
+        let trimmed = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Stakes.maxLength))
+        guard trimmed != forfeit else { return }
+        forfeit = trimmed
+        broadcast(.forfeit(trimmed))
+    }
+
+    /// Host or pass mode: the same game again. If anyone joined, left or dropped out since it started,
+    /// the game is dealt again for everyone in the room now. Otherwise `again`, the game's own
+    /// Play again action, goes to the rules.
+    func playAgain(_ again: Data) {
+        switch mode {
+        case .guest:
+            return
+        case .pass:
+            setForfeit("")
+            send(again, seat: PartySeat.table)
+        case .host:
+            guard let rules = rules else { return }
+            setForfeit("")
+            let changed = rules.players != players.map(\.name) || players.contains { !$0.connected }
+            if changed {
+                backToLobby()
+                start()
+            } else {
+                send(again, seat: 0)
+            }
+        }
+    }
+
+    /// Host: takes a player out. In the room their seat goes at once. During a game the game stops
+    /// waiting for them, and the seat goes when everyone is back in the room.
+    func remove(seat: Int) {
+        guard mode == .host, seat > 0, players.indices.contains(seat) else { return }
+        if let link = links[seat] {
+            link.onClose = nil
+            link.onMessage = nil
+            if stage != .lobby {
+                // Coming back would give them this seat again; they start fresh instead.
+                devices[seat] = nil
+            }
+            dropped(link)
+            link.sendAndClose(.refused(reason: "removed"))
+        } else if stage == .lobby {
+            removeSeat(seat)
+            sendRoster()
+        } else {
+            devices[seat] = nil
+        }
+    }
+
+    /// The app went to the background. A host keeps the room open for as long as the phone allows.
+    func pause() {
+        guard mode == .host, server != nil else { return }
+        PartyBackground.begin()
+    }
+
+    /// The app is back on screen. A host opens the room again if the network dropped it;
+    /// a guest who lost the room tries to get back in.
+    func resume() {
+        switch mode {
+        case .host:
+            PartyBackground.end()
+            guard let server = server else { return }
+            restarts = 0
+            if !server.ready || hidden {
+                restartWork?.cancel()
+                openServer()
+            }
+        case .guest:
+            if stage == .lost {
+                rejoin()
+            } else if stage == .finding {
+                finder?.wake()
+            }
+        case .pass:
+            break
+        }
+    }
+
+    /// Host: makes the room visible to other phones, or does it again after the network dropped it.
+    private func openServer() {
+        server?.stop()
+        let server = PartyServer()
+        server.onLink = { [weak self] link in
+            self?.accept(link)
+        }
+        server.onReady = { [weak self] in
+            guard let self = self else { return }
+            self.restarts = 0
+            if self.hidden {
+                self.hidden = false
+            }
+        }
+        server.onWaiting = { [weak self] in
+            guard let self = self, !self.hidden else { return }
+            self.hidden = true
+        }
+        server.onFailed = { [weak self] in
+            self?.serverFailed()
+        }
+        self.server = server
+        server.start(name: roomName)
+    }
+
+    /// The room stopped being visible: try again in a second, a few times.
+    private func serverFailed() {
+        hidden = true
+        guard mode == .host, server != nil, restarts < PartyRoom.maxRestarts else { return }
+        restarts += 1
+        restartWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self, self.server != nil else { return }
+            self.openServer()
+        }
+        restartWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
+    }
+
     func pick(_ game: PartyGame) {
         guard mode == .host, stage == .lobby else { return }
         self.game = game
@@ -419,6 +601,7 @@ final class PartyRoom {
         self.rules = rules
         stage = .playing
         lastSent = [:]
+        setForfeit("")
         refresh()
     }
 
@@ -427,6 +610,7 @@ final class PartyRoom {
         guard mode == .host else { return }
         rules = nil
         stage = .lobby
+        setForfeit("")
         views = [:]
         tableView = nil
         waiting = []
@@ -442,19 +626,25 @@ final class PartyRoom {
     func close() {
         switch mode {
         case .host:
-            broadcast(.closed)
+            // Every phone hears the room closed before its connection goes.
             for link in Array(links.values) + newcomers {
                 link.onClose = nil
-                link.close()
+                link.onMessage = nil
+                link.sendAndClose(.closed)
             }
             links = [:]
             newcomers = []
+            restartWork?.cancel()
+            restartWork = nil
             server?.stop()
             server = nil
+            PartyBackground.end()
         case .guest:
-            hostLink?.send(.bye)
+            retryWork?.cancel()
+            retryWork = nil
             hostLink?.onClose = nil
-            hostLink?.close()
+            hostLink?.onMessage = nil
+            hostLink?.sendAndClose(.bye)
             hostLink = nil
             finder?.stop()
             finder = nil
@@ -507,6 +697,9 @@ final class PartyRoom {
             lastSent[seat] = nil
             link.send(.welcome(seat: seat, room: roomName))
             link.send(.stakes(stakes))
+            if !forfeit.isEmpty {
+                link.send(.forfeit(forfeit))
+            }
             sendRoster()
             if let rules = rules {
                 if seat < rules.players.count {
@@ -662,22 +855,32 @@ final class PartyRoom {
     /// Tries the same room again after the connection dropped.
     func rejoin() {
         guard mode == .guest, let room = joined else { return }
+        retryWork?.cancel()
+        retryWork = nil
+        retries = 0
         connect(to: room)
     }
 
     /// Guest: forget the room and look for another one.
     func findAgain() {
         guard mode == .guest else { return }
+        retryWork?.cancel()
+        retryWork = nil
+        retries = 0
         hostLink?.onClose = nil
+        hostLink?.onMessage = nil
         hostLink?.close()
         hostLink = nil
         joined = nil
         views = [:]
+        forfeit = ""
         stage = .finding
+        finder?.wake()
     }
 
     private func connect(to room: FoundRoom) {
         hostLink?.onClose = nil
+        hostLink?.onMessage = nil
         hostLink?.close()
         stage = .connecting
         let link = NetLink(endpoint: room.endpoint)
@@ -691,9 +894,26 @@ final class PartyRoom {
         link.onClose = { [weak self] in
             guard let self = self, self.stage != .closed, self.stage != .refused else { return }
             self.stage = .lost
+            self.retryLater()
         }
         hostLink = link
         link.start()
+    }
+
+    /// Guest: after a drop, tries the room again by itself after 1, 2, 4 and 8 seconds.
+    /// After that it is up to the Try again button.
+    private func retryLater() {
+        retryWork?.cancel()
+        retryWork = nil
+        guard network, joined != nil, retries < PartyRoom.maxRetries else { return }
+        let delay = Double(1 << retries)
+        retries += 1
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self, self.stage == .lost, let room = self.joined else { return }
+            self.connect(to: room)
+        }
+        retryWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     private func heard(_ message: PartyMessage) {
@@ -701,8 +921,13 @@ final class PartyRoom {
         case let .welcome(seat, room):
             mySeat = seat
             roomName = room
+            retries = 0
+            retryWork?.cancel()
+            retryWork = nil
             if stage == .connecting || stage == .lost {
-                stage = .lobby
+                // Back in after a drop in the middle of a game: keep the game on screen
+                // until the host sends it again a moment later.
+                stage = views.isEmpty ? .lobby : .playing
             }
         case let .refused(reason):
             refusal = reason
@@ -725,8 +950,12 @@ final class PartyRoom {
             stage = .playing
         case let .stakes(text):
             stakes = text
+        case let .forfeit(text):
+            forfeit = text
         case .closed:
             stage = .closed
+            retryWork?.cancel()
+            retryWork = nil
             hostLink?.onClose = nil
             hostLink?.close()
             hostLink = nil

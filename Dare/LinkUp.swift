@@ -53,6 +53,12 @@ final class LinksRules: PartyRules {
         var winner: Team?
         var devilHit: Bool
         var lastFlip: String?
+        /// The word the Gold word flipped for free, until the next flip.
+        var lastFree: String?
+        /// One phone: the turn just changed and the table sees why before the phone goes to the captain.
+        var handoff: Bool
+        /// Players on the team whose turn it is who are here and may flip (everyone but the captain).
+        var guessersHere: Int
         var waitingFor: [String]
         var games: [Int]
         // This seat only.
@@ -71,6 +77,16 @@ final class LinksRules: PartyRules {
         case endTurn
         case again
         case skipWaiting
+        /// One phone: the table has seen how the turn ended. The phone goes to the next captain.
+        case ready
+    }
+
+    /// Why a clue cannot be sent.
+    enum ClueProblem: Equatable {
+        case empty
+        case long
+        /// Too close to this word on the board.
+        case close(String)
     }
 
     static let boardSize = 20
@@ -78,6 +94,8 @@ final class LinksRules: PartyRules {
 
     let game = PartyGame.links
     let players: [String]
+    /// One phone passed around: turns pause on the table before the phone moves on.
+    let onePhone: Bool
     private let words: [String]
     private(set) var teams: [Team]
     /// Index into each team's members of its captain.
@@ -95,13 +113,16 @@ final class LinksRules: PartyRules {
     private(set) var winner: Team?
     private var devilHit = false
     private var lastFlip: String?
+    private var lastFree: String?
+    private(set) var handoff = false
     private var wins = [0, 0]
     private var away: Set<Int> = []
 
-    init?(players: [String], words: [String]) {
+    init?(players: [String], words: [String], onePhone: Bool = false) {
         let unique = Array(Set(words.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }))
         guard players.count >= PartyGame.links.minPlayers, unique.count >= LinksRules.boardSize else { return nil }
         self.players = players
+        self.onePhone = onePhone
         self.words = unique
         self.teams = players.indices.map { $0 % 2 == 0 ? .sun : .moon }
         deal()
@@ -117,6 +138,20 @@ final class LinksRules: PartyRules {
         let list = members(of: team)
         guard !list.isEmpty else { return 0 }
         return list[captainTurn[team.rawValue] % list.count]
+    }
+
+    /// Teammates of the team on turn who are here and may flip. The captain never flips.
+    private var guessersHere: Int {
+        members(of: turn).filter { $0 != captain(of: turn) && !away.contains($0) }.count
+    }
+
+    /// The team on turn never waits on a captain whose phone has gone: the next teammate takes over.
+    private func skipAwayCaptain() {
+        var tries = members(of: turn).count
+        while tries > 0 && away.contains(captain(of: turn)) {
+            captainTurn[turn.rawValue] += 1
+            tries -= 1
+        }
     }
 
     private func deal() {
@@ -135,6 +170,8 @@ final class LinksRules: PartyRules {
         winner = nil
         devilHit = false
         lastFlip = nil
+        lastFree = nil
+        handoff = false
     }
 
     func left(_ team: Team) -> Int {
@@ -143,12 +180,15 @@ final class LinksRules: PartyRules {
 
     func isWaiting(for seat: Int) -> Bool {
         guard seats.contains(seat), !away.contains(seat) else { return false }
-        return phase == .clue && seat == captain(of: turn)
+        return phase == .clue && !handoff && seat == captain(of: turn)
     }
 
     func setAway(_ seat: Int, _ isAway: Bool) {
         if isAway {
             away.insert(seat)
+            if phase == .clue {
+                skipAwayCaptain()
+            }
         } else {
             away.remove(seat)
         }
@@ -175,20 +215,27 @@ final class LinksRules: PartyRules {
         case .start:
             guard host, phase == .teams else { return }
             phase = .clue
+            skipAwayCaptain()
         case let .clue(raw, number):
-            guard phase == .clue, seat == captain(of: turn) || (seat == PartySeat.table && away.contains(captain(of: turn))) else { return }
+            guard phase == .clue, !handoff,
+                  seat == captain(of: turn) || (seat == PartySeat.table && away.contains(captain(of: turn))) else { return }
             let word = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard LinksRules.isFair(word, board: board), (1...9).contains(number) else { return }
             clue = String(word.prefix(LinksRules.maxClue))
             count = number
             guessesLeft = number + 1
             flippedThisTurn = 0
+            lastFlip = nil
+            lastFree = nil
             phase = .guess
         case let .pick(index):
             guard canGuess(seat), board.indices.contains(index), !flipped[index] else { return }
             flip(index)
         case .endTurn:
-            guard canGuess(seat) || host, phase == .guess, flippedThisTurn > 0 else { return }
+            // The host may also skip a team that has nobody here to flip.
+            guard phase == .guess, host || (canGuess(seat) && flippedThisTurn > 0) else { return }
+            lastFlip = nil
+            lastFree = nil
             passTurn()
         case .again:
             guard host, phase == .over else { return }
@@ -196,29 +243,60 @@ final class LinksRules: PartyRules {
             captainTurn[0] += 1
             captainTurn[1] += 1
             deal()
-            phase = .clue
+            // Back to the teams, so the group can shuffle before the next board.
+            phase = .teams
         case .skipWaiting:
-            // The captain's phone is gone: the next teammate becomes captain.
+            // The captain's phone is gone, or they are stuck: the next teammate becomes captain.
             guard host, phase == .clue else { return }
             captainTurn[turn.rawValue] += 1
+            skipAwayCaptain()
+        case .ready:
+            guard host, handoff else { return }
+            handoff = false
         }
     }
 
-    /// A clue is one word (or a short phrase) that is not on the board.
+    /// A clue is one word (or a short phrase) that is not on the board and not too close to a word on it.
     static func isFair(_ word: String, board: [String]) -> Bool {
+        problem(with: word, board: board) == nil
+    }
+
+    /// What is wrong with a clue, if anything. Japan is fine next to Pan; Sun is not fine next to Sunflower.
+    static func problem(with word: String, board: [String]) -> ClueProblem? {
         let cleaned = word.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleaned.isEmpty, cleaned.count <= maxClue else { return false }
-        let lower = cleaned.lowercased()
-        return !board.contains { tile in
-            let word = tile.lowercased()
-            return word == lower || lower.contains(word) || word.contains(lower)
+        let mine = parts(cleaned)
+        guard !mine.isEmpty else { return .empty }
+        guard cleaned.count <= maxClue else { return .long }
+        for tile in board {
+            let theirs = parts(tile)
+            if mine.contains(where: { part in theirs.contains { tooClose(part, $0) } }) {
+                return .close(tile)
+            }
         }
+        return nil
+    }
+
+    /// The words in a clue or a tile, lowercased, split on spaces, hyphens and other marks.
+    private static func parts(_ text: String) -> [String] {
+        text.lowercased()
+            .folding(options: .diacriticInsensitive, locale: nil)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+    }
+
+    /// The same word, a plural of it, or one starting with the other (when the shorter has three letters or more).
+    private static func tooClose(_ one: String, _ two: String) -> Bool {
+        if one == two || one == two + "s" || one == two + "es" || two == one + "s" || two == one + "es" {
+            return true
+        }
+        return min(one.count, two.count) >= 3 && (one.hasPrefix(two) || two.hasPrefix(one))
     }
 
     private func flip(_ index: Int) {
         flipped[index] = true
         flippedThisTurn += 1
         lastFlip = board[index]
+        lastFree = nil
         let tile = key[index]
         switch tile {
         case .devil:
@@ -228,6 +306,7 @@ final class LinksRules: PartyRules {
             // A free word for the team that found it, and the turn goes on.
             if let free = key.indices.filter({ key[$0] == Tile.of(turn) && !flipped[$0] }).randomElement() {
                 flipped[free] = true
+                lastFree = board[free]
             }
             if left(turn) == 0 {
                 finish(turn)
@@ -261,11 +340,15 @@ final class LinksRules: PartyRules {
         guessesLeft = 0
         flippedThisTurn = 0
         phase = .clue
+        // On one phone the table sees how the turn ended before the phone goes to the captain.
+        handoff = onePhone
+        skipAwayCaptain()
     }
 
     private func finish(_ team: Team) {
         winner = team
         wins[team.rawValue] += 1
+        handoff = false
         phase = .over
     }
 
@@ -297,19 +380,22 @@ final class LinksRules: PartyRules {
             winner: winner,
             devilHit: devilHit,
             lastFlip: lastFlip,
+            lastFree: lastFree,
+            handoff: handoff,
+            guessersHere: guessersHere,
             waitingFor: seats.filter { isWaiting(for: $0) }.map { players[$0] },
             games: wins,
             seat: seat,
             myTeam: myTeam,
             captain: isCaptain,
-            canClue: phase == .clue && player && seat == captain(of: turn),
+            canClue: phase == .clue && !handoff && player && seat == captain(of: turn),
             canGuess: canGuess(seat)
         )
     }
 
     static func bot(_ view: View) -> Action? {
         if view.canClue {
-            let options = ["Signal", "Spark", "Orbit", "Velvet", "Thunder", "Puzzle"]
+            let options = ["Signal", "Spark", "Orbit", "Velvet", "Thunder", "Puzzle", "Lantern", "Breeze", "Marble"]
             let board = view.cards.map(\.word)
             guard let word = options.first(where: { isFair($0, board: board) }) else { return nil }
             return .clue(word, 2)
@@ -329,12 +415,13 @@ final class LinksRules: PartyRules {
 extension LinksRules.Team {
     var title: String { L(self == .sun ? "links.sun" : "links.moon") }
     var color: Color { self == .sun ? Color(hex: "#FF9F1C") : Color(hex: "#5B6CFF") }
-    var symbol: String { self == .sun ? "sun.max.fill" : "moon.stars.fill" }
+    var symbol: String { self == .sun ? "sun" : "moon" }
 }
 
 struct LinksScreen: View {
     let view: LinksRules.View
     let ctx: PartyContext
+    @Environment(\.partyOnTV) private var onTV
     @State private var clue = ""
     @State private var number = 2
     @State private var armed: Int?
@@ -373,6 +460,32 @@ struct LinksScreen: View {
         return L("links.turn", ["team": view.turn.title])
     }
 
+    /// The captain of the team on turn.
+    private var captainName: String {
+        view.members.first { $0.team == view.turn && $0.captain }?.name ?? ""
+    }
+
+    /// Why the last turn ended, or what the Gold word just flipped.
+    private var turnNote: String? {
+        guard let word = view.lastFlip, let card = view.cards.first(where: { $0.word == word }),
+              card.flipped, let tile = card.tile else { return nil }
+        if view.phase == .guess {
+            guard tile == .gold, let free = view.lastFree else { return nil }
+            return L("links.note.gold", ["word": free])
+        }
+        guard view.phase == .clue else { return nil }
+        if tile == .plain {
+            return L("links.note.plain", ["word": word])
+        }
+        if tile == LinksRules.Tile.of(view.turn) {
+            return L("links.note.theirs", ["word": word, "team": view.turn.title])
+        }
+        if tile == LinksRules.Tile.of(view.turn.other) {
+            return L("links.note.used", ["word": word])
+        }
+        return nil
+    }
+
     // MARK: Teams
 
     @ViewBuilder
@@ -398,12 +511,14 @@ struct LinksScreen: View {
         HStack(alignment: .top, spacing: 12) {
             ForEach([LinksRules.Team.sun, LinksRules.Team.moon], id: \.rawValue) { team in
                 VStack(alignment: .leading, spacing: 8) {
-                    Label(team.title, systemImage: team.symbol)
+                    Label(team.title, glyph: team.symbol)
                         .font(Theme.rounded(18, .black))
                     ForEach(view.members.filter { $0.team == team }) { member in
                         HStack(spacing: 6) {
                             Text(member.name)
                                 .font(Theme.rounded(15, .bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
                             if member.captain {
                                 Text(L("links.captain"))
                                     .font(Theme.rounded(10, .black))
@@ -428,12 +543,42 @@ struct LinksScreen: View {
     @ViewBuilder
     private var board: some View {
         scoreStrip
+        if view.handoff {
+            // One phone: the table sees how the turn ended, then hands the phone to the next captain.
+            PartyBanner(
+                title: L("links.handoff", ["team": view.turn.title]),
+                detail: turnNote ?? "",
+                color: view.turn.color,
+                icon: PartyGame.links.icon
+            )
+            if ctx.isHost {
+                Button(L("links.passTo", ["name": captainName])) {
+                    send(.ready)
+                }
+                .buttonStyle(BigButtonStyle.color(view.turn.color))
+                .accessibilityIdentifier("links-pass")
+            }
+        } else if let note = turnNote {
+            PartyPill(text: note, color: Theme.surface2)
+        }
         clueStrip
+        if view.captain && view.phase != .over {
+            keyLegend
+        }
         grid
         if view.canClue {
             clueForm
-        } else if view.phase == .clue {
-            PartyNote(L("links.waitClue", ["name": view.waitingFor.first ?? ""]))
+        } else if view.phase == .clue && !view.handoff {
+            let name = view.waitingFor.first ?? captainName
+            PartyNote(name.isEmpty ? L("links.waitCaptain", ["team": view.turn.title]) : L("links.waitClue", ["name": name]))
+            if ctx.isHost && !ctx.pass {
+                // The captain's phone dropped, or they are stuck: someone else on the team gives the clue.
+                Button(L("links.newCaptain")) {
+                    send(.skipWaiting)
+                }
+                .buttonStyle(BigButtonStyle.plainCompact)
+                .accessibilityIdentifier("links-new-captain")
+            }
         }
         if view.canGuess {
             PartyNote(armed == nil ? L("links.tapTwice") : L("links.tapAgain"))
@@ -447,13 +592,22 @@ struct LinksScreen: View {
         } else if view.phase == .guess, view.myTeam != nil {
             PartyNote(view.myTeam == view.turn ? L("links.youGave") : L("links.theirTurn", ["team": view.turn.title]))
         }
+        if view.phase == .guess && view.guessersHere == 0 && ctx.isHost && !ctx.pass {
+            // Nobody on this team may flip: the captain never flips, and everyone else has gone.
+            PartyNote(L("links.nobodyHere", ["team": view.turn.title]))
+            Button(L("links.skipTurn", ["team": view.turn.title])) {
+                send(.endTurn)
+            }
+            .buttonStyle(BigButtonStyle.plainCompact)
+            .accessibilityIdentifier("links-skip-turn")
+        }
     }
 
     private var scoreStrip: some View {
         HStack(spacing: 10) {
             ForEach([LinksRules.Team.sun, LinksRules.Team.moon], id: \.rawValue) { team in
                 HStack(spacing: 8) {
-                    Image(systemName: team.symbol)
+                    Glyph(team.symbol, size: 18)
                     Text(L("links.left", ["n": String(view.left[team.rawValue])]))
                         .font(Theme.rounded(15, .heavy))
                     Spacer(minLength: 0)
@@ -500,6 +654,35 @@ struct LinksScreen: View {
         }
     }
 
+    /// The captain's key: what each colored bar means.
+    private var keyLegend: some View {
+        FlowLayout(spacing: 8) {
+            keySwatch(LinksRules.Team.sun.title, color: LinksRules.Team.sun.color)
+            keySwatch(LinksRules.Team.moon.title, color: LinksRules.Team.moon.color)
+            keySwatch(L("links.key.plain"), color: tileColor(.plain))
+            keySwatch(L("links.key.gold"), color: tileColor(.gold), icon: "Icon-links-gold")
+            keySwatch(L("links.key.devil"), color: tileColor(.devil), icon: "Icon-daredevil")
+        }
+    }
+
+    private func keySwatch(_ text: String, color: Color, icon: String? = nil) -> some View {
+        HStack(spacing: 6) {
+            if let icon = icon {
+                StickerIcon(name: icon, size: 16)
+            }
+            Capsule()
+                .fill(color)
+                .frame(width: 16, height: 6)
+            Text(text)
+                .font(Theme.rounded(12, .heavy))
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .stickerCapsule(Theme.surface2)
+        .padding(.bottom, 3)
+    }
+
     private var grid: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 4), spacing: 9) {
             ForEach(view.cards) { card in
@@ -525,6 +708,10 @@ struct LinksScreen: View {
             VStack(spacing: 2) {
                 if card.flipped, let tile = card.tile, tile == .gold || tile == .devil {
                     StickerIcon(name: tile == .gold ? "Icon-links-gold" : "Icon-daredevil", size: 22)
+                } else if keyHint, let tile = card.tile, tile == .gold || tile == .devil {
+                    // The captain's key: the Gold and Devil words get their icon, not just a bar.
+                    StickerIcon(name: tile == .gold ? "Icon-links-gold" : "Icon-daredevil", size: 16)
+                        .opacity(0.85)
                 }
                 Text(card.word)
                     .font(Theme.rounded(card.word.count > 8 ? 12 : 13.5, .heavy))
@@ -579,6 +766,13 @@ struct LinksScreen: View {
         }
     }
 
+    private func sendClue() {
+        guard LinksRules.isFair(clue, board: view.cards.map(\.word)) else { return }
+        typing = false
+        send(.clue(clue, number))
+        clue = ""
+    }
+
     private var clueForm: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(L("links.yourClue"))
@@ -586,16 +780,6 @@ struct LinksScreen: View {
             Text(L("links.yourClue.detail", ["team": view.turn.title]))
                 .font(Theme.rounded(13, .semibold))
                 .foregroundStyle(Theme.muted)
-            TextField("", text: $clue, prompt: Text(L("links.clue.placeholder")).foregroundColor(Theme.ink.opacity(0.4)))
-                .font(Theme.rounded(20, .heavy))
-                .foregroundStyle(Theme.ink)
-                .tint(Theme.ink)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .focused($typing)
-                .padding(14)
-                .sticker(Theme.paper, radius: 16, depth: 3)
-                .accessibilityIdentifier("links-clue-field")
             HStack(spacing: 8) {
                 ForEach(1...5, id: \.self) { value in
                     Button {
@@ -611,24 +795,49 @@ struct LinksScreen: View {
                     .buttonStyle(.plain)
                 }
             }
-            let fair = LinksRules.isFair(clue, board: view.cards.map(\.word))
-            if !clue.isEmpty && !fair {
-                Text(L("links.clue.unfair"))
+            TextField("", text: $clue, prompt: Text(L("links.clue.placeholder")).foregroundColor(Theme.ink.opacity(0.4)))
+                .font(Theme.rounded(20, .heavy))
+                .foregroundStyle(Theme.ink)
+                .tint(Theme.ink)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .submitLabel(.send)
+                .onSubmit {
+                    sendClue()
+                }
+                .focused($typing)
+                .padding(14)
+                .sticker(Theme.paper, radius: 16, depth: 3)
+                .accessibilityIdentifier("links-clue-field")
+                .onChange(of: clue) { _, value in
+                    if value.count > LinksRules.maxClue {
+                        clue = String(value.prefix(LinksRules.maxClue))
+                    }
+                }
+            let problem = LinksRules.problem(with: clue, board: view.cards.map(\.word))
+            if let problem = problem, problem != .empty {
+                Text(clueError(problem))
                     .font(Theme.rounded(13, .bold))
                     .foregroundStyle(Theme.danger)
             }
             Button(L("links.clue.send", ["n": String(number)])) {
-                typing = false
-                send(.clue(clue, number))
-                clue = ""
+                sendClue()
             }
-            .buttonStyle(fair ? BigButtonStyle.color(view.turn.color) : BigButtonStyle.off)
-            .disabled(!fair)
+            .buttonStyle(problem == nil ? BigButtonStyle.color(view.turn.color) : BigButtonStyle.off)
+            .disabled(problem != nil)
             .accessibilityIdentifier("links-send-clue")
         }
         .padding(16)
         .sticker(Theme.surface2, radius: 22, depth: 4)
         .padding(.bottom, 4)
+    }
+
+    private func clueError(_ problem: LinksRules.ClueProblem) -> String {
+        switch problem {
+        case .empty: return ""
+        case .long: return L("links.clue.long", ["n": String(LinksRules.maxClue)])
+        case let .close(word): return L("links.clue.close", ["word": word])
+        }
     }
 
     // MARK: Over
@@ -644,11 +853,16 @@ struct LinksScreen: View {
         )
         PartyPill(text: L("links.tally", ["sun": String(view.games[0]), "moon": String(view.games[1])]), color: Theme.surface2)
         grid
+        if !onTV {
+            NightAwardsButton(result: NightResult.links(view))
+        }
         if ctx.isHost {
             Button(L("party.playAgain")) {
                 send(.again)
             }
             .buttonStyle(BigButtonStyle.color(PartyGame.links.accent))
+        } else {
+            PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
         }
     }
 }

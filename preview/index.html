@@ -146,7 +146,8 @@ const CONTENT = "../Dare/Content/";
 const ASSETS = "../Dare/Assets.xcassets/";
 const SKIP_COST = { 1: 3, 2: 2, 3: 1 };
 const HEAT = {
-  chill: { 1: 0.7, 2: 0.3, 3: 0 },
+  chill: { 1: 0.85, 2: 0.15, 3: 0 },
+  start: { 1: 0.7, 2: 0.3, 3: 0 },
   warm:  { 1: 0.4, 2: 0.45, 3: 0.15 },
   hot:   { 1: 0.2, 2: 0.45, 3: 0.35 },
   wild:  { 1: 0.1, 2: 0.4, 3: 0.5 },
@@ -214,12 +215,15 @@ class Game {
   allowed(c) {
     if ((c.tags || []).some(tag => this.blocked.has(tag))) return false;
     if (c.text.includes("{b}") && this.players.length < 3) return false;
+    if (c.kind === "vote" && this.players.length < 3) return false;
     return true;
   }
   get round() { return Math.floor(this.turnCount / this.players.length) + 1; }
   weights() {
     if (this.heat === "classic") return null;
-    if (this.heat === "rising") return HEAT[this.round <= 2 ? "chill" : this.round <= 4 ? "warm" : this.round <= 6 ? "hot" : "wild"];
+    // A heat step is a round at a small table, never more than six turns.
+    const step = Math.floor(this.turnCount / Math.max(Math.min(this.players.length, 6), 2)) + 1;
+    if (this.heat === "rising") return HEAT[step <= 2 ? "start" : step <= 4 ? "warm" : step <= 6 ? "hot" : "wild"];
     return HEAT[this.heat];
   }
   take(pool, pred) {
@@ -250,6 +254,11 @@ class Game {
         }
       }
       if (!card) card = this.take(this.pool);
+      // Never the card that was just played, even right after a reshuffle.
+      if (this.turnCount > 0 && this.current && card && card.id === this.current.card.id && this.pool.length) {
+        const other = this.take(this.pool, c => c.level === card.level) || this.take(this.pool);
+        if (other) { this.pool.push(card); card = other; }
+      }
       this.sinceGroup += 1;
     }
     const others = this.players.map((_, i) => i).filter(i => i !== this.turn);
@@ -289,7 +298,10 @@ class Game {
   breakRule(playerIndex) { const p = this.players[playerIndex]; p.rulesBroken = (p.rulesBroken || 0) + 1; this.strike(playerIndex, 1); }
   onEdge(i) { return this.loser === null && this.players[i].strikes === this.limit - 1; }
   neverResult(indexes) {
-    for (const i of indexes) { const p = this.players[i]; p.fingers -= 1; if (p.fingers <= 0 && this.loser === null) this.loser = i; }
+    // Everyone who runs out on the same card loses; the first of them is shown.
+    for (const i of indexes) { const p = this.players[i]; p.fingers -= 1; }
+    this.losers = this.players.map((p, i) => i).filter(i => this.players[i].fingers <= 0);
+    if (this.losers.length && this.loser === null) this.loser = this.losers[0];
     this.advance();
   }
   awards() {

@@ -129,10 +129,13 @@ final class GuessGame {
         draw()
     }
 
-    /// Time is up. The word still on the screen counts as missed.
-    func endTurn() {
+    /// Time is up. The word still on the screen counts as missed, unless `countShown` is false
+    /// because nobody ever saw it (the turn ended while the last answer was still flashing).
+    func endTurn(countShown: Bool = true) {
         guard phase == .playing else { return }
-        answers.append(Answer(id: answers.count, word: word, correct: false))
+        if countShown && !word.isEmpty {
+            answers.append(Answer(id: answers.count, word: word, correct: false))
+        }
         players[current].best = max(players[current].best, turnScore)
         word = ""
         phase = .summary

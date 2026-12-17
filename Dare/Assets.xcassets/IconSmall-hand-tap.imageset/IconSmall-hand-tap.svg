@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6.5 -6.5 133.0 133.0" width="133.0" height="133.0">
+  <g transform="rotate(-10 60 60) translate(4 0)" stroke-linejoin="round" stroke-linecap="round">
+    <g>
+      <path d="M22 28 L12 22" fill="none" stroke="#FFFFFF" stroke-width="12.0"/>
+      <path d="M28 12 L22 4" fill="none" stroke="#FFFFFF" stroke-width="12.0"/>
+      <path d="M58 28 L68 22" fill="none" stroke="#FFFFFF" stroke-width="12.0"/>
+      <path d="M52 12 L58 4" fill="none" stroke="#FFFFFF" stroke-width="12.0"/>
+      <rect x="28" y="56" width="66" height="52" rx="18" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <rect x="48" y="48" width="16" height="28" rx="8" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <rect x="63" y="50" width="16" height="28" rx="8" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <rect x="78" y="54" width="15" height="26" rx="7.5" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <rect x="30" y="20" width="20" height="62" rx="10" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <rect x="22" y="76" width="48" height="17" rx="8.5" transform="rotate(-8 46 84)" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+    </g>
+    <g>
+      <path d="M22 28 L12 22" fill="none" stroke="#24104F" stroke-width="5"/>
+      <path d="M28 12 L22 4" fill="none" stroke="#24104F" stroke-width="5"/>
+      <path d="M58 28 L68 22" fill="none" stroke="#24104F" stroke-width="5"/>
+      <path d="M52 12 L58 4" fill="none" stroke="#24104F" stroke-width="5"/>
+      <rect x="28" y="56" width="66" height="52" rx="18" fill="#FFD23F" stroke="#24104F" stroke-width="4.5"/>
+      <rect x="48" y="48" width="16" height="28" rx="8" fill="#FFD23F" stroke="#24104F" stroke-width="4.5"/>
+      <rect x="63" y="50" width="16" height="28" rx="8" fill="#FFD23F" stroke="#24104F" stroke-width="4.5"/>
+      <rect x="78" y="54" width="15" height="26" rx="7.5" fill="#FFD23F" stroke="#24104F" stroke-width="4.5"/>
+      <rect x="30" y="20" width="20" height="62" rx="10" fill="#FFD23F" stroke="#24104F" stroke-width="4.5"/>
+      <rect x="22" y="76" width="48" height="17" rx="8.5" transform="rotate(-8 46 84)" fill="#FFD23F" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M36 28 L36 50" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" opacity="0.6"/>
+    </g>
+  </g>
+</svg>

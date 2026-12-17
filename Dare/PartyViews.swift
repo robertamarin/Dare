@@ -15,6 +15,7 @@ extension PartyGame {
         case .vibe: return Color(hex: "#16A34A")
         case .buzz: return Color(hex: "#D97706")
         case .fib: return Color(hex: "#4F46E5")
+        case .fishbowl: return Color(hex: "#0891B2")
         }
     }
 
@@ -29,6 +30,7 @@ extension PartyGame {
         case .vibe: return Color(hex: "#F0ABFC")
         case .buzz: return Color(hex: "#38BDF8")
         case .fib: return Color(hex: "#FB7185")
+        case .fishbowl: return Color(hex: "#FB923C")
         }
     }
 
@@ -106,8 +108,7 @@ struct PartyRootView: View {
             Button {
                 confirmExit = true
             } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .heavy))
+                Glyph("close", size: 18)
                     .frame(width: 40, height: 40)
                     .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.surface2), depth: 3, line: 2.5))
             }
@@ -122,8 +123,7 @@ struct PartyRootView: View {
             if room.mode != .pass && !room.roomName.isEmpty {
                 let count = room.players.filter(\.connected).count
                 HStack(spacing: 5) {
-                    Image(systemName: "person.2.fill")
-                        .font(.system(size: 13, weight: .heavy))
+                    Glyph("people", size: 16)
                     Text(String(count))
                         .font(Theme.rounded(15, .black))
                         .monospacedDigit()
@@ -186,7 +186,12 @@ struct PartyRootView: View {
             if handed == seat {
                 gameView(seat: seat, host: false)
             } else {
-                PartyCurtain(name: room.name(seat), game: room.game) {
+                PartyCurtain(
+                    name: room.name(seat),
+                    game: room.game,
+                    step: room.stepTitle(for: seat),
+                    onAway: { room.sitOut(seat) }
+                ) {
                     model.tap()
                     model.playSound("whoosh")
                     handBack = false
@@ -209,15 +214,15 @@ struct PartyRootView: View {
         case .finding:
             PartyJoin(room: room)
         case .connecting:
-            PartyStatus(icon: "antenna.radiowaves.left.and.right", title: L("party.connecting"), detail: room.roomName, busy: true)
+            PartyStatus(icon: "Icon-radar", title: L("party.connecting"), detail: room.roomName, busy: true)
         case .lobby:
             PartyLobby(room: room)
         case .playing:
             gameView(seat: room.mySeat, host: false)
         case .watching:
-            PartyStatus(icon: "hourglass", title: L("party.watching"), detail: L("party.watching.detail", ["game": room.game.title]), busy: true)
+            PartyStatus(icon: "Icon-hourglass", title: L("party.watching"), detail: L("party.watching.detail", ["game": room.game.title]), busy: true)
         case .lost:
-            PartyStatus(icon: "wifi.exclamationmark", title: L("party.lost"), detail: L("party.lost.detail")) {
+            PartyStatus(icon: "Icon-unplugged", title: L("party.lost"), detail: L("party.lost.detail")) {
                 Button(L("party.lost.retry")) {
                     room.rejoin()
                 }
@@ -228,14 +233,14 @@ struct PartyRootView: View {
                 .buttonStyle(BigButtonStyle.plain)
             }
         case .closed:
-            PartyStatus(icon: "door.left.hand.closed", title: L("party.closed"), detail: L("party.closed.detail")) {
+            PartyStatus(icon: "Icon-door", title: L("party.closed"), detail: L("party.closed.detail")) {
                 Button(L("party.home")) {
                     model.endParty()
                 }
                 .buttonStyle(BigButtonStyle.white)
             }
         case .refused:
-            PartyStatus(icon: "hand.raised.fill", title: L("party.refused"), detail: L(room.refusal == "full" ? "party.refused.full" : "party.refused.version")) {
+            PartyStatus(icon: "Icon-lock", title: L("party.refused"), detail: L(room.refusal == "full" ? "party.refused.full" : "party.refused.version")) {
                 Button(L("party.home")) {
                     model.endParty()
                 }
@@ -259,7 +264,7 @@ struct PartyRootView: View {
             PartyGameView(game: room.game, data: data, ctx: context)
                 .id(room.game.rawValue + String(seat))
         } else {
-            PartyStatus(icon: "hourglass", title: L("party.loading"), detail: "", busy: true)
+            PartyStatus(icon: "Icon-hourglass", title: L("party.loading"), detail: "", busy: true)
         }
     }
 }
@@ -308,6 +313,10 @@ struct PartyGameView: View {
             if let view = PartyCoder.decode(FibRules.View.self, data) {
                 FibScreen(view: view, ctx: ctx)
             }
+        case .fishbowl:
+            if let view = PartyCoder.decode(FishbowlRules.View.self, data) {
+                FishbowlScreen(view: view, ctx: ctx)
+            }
         }
     }
 }
@@ -317,6 +326,10 @@ struct PartyGameView: View {
 struct PartyCurtain: View {
     let name: String
     let game: PartyGame
+    /// What they're being handed the phone for, like "to guess who wrote it". Empty to say nothing.
+    var step = ""
+    /// Shown as a small "isn't here" button, so a game can go on without someone who left.
+    var onAway: (() -> Void)? = nil
     let onReady: () -> Void
 
     var body: some View {
@@ -338,6 +351,12 @@ struct PartyCurtain: View {
                 .hardShadow(4)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
+            if !step.isEmpty {
+                Text(step)
+                    .font(Theme.rounded(20, .heavy))
+                    .foregroundStyle(Theme.gold)
+                    .multilineTextAlignment(.center)
+            }
             Text(L("party.pass.detail"))
                 .font(Theme.rounded(15, .bold))
                 .foregroundStyle(Theme.muted)
@@ -348,6 +367,13 @@ struct PartyCurtain: View {
             }
             .buttonStyle(BigButtonStyle.color(game.accent))
             .accessibilityIdentifier("curtain-ready")
+            if let onAway = onAway {
+                Button(L("party.pass.away", ["name": name])) {
+                    onAway()
+                }
+                .buttonStyle(BigButtonStyle.plainCompact)
+                .accessibilityIdentifier("curtain-away")
+            }
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 20)
@@ -361,15 +387,14 @@ struct PartyHandBack: View {
     var body: some View {
         VStack(spacing: 14) {
             Spacer(minLength: 10)
-            Image(systemName: "hand.thumbsup.fill")
-                .font(.system(size: 70, weight: .bold))
-                .foregroundStyle(Theme.gold)
-                .hardShadow(4)
-            Text(L("party.handBack"))
+            StickerIcon(name: "Icon-thumbs-up", size: 120)
+                .partyPop()
+            // In Code Words only the captain had a turn, so "everyone's done" would be wrong.
+            Text(L(game == .links ? "links.handBack" : "party.handBack"))
                 .font(Theme.rounded(34, .black))
                 .hardShadow(3)
                 .multilineTextAlignment(.center)
-            Text(L("party.handBack.detail"))
+            Text(L(game == .links ? "links.handBack.detail" : "party.handBack.detail"))
                 .font(Theme.rounded(16, .bold))
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
@@ -445,6 +470,8 @@ struct PartyLobby: View {
                         set: { model.stakes = $0 }
                     ))
                     .padding(.top, 6)
+                    TVButton()
+                        .padding(.top, 6)
                 } else {
                     PartySection(L("party.upNext"))
                     gameRow(room.game)
@@ -535,8 +562,7 @@ struct PartyLobby: View {
                 }
                 Spacer(minLength: 0)
                 if picked {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 24, weight: .bold))
+                    Glyph("check", size: 27)
                 }
             }
             .foregroundStyle(.white)
@@ -608,7 +634,7 @@ struct PartyJoin: View {
                     .padding(.vertical, 6)
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(["join.tip1", "join.tip2", "join.tip3"], id: \.self) { key in
-                            Label(L(key), systemImage: "checkmark.circle.fill")
+                            Label(L(key), glyph: "check")
                                 .font(Theme.rounded(14, .semibold))
                                 .foregroundStyle(Theme.muted)
                         }
@@ -625,8 +651,7 @@ struct PartyJoin: View {
                             room.join(found, as: trimmed)
                         } label: {
                             HStack(spacing: 12) {
-                                Image(systemName: "person.3.fill")
-                                    .font(.system(size: 20, weight: .bold))
+                                Glyph("people", size: 23)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(L("join.room", ["name": found.host]))
                                         .font(Theme.rounded(18, .black))
@@ -683,10 +708,15 @@ struct PartyStatus<Actions: View>: View {
     var body: some View {
         VStack(spacing: 14) {
             Spacer(minLength: 10)
-            Image(systemName: icon)
-                .font(.system(size: 60, weight: .bold))
-                .foregroundStyle(Theme.gold)
-                .hardShadow(4)
+            // `icon` is one of our stickers. It bobs gently so a waiting screen never looks frozen.
+            StickerIcon(name: icon, size: 120)
+                .phaseAnimator([false, true]) { content, up in
+                    content
+                        .offset(y: up ? -5 : 3)
+                        .rotationEffect(.degrees(up ? -4 : 4))
+                } animation: { _ in
+                    .easeInOut(duration: 1.1)
+                }
             Text(title)
                 .font(Theme.rounded(30, .black))
                 .hardShadow(3)
@@ -776,7 +806,10 @@ struct PartyPage<Content: View>: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 4)
-            .padding(.bottom, 30)
+            .padding(.bottom, scrolls ? 30 : 12)
+            // On an iPad the page stays a comfortable width in the middle.
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
     }
 }
 
@@ -794,11 +827,18 @@ struct PartyField: View {
             .lineLimit(1...max(1, lines))
             .font(Theme.rounded(20, .heavy))
             .focused(typing)
+            .submitLabel(.done)
             .padding(16)
             .sticker(Theme.surface2, radius: 18, depth: 4)
             .padding(.bottom, 4)
             .accessibilityIdentifier(id)
             .onChange(of: text) { _, value in
+                // Return means "done", not a new line: put the keyboard away so Send shows.
+                if value.contains(where: \.isNewline) {
+                    text = value.filter { !$0.isNewline }
+                    typing.wrappedValue = false
+                    return
+                }
                 if value.count > limit {
                     text = String(value.prefix(limit))
                 }
@@ -881,7 +921,8 @@ struct PartyPill: View {
 struct PartyWaiting: View {
     let names: [String]
     let ctx: PartyContext
-    let skip: () -> Void
+    /// Nil while the game can't move on yet, for example with only one answer in.
+    let skip: (() -> Void)?
 
     var body: some View {
         if !names.isEmpty {
@@ -893,7 +934,7 @@ struct PartyWaiting: View {
                         .font(Theme.rounded(15, .heavy))
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if ctx.isHost && !ctx.pass {
+                if ctx.isHost && !ctx.pass, let skip = skip {
                     Button(L("party.dontWait")) {
                         skip()
                     }
@@ -1089,6 +1130,8 @@ struct PartyFinal: View {
     let game: PartyGame
     let ctx: PartyContext
     let again: () -> Void
+    /// For games where the scores are teams, not people: who really won and lost tonight.
+    var night: NightResult? = nil
     @Environment(\.partyOnTV) private var onTV
 
     /// The host on how the game finished: a tie, a blowout or a photo finish.
@@ -1161,12 +1204,19 @@ struct PartyFinal: View {
                 PunishmentCard(loser: losers, stakes: ctx.stakes, game: game.title, canRecord: !onTV)
                     .partyPop(delay: wait + 1.5)
             }
+            // Showing the button is what counts this game toward tonight's awards, on every phone but the TV.
+            if !onTV {
+                NightAwardsButton(result: night ?? NightResult.party(game, scores: scores))
+                    .partyPop(delay: wait + 1.7)
+            }
             if ctx.isHost {
                 Button(L("party.playAgain")) {
                     again()
                 }
                 .buttonStyle(BigButtonStyle.color(game.accent))
                 .accessibilityIdentifier("party-again")
+            } else if !ctx.pass && !onTV {
+                PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
             }
         }
         .onAppear {

@@ -375,6 +375,14 @@ final class DareUITests: XCTestCase {
         app.swipeUp()
         pause()
         shot("game-over-awards")
+        // Tonight's awards about everyone at the table, made to share.
+        reveal(app.buttons["night-awards"])
+        tap(app.buttons["night-awards"], "the Night Awards button")
+        XCTAssertTrue(app.buttons["night-awards-done"].waitForExistence(timeout: 5), "the Night Awards did not open")
+        pause()
+        shot("night-awards")
+        tap(app.buttons["night-awards-done"], "the Night Awards Done button")
+        pause()
         // The results as a picture.
         tap(button("Share the results"), "Share the results")
         XCTAssertTrue(button("Share the picture").waitForExistence(timeout: 5), "the results picture did not open")
@@ -579,6 +587,16 @@ final class DareUITests: XCTestCase {
             pause()
             shot("blend-punishment")
         }
+        // The Night Awards now cover three games: the dare game, No Peeking and Blend In.
+        if reveal(app.buttons["night-awards"]) {
+            tap(app.buttons["night-awards"], "the Night Awards button")
+            if app.buttons["night-awards-done"].waitForExistence(timeout: 5) {
+                pause()
+                shot("blend-night-awards")
+                tap(app.buttons["night-awards-done"], "the Night Awards Done button")
+                pause()
+            }
+        }
         leaveParty("End the game")
 
         // After Dark on everyone's phone. On the simulator, pretend friends join the room.
@@ -628,8 +646,12 @@ final class DareUITests: XCTestCase {
         shot("links-captain")
         reveal(clueField)
         clueField.tap()
+        // Return on the keyboard sends the clue. The button is the fallback.
         clueField.typeText("Zigzag\n")
-        tapDeck("Send it", element: app.buttons["links-send-clue"])
+        pause(1)
+        if app.buttons["links-send-clue"].exists {
+            tapDeck("Send it", element: app.buttons["links-send-clue"])
+        }
         pause(3)
         shot("links-board")
         leaveParty("Close the room")
@@ -766,6 +788,49 @@ final class DareUITests: XCTestCase {
         XCTAssertTrue(fibNext.waitForExistence(timeout: 10), "no Spot the Fib reveal")
         pause(1.2)
         shot("fib-reveal")
+        leaveParty("Close the room")
+
+        // Fishbowl on everyone's phone. The host gives the first clues; the pretend friends play the rest.
+        openRoom("fishbowl")
+        startRoom()
+        let bowlTeams = app.buttons["fishbowl-teams-go"]
+        XCTAssertTrue(bowlTeams.waitForExistence(timeout: 6), "no Fishbowl teams")
+        tapDeck("Fill the bowl", element: bowlTeams)
+        let bowlAuto = app.buttons["fishbowl-autofill"]
+        XCTAssertTrue(bowlAuto.waitForExistence(timeout: 6), "no Fishbowl slips to fill")
+        tapDeck("Fill it for me", element: bowlAuto)
+        pause()
+        shot("fishbowl-fill")
+        tapDeck("Into the bowl", element: app.buttons["fishbowl-send"])
+        let bowlClock = app.buttons["fishbowl-go"]
+        let bowlGot = app.buttons["fishbowl-got"]
+        let bowlWinner = app.staticTexts["party-winner"]
+        XCTAssertTrue(bowlClock.waitForExistence(timeout: 10), "the host is not the first clue giver")
+        pause()
+        shot("fishbowl-round")
+        tapDeck("Start the clock", element: bowlClock)
+        XCTAssertTrue(bowlGot.waitForExistence(timeout: 5), "no Fishbowl word")
+        pause()
+        shot("fishbowl-word")
+        // Guess every word the host is handed, and start the clock whenever the host is up again.
+        let bowlDeadline = Date().addingTimeInterval(180)
+        while !bowlWinner.exists && Date() < bowlDeadline {
+            if bowlGot.exists {
+                if bowlGot.isHittable {
+                    bowlGot.tap()
+                } else {
+                    reveal(bowlGot)
+                }
+                pause(0.3)
+            } else if bowlClock.exists {
+                tapDeck("Start the clock", element: bowlClock)
+            } else {
+                pause(0.5)
+            }
+        }
+        XCTAssertTrue(bowlWinner.waitForExistence(timeout: 5), "Fishbowl never finished")
+        pause(1.2)
+        shot("fishbowl-final")
         leaveParty("Close the room")
 
         // Joining a friend's room.

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6.5 -6.5 133.0 133.0" width="133.0" height="133.0">
+  <g transform="rotate(5 60 60)" stroke-linejoin="round" stroke-linecap="round">
+    <g>
+      <path d="M30 100 L26 110" fill="none" stroke="#FFFFFF" stroke-width="13.0"/>
+      <path d="M90 100 L94 110" fill="none" stroke="#FFFFFF" stroke-width="13.0"/>
+      <path d="M60 38 L38 12" fill="none" stroke="#FFFFFF" stroke-width="12.0"/>
+      <path d="M60 38 L84 10" fill="none" stroke="#FFFFFF" stroke-width="12.0"/>
+      <circle cx="38" cy="12" r="5.5" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <circle cx="84" cy="10" r="5.5" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <rect x="12" y="36" width="96" height="66" rx="16" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <rect x="22" y="46" width="62" height="46" rx="10" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <circle cx="96" cy="58" r="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <circle cx="96" cy="78" r="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+    </g>
+    <g>
+      <path d="M30 100 L26 110" fill="none" stroke="#24104F" stroke-width="6"/>
+      <path d="M90 100 L94 110" fill="none" stroke="#24104F" stroke-width="6"/>
+      <path d="M60 38 L38 12" fill="none" stroke="#24104F" stroke-width="5"/>
+      <path d="M60 38 L84 10" fill="none" stroke="#24104F" stroke-width="5"/>
+      <circle cx="38" cy="12" r="5.5" fill="#FF4B4B" stroke="#24104F" stroke-width="4.5"/>
+      <circle cx="84" cy="10" r="5.5" fill="#FF4B4B" stroke="#24104F" stroke-width="4.5"/>
+      <rect x="12" y="36" width="96" height="66" rx="16" fill="#FF8A3D" stroke="#24104F" stroke-width="4.5"/>
+      <rect x="22" y="46" width="62" height="46" rx="10" fill="#3DB8FF" stroke="#24104F" stroke-width="4.5"/>
+      <circle cx="96" cy="58" r="6" fill="#FFF6E6" stroke="#24104F" stroke-width="4.5"/>
+      <circle cx="96" cy="78" r="6" fill="#FFF6E6" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M92 92 L100 92" fill="none" stroke="#24104F" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M55 56 L58.2 65.8 L68 69 L58.2 72.2 L55 82 L51.8 72.2 L42 69 L51.8 65.8 Z" fill="#FFFFFF"/>
+      <path d="M73 49 L74.6 53.4 L79 55 L74.6 56.6 L73 61 L71.4 56.6 L67 55 L71.4 53.4 Z" fill="#FFD23F"/>
+      <path d="M30 82 L30 56" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.5"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6.5 -6.5 133.0 133.0" width="133.0" height="133.0">
+  <g transform="rotate(0 60 60)" stroke-linejoin="round" stroke-linecap="round">
+    <g>
+      <path d="M-24 -22 C-24 -32 24 -32 24 -22 L24 4 C24 20 12 30 0 30 C-12 30 -24 20 -24 4 Z" transform="translate(77 50) rotate(14)" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <path d="M-24 -22 C-24 -32 24 -32 24 -22 L24 4 C24 20 12 30 0 30 C-12 30 -24 20 -24 4 Z" transform="translate(43 66) rotate(-12)" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+    </g>
+    <g>
+      <path d="M-24 -22 C-24 -32 24 -32 24 -22 L24 4 C24 20 12 30 0 30 C-12 30 -24 20 -24 4 Z" transform="translate(77 50) rotate(14)" fill="#3DB8FF" stroke="#24104F" stroke-width="4.5"/>
+      <ellipse cx="-10" cy="-8" rx="5.5" ry="4" transform="translate(77 50) rotate(14) rotate(18 -10 -8)" fill="#24104F"/>
+      <ellipse cx="10" cy="-8" rx="5.5" ry="4" transform="translate(77 50) rotate(14) rotate(-18 10 -8)" fill="#24104F"/>
+      <path d="M-11 15 C-6 7 6 7 11 15" fill="none" stroke="#24104F" stroke-width="4.5" stroke-linecap="round" transform="translate(77 50) rotate(14)"/>
+      <path d="M-12 -2 C-14 2 -14 5 -11 6 C-8 5 -9 2 -12 -2 Z" transform="translate(77 50) rotate(14)" fill="#FFFFFF" opacity="0.9"/>
+      <path d="M-24 -22 C-24 -32 24 -32 24 -22 L24 4 C24 20 12 30 0 30 C-12 30 -24 20 -24 4 Z" transform="translate(43 66) rotate(-12)" fill="#FFD23F" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M-16 -6 C-13 -12 -6 -12 -3 -6 M3 -6 C6 -12 13 -12 16 -6" fill="none" stroke="#24104F" stroke-width="4.5" stroke-linecap="round" transform="translate(43 66) rotate(-12)"/>
+      <path d="M-13 5 C-10 21 10 21 13 5 Z" fill="#24104F" stroke="#24104F" stroke-width="3" stroke-linejoin="round" transform="translate(43 66) rotate(-12)"/>
+      <circle cx="-15" cy="4" r="3.5" transform="translate(43 66) rotate(-12)" fill="#FF4B4B" opacity="0.45"/><circle cx="15" cy="4" r="3.5" transform="translate(43 66) rotate(-12)" fill="#FF4B4B" opacity="0.45"/>
+      <path d="M-17 -18 C-14 -24 -8 -26 -2 -26" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" transform="translate(43 66) rotate(-12)" opacity="0.7"/>
+    </g>
+  </g>
+</svg>

@@ -44,6 +44,8 @@ final class BuzzRules: PartyRules {
         var category: String
         /// Seconds to answer, or zero when nothing is timed.
         var timeLimit: Int
+        /// Seconds since the question went up, so a phone that rejoins keeps the same clock.
+        var elapsed: Double
         var waitingFor: [String]
         // This seat only.
         var seat: Int
@@ -54,7 +56,10 @@ final class BuzzRules: PartyRules {
         // The reveal.
         var correct: Int?
         var results: [Result]
+        /// Who got it right first. Only on a timed game: on one phone, speed means nothing.
         var fastest: String?
+        /// How many got it right.
+        var rightCount: Int
         var scores: [PartyScore]
     }
 
@@ -67,14 +72,23 @@ final class BuzzRules: PartyRules {
     }
 
     static let questionsPerGame = 10
+    /// On one phone passed around a big group, ten questions take forever.
+    static let shortGame = 5
     static let timeLimit = 15
     static let fullMarks = 1000
     static let doublePenalty = 250
     static let streakBonus = 100
 
+    /// How many questions a game has: fewer when one phone goes around more than six people.
+    static func questionCount(players: Int, onePhone: Bool) -> Int {
+        onePhone && players > 6 ? shortGame : questionsPerGame
+    }
+
     let game = PartyGame.buzz
     let players: [String]
     let timed: Bool
+    /// Questions in this game.
+    let total: Int
     private let questions: [TriviaQuestion]
     private var used: [Int] = []
     private(set) var phase = Phase.question
@@ -89,12 +103,14 @@ final class BuzzRules: PartyRules {
     private(set) var scores: [Int]
     private var away: Set<Int> = []
 
-    init?(players: [String], questions: [TriviaQuestion], timed: Bool = true) {
+    init?(players: [String], questions: [TriviaQuestion], timed: Bool = true, questionsPerGame: Int = BuzzRules.questionsPerGame) {
         let usable = questions.filter { $0.a.count == 4 && (0..<4).contains($0.c) }
-        guard players.count >= PartyGame.buzz.minPlayers, usable.count >= BuzzRules.questionsPerGame, let first = usable.first else { return nil }
+        let total = max(1, questionsPerGame)
+        guard players.count >= PartyGame.buzz.minPlayers, usable.count >= total, let first = usable.first else { return nil }
         self.players = players
         self.questions = usable
         self.timed = timed
+        self.total = total
         self.question = first
         self.scores = Array(repeating: 0, count: players.count)
         self.streaks = Array(repeating: 0, count: players.count)
@@ -159,7 +175,7 @@ final class BuzzRules: PartyRules {
             score()
         case .next:
             guard host, phase == .reveal else { return }
-            if number >= BuzzRules.questionsPerGame {
+            if number >= total {
                 phase = .over
             } else {
                 ask()
@@ -210,8 +226,10 @@ final class BuzzRules: PartyRules {
             let right = pick.answer == correct
             streaks[seat] = right ? streaks[seat] + 1 : 0
             let points = BuzzRules.points(right: right, time: pick.time, timed: timed, double: pick.double, streak: streaks[seat])
-            gained[seat] = points
-            scores[seat] = max(0, scores[seat] + points)
+            let before = scores[seat]
+            // A score never goes below zero, and the reveal shows what really changed.
+            scores[seat] = max(0, before + points)
+            gained[seat] = scores[seat] - before
         }
         phase = .reveal
     }
@@ -235,15 +253,19 @@ final class BuzzRules: PartyRules {
                 streak: streaks[index]
             )
         }.sorted { $0.points > $1.points } : []
-        let fastest = open ? picks.filter { $0.value.answer == correct }.min { $0.value.time < $1.value.time }.map { players[$0.key] } : nil
+        let rightPicks = picks.filter { open && $0.value.answer == correct }
+        let fastest = open && timed ? rightPicks.min { $0.value.time < $1.value.time }.map { players[$0.key] } : nil
+        // Tenths of a second, so the view only changes when there is something new to send.
+        let elapsed = phase == .question ? (Date().timeIntervalSince(askedAt) * 10).rounded(.down) / 10 : 0
         return View(
             phase: phase,
             number: number,
-            total: BuzzRules.questionsPerGame,
+            total: total,
             question: question.q,
             answers: shown,
             category: question.cat,
             timeLimit: timed ? BuzzRules.timeLimit : 0,
+            elapsed: elapsed,
             waitingFor: seats.filter { isWaiting(for: $0) }.map { players[$0] },
             seat: seat,
             myAnswer: picks[seat]?.answer,
@@ -253,6 +275,7 @@ final class BuzzRules: PartyRules {
             correct: open ? correct : nil,
             results: results,
             fastest: fastest,
+            rightCount: rightPicks.count,
             scores: PartyScore.ranked(players, scores)
         )
     }
@@ -291,14 +314,23 @@ struct BuzzScreen: View {
             }
         }
         .partySuspense(view.phase == .reveal ? "reveal\(view.number)" : nil, game: .buzz, title: L("buzz.suspense"))
+        .onAppear {
+            // A phone that joins or rejoins mid-question picks up the clock where it is.
+            askedAt = Date().addingTimeInterval(-view.elapsed)
+        }
         .onChange(of: view.number) { _, _ in
             double = false
-            askedAt = Date()
+            askedAt = Date().addingTimeInterval(-view.elapsed)
+            if view.phase == .question && ctx.seat >= 0 && view.myAnswer == nil {
+                PartyFX.sound("whoosh")
+                PartyFX.tap()
+            }
         }
         .task(id: view.number) {
             // The host's phone calls time when the clock runs out.
-            guard ctx.isHost, view.timeLimit > 0 else { return }
-            try? await Task.sleep(nanoseconds: UInt64(view.timeLimit) * 1_000_000_000 + 300_000_000)
+            guard ctx.isHost, view.timeLimit > 0, view.phase == .question else { return }
+            let left = max(0, Double(view.timeLimit) - view.elapsed) + 0.3
+            try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000))
             if !Task.isCancelled {
                 send(.timeUp)
             }
@@ -325,6 +357,10 @@ struct BuzzScreen: View {
         .padding(.bottom, 6)
     }
 
+    private var answerGrid: [GridItem] {
+        [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+    }
+
     @ViewBuilder
     private var questionStage: some View {
         questionCard
@@ -332,36 +368,74 @@ struct BuzzScreen: View {
             clock
         }
         if ctx.seat >= 0 && view.myAnswer == nil {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 12) {
+            // Right where the thumb is on the way to an answer, so nobody misses it.
+            if view.doubleLeft {
+                doubleSwitch
+            }
+            LazyVGrid(columns: answerGrid, spacing: 12) {
                 ForEach(view.answers.indices, id: \.self) { index in
                     answerButton(index)
                 }
-            }
-            if view.doubleLeft {
-                Toggle(isOn: $double) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(L("buzz.double"))
-                            .font(Theme.rounded(16, .heavy))
-                        Text(L("buzz.double.detail"))
-                            .font(Theme.rounded(12.5, .semibold))
-                            .opacity(0.75)
-                    }
-                }
-                .tint(Theme.gold)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .sticker(double ? Color(hex: "#7A3E00") : Theme.surface, radius: 16, depth: 3, line: 2.5)
-                .accessibilityIdentifier("buzz-double")
             }
             if view.streak >= 2 {
                 PartyPill(text: L("buzz.streak", ["n": String(view.streak)]), color: Theme.danger)
             }
         } else {
+            if ctx.seat < 0 {
+                // The shared screen shows the answers too, so the room can play along.
+                LazyVGrid(columns: answerGrid, spacing: 12) {
+                    ForEach(view.answers.indices, id: \.self) { index in
+                        answerTile(index)
+                    }
+                }
+            }
             if let mine = view.myAnswer, view.answers.indices.contains(mine) {
                 PartyPill(text: L(view.doubling ? "buzz.locked.double" : "buzz.locked", ["answer": view.answers[mine]]), color: Color(hex: BuzzScreen.colors[mine]))
             }
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
         }
+    }
+
+    /// Double It, as a small switch between the clock and the answers.
+    private var doubleSwitch: some View {
+        Toggle(isOn: $double) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(L("buzz.double"))
+                    .font(Theme.rounded(15, .black))
+                Text(L("buzz.double.detail"))
+                    .font(Theme.rounded(11.5, .semibold))
+                    .opacity(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .tint(Theme.gold)
+        .foregroundStyle(.white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .sticker(double ? Color(hex: "#7A3E00") : Theme.surface, radius: 22, depth: 3, line: 2.5)
+        .padding(.bottom, 3)
+        .accessibilityIdentifier("buzz-double")
+    }
+
+    private func answerFace(_ index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(BuzzScreen.letters[index])
+                .font(Theme.rounded(14, .black))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(.white))
+            Text(view.answers[index])
+                .font(Theme.rounded(17, .heavy))
+                .multilineTextAlignment(.leading)
+                .minimumScaleFactor(0.7)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+        .padding(12)
+        .sticker(Color(hex: BuzzScreen.colors[index]), radius: 20, depth: 5)
+        .padding(.bottom, 5)
     }
 
     private func answerButton(_ index: Int) -> some View {
@@ -370,28 +444,18 @@ struct BuzzScreen: View {
             PartyFX.tap()
             send(.answer(index, double: double))
         } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(BuzzScreen.letters[index])
-                    .font(Theme.rounded(14, .black))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: 28, height: 28)
-                    .background(Circle().fill(.white))
-                Text(view.answers[index])
-                    .font(Theme.rounded(17, .heavy))
-                    .multilineTextAlignment(.leading)
-                    .minimumScaleFactor(0.7)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-            .padding(12)
-            .sticker(Color(hex: BuzzScreen.colors[index]), radius: 20, depth: 5)
-            .padding(.bottom, 5)
+            answerFace(index)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(view.answers[index])
         .accessibilityIdentifier("buzz-answer-\(index)")
+    }
+
+    /// An answer on the shared screen: there to read, not to tap.
+    private func answerTile(_ index: Int) -> some View {
+        answerFace(index)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(BuzzScreen.letters[index] + ". " + view.answers[index])
     }
 
     /// A bar that runs down while the question is up.
@@ -427,7 +491,8 @@ struct BuzzScreen: View {
         questionCard
         PartyBanner(
             title: L("buzz.answer", ["answer": right]),
-            detail: view.fastest.map { L("buzz.fastest", ["name": $0]) } ?? L("buzz.nobody"),
+            // The count here; the host line underneath has the names.
+            detail: view.rightCount > 0 ? L("buzz.gotIt", ["n": String(view.rightCount)]) : L("buzz.nobody"),
             color: Theme.success,
             icon: PartyGame.buzz.icon
         )
@@ -459,20 +524,25 @@ struct BuzzScreen: View {
         }
     }
 
-    /// The host's take: nobody got it, everybody did, or someone was fastest.
+    /// The host's take: nobody got it, everybody did, only one did, someone was fastest,
+    /// or (with no clock) how many knew it.
     private var hostLine: String? {
         let right = view.results.filter(\.right)
         let moment: String
+        var name = right.first?.name ?? ""
         if right.isEmpty {
             moment = "buzz.nobody"
         } else if right.count == view.results.count && view.results.count > 1 {
             moment = "buzz.everyone"
         } else if right.count == 1 {
             moment = "buzz.only"
-        } else {
+        } else if let fastest = view.fastest {
             moment = "buzz.fastest"
+            name = fastest
+        } else {
+            moment = "buzz.some"
         }
-        return HostSays(moment, ["name": view.fastest ?? right.first?.name ?? ""], salt: String(view.number))
+        return HostSays(moment, ["name": name, "n": String(right.count)], salt: String(view.number))
     }
 
     private func resultLine(_ result: BuzzRules.Result) -> String {

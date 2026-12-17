@@ -26,8 +26,8 @@
    "high": "I am the drama"
   },
   {
-   "q": "How fast do you fold in an argument with a waiter?",
-   "low": "Instantly, it's fine",
+   "q": "How hard do you push back when a waiter gets your order wrong?",
+   "low": "It's fine, I'll eat it",
    "high": "Get me the manager"
   },
   {
@@ -132,8 +132,8 @@
   },
   {
    "q": "How real is your gym membership?",
-   "low": "I go daily",
-   "high": "I pay to feel guilty"
+   "low": "I pay to feel guilty",
+   "high": "I go daily"
   },
   {
    "q": "How likely are you to argue with a self checkout machine?",
@@ -156,7 +156,7 @@
    "high": "Two business days"
   },
   {
-   "q": "How organized is your Notes app?",
+   "q": "How chaotic is your Notes app?",
    "low": "Folders with labels",
    "high": "A grocery list from 2021"
   },
@@ -311,7 +311,7 @@
    "high": "Mouthing pure gibberish"
   },
   {
-   "q": "How fast do you answer 'where do you want to eat'?",
+   "q": "How useless are you when someone asks 'where do you want to eat'?",
    "low": "Instant answer",
    "high": "Anywhere (I will veto)"
   },
@@ -463,7 +463,7 @@
    "high": "Needs a safe word"
   },
   {
-   "q": "How long can you go without sex before it shows?",
+   "q": "How fast does a dry spell start to show?",
    "low": "Monk mode, I'm fine",
    "high": "Flirting with the mailman"
   },
@@ -524,8 +524,8 @@
   },
   {
    "q": "How long can you keep a hookup a secret?",
-   "low": "Taking it to the grave",
-   "high": "Group chat knew by noon"
+   "low": "Group chat knew by noon",
+   "high": "Taking it to the grave"
   },
   {
    "q": "How good are you at faking it in bed?",
@@ -608,7 +608,7 @@
    "high": "Just vowels and hearts"
   },
   {
-   "q": "How many dates before you get naked?",
+   "q": "How fast do you get naked with someone new?",
    "low": "Three month rule",
    "high": "What's a date?"
   },
@@ -633,7 +633,7 @@
    "high": "Running a rotation"
   },
   {
-   "q": "How smooth are you the morning after?",
+   "q": "How fast do you bolt the morning after?",
    "low": "Making them pancakes",
    "high": "Fake work emergency"
   },
@@ -663,7 +663,7 @@
    "high": "Had one last night"
   },
   {
-   "q": "How well do you remember your hookups' names?",
+   "q": "How bad are you with your hookups' names?",
    "low": "Every single one",
    "high": "Saved as 'Tall Guy Bar'"
   },
@@ -674,8 +674,8 @@
   },
   {
    "q": "How much do you clean before someone comes over?",
-   "low": "Fresh sheets, candles lit",
-   "high": "Laundry under the bed"
+   "low": "Laundry under the bed",
+   "high": "Fresh sheets, candles lit"
   },
   {
    "q": "How confident are you naked?",

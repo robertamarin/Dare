@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6.5 -6.5 133.0 133.0" width="133.0" height="133.0">
+  <g transform="rotate(8 60 60)" stroke-linejoin="round" stroke-linecap="round">
+    <g>
+      <path d="M22 88 L16 40 L40 62 L60 28 L80 62 L104 40 L98 88 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <circle cx="16" cy="38" r="7" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <circle cx="60" cy="24" r="8" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <circle cx="104" cy="38" r="7" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <rect x="18" y="84" width="84" height="22" rx="7" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <ellipse cx="60" cy="66" rx="7" ry="9" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <circle cx="60" cy="95" r="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <path d="M36 89 L42 95 L36 101 L30 95 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+      <path d="M84 89 L90 95 L84 101 L78 95 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+    </g>
+    <g>
+      <path d="M22 88 L16 40 L40 62 L60 28 L80 62 L104 40 L98 88 Z" fill="#FFD23F" stroke="#24104F" stroke-width="4.5"/>
+      <circle cx="16" cy="38" r="7" fill="#FFD23F" stroke="#24104F" stroke-width="4.5"/>
+      <circle cx="60" cy="24" r="8" fill="#FFD23F" stroke="#24104F" stroke-width="4.5"/>
+      <circle cx="104" cy="38" r="7" fill="#FFD23F" stroke="#24104F" stroke-width="4.5"/>
+      <rect x="18" y="84" width="84" height="22" rx="7" fill="#FF8A3D" stroke="#24104F" stroke-width="4.5"/>
+      <ellipse cx="60" cy="66" rx="7" ry="9" fill="#FF6FB5" stroke="#24104F" stroke-width="4.5"/>
+      <circle cx="60" cy="95" r="6" fill="#FF4B4B" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M36 89 L42 95 L36 101 L30 95 Z" fill="#3DB8FF" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M84 89 L90 95 L84 101 L78 95 Z" fill="#35C46B" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M26 76 L23 52" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.6"/>
+      <circle cx="57" cy="21" r="2.5" fill="#FFFFFF" opacity="0.8"/>
+    </g>
+  </g>
+</svg>

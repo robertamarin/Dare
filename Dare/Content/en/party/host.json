@@ -13,7 +13,7 @@
   "Everyone saw through that. {name}, never play poker.",
   "The whole room found it. {name}, your face told on you.",
   "Unanimous. {name} lies like a toddler with chocolate on their face.",
-  "That fib fooled nobody. {name}, we say this with love: you are a terrible liar.",
+  "That lie fooled nobody. {name}, we say this with love: you are a terrible liar.",
   "Instantly busted. {name}, the truth was not even hiding.",
   "Every single vote. {name}, that was the least believable thing said tonight.",
   "{name} fooled no one. Honestly, that's kind of sweet.",
@@ -27,7 +27,7 @@
   "Not bad, {name}. Not good either. Medium liar.",
   "{finder} wasn't fooled. {finder} has trust issues, and tonight they paid off.",
   "Some of you fell for that. We'll talk later.",
-  "A respectable fib, {name}. A few of you need to wake up."
+  "A respectable lie, {name}. A few of you need to wake up."
  ],
  "whosaid.fooledAll": [
   "Nobody guessed {name}. Who even are you, {name}?",
@@ -163,6 +163,14 @@
   "{name} answered before the question finished loading. Respect.",
   "{name} was fastest. Speed is a personality trait now."
  ],
+ "buzz.some": [
+  "{n} of you knew that. The rest, take notes.",
+  "{n} right answers. Not bad for a room this loud.",
+  "{n} of you got it. Everyone else is suddenly very interested in their drink.",
+  "{n} correct. The smart ones know who they are, and so do we.",
+  "{n} of you knew it. Everyone else is being carried tonight.",
+  "{n} got it. The rest of you guessed with your whole heart."
+ ],
  "blend.escaped": [
   "{name} walked right past you. Nobody knew. Nobody.",
   "The Imposter was {name} the whole time. Some of you even defended them.",
@@ -172,6 +180,24 @@
   "{name} blended in perfectly. Watch {name} closely from now on.",
   "You voted out the wrong person. {name} is smiling right now.",
   "{name} didn't even know the word. You all got played by guesswork."
+ ],
+ "blend.escaped.two": [
+  "Two Imposters, zero caught. {name}, take a bow.",
+  "{name} ran a two person con and nobody noticed. Impressive.",
+  "Both Imposters walked. {name}, you two should start a business.",
+  "Double trouble: {name}. The room never stood a chance."
+ ],
+ "blend.escaped.tie": [
+  "A tie! You couldn't agree, and {name} slipped out the back.",
+  "Split vote, and {name} walks free. Teamwork, everyone.",
+  "Nobody got enough votes. {name} thanks you for the confusion.",
+  "The vote tied, and {name} tiptoed right past it."
+ ],
+ "blend.escaped.undercover": [
+  "{name} had the wrong word and didn't even know it. Still got away.",
+  "Undercover so deep that {name} fooled themselves too.",
+  "{name} was the Imposter the whole time. Surprise, {name}.",
+  "{name} blended in without knowing there was anything to hide."
  ],
  "blend.caught": [
   "Got you, {name}. You were sweating and we all saw it.",
@@ -192,69 +218,111 @@
   "{name} lost the vote and won the round. That's a comeback."
  ],
  "night.morning.out": [
-  "{name} went home. Nobody saw it coming. Well, one person did.",
+  "{name} got whacked. Nobody saw it coming. Well, one person did.",
   "Rest in peace to {name}'s night out.",
   "{name} is gone. Somebody in this room did that.",
-  "Goodbye, {name}. The Devils have spoken.",
+  "Goodbye, {name}. The Mafia has spoken.",
   "{name} didn't make it to sunrise. Look around. One of you is smiling.",
   "{name} has left the party. Not by choice.",
   "Bad night for {name}. Worse night for whoever gets blamed next.",
-  "{name} is out. Act shocked, everyone. Especially the Devils."
+  "{name} sleeps with the fishes. Act shocked, everyone. Especially the Mafia."
  ],
  "night.morning.saved": [
-  "The Angel saved someone tonight. Somebody owes somebody a thank you.",
-  "The Devils struck and missed. The Angel is on fire tonight.",
-  "A save! Someone here is a guardian angel. Or got very lucky.",
-  "Nobody went home, thanks to a well-timed Angel."
+  "The Doctor saved someone tonight. Somebody owes somebody a thank you.",
+  "The Mafia struck and missed. The Doctor is on fire tonight.",
+  "A save! Someone here has a medical license. Or got very lucky.",
+  "Nobody got whacked, thanks to a well-timed Doctor."
  ],
  "night.morning.quiet": [
   "A quiet night. Too quiet.",
   "Nothing happened. That's the scariest thing that could happen.",
-  "Everyone's still here. The Devils are planning something.",
-  "Nobody went home. Suspicious, honestly."
+  "Everyone's still here. The Mafia is planning something.",
+  "Nobody got whacked. Suspicious, honestly."
  ],
  "night.verdict.none": [
-  "No decision. The Devils are thrilled.",
+  "No decision. The Mafia is thrilled.",
   "A split vote. Democracy is hard.",
-  "Nobody goes home. The Devils thank you for your indecision.",
-  "The room couldn't agree. The Devils are taking notes."
+  "Nobody's out. The Mafia thanks you for your indecision.",
+  "The room couldn't agree. The Mafia is taking notes."
+ ],
+ "night.verdict.none.tie": [
+  "A split vote. The Mafia sends its regards.",
+  "Dead even. Democracy is hard, and the Mafia loves it.",
+  "A tie, so nobody's out. Somebody here is very relieved.",
+  "Split right down the middle. The wiseguys are high fiving under the table."
+ ],
+ "night.verdict.none.nobody": [
+  "Most of you voted for nobody. The Mafia couldn't have planned it better.",
+  "You chose nobody. Nobody thanks you. So does the Mafia.",
+  "No pitchforks today. The Mafia is touched by your mercy.",
+  "Nobody's out. Tonight, somebody might sleep with the fishes instead."
+ ],
+ "night.verdict.none.noVotes": [
+  "Nobody voted. Not one of you. The Mafia is speechless.",
+  "Zero votes. Is everyone asleep, or just scared?",
+  "Nobody voted. The Mafia didn't even have to try today.",
+  "A town that doesn't vote gets the Mafia it deserves."
  ],
  "night.verdict.devil": [
-  "Got one! {name} was a Devil. Good work, detectives.",
-  "{name}, Devil, exposed. Justice.",
+  "Got one! {name} was Mafia. Good work, detectives.",
+  "{name}, Mafia, exposed. Justice.",
   "Right call. {name} was guilty all along.",
-  "The room found a Devil: {name}. Somebody give the room a medal.",
-  "{name} was a Devil. Who defended {name} earlier? Hmm.",
-  "Caught {name}. One Devil down."
+  "The town found the Mafia: {name}. Somebody give the room a medal.",
+  "{name} was Mafia. Who defended {name} earlier? Hmm.",
+  "Caught {name}. One wiseguy down."
  ],
  "night.verdict.wrong": [
-  "Oops. {name} was innocent. The Devils are cackling.",
-  "You sent {name} home for nothing. The Devils say thanks.",
-  "{name} was not a Devil. Somebody here owes {name} an apology.",
-  "Wrong person. {name} is gone and the real Devils are still here.",
+  "Oops. {name} was innocent. The Mafia is cackling.",
+  "You voted out {name} for nothing. The Mafia says thanks.",
+  "{name} was not Mafia. Somebody here owes {name} an apology.",
+  "Wrong person. {name} is gone and the real Mafia is still here.",
   "{name} was innocent. Remember who pushed for that vote.",
   "That was a mistake. {name} did nothing wrong."
  ],
  "night.over.devils": [
-  "The Devils win. {name}, you were very convincing. Too convincing.",
+  "The Mafia wins. {name}, you were very convincing. Too convincing.",
   "{name} took over the party. Everyone else, look how easily you were fooled.",
-  "Devils win! {name} will be insufferable about this.",
+  "Mafia wins! {name} will be insufferable about this.",
   "{name} played all of you. Remember this next time {name} says trust me."
  ],
  "night.over.guests": [
-  "The guests win! {name}, you weren't as sneaky as you thought.",
-  "Every Devil caught. {name}, better luck next life.",
+  "The town wins! {name}, you weren't as sneaky as you thought.",
+  "Every wiseguy caught. {name}, better luck next life.",
   "The party is saved. {name} is going straight to the naughty list.",
-  "Guests win. {name} put up a fight, though."
+  "The town wins. {name} put up a fight, though."
  ],
  "night.over.crasher": [
   "{name} wanted to get voted out, and you all fell for it.",
-  "The Party Crasher wins. {name} played you like a fiddle.",
+  "The Jester wins. {name} played you like a fiddle.",
   "{name} got exactly what they wanted. Chaos wins.",
   "You voted {name} out. That was {name}'s plan the whole time."
  ],
+ "fishbowl.blank": [
+  "Zero words. {name}, that was 45 seconds of pure interpretive panic.",
+  "{name} came back empty handed. Team {team} is rethinking the friendship.",
+  "Nothing. {name} described it so well the word left the room.",
+  "Not one. {name}, the bowl is laughing at you.",
+  "{name} scored zero, which is somehow worse than skipping on purpose.",
+  "A clean sheet for {name}. Team {team} would like a refund."
+ ],
+ "fishbowl.hot": [
+  "{name} is on fire. Somebody check if that's legal.",
+  "Team {team}, hold on to {name}. That was elite.",
+  "{name} gives clues like they've been rehearsing in the mirror.",
+  "That was a clinic. {name}, take a bow.",
+  "{name} just carried Team {team} on their back. Ice that back.",
+  "Ridiculous pace from {name}. The other team is sweating."
+ ],
+ "fishbowl.cleared": [
+  "{name} emptied the bowl. Clean sweep.",
+  "The bowl is empty! {name} scraped the bottom like a pro.",
+  "That's the round. {name} took the last slip home.",
+  "{name} finished the bowl. Same words next round, and it only gets harder.",
+  "Empty bowl, thanks to {name}. Fewer words next round, more chaos.",
+  "And the bowl is dry. Team {team} drank it."
+ ],
  "final.tie": [
-  "A tie. {name} share the win, and neither of them will ever let it go.",
+  "A tie. {name} share the win, and nobody up there will ever let it go.",
   "Dead heat. {name}, you're co-champions. Rematch required.",
   "{name}, tied at the top. Settle it with a rematch.",
   "It's a tie. {name}, please shake hands like adults."

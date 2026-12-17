@@ -75,8 +75,8 @@ struct GuessView: View {
         AppModel.isUITest ? 10 : GuessGame.turnSeconds
     }
 
-    private var forfeitKey: String {
-        game.deck.adult ? "forfeit.adult" : "forfeit.family"
+    private var forfeitKeys: [String] {
+        model.forfeitKeys(adult: game.deck.adult)
     }
 
     var body: some View {
@@ -112,7 +112,7 @@ struct GuessView: View {
             if phase == .over {
                 model.playSound("Start")
                 model.cheer()
-                model.gameFinished()
+                model.gameFinished(model.nightResult(for: game))
                 crowned = true
             } else {
                 crowned = false
@@ -145,8 +145,7 @@ struct GuessView: View {
             Button {
                 confirmEnd = true
             } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 16, weight: .bold))
+                Glyph("close", size: 19)
                     .foregroundStyle(.white)
                     .frame(width: 42, height: 42)
                     .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.surface2), depth: 3, line: 2.5))
@@ -158,7 +157,11 @@ struct GuessView: View {
                 .font(Theme.rounded(14, .bold))
                 .foregroundStyle(Theme.muted)
             Spacer()
-            Color.clear.frame(width: 42, height: 42)
+            if model.stakes.isEmpty {
+                Color.clear.frame(width: 42, height: 42)
+            } else {
+                StakesBadge(text: model.stakes)
+            }
         }
     }
 
@@ -204,12 +207,12 @@ struct GuessView: View {
                 .padding(.top, 6)
 
             VStack(alignment: .leading, spacing: 14) {
-                step("iphone.landscape", L("guess.step.hold"))
+                step("phone", L("guess.step.hold"))
                 if sensor.available {
-                    step("arrow.down", L("guess.step.down"))
-                    step("arrow.up", L("guess.step.up"))
+                    step("down", L("guess.step.down"))
+                    step("up", L("guess.step.up"))
                 } else {
-                    step("hand.tap.fill", L("guess.noTilt"))
+                    step("tap", L("guess.noTilt"))
                 }
                 step("timer", L("guess.step.time", ["n": String(GuessView.turnLength)]))
             }
@@ -235,8 +238,7 @@ struct GuessView: View {
 
     private func step(_ symbol: String, _ text: String) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .heavy))
+            Glyph(symbol, size: 20)
                 .foregroundStyle(.white)
                 .frame(width: 38, height: 38)
                 .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(game.deck.accent), depth: 2, line: 2.5))
@@ -299,11 +301,9 @@ struct GuessView: View {
 
     private func answerChip(_ answer: GuessGame.Answer) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: answer.correct ? "checkmark" : "xmark")
-                .font(.system(size: 11, weight: .heavy))
-                .accessibilityHidden(true)
+            Glyph(answer.correct ? "check" : "close", size: 13)
             Text(answer.word)
-                .font(Theme.rounded(15, .heavy))
+                .font(Theme.rounded(18, .heavy))
                 .lineLimit(1)
         }
         .foregroundStyle(answer.correct ? Theme.ink : Color.white.opacity(0.75))
@@ -339,7 +339,8 @@ struct GuessView: View {
 
             VStack(spacing: 10) {
                 ForEach(Array(game.ranking.enumerated()), id: \.element.id) { item in
-                    scoreRow(place: item.offset + 1, player: item.element)
+                    // Tied players share a place.
+                    scoreRow(place: (game.ranking.firstIndex { $0.score == item.element.score } ?? item.offset) + 1, player: item.element)
                 }
             }
 
@@ -348,6 +349,8 @@ struct GuessView: View {
 
             Spacer(minLength: 22)
             VStack(spacing: 10) {
+                NightAwardsButton()
+
                 Button(L("guess.over.again")) {
                     model.tap()
                     forfeit = nil
@@ -416,7 +419,7 @@ struct GuessView: View {
     @ViewBuilder
     private var forfeitCard: some View {
         let names = game.losers.map { $0.name }.joined(separator: " & ")
-        if !names.isEmpty, model.content.lineCount(forfeitKey) > 0 || !model.stakes.isEmpty {
+        if !names.isEmpty, model.content.lineCount(keys: forfeitKeys) > 0 || !model.stakes.isEmpty {
             VStack(spacing: 10) {
                 Text(L("over.forfeit.title"))
                     .font(Theme.rounded(13, .heavy))
@@ -437,7 +440,7 @@ struct GuessView: View {
                     Button(forfeit == nil ? L("over.forfeit.draw") : L("over.forfeit.again")) {
                         model.warn()
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
-                            forfeit = model.content.line(forfeitKey, ["name": names], not: forfeit)
+                            forfeit = model.content.line(keys: forfeitKeys, ["name": names], not: forfeit)
                         }
                     }
                     .buttonStyle(forfeit == nil ? BigButtonStyle.danger : BigButtonStyle.plainCompact)
@@ -575,8 +578,7 @@ struct GuessView: View {
                     .opacity(0.85)
                 Spacer()
                 HStack(spacing: 6) {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 15, weight: .heavy))
+                    Glyph("check", size: 18)
                     Text(String(game.turnScore))
                         .font(Theme.rounded(26, .black))
                         .monospacedDigit()
@@ -608,18 +610,20 @@ struct GuessView: View {
             .minimumScaleFactor(0.3)
             .frame(maxWidth: .infinity)
             Spacer(minLength: 0)
-            if !sensor.available {
-                HStack(spacing: 14) {
-                    Button(L("guess.button.pass")) {
-                        answer(false)
-                    }
-                    .buttonStyle(BigButtonStyle(background: AnyShapeStyle(Theme.ink.opacity(0.4)), compact: true, depth: 0))
-                    Button(L("guess.button.correct")) {
-                        answer(true)
-                    }
-                    .buttonStyle(BigButtonStyle(background: AnyShapeStyle(Theme.paper), foreground: Theme.ink, compact: true))
+            // Always there: tilting doesn't work for everyone. With a sensor they stay small and
+            // see-through, facing the room, so a friend can tap for the guesser.
+            HStack(spacing: 14) {
+                Button(L("guess.button.pass")) {
+                    answer(false)
                 }
+                .buttonStyle(BigButtonStyle(background: AnyShapeStyle(Theme.ink.opacity(0.4)), compact: true, depth: 0))
+                Button(L("guess.button.correct")) {
+                    answer(true)
+                }
+                .buttonStyle(BigButtonStyle(background: AnyShapeStyle(Theme.paper), foreground: Theme.ink, compact: true))
             }
+            .opacity(sensor.available ? 0.6 : 1)
+            .scaleEffect(sensor.available ? 0.85 : 1)
         }
     }
 
@@ -657,7 +661,8 @@ struct GuessView: View {
             }
             model.playSound("buzzer")
             model.warn()
-            game.endTurn()
+            // A word that only flashed up under "Got it" was never seen, so it isn't a miss.
+            game.endTurn(countShown: flash == nil)
             flash = nil
             stage = .upright
         }

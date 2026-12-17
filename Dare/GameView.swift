@@ -3,11 +3,13 @@ import SwiftUI
 enum GameSheet: Identifiable {
     case scores
     case rule(ActiveRule)
+    case howTo
 
     var id: String {
         switch self {
         case .scores: return "scores"
         case .rule(let rule): return "rule.\(rule.id)"
+        case .howTo: return "howto"
         }
     }
 }
@@ -25,6 +27,13 @@ struct GameView: View {
     @State private var bomb = BombPhase.idle
     @State private var bombPulse = false
     @State private var bombTask: Task<Void, Never>? = nil
+    /// Taps are ignored until then, so a double tap cannot answer the next player's card.
+    @State private var lockedUntil = Date.distantPast
+
+    /// How long the buttons rest after a new card, and after the bomb goes off.
+    /// Short in the UI tests, which tap quickly.
+    private var turnLock: TimeInterval { AppModel.isUITest ? 0.15 : 0.6 }
+    private var boomLock: TimeInterval { AppModel.isUITest ? 0.15 : 1.0 }
 
     /// A Time Bomb card waits, ticks while the phone goes round, then asks who was holding it.
     private enum BombPhase {
@@ -62,7 +71,7 @@ struct GameView: View {
 
     /// Votes and group rules are for the whole table, not one player.
     private var isEveryoneCard: Bool {
-        game.mode == .strikes && (card.kind == .vote || card.kind == .bomb || game.isGroupRule)
+        game.isEveryoneCard
     }
 
     var body: some View {
@@ -79,6 +88,11 @@ struct GameView: View {
                                 removal: .opacity
                             )
                         )
+                        // The banner sits on the card, so the next player's name stays readable.
+                        .overlay(alignment: .top) {
+                            toastView
+                                .offset(y: -22)
+                        }
                         .padding(.vertical, 16)
                     actions
                 }
@@ -89,34 +103,12 @@ struct GameView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .overlay(alignment: .top) {
-            if let toast = toast {
-                VStack(spacing: 2) {
-                    Text(toast.title)
-                        .font(Theme.rounded(17, .black))
-                    if let roast = toast.roast {
-                        Text(roast)
-                            .font(Theme.rounded(14, .bold))
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                    .foregroundStyle(Theme.ink)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 10)
-                    .sticker(Theme.gold, radius: 22, depth: 4)
-                    .rotationEffect(.degrees(-2))
-                    .padding(.horizontal, 28)
-                    .padding(.top, 8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                    .allowsHitTesting(false)
-            }
-        }
         .sheet(item: $sheet) { item in
             sheetContent(item)
         }
         .onAppear {
             Feedback.keepAwake(true)
+            showHowToTheFirstTime()
         }
         .onDisappear {
             Feedback.keepAwake(false)
@@ -125,32 +117,106 @@ struct GameView: View {
         .onChange(of: game.turnCount) { _, _ in
             bombTask?.cancel()
             bomb = .idle
+            lockedUntil = Date().addingTimeInterval(turnLock)
         }
+    }
+
+    /// The banner that drops in after a move.
+    @ViewBuilder
+    private var toastView: some View {
+        if let toast = toast {
+            VStack(spacing: 2) {
+                Text(toast.title)
+                    .font(Theme.rounded(17, .black))
+                if let roast = toast.roast {
+                    Text(roast)
+                        .font(Theme.rounded(14, .bold))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .sticker(Theme.gold, radius: 22, depth: 4)
+            .rotationEffect(.degrees(-2))
+            .padding(.horizontal, 10)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .allowsHitTesting(false)
+        }
+    }
+
+    /// False for a moment after a new card shows up, so a double tap cannot land on it.
+    private var isUnlocked: Bool {
+        Date() >= lockedUntil
+    }
+
+    /// The how to play sheet opens by itself the first time each kind of game is played.
+    private func showHowToTheFirstTime() {
+        guard !AppModel.isUITest, game.mode != .guess else { return }
+        let key = game.mode.rawValue
+        guard !model.prefs.seenHowTo.contains(key) else { return }
+        model.prefs.seenHowTo.append(key)
+        sheet = .howTo
     }
 
     // MARK: Top of the screen
 
+    /// Close (scores and the way out) and the stakes on the left, how to play and undo on the right.
     private var topBar: some View {
-        HStack {
-            circleButton("xmark", label: L("game.end")) {
+        HStack(spacing: 8) {
+            circleButton(label: L("game.end")) {
                 sheet = .scores
+            } icon: {
+                glyph("Glyph-close")
             }
-            Spacer()
+            // The scoreboard opens from the close button. The UI tests still find it by this name.
+            .accessibilityIdentifier("Scoreboard")
+            if !model.stakes.isEmpty {
+                StakesBadge(text: model.stakes)
+            }
+            Spacer(minLength: 0)
+            if game.mode != .guess {
+                circleButton(label: L("howto.button")) {
+                    sheet = .howTo
+                } icon: {
+                    Glyph("question", size: 22)
+                }
+                .accessibilityIdentifier("game-howto")
+            }
+            circleButton(label: L("game.undo")) {
+                undo()
+            } icon: {
+                glyph("Glyph-undo")
+            }
+            .opacity(game.canUndo ? 1 : 0.35)
+            .disabled(!game.canUndo)
+            .accessibilityIdentifier("game-undo")
+        }
+        .overlay {
             Text(L("game.round", ["n": String(game.round)]))
                 .font(Theme.rounded(14, .bold))
                 .foregroundStyle(Theme.muted)
-            Spacer()
-            circleButton("list.number", label: L("game.scoreboard")) {
-                sheet = .scores
-            }
+                .allowsHitTesting(false)
         }
         .padding(.bottom, 14)
     }
 
-    private func circleButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+    private func glyph(_ name: String) -> some View {
+        Image(name)
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: 18, height: 18)
+    }
+
+    private func circleButton<Icon: View>(
+        label: String,
+        action: @escaping () -> Void,
+        @ViewBuilder icon: () -> Icon
+    ) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 16, weight: .bold))
+            icon()
                 .foregroundStyle(.white)
                 .frame(width: 42, height: 42)
                 .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.surface2), depth: 3, line: 2.5))
@@ -201,6 +267,10 @@ struct GameView: View {
             }
             if !game.rules.isEmpty {
                 rulesRow
+                Text(L("game.rules.hint"))
+                    .font(Theme.rounded(12, .semibold))
+                    .foregroundStyle(Theme.muted)
+                    .padding(.top, 4)
             }
         }
     }
@@ -248,6 +318,7 @@ struct GameView: View {
             fingerActions
         case .chat:
             Button(L("chat.next")) {
+                guard isUnlocked else { return }
                 withAnimation(moveAnimation) {
                     game.nextQuestion()
                 }
@@ -300,6 +371,7 @@ struct GameView: View {
             }
         } else if game.isGroupRule {
             Button(L("game.rule.accept")) {
+                guard isUnlocked else { return }
                 withAnimation(moveAnimation) {
                     game.acceptGroupRule()
                 }
@@ -392,6 +464,7 @@ struct GameView: View {
                 }
             }
             Button(L("never.next")) {
+                guard isUnlocked else { return }
                 let chosen = picked
                 picked = []
                 withAnimation(moveAnimation) {
@@ -446,6 +519,7 @@ struct GameView: View {
     // MARK: Moves
 
     private func did() {
+        guard isUnlocked else { return }
         let name = game.currentPlayer.name
         let wasHard = card.level == 3 && card.kind != .rule
         var removed = 0
@@ -463,6 +537,7 @@ struct GameView: View {
     }
 
     private func skip() {
+        guard isUnlocked else { return }
         let index = game.turn
         let name = game.currentPlayer.name
         var cost = 0
@@ -488,6 +563,7 @@ struct GameView: View {
     }
 
     private func groupResult(_ loser: Int?) {
+        guard isUnlocked else { return }
         var name: String?
         if let loser = loser, game.players.indices.contains(loser) {
             name = game.players[loser].name
@@ -504,6 +580,7 @@ struct GameView: View {
 
     /// Starts the hidden fuse. Nobody sees how long it is; the ticking speeds up as it burns down.
     private func lightFuse() {
+        guard isUnlocked else { return }
         let total = AppModel.isUITest ? 1.5 : Double.random(in: 12...32)
         let startedOn = game.turnCount
         model.tap()
@@ -527,6 +604,8 @@ struct GameView: View {
             guard game.turnCount == startedOn, !game.isOver else { return }
             model.playSound("boom")
             model.warn()
+            // Whoever was mid pass gets a second before the name buttons take taps.
+            lockedUntil = Date().addingTimeInterval(boomLock)
             withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
                 bomb = .boom
             }
@@ -534,6 +613,7 @@ struct GameView: View {
     }
 
     private func bombResult(_ holder: Int?) {
+        guard isUnlocked else { return }
         var name: String?
         if let holder = holder, game.players.indices.contains(holder) {
             name = game.players[holder].name
@@ -546,6 +626,19 @@ struct GameView: View {
             let title = L("toast.bomb", ["name": name, "n": String(GameEngine.bombStrikes)])
             show(title, roast: roast(isOnTheEdge(holder) ? "edge" : "bomb", name))
         }
+    }
+
+    /// Takes back the last move, after a wrong tap or a double tap.
+    private func undo() {
+        guard isUnlocked, game.canUndo else { return }
+        bombTask?.cancel()
+        bomb = .idle
+        picked = []
+        withAnimation(moveAnimation) {
+            game.undo()
+        }
+        model.tap()
+        show(L("toast.undo"))
     }
 
     private func brokeRule(_ index: Int) {
@@ -604,6 +697,53 @@ struct GameView: View {
                     sheet = nil
                 }
             )
+        case .howTo:
+            HowToSheet(mode: game.mode) {
+                sheet = nil
+            }
+        }
+    }
+}
+
+/// How a dare game works, in a few numbered steps. Opens by itself the first time, and from "?".
+struct HowToSheet: View {
+    let mode: GameMode
+    let onDone: () -> Void
+
+    /// The string keys of the steps, in order.
+    static func steps(_ mode: GameMode) -> [String] {
+        switch mode {
+        case .strikes: return (1...4).map { "howto.strikes.\($0)" }
+        case .fingers: return (1...3).map { "howto.fingers.\($0)" }
+        case .chat: return (1...2).map { "howto.chat.\($0)" }
+        case .guess: return []
+        }
+    }
+
+    var body: some View {
+        let steps = HowToSheet.steps(mode)
+        SheetScaffold(title: L("howto.title")) {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(steps.enumerated()), id: \.offset) { item in
+                    HStack(alignment: .top, spacing: 12) {
+                        Text(String(item.offset + 1))
+                            .font(Theme.rounded(15, .black))
+                            .foregroundStyle(Theme.ink)
+                            .frame(width: 28, height: 28)
+                            .background(Theme.gold, in: Circle())
+                        Text(L(item.element))
+                            .font(Theme.rounded(15, .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            .padding(16)
+            .sticker(Theme.surface2, radius: 20, depth: 4)
+            .padding(.bottom, 4)
+            Button(L("howto.done"), action: onDone)
+                .buttonStyle(BigButtonStyle.white)
+                .accessibilityIdentifier("howto-done")
         }
     }
 }
@@ -684,7 +824,7 @@ struct CardView: View {
                 Button {
                     startTimer(seconds)
                 } label: {
-                    Label(timerLabel(seconds), systemImage: "timer")
+                    Label(timerLabel(seconds), glyph: "timer")
                         .font(Theme.rounded(14, .heavy))
                         .monospacedDigit()
                         .foregroundStyle(remaining == nil ? Theme.ink : Color.white)
@@ -853,8 +993,7 @@ struct StrikeMark: View {
             shape.fill(filled ? Theme.danger : Theme.ink.opacity(0.45))
             shape.strokeBorder(Theme.ink, lineWidth: 2)
             if filled {
-                Image(systemName: "xmark")
-                    .font(.system(size: size * 0.5, weight: .black))
+                Glyph("close", size: size * 0.55)
                     .foregroundStyle(.white)
             }
         }

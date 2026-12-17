@@ -1,0 +1,199 @@
+{
+ "mvp": {
+  "title": "MVP of the Night",
+  "one": "1 win",
+  "other": "{n} wins",
+  "lines": [
+   "Won the most and will absolutely bring it up at brunch.",
+   "Carried the night. Nobody asked them to.",
+   "Peaked tonight. It's all downhill from here.",
+   "Won so much the group chat is drafting a complaint.",
+   "Gracious in victory. Just kidding, completely unbearable.",
+   "Trophy secured. Humility not found.",
+   "Undefeated in spirit, and mostly in fact.",
+   "Already asking who wants a rematch. Nobody does."
+  ]
+ },
+ "shame": {
+  "title": "Hall of Shame Legend",
+  "one": "1 punishment",
+  "other": "{n} punishments",
+  "lines": [
+   "Lost the most and paid every debt. Legend behavior.",
+   "The punishments had their name on them all night.",
+   "Took every L with dignity. Okay, with some dignity.",
+   "Their punishment reel is longer than most movies.",
+   "Lost early, lost often, lost loudly.",
+   "If losing were a sport, this would be gold.",
+   "Reputation gone. Content incredible.",
+   "Will be hearing about tonight for years."
+  ]
+ },
+ "fearless": {
+  "title": "Fearless",
+  "one": "1 dare done",
+  "other": "{n} dares done",
+  "lines": [
+   "Said yes to everything. Someone check on them.",
+   "No card too hard, no dignity left.",
+   "Did the dares the rest of you were scared to read.",
+   "Absolutely zero survival instinct.",
+   "Fear left the building and took their reputation with it.",
+   "Their mom would be proud. Or horrified. Probably horrified."
+  ]
+ },
+ "chicken": {
+  "title": "Biggest Chicken",
+  "one": "1 skip",
+  "other": "{n} skips",
+  "lines": [
+   "Skipped more cards than a broken shuffle.",
+   "Saw the dare, read the dare, said absolutely not.",
+   "Their spine called. It wants a refund.",
+   "Clucked their way through the whole night.",
+   "Brave enough to show up. That's where it ended.",
+   "The skip button has never felt so loved.",
+   "Chose strikes over glory every single time."
+  ]
+ },
+ "comedy": {
+  "title": "Comedy Gold",
+  "one": "1 point",
+  "other": "{n} points",
+  "lines": [
+   "Got the most votes for funniest. Low bar, still counts.",
+   "Wrote the answers everyone wished they had.",
+   "Should do stand up. Should not quit the day job.",
+   "The room laughed. Nobody wants to admit it.",
+   "Dangerously funny. Mostly dangerous.",
+   "Said things that cannot be repeated outside this room."
+  ]
+ },
+ "brain": {
+  "title": "Big Brain",
+  "one": "1 point",
+  "other": "{n} points",
+  "lines": [
+   "Knew too much trivia to be a normal person.",
+   "Answered like they had the questions in advance.",
+   "A walking encyclopedia with a party problem.",
+   "Brains of the room. Low competition, big win.",
+   "Knows the capital of everything except fun.",
+   "Their search history must be fascinating."
+  ]
+ },
+ "poker": {
+  "title": "Poker Face",
+  "one": "1 point",
+  "other": "{n} points",
+  "lines": [
+   "Lied to our faces and we said thank you.",
+   "Could sell ice to a penguin.",
+   "Never trust a word they say again.",
+   "That face gives away nothing. Terrifying.",
+   "Fooled the most people. Their friends need therapy.",
+   "A professional liar in a room full of amateurs."
+  ]
+ },
+ "suspicious": {
+  "title": "Most Suspicious",
+  "lines": [
+   "Acted shady all night. The room noticed.",
+   "Even when innocent, they looked guilty.",
+   "Nobody trusts them now, and honestly, fair.",
+   "Had the energy of someone hiding a body.",
+   "Suspicious from the first night to the last vote.",
+   "Their alibi has more holes than the plot."
+  ]
+ },
+ "mind": {
+  "title": "Mind Reader",
+  "one": "1 point",
+  "other": "{n} points",
+  "lines": [
+   "Knows this group better than it knows itself.",
+   "Read the room like a bedtime story.",
+   "Creepy good at knowing who said what.",
+   "Either psychic or listening at doors.",
+   "Has your number. All of your numbers."
+  ]
+ },
+ "picasso": {
+  "title": "Picasso",
+  "one": "1 point",
+  "other": "{n} points",
+  "lines": [
+   "Turned stick figures into fine art. Almost.",
+   "The drawings were bad. Less bad than everyone else's.",
+   "Museums are not calling, but the group chat is.",
+   "Drew something people could actually recognize. A rare gift.",
+   "An artist misunderstood by literally everyone."
+  ]
+ },
+ "words": {
+  "title": "Forehead Genius",
+  "one": "1 word",
+  "other": "{n} words",
+  "lines": [
+   "Guessed words like the phone was whispering them.",
+   "A forehead full of answers.",
+   "Read minds through the back of a phone.",
+   "The clues barely started and they already had it.",
+   "The phone on their head did all the thinking. Respect."
+  ]
+ },
+ "target": {
+  "title": "Public Enemy",
+  "one": "1 vote against",
+  "other": "{n} votes against",
+  "lines": [
+   "Lost the most votes. The people have spoken.",
+   "The group pointed, and the group was right.",
+   "Everyone's first pick for everything bad.",
+   "Voted most likely to deserve it.",
+   "Fingers pointed. Feelings hurt. Accuracy confirmed."
+  ]
+ },
+ "chaos": {
+  "title": "Agent of Chaos",
+  "one": "1 disaster",
+  "other": "{n} disasters",
+  "lines": [
+   "Broke the rules, then blew up. A full show.",
+   "Pure chaos with a phone in their hand.",
+   "If something went wrong, they were nearby.",
+   "Rules are suggestions. Bombs are surprises.",
+   "Ran on chaos and bad decisions all night."
+  ]
+ },
+ "happy": {
+  "title": "Just Happy to Be Here",
+  "lines": [
+   "No awards, all vibes. A true team player.",
+   "Showed up, had fun, broke no records. Iconic.",
+   "Not the best at anything. Still the best company.",
+   "Won nothing and still had the best time. Teach us.",
+   "Present. Accounted for. Vaguely involved."
+  ]
+ },
+ "extra": {
+  "title": "Background Character",
+  "lines": [
+   "Played every game like an extra in a movie.",
+   "Quietly survived the night. Respect.",
+   "Flew under the radar. The radar is impressed.",
+   "Did enough to be here, not enough to be blamed.",
+   "The calm in everyone else's storm."
+  ]
+ },
+ "snacks": {
+  "title": "Snack Table MVP",
+  "lines": [
+   "Most valuable player at the snack table.",
+   "Here for the games. Stayed for the chips.",
+   "Ate well, played fine, regrets nothing.",
+   "Kept the snacks moving and expectations low.",
+   "Contributed snacks, emotionally."
+  ]
+ }
+}

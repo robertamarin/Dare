@@ -111,7 +111,7 @@ struct StickerIcon: View {
     }
 }
 
-/// A deck's icon. Falls back to the deck's emoji if a deck ships without artwork.
+/// A deck's icon. A deck that ships without its own artwork gets the confetti sticker, never an emoji.
 struct DeckIcon: View {
     let deck: DeckInfo
     var size: CGFloat
@@ -123,10 +123,7 @@ struct DeckIcon: View {
         if UIImage(named: name) != nil {
             StickerIcon(name: name, size: size)
         } else {
-            Text(deck.emoji)
-                .font(.system(size: size * 0.7))
-                .frame(width: size, height: size)
-                .accessibilityHidden(true)
+            StickerIcon(name: (small ? "IconSmall-" : "Icon-") + "confetti", size: size)
         }
     }
 }
@@ -319,12 +316,14 @@ enum Feedback {
             let url = Bundle.main.url(forResource: name, withExtension: "wav")
                 ?? Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "Content/sounds")
             guard let url = url, let loaded = try? AVAudioPlayer(contentsOf: url) else { return }
-            // "Ambient" keeps the party's music playing underneath the sound effect.
-            try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [])
             loaded.prepareToPlay()
             players[name] = loaded
         }
         guard let player = players[name] else { return }
+        // "Playback" still sounds with the silent switch on, so the Time Bomb goes BOOM in a loud
+        // room. Mixing keeps the party's music playing underneath. Set before every sound, because
+        // the camera in the Hall of Shame swaps the category for its own.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
         player.currentTime = 0
         player.play()
     }

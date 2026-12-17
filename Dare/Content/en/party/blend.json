@@ -15,6 +15,12 @@
     "Cooler",
     "Volleyball",
     "Waves"
+   ],
+   "pairs": [
+    ["Sunscreen", "Sunburn"],
+    ["Seagull", "Jellyfish"],
+    ["Surfboard", "Volleyball"],
+    ["Towel", "Flip flops"]
    ]
   },
   {
@@ -32,6 +38,12 @@
     "Dishwasher",
     "Colander",
     "Rolling pin"
+   ],
+   "pairs": [
+    ["Toaster", "Microwave"],
+    ["Spatula", "Whisk"],
+    ["Fridge", "Dishwasher"],
+    ["Kettle", "Blender"]
    ]
   },
   {
@@ -49,6 +61,12 @@
     "Seating chart",
     "DJ",
     "Honeymoon"
+   ],
+   "pairs": [
+    ["Vows", "Toast"],
+    ["Bouquet", "Confetti"],
+    ["Ring", "Veil"],
+    ["First dance", "DJ"]
    ]
   },
   {
@@ -66,6 +84,12 @@
     "Roller skates",
     "Wheelbarrow",
     "Golf cart"
+   ],
+   "pairs": [
+    ["Skateboard", "Roller skates"],
+    ["Shopping cart", "Stroller"],
+    ["Wheelchair", "Office chair"],
+    ["Tractor", "Golf cart"]
    ]
   },
   {
@@ -83,6 +107,11 @@
     "Mirror selfie",
     "Kettlebell",
     "Spin class"
+   ],
+   "pairs": [
+    ["Dumbbell", "Kettlebell"],
+    ["Treadmill", "Rowing machine"],
+    ["Personal trainer", "Spin class"]
    ]
   },
   {
@@ -100,6 +129,13 @@
     "Oatmeal",
     "French toast",
     "Yogurt"
+   ],
+   "pairs": [
+    ["Pancakes", "Waffles"],
+    ["Cereal", "Oatmeal"],
+    ["Bagel", "Toast"],
+    ["Smoothie", "Yogurt"],
+    ["Bacon", "Hash browns"]
    ]
   },
   {
@@ -117,6 +153,13 @@
     "Runway",
     "Carry on",
     "Jet lag"
+   ],
+   "pairs": [
+    ["Passport", "Boarding pass"],
+    ["Security line", "Baggage claim"],
+    ["Delay", "Jet lag"],
+    ["Neck pillow", "Carry on"],
+    ["Gate", "Runway"]
    ]
   },
   {
@@ -134,6 +177,13 @@
     "Talking to animals",
     "Super speed",
     "Freezing time"
+   ],
+   "pairs": [
+    ["Time travel", "Freezing time"],
+    ["Super strength", "Super speed"],
+    ["Invisibility", "Shape shifting"],
+    ["Flying", "Teleporting"],
+    ["Mind reading", "X-ray vision"]
    ]
   },
   {
@@ -151,6 +201,13 @@
     "Ferret",
     "Lizard",
     "Hedgehog"
+   ],
+   "pairs": [
+    ["Puppy", "Kitten"],
+    ["Hamster", "Guinea pig"],
+    ["Snake", "Lizard"],
+    ["Goldfish", "Turtle"],
+    ["Ferret", "Hedgehog"]
    ]
   },
   {
@@ -168,6 +225,12 @@
     "Pop quiz",
     "School bus",
     "Graduation"
+   ],
+   "pairs": [
+    ["Homework", "Pop quiz"],
+    ["Recess", "Field trip"],
+    ["Principal", "Detention"],
+    ["Report card", "Yearbook"]
    ]
   },
   {
@@ -185,6 +248,13 @@
     "Lantern",
     "Ghost story",
     "Compass"
+   ],
+   "pairs": [
+    ["Flashlight", "Lantern"],
+    ["Tent", "Sleeping bag"],
+    ["Campfire", "Marshmallow"],
+    ["Mosquito", "Bear"],
+    ["Compass", "Hiking boots"]
    ]
   },
   {
@@ -202,6 +272,13 @@
     "Razor",
     "Hair dryer",
     "Bathrobe"
+   ],
+   "pairs": [
+    ["Toothbrush", "Razor"],
+    ["Bath bomb", "Rubber duck"],
+    ["Shower curtain", "Bathrobe"],
+    ["Plunger", "Toilet paper"],
+    ["Shampoo", "Hair dryer"]
    ]
   },
   {
@@ -219,6 +296,13 @@
     "Surfing",
     "Bowling",
     "Wrestling"
+   ],
+   "pairs": [
+    ["Basketball", "Soccer"],
+    ["Boxing", "Wrestling"],
+    ["Skiing", "Surfing"],
+    ["Tennis", "Baseball"],
+    ["Golf", "Bowling"]
    ]
   },
   {
@@ -236,6 +320,12 @@
     "Farmer",
     "Nurse",
     "Magician"
+   ],
+   "pairs": [
+    ["Dentist", "Nurse"],
+    ["Pilot", "Astronaut"],
+    ["Plumber", "Firefighter"],
+    ["Chef", "Farmer"]
    ]
   },
   {
@@ -253,6 +343,12 @@
     "Plot twist",
     "Villain",
     "Sold out"
+   ],
+   "pairs": [
+    ["Popcorn", "Nachos"],
+    ["Trailer", "Credits"],
+    ["Sequel", "Plot twist"],
+    ["Ticket", "Sold out"]
    ]
   },
   {
@@ -270,6 +366,13 @@
     "April Fools",
     "Hanukkah",
     "Graduation day"
+   ],
+   "pairs": [
+    ["Christmas", "Hanukkah"],
+    ["New Year's Eve", "Fourth of July"],
+    ["Valentine's Day", "Mother's Day"],
+    ["Halloween", "April Fools"],
+    ["Easter", "Thanksgiving"]
    ]
   },
   {
@@ -287,6 +390,13 @@
     "Music video",
     "Encore",
     "Violin"
+   ],
+   "pairs": [
+    ["Guitar", "Violin"],
+    ["Karaoke", "Choir"],
+    ["Concert", "Encore"],
+    ["Playlist", "Headphones"],
+    ["Drums", "Piano"]
    ]
   },
   {
@@ -304,6 +414,12 @@
     "Hair tie",
     "Mints",
     "Pen"
+   ],
+   "pairs": [
+    ["Gum", "Mints"],
+    ["Lip balm", "Hand sanitizer"],
+    ["Wallet", "Keys"],
+    ["Receipt", "Tissues"]
    ]
   },
   {
@@ -321,6 +437,12 @@
     "Sunshine",
     "Frost",
     "Breeze"
+   ],
+   "pairs": [
+    ["Tornado", "Hurricane"],
+    ["Snowstorm", "Hail"],
+    ["Drizzle", "Fog"],
+    ["Heat wave", "Sunshine"]
    ]
   },
   {
@@ -338,6 +460,13 @@
     "Kids meal",
     "Burrito",
     "Soda refill"
+   ],
+   "pairs": [
+    ["Taco", "Burrito"],
+    ["Fries", "Onion rings"],
+    ["Burger", "Hot dog"],
+    ["Milkshake", "Soda refill"],
+    ["Chicken nuggets", "Kids meal"]
    ]
   },
   {
@@ -355,6 +484,12 @@
     "Birthday cake",
     "Charades",
     "Last guest"
+   ],
+   "pairs": [
+    ["Balloons", "Party hat"],
+    ["Uber home", "Last guest"],
+    ["Dance floor", "Playlist"],
+    ["Snacks", "Birthday cake"]
    ]
   },
   {
@@ -372,6 +507,13 @@
     "Tower",
     "Gingerbread house",
     "Prince"
+   ],
+   "pairs": [
+    ["Castle", "Tower"],
+    ["Evil queen", "Fairy godmother"],
+    ["Dragon", "Giant"],
+    ["Poison apple", "Gingerbread house"],
+    ["Talking frog", "Prince"]
    ]
   },
   {
@@ -389,6 +531,12 @@
     "Back seat",
     "Souvenir",
     "Are we there yet"
+   ],
+   "pairs": [
+    ["Gas station", "Rest stop"],
+    ["Flat tire", "Car sickness"],
+    ["Back seat", "Are we there yet"],
+    ["Map", "Toll booth"]
    ]
   },
   {
@@ -406,6 +554,13 @@
     "Dating app",
     "Food delivery",
     "Step counter"
+   ],
+   "pairs": [
+    ["Calendar", "Alarm"],
+    ["Notes", "Calculator"],
+    ["Group chat", "Dating app"],
+    ["Maps", "Step counter"],
+    ["Camera", "Flashlight"]
    ]
   },
   {
@@ -423,6 +578,14 @@
     "Treasure chest",
     "Crab",
     "Scuba diver"
+   ],
+   "pairs": [
+    ["Whale", "Dolphin"],
+    ["Submarine", "Scuba diver"],
+    ["Shipwreck", "Treasure chest"],
+    ["Coral reef", "Seaweed"],
+    ["Starfish", "Crab"],
+    ["Shark", "Octopus"]
    ]
   },
   {
@@ -440,6 +603,12 @@
     "Clipboard",
     "Paper gown",
     "Cough"
+   ],
+   "pairs": [
+    ["Stethoscope", "Thermometer"],
+    ["Flu shot", "Band aid"],
+    ["Prescription", "Clipboard"],
+    ["Blood pressure", "X-ray"]
    ]
   },
   {
@@ -457,6 +626,12 @@
     "Left on read",
     "Chat name",
     "Sticker"
+   ],
+   "pairs": [
+    ["Read receipt", "Left on read"],
+    ["Meme", "Inside joke"],
+    ["Thumbs up", "Sticker"],
+    ["Typing bubble", "Voice note"]
    ]
   },
   {
@@ -474,6 +649,13 @@
     "Car dealership",
     "Parking garage",
     "Work meeting"
+   ],
+   "pairs": [
+    ["Dentist office", "Waiting room"],
+    ["Laundromat", "Gas station"],
+    ["Ex's birthday party", "Kids' party"],
+    ["Tax office", "Work meeting"],
+    ["Car dealership", "Parking garage"]
    ]
   },
   {
@@ -491,6 +673,13 @@
     "Locked out",
     "Long line",
     "Wrong day"
+   ],
+   "pairs": [
+    ["Traffic", "Train delay"],
+    ["Lost my keys", "Locked out"],
+    ["Wrong address", "Wrong day"],
+    ["No parking", "Long line"],
+    ["Overslept", "Phone died"]
    ]
   },
   {
@@ -508,6 +697,12 @@
     "Gossip",
     "Lawn games",
     "Leftovers"
+   ],
+   "pairs": [
+    ["Folding chair", "Card table"],
+    ["Old photos", "Group photo"],
+    ["Potato salad", "Leftovers"],
+    ["Awkward hug", "Distant cousin"]
    ]
   },
   {
@@ -515,16 +710,22 @@
    "words": [
     "On my way",
     "I'm fine",
-    "Love it",
     "Almost done",
-    "Just one more",
-    "Read the terms",
-    "No worries",
-    "Sounds great",
-    "I'm awake",
+    "Love the gift",
+    "Didn't see your text",
+    "My phone died",
     "It's not you",
-    "Totally agree",
-    "I'll call you"
+    "I'll call you",
+    "Already ate",
+    "Just looking",
+    "Read the terms",
+    "One more episode"
+   ],
+   "pairs": [
+    ["On my way", "Almost done"],
+    ["Didn't see your text", "My phone died"],
+    ["It's not you", "I'll call you"],
+    ["Love the gift", "Already ate"]
    ]
   },
   {
@@ -542,6 +743,11 @@
     "Bathroom trip",
     "Glass of water",
     "Checking alarms"
+   ],
+   "pairs": [
+    ["Midnight snack", "Glass of water"],
+    ["Scrolling", "Online shopping"],
+    ["Overthinking", "Life planning"]
    ]
   },
   {
@@ -559,6 +765,13 @@
     "Born in a barn?",
     "Put a coat on",
     "Go to bed"
+   ],
+   "pairs": [
+    ["Close the door", "Born in a barn?"],
+    ["Turn off the lights", "Go to bed"],
+    ["Because I said so", "Ask your father"],
+    ["Shoes off", "Put a coat on"],
+    ["Not in this house", "Who left this here"]
    ]
   },
   {
@@ -576,6 +789,13 @@
     "Cuckoo clock",
     "Porcelain cat",
     "Quilt"
+   ],
+   "pairs": [
+    ["Candy dish", "Cookie tin"],
+    ["Knitting", "Quilt"],
+    ["Recliner", "Plastic couch cover"],
+    ["Cuckoo clock", "Old TV"],
+    ["Doilies", "Porcelain cat"]
    ]
   },
   {
@@ -593,6 +813,12 @@
     "Ugly sweater",
     "Air freshener",
     "Fridge magnet"
+   ],
+   "pairs": [
+    ["Socks", "Ugly sweater"],
+    ["Scented candle", "Air freshener"],
+    ["Regifted mug", "Fridge magnet"],
+    ["Calendar", "Self help book"]
    ]
   },
   {
@@ -610,6 +836,13 @@
     "Ironing board",
     "Coffee maker",
     "Pull out couch"
+   ],
+   "pairs": [
+    ["Mini bar", "Room service"],
+    ["Key card", "Safe"],
+    ["Do not disturb", "Wake up call"],
+    ["Ice bucket", "Coffee maker"],
+    ["Bathrobe", "Tiny shampoo"]
    ]
   }
  ],
@@ -629,6 +862,13 @@
     "Limo",
     "Lap dance",
     "Hangover"
+   ],
+   "pairs": [
+    ["Sash", "Tiara"],
+    ["Party bus", "Limo"],
+    ["Stripper", "Lap dance"],
+    ["Matching shirts", "Feather boa"],
+    ["Shots", "Hangover"]
    ]
   },
   {
@@ -646,6 +886,13 @@
     "Feather tickler",
     "Hand lotion",
     "Phone charger"
+   ],
+   "pairs": [
+    ["Lube", "Massage oil"],
+    ["Handcuffs", "Blindfold"],
+    ["Batteries", "Phone charger"],
+    ["Lip balm", "Hand lotion"],
+    ["Vibrator", "Feather tickler"]
    ]
   },
   {
@@ -663,6 +910,12 @@
     "Bachelor party",
     "Two drink minimum",
     "Stiletto heels"
+   ],
+   "pairs": [
+    ["Pole", "Stage"],
+    ["G-string", "Stiletto heels"],
+    ["Champagne", "Two drink minimum"],
+    ["VIP room", "Lap dance"]
    ]
   },
   {
@@ -680,6 +933,13 @@
     "Hickey",
     "Iced coffee",
     "Bus stop"
+   ],
+   "pairs": [
+    ["Last night's dress", "Borrowed hoodie"],
+    ["Smeared mascara", "Bed head"],
+    ["Rideshare", "Bus stop"],
+    ["Lost earring", "Dead phone"],
+    ["Sunglasses", "Iced coffee"]
    ]
   },
   {
@@ -697,6 +957,11 @@
     "Regret",
     "Greasy breakfast",
     "Shared shower"
+   ],
+   "pairs": [
+    ["Hangover", "Advil"],
+    ["Forgot their name", "Awkward goodbye"],
+    ["Morning breath", "Spare toothbrush"]
    ]
   },
   {
@@ -714,6 +979,13 @@
     "Corset",
     "Gag gift",
     "Brown paper bag"
+   ],
+   "pairs": [
+    ["Edible undies", "Flavored lube"],
+    ["Fuzzy handcuffs", "Blindfold"],
+    ["Nurse costume", "Corset"],
+    ["Leather harness", "Riding crop"],
+    ["Love dice", "Gag gift"]
    ]
   },
   {
@@ -731,23 +1003,36 @@
     "Chlorine",
     "Plastic cups",
     "Wet phone"
+   ],
+   "pairs": [
+    ["Bubbles", "Jets"],
+    ["Skinny dipping", "Lost bikini top"],
+    ["Warm beer", "Plastic cups"],
+    ["Steam", "Chlorine"]
    ]
   },
   {
    "name": "Dating app profile",
    "words": [
     "Fish photo",
-    "Mirror selfie",
-    "Height claim",
-    "Hiking pic",
+    "Shirtless selfie",
     "Borrowed dog",
-    "Festival pic",
-    "Group photo",
-    "Car selfie",
-    "Shirtless pic",
+    "Height claim",
+    "Crypto bro",
     "No drama",
     "Sarcasm fluent",
-    "Travel pic"
+    "Partner in crime",
+    "Link in bio",
+    "Just ask",
+    "Here for a good time",
+    "Ex cropped out"
+   ],
+   "pairs": [
+    ["Fish photo", "Borrowed dog"],
+    ["Shirtless selfie", "Ex cropped out"],
+    ["No drama", "Just ask"],
+    ["Partner in crime", "Sarcasm fluent"],
+    ["Crypto bro", "Link in bio"]
    ]
   },
   {
@@ -765,23 +1050,36 @@
     "Tan lines",
     "Hotel balcony",
     "Wristband"
+   ],
+   "pairs": [
+    ["Body shots", "Jell-O shots"],
+    ["Sunburn", "Tan lines"],
+    ["Foam party", "Wet T-shirt"],
+    ["Beer pong", "Booze cruise"]
    ]
   },
   {
    "name": "Texts sent after midnight",
    "words": [
-    "U up",
-    "Miss you",
-    "Typos",
+    "U up?",
+    "I'm outside",
     "Eggplant emoji",
-    "Peach emoji",
     "Voice memo",
     "Blurry selfie",
-    "I'm outside",
-    "Call me",
-    "Sorry",
-    "Wrong person",
-    "Love you guys"
+    "Wrong chat",
+    "Drunk typos",
+    "Hey stranger",
+    "Pizza order",
+    "Love you guys",
+    "Deep thoughts",
+    "Unsend"
+   ],
+   "pairs": [
+    ["U up?", "I'm outside"],
+    ["Voice memo", "Drunk typos"],
+    ["Eggplant emoji", "Blurry selfie"],
+    ["Love you guys", "Deep thoughts"],
+    ["Wrong chat", "Unsend"]
    ]
   }
  ]

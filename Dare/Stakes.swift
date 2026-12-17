@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -22,9 +23,7 @@ struct StakesCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Image(systemName: "flame.fill")
-                    .font(.system(size: 17, weight: .black))
-                    .foregroundStyle(Theme.danger)
+                StickerIcon(name: "IconSmall-flame", size: 30)
                 Text(L("stakes.title"))
                     .font(Theme.rounded(19, .black))
                 Spacer(minLength: 0)
@@ -57,7 +56,7 @@ struct StakesCard: View {
                     text = Stakes.suggestion(not: text)
                 }
             } label: {
-                Label(L("stakes.suggest"), systemImage: "dice.fill")
+                Label(L("stakes.suggest"), glyph: "dice")
             }
             .buttonStyle(BigButtonStyle.plainCompact)
             .accessibilityIdentifier("stakes-suggest")
@@ -113,18 +112,15 @@ struct StakesBadge: View {
         Button {
             showing = true
         } label: {
-            Image(systemName: "flame.fill")
-                .font(.system(size: 17, weight: .heavy))
-                .foregroundStyle(.white)
-                .frame(width: 40, height: 40)
-                .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.danger), depth: 3, line: 2.5))
+            StickerIcon(name: "Icon-flame", size: 44)
+                .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L("stakes.badge", ["text": text]))
         .accessibilityIdentifier("stakes-badge")
         .popover(isPresented: $showing, arrowEdge: .top) {
             VStack(alignment: .leading, spacing: 6) {
-                Label(L("stakes.home"), systemImage: "flame.fill")
+                Label(L("stakes.home"), glyph: "flame")
                     .font(Theme.rounded(13, .black))
                     .foregroundStyle(Theme.danger)
                 Text(text)
@@ -203,14 +199,16 @@ struct RecordShameButton: View {
     @State private var recording = false
     @State private var saved = 0
     @State private var showHall = false
+    @State private var cameraOff = false
+    @State private var saveFailed = false
 
     var body: some View {
         VStack(spacing: 8) {
             Button {
                 model.tap()
-                recording = true
+                openCamera()
             } label: {
-                Label(L(saved > 0 ? "shame.again" : "shame.record"), systemImage: "video.fill")
+                Label(L(saved > 0 ? "shame.again" : "shame.record"), glyph: "video")
             }
             .buttonStyle(VideoRecorder.available ? BigButtonStyle.danger : BigButtonStyle.off)
             .disabled(!VideoRecorder.available)
@@ -220,11 +218,19 @@ struct RecordShameButton: View {
                     .font(Theme.rounded(12.5, .semibold))
                     .foregroundStyle(Theme.ink.opacity(0.6))
             }
+            if saveFailed {
+                Text(L("shame.saveFailed"))
+                    .font(Theme.rounded(12.5, .bold))
+                    .foregroundStyle(Theme.danger)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("shame-save-failed")
+            }
             if saved > 0 {
                 Button {
                     showHall = true
                 } label: {
-                    Label(L("shame.saved"), systemImage: "checkmark.seal.fill")
+                    Label(L("shame.saved"), glyph: "check")
                 }
                 .buttonStyle(BigButtonStyle.plainCompact)
                 .accessibilityIdentifier("shame-saved")
@@ -236,7 +242,11 @@ struct RecordShameButton: View {
                 guard let url = url else { return }
                 if model.shame.add(video: url, loser: loser, punishment: punishment, game: game) != nil {
                     saved += 1
+                    saveFailed = false
                     model.cheer()
+                } else {
+                    saveFailed = true
+                    model.warn()
                 }
             }
             .ignoresSafeArea()
@@ -244,6 +254,37 @@ struct RecordShameButton: View {
         .sheet(isPresented: $showHall) {
             HallOfShameView()
                 .environment(model)
+        }
+        .alert(L("shame.cameraOff.title"), isPresented: $cameraOff) {
+            Button(L("shame.cameraOff.settings")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button(L("shame.cameraOff.cancel"), role: .cancel) {}
+        } message: {
+            Text(L("shame.cameraOff"))
+        }
+    }
+
+    /// Opens the camera, asking for it the first time. When the camera was turned off for this
+    /// app, explains why nothing happens and offers the way to Settings.
+    private func openCamera() {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            recording = true
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                DispatchQueue.main.async {
+                    if granted {
+                        recording = true
+                    } else {
+                        cameraOff = true
+                    }
+                }
+            }
+        default:
+            cameraOff = true
         }
     }
 }

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6.5 -6.5 133.0 133.0" width="133.0" height="133.0">
+  <g transform="rotate(-5 60 60)" stroke-linejoin="round" stroke-linecap="round">
+    <g>
+      <path d="M38 54 L38 36 C38 22 48 13 60 13 C72 13 82 22 82 36 L82 54" fill="none" stroke="#FFFFFF" stroke-width="25.0"/>
+      <path d="M38 54 L38 36 C38 22 48 13 60 13 C72 13 82 22 82 36 L82 54" fill="none" stroke="#FFFFFF" stroke-width="16.0"/>
+      <rect x="20" y="48" width="80" height="62" rx="15" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11.5"/>
+    </g>
+    <g>
+      <path d="M38 54 L38 36 C38 22 48 13 60 13 C72 13 82 22 82 36 L82 54" fill="none" stroke="#24104F" stroke-width="18"/>
+      <path d="M38 54 L38 36 C38 22 48 13 60 13 C72 13 82 22 82 36 L82 54" fill="none" stroke="#C9C3E6" stroke-width="9"/>
+      <rect x="20" y="48" width="80" height="62" rx="15" fill="#FF4B4B" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M60 64 C65 64 68 67.5 68 72 C68 75 66.5 77 64.5 78.5 L66.5 94 L53.5 94 L55.5 78.5 C53.5 77 52 75 52 72 C52 67.5 55 64 60 64 Z" fill="#24104F"/>
+      <path d="M31 62 L31 90" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+      <path d="M90 14 L92.1 19.9 L98 22 L92.1 24.1 L90 30 L87.9 24.1 L82 22 L87.9 19.9 Z" fill="#FFD23F"/>
+    </g>
+  </g>
+</svg>

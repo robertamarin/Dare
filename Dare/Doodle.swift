@@ -18,7 +18,7 @@ struct DoodleDrawing: Codable, Equatable {
     /// Pen sizes, on a pad 320 points wide.
     static let widths: [CGFloat] = [3, 7, 16]
     /// Keeps a drawing small enough to send around the room quickly.
-    static let maxPoints = 6000
+    static let maxPoints = 3000
 
     var isEmpty: Bool { strokes.isEmpty }
     var pointCount: Int { strokes.reduce(0) { $0 + $1.points.count / 2 } }
@@ -54,18 +54,22 @@ final class DoodleRules: PartyRules {
         let author: Int
         var text: String?
         var drawing: DoodleDrawing?
+        /// The player was away or out of time, so the last drawing or words were passed along for them.
+        var skipped = false
     }
 
     /// One step of a chain, as the reveal shows it.
     struct Shown: Codable, Equatable, Identifiable {
+        let chain: Int
         let index: Int
         let author: String
         let mine: Bool
         let text: String?
         let drawing: DoodleDrawing?
+        let skipped: Bool
         var hearts: Int
         var liked: Bool
-        var id: Int { index }
+        var id: Int { chain * 1000 + index }
     }
 
     struct View: Codable, Equatable {
@@ -73,10 +77,13 @@ final class DoodleRules: PartyRules {
         var step: Int
         var steps: Int
         var waitingFor: [String]
+        /// The host said not to wait: a few seconds left before the chains move on.
+        var hurry: Bool
         // While playing, this seat only.
         var seat: Int
         var task: Task?
-        /// The word to draw, or the suggested word to start a chain with.
+        /// The word to draw, the suggested word to start a chain with, or, when there is
+        /// no drawing to guess, the words that came before.
         var prompt: String?
         /// The drawing to guess.
         var drawing: DoodleDrawing?
@@ -87,6 +94,8 @@ final class DoodleRules: PartyRules {
         var chainOwner: String
         var shown: [Shown]
         var chainLength: Int
+        /// At the end: the moments with the most hearts, best first.
+        var best: [Shown]
         var scores: [PartyScore]
     }
 
@@ -95,12 +104,29 @@ final class DoodleRules: PartyRules {
         case draw(DoodleDrawing)
         case like(Int, Int)
         case next
+        /// Host: the rest of this chain at once.
+        case showAll
         case again
         case skipWaiting
+        /// Host: the few seconds after "Don't wait" are up.
+        case timeUp
     }
 
-    static let maxSteps = 8
+    static let maxSteps = 9
     static let maxText = 60
+    /// Seconds everyone gets to finish after the host says not to wait.
+    static let hurrySeconds: Double = 5
+    /// How many favorites the end screen shows.
+    static let bestCount = 3
+
+    /// Steps in a chain. Always odd, so every chain ends on a guess and the replay has a punchline.
+    static func steps(for players: Int) -> Int {
+        var steps = min(players, maxSteps)
+        if steps % 2 == 0 {
+            steps -= 1
+        }
+        return max(1, steps)
+    }
 
     let game = PartyGame.doodle
     let players: [String]
@@ -112,6 +138,7 @@ final class DoodleRules: PartyRules {
     private(set) var chains: [[Entry]] = []
     private var suggestions: [String] = []
     private var away: Set<Int> = []
+    private var hurryUntil: Date?
     private(set) var revealChain = 0
     private(set) var revealCount = 1
     /// Who gave a heart to each entry, keyed "chain-entry". The shared screen counts as one seat.
@@ -122,7 +149,7 @@ final class DoodleRules: PartyRules {
         guard players.count >= PartyGame.doodle.minPlayers, prompts.count >= players.count else { return nil }
         self.players = players
         self.prompts = prompts
-        self.steps = min(players.count, DoodleRules.maxSteps)
+        self.steps = DoodleRules.steps(for: players.count)
         self.scores = Array(repeating: 0, count: players.count)
         deal()
     }
@@ -141,6 +168,7 @@ final class DoodleRules: PartyRules {
         chains = Array(repeating: [], count: players.count)
         step = 0
         phase = .play
+        hurryUntil = nil
         revealChain = 0
         revealCount = 1
         hearts = [:]
@@ -187,7 +215,10 @@ final class DoodleRules: PartyRules {
             moveOnIfReady()
         case let .draw(drawing):
             guard phase == .play, seats.contains(seat), task(at: step) == .draw, !hasDone(seat) else { return }
-            chains[chain(for: seat, step: step)].append(Entry(author: seat, text: nil, drawing: drawing.cleaned()))
+            let index = chain(for: seat, step: step)
+            let clean = drawing.cleaned()
+            // A blank page is passed along like a skipped turn, so the next player has something to guess.
+            chains[index].append(clean.isEmpty ? filler(for: seat, chain: index) : Entry(author: seat, text: nil, drawing: clean))
             moveOnIfReady()
         case let .like(chain, entry):
             guard phase == .reveal || phase == .over, seats.contains(seat) || seat == PartySeat.table,
@@ -212,11 +243,23 @@ final class DoodleRules: PartyRules {
             } else {
                 phase = .over
             }
+        case .showAll:
+            guard host, phase == .reveal, chains.indices.contains(revealChain) else { return }
+            revealCount = chains[revealChain].count
         case .again:
             guard host, phase == .over else { return }
             deal()
         case .skipWaiting:
             guard host, phase == .play else { return }
+            if task(at: step) == .write {
+                // Nothing half done to lose: the suggested words start the chains.
+                advance()
+            } else if hurryUntil == nil {
+                // Pencils down in a few seconds: every phone sends what it has, then the host calls time.
+                hurryUntil = Date().addingTimeInterval(DoodleRules.hurrySeconds)
+            }
+        case .timeUp:
+            guard host, phase == .play, let until = hurryUntil, Date() >= until.addingTimeInterval(-0.5) else { return }
             advance()
         }
     }
@@ -238,16 +281,32 @@ final class DoodleRules: PartyRules {
         }
     }
 
-    /// Fills in for anyone who left, then moves every chain one seat along.
+    /// What goes in a chain for a player who didn't take their turn: the suggested words to start,
+    /// the last drawing in the chain for a drawing (or the last words if nobody drew yet),
+    /// and the last words for a guess. Never a blank page or a question mark.
+    private func filler(for seat: Int, chain index: Int) -> Entry {
+        let earlier = chains[index].prefix(step)
+        let words = earlier.last { !($0.text ?? "").isEmpty }?.text ?? suggestions[index]
+        switch task(at: step) {
+        case .write:
+            return Entry(author: seat, text: suggestions[index], drawing: nil)
+        case .draw:
+            if let drawing = earlier.last(where: { !($0.drawing?.isEmpty ?? true) })?.drawing {
+                return Entry(author: seat, text: nil, drawing: drawing, skipped: true)
+            }
+            return Entry(author: seat, text: words, drawing: nil, skipped: true)
+        case .guess:
+            return Entry(author: seat, text: words, drawing: nil, skipped: true)
+        }
+    }
+
+    /// Fills in for anyone who left or ran out of time, then moves every chain one seat along.
     private func advance() {
         for seat in seats where !hasDone(seat) {
             let index = chain(for: seat, step: step)
-            switch task(at: step) {
-            case .write: chains[index].append(Entry(author: seat, text: suggestions[index], drawing: nil))
-            case .draw: chains[index].append(Entry(author: seat, text: nil, drawing: DoodleDrawing()))
-            case .guess: chains[index].append(Entry(author: seat, text: "?", drawing: nil))
-            }
+            chains[index].append(filler(for: seat, chain: index))
         }
+        hurryUntil = nil
         step += 1
         if step >= steps {
             phase = .reveal
@@ -272,6 +331,22 @@ final class DoodleRules: PartyRules {
         PartyCoder.encode(view(for: seat))
     }
 
+    private func shownEntry(_ chain: Int, _ index: Int, for seat: Int) -> Shown {
+        let entry = chains[chain][index]
+        let given = hearts["\(chain)-\(index)"] ?? []
+        return Shown(
+            chain: chain,
+            index: index,
+            author: players.indices.contains(entry.author) ? players[entry.author] : "",
+            mine: entry.author == seat,
+            text: entry.text,
+            drawing: entry.drawing,
+            skipped: entry.skipped,
+            hearts: given.count,
+            liked: given.contains(seat)
+        )
+    }
+
     func view(for seat: Int) -> View {
         let player = seats.contains(seat)
         let playing = phase == .play && player
@@ -280,33 +355,42 @@ final class DoodleRules: PartyRules {
         var prompt: String?
         var drawing: DoodleDrawing?
         if playing {
+            let earlier = chains[index].prefix(step)
             switch task {
             case .write: prompt = suggestions[index]
             case .draw: prompt = chains[index].indices.contains(step - 1) ? chains[index][step - 1].text : nil
-            case .guess: drawing = chains[index].indices.contains(step - 1) ? chains[index][step - 1].drawing : nil
+            case .guess:
+                // The most recent real drawing. If nobody in this chain has drawn yet, the words instead.
+                if let found = earlier.last(where: { !($0.drawing?.isEmpty ?? true) })?.drawing {
+                    drawing = found
+                } else {
+                    prompt = earlier.last { !($0.text ?? "").isEmpty }?.text ?? suggestions[index]
+                }
             case nil: break
             }
         }
-        let revealing = phase == .reveal || phase == .over
-        let shown: [Shown] = revealing && chains.indices.contains(revealChain)
-            ? chains[revealChain].prefix(phase == .over ? chains[revealChain].count : revealCount).enumerated().map { item in
-                let given = hearts["\(revealChain)-\(item.offset)"] ?? []
-                return Shown(
-                    index: item.offset,
-                    author: players[item.element.author],
-                    mine: item.element.author == seat,
-                    text: item.element.text,
-                    drawing: item.element.drawing,
-                    hearts: given.count,
-                    liked: given.contains(seat)
-                )
-            }
+        // The replay shows one chain at a time. At the end only the favorites go out, not a whole chain.
+        let shown: [Shown] = phase == .reveal && chains.indices.contains(revealChain)
+            ? (0..<min(revealCount, chains[revealChain].count)).map { shownEntry(revealChain, $0, for: seat) }
             : []
+        var best: [Shown] = []
+        if phase == .over {
+            var loved: [Shown] = []
+            for chain in chains.indices {
+                for entry in chains[chain].indices where !(hearts["\(chain)-\(entry)"] ?? []).isEmpty {
+                    loved.append(shownEntry(chain, entry, for: seat))
+                }
+            }
+            best = Array(loved.sorted {
+                $0.hearts != $1.hearts ? $0.hearts > $1.hearts : ($0.chain, $0.index) < ($1.chain, $1.index)
+            }.prefix(DoodleRules.bestCount))
+        }
         return View(
             phase: phase,
             step: step,
             steps: steps,
             waitingFor: seats.filter { isWaiting(for: $0) }.map { players[$0] },
+            hurry: phase == .play && hurryUntil != nil,
             seat: seat,
             task: task,
             prompt: prompt,
@@ -317,6 +401,7 @@ final class DoodleRules: PartyRules {
             chainOwner: players.indices.contains(revealChain) ? players[revealChain] : "",
             shown: shown,
             chainLength: chains.indices.contains(revealChain) ? chains[revealChain].count : 0,
+            best: best,
             scores: PartyScore.ranked(players, scores)
         )
     }
@@ -482,7 +567,9 @@ struct DoodlePad: View {
     }
 
     private func add(_ location: CGPoint, side: CGFloat) {
-        guard side > 0, drawing.pointCount < DoodleDrawing.maxPoints else { return }
+        // The stroke still under the finger counts toward the limit too.
+        let used = drawing.pointCount + (current?.points.count ?? 0) / 2
+        guard side > 0, used < DoodleDrawing.maxPoints else { return }
         let x = Int((location.x / side * 1000).rounded())
         let y = Int((location.y / side * 1000).rounded())
         guard (0...1000).contains(x), (0...1000).contains(y) else { return }
@@ -494,8 +581,8 @@ struct DoodlePad: View {
         let count = stroke.points.count
         let dx = x - stroke.points[count - 2]
         let dy = y - stroke.points[count - 1]
-        // Skip points closer than half a percent of the pad, which keeps drawings small.
-        guard dx * dx + dy * dy > 25 else { return }
+        // Skip points closer than about one percent of the pad, which keeps drawings small.
+        guard dx * dx + dy * dy > 64 else { return }
         stroke.points += [x, y]
         current = stroke
     }
@@ -515,6 +602,8 @@ struct DoodleScreen: View {
     let ctx: PartyContext
     @State private var text = ""
     @State private var drawing = DoodleDrawing()
+    /// When this phone saw the host say not to wait, for the pencils down countdown.
+    @State private var hurryStart: Date?
     @FocusState private var typing: Bool
 
     private func send(_ action: DoodleRules.Action) {
@@ -529,32 +618,90 @@ struct DoodleScreen: View {
         }
     }
 
+    /// The card the replay should scroll to: the newest step on show. Each card carries its step as its id.
+    var scrollTarget: Int? {
+        view.phase == .reveal && !view.shown.isEmpty ? view.shown.count - 1 : nil
+    }
+
+    private var canSendText: Bool {
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
         PartyPage(game: .doodle, kicker: kicker, scrolls: !(view.task == .draw && !view.done)) {
             switch view.phase {
             case .play: play
             case .reveal: reveal
             case .over:
+                favorites
                 PartyFinal(scores: view.scores, game: .doodle, ctx: ctx) {
                     send(.again)
                 }
             }
         }
+        .onAppear {
+            if view.hurry {
+                hurryStart = Date()
+            }
+        }
         .onChange(of: view.step) { _, _ in
             text = ""
             drawing = DoodleDrawing()
+            if view.task != nil && !view.done {
+                PartyFX.sound("whoosh")
+                PartyFX.tap()
+            }
+        }
+        .onChange(of: view.hurry) { _, now in
+            hurryStart = now ? Date() : nil
         }
         .onChange(of: view.shown.count) { before, now in
             if now > before {
                 PartyFX.sound("flip")
             }
         }
+        .task(id: view.hurry) {
+            guard view.hurry else { return }
+            // Just before time is called, whatever is on the screen goes in.
+            try? await Task.sleep(nanoseconds: UInt64((DoodleRules.hurrySeconds - 0.5) * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            sendWhatIsThere()
+            guard ctx.isHost else { return }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            send(.timeUp)
+        }
+    }
+
+    /// Pencils down: sends the drawing or the words on this phone, if there are any.
+    private func sendWhatIsThere() {
+        guard ctx.seat >= 0, let task = view.task, !view.done else { return }
+        switch task {
+        case .draw:
+            if !drawing.isEmpty {
+                send(.draw(drawing))
+            }
+        case .write, .guess:
+            if canSendText {
+                typing = false
+                send(.write(text))
+            }
+        }
+    }
+
+    /// Sends the words typed for a start or a guess. Also what Return on the keyboard should do.
+    func sendText() {
+        guard canSendText else { return }
+        typing = false
+        PartyFX.sound("pop")
+        send(.write(text))
     }
 
     // MARK: Playing
 
     @ViewBuilder
     private var play: some View {
+        pencilsDown
         if let task = view.task, ctx.seat >= 0, !view.done {
             switch task {
             case .write: write
@@ -568,6 +715,32 @@ struct DoodleScreen: View {
         }
     }
 
+    /// The few seconds after the host said not to wait.
+    @ViewBuilder
+    private var pencilsDown: some View {
+        if view.hurry, let start = hurryStart {
+            TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
+                let left = max(0, DoodleRules.hurrySeconds - timeline.date.timeIntervalSince(start))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("doodle.pencilsDown", ["n": String(max(1, Int(left.rounded(.up))))]))
+                        .font(Theme.rounded(20, .black))
+                        .monospacedDigit()
+                    Text(L("doodle.pencilsDown.detail"))
+                        .font(Theme.rounded(13, .bold))
+                        .opacity(0.85)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .sticker(Theme.danger, radius: 18, depth: 4)
+                .padding(.bottom, 4)
+            }
+            .accessibilityIdentifier("doodle-hurry")
+        }
+    }
+
     @ViewBuilder
     private var write: some View {
         PartyHeadline(L("doodle.write.title"), detail: L("doodle.write.detail"))
@@ -577,18 +750,16 @@ struct DoodleScreen: View {
                     text = view.prompt ?? ""
                 }
             }
-        sendButton(L("doodle.write.send")) {
-            send(.write(text))
-        }
+        sendButton(L("doodle.write.send"))
     }
 
-    @ViewBuilder
-    private var draw: some View {
+    /// A card with words on it: what to draw, or what a chain said when nobody drew it.
+    private func wordsCard(_ title: String, _ words: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(L("doodle.draw.title"))
+            Text(title)
                 .font(Theme.rounded(13, .black))
                 .opacity(0.7)
-            Text(view.prompt ?? "")
+            Text(words)
                 .font(Theme.rounded(24, .black))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("doodle-prompt")
@@ -599,6 +770,11 @@ struct DoodleScreen: View {
         .padding(.vertical, 12)
         .sticker(Theme.gold, radius: 18, depth: 4)
         .padding(.bottom, 4)
+    }
+
+    @ViewBuilder
+    private var draw: some View {
+        wordsCard(L("doodle.draw.title"), view.prompt ?? "")
         DoodlePad(drawing: $drawing)
         let ready = !drawing.isEmpty
         Button(L("doodle.draw.send")) {
@@ -613,21 +789,21 @@ struct DoodleScreen: View {
     @ViewBuilder
     private var guess: some View {
         PartyHeadline(L("doodle.guess.title"), detail: L("doodle.guess.detail"))
-        DoodleCanvas(drawing: view.drawing ?? DoodleDrawing())
-            .frame(maxWidth: 360)
-            .frame(maxWidth: .infinity)
-        PartyField(text: $text, placeholder: L("doodle.guess.placeholder"), limit: DoodleRules.maxText, id: "doodle-field", typing: $typing)
-        sendButton(L("doodle.guess.send")) {
-            send(.write(text))
+        if let drawing = view.drawing {
+            DoodleCanvas(drawing: drawing)
+                .frame(maxWidth: 360)
+                .frame(maxWidth: .infinity)
+        } else {
+            wordsCard(L("doodle.guess.words"), view.prompt ?? "")
         }
+        PartyField(text: $text, placeholder: L("doodle.guess.placeholder"), limit: DoodleRules.maxText, id: "doodle-field", typing: $typing)
+        sendButton(L("doodle.guess.send"))
     }
 
-    private func sendButton(_ title: String, action: @escaping () -> Void) -> some View {
-        let ready = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    private func sendButton(_ title: String) -> some View {
+        let ready = canSendText
         return Button(title) {
-            typing = false
-            PartyFX.sound("pop")
-            action()
+            sendText()
         }
         .buttonStyle(ready ? BigButtonStyle.color(PartyGame.doodle.accent) : BigButtonStyle.off)
         .disabled(!ready)
@@ -655,6 +831,7 @@ struct DoodleScreen: View {
         ForEach(view.shown) { entry in
             shownCard(entry)
                 .partyPop()
+                .id(entry.index)
         }
         if ctx.isHost {
             let last = view.shown.count >= view.chainLength
@@ -664,15 +841,37 @@ struct DoodleScreen: View {
             }
             .buttonStyle(BigButtonStyle.color(PartyGame.doodle.accent))
             .accessibilityIdentifier("doodle-next")
+            if !last && view.chainLength - view.shown.count > 1 {
+                Button(L("doodle.showAll")) {
+                    send(.showAll)
+                }
+                .buttonStyle(BigButtonStyle.plainCompact)
+                .accessibilityIdentifier("doodle-show-all")
+            }
         } else {
             PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
         }
     }
 
+    /// The end: the moments that got the most hearts, above the scores.
+    @ViewBuilder
+    private var favorites: some View {
+        if !view.best.isEmpty {
+            PartySection(L("doodle.best"))
+            ForEach(view.best) { entry in
+                shownCard(entry)
+                    .partyPop()
+            }
+        }
+    }
+
     private func shownCard(_ entry: DoodleRules.Shown) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let byline = entry.skipped
+            ? entry.author + " " + L("doodle.skipped")
+            : L(entry.drawing != nil ? "doodle.drew" : entry.index == 0 ? "doodle.started" : "doodle.guessed", ["name": entry.author])
+        return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(L(entry.drawing != nil ? "doodle.drew" : entry.index == 0 ? "doodle.started" : "doodle.guessed", ["name": entry.author]))
+                Text(byline)
                     .font(Theme.rounded(13, .black))
                     .opacity(0.75)
                 Spacer(minLength: 0)
@@ -707,7 +906,7 @@ struct DoodleScreen: View {
             Button {
                 PartyFX.sound("pop")
                 PartyFX.tap()
-                send(.like(view.chain, entry.index))
+                send(.like(entry.chain, entry.index))
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: entry.liked ? "heart.fill" : "heart")

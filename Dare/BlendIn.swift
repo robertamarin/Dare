@@ -8,6 +8,31 @@ import SwiftUI
 struct BlendTopic: Codable {
     let name: String
     let words: [String]
+    /// Near-miss pairs for Undercover mode, like Lifeguard and Surfer: one becomes the secret,
+    /// the other the Imposters' word. Optional, so older files without pairs still load.
+    let pairs: [[String]]?
+
+    init(name: String, words: [String], pairs: [[String]]? = nil) {
+        self.name = name
+        self.words = words
+        self.pairs = pairs
+    }
+
+    // Field by field, so a file without pairs still reads.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        name = try values.decode(String.self, forKey: .name)
+        words = try values.decode([String].self, forKey: .words)
+        pairs = try? values.decodeIfPresent([[String]].self, forKey: .pairs)
+    }
+
+    /// The pairs that can be used: two different words each.
+    var nearMisses: [[String]] {
+        (pairs ?? []).compactMap { pair in
+            let two = Array(pair.prefix(2))
+            return two.count == 2 && two[0] != two[1] ? two : nil
+        }
+    }
 }
 
 struct BlendFile: Codable {
@@ -43,7 +68,15 @@ final class BlendRules: PartyRules {
         /// How many Imposters this round, and whether they were handed a near-miss word.
         var imposters: Int
         var undercover: Bool
+        /// Games played with this group, so a new game's first round gets its own drumroll.
+        var games: Int
+        /// After the vote: nobody had the most votes on their own.
+        var tie: Bool
+        /// One phone: someone got caught and the table sees it before the phone goes to them.
+        var guessHandoff: Bool
         // This seat only.
+        /// One phone: this player forgot their word and gets another look.
+        var rechecking: Bool
         var seat: Int
         /// The word on this phone. In Undercover mode an Imposter sees a near-miss word here.
         var word: String?
@@ -73,6 +106,10 @@ final class BlendRules: PartyRules {
         case end
         case again
         case skipWaiting
+        /// One phone: this player forgot their word. The phone goes to them for another look.
+        case forgot(Int)
+        /// One phone: the table has seen who got caught. The phone goes to them for their guess.
+        case ready
     }
 
     /// Groups this big get two Imposters.
@@ -81,7 +118,14 @@ final class BlendRules: PartyRules {
     let game = PartyGame.blend
     let players: [String]
     let undercover: Bool
+    /// One phone passed around: the table sees who got caught before the phone goes to them.
+    let onePhone: Bool
     private let topics: [BlendTopic]
+    private(set) var games = 0
+    /// One phone: the player getting another look at their word.
+    private var recheck: Int?
+    /// One phone: false until the table has seen who got caught.
+    private var guessReady = true
     private var recent: [Int] = []
     private(set) var phase = Phase.reveal
     private(set) var round = 0
@@ -100,12 +144,13 @@ final class BlendRules: PartyRules {
     private(set) var caughtSeat: Int?
     private var fakerGuess: String?
 
-    init?(players: [String], topics: [BlendTopic], undercover: Bool = false) {
+    init?(players: [String], topics: [BlendTopic], undercover: Bool = false, onePhone: Bool = false) {
         let usable = topics.filter { $0.words.count >= 9 }
         guard players.count >= PartyGame.blend.minPlayers, !usable.isEmpty else { return nil }
         self.players = players
         self.topics = usable
         self.undercover = undercover
+        self.onePhone = onePhone
         self.scores = Array(repeating: 0, count: players.count)
         startRound()
     }
@@ -132,16 +177,24 @@ final class BlendRules: PartyRules {
         let words = topics[topic].words.shuffled()
         secret = words[0]
         decoy = words[1]
+        // Undercover works best with a real near miss, so the Imposters' word fits the clues too.
+        if undercover, let pair = topics[topic].nearMisses.randomElement() {
+            let order = pair.shuffled()
+            secret = order[0]
+            decoy = order[1]
+        }
         let count = players.count >= BlendRules.twoImpostersFrom ? 2 : 1
         fakers = Array(Array(seats).shuffled().prefix(count)).sorted()
-        // An Imposter never has to go first.
-        starter = seats.filter { !fakers.contains($0) }.randomElement() ?? 0
+        // Anyone can go first, Imposters too, so going first gives nothing away.
+        starter = present.randomElement() ?? 0
         lap = 1
         seen = []
         votes = [:]
         options = []
         caughtSeat = nil
         fakerGuess = nil
+        recheck = nil
+        guessReady = true
         phase = .reveal
     }
 
@@ -149,8 +202,9 @@ final class BlendRules: PartyRules {
         guard seats.contains(seat), !away.contains(seat) else { return false }
         switch phase {
         case .reveal: return !seen.contains(seat)
+        case .clues: return seat == recheck
         case .vote: return votes[seat] == nil
-        case .guess: return seat == caughtSeat && fakerGuess == nil
+        case .guess: return seat == caughtSeat && fakerGuess == nil && guessReady
         default: return false
         }
     }
@@ -169,9 +223,19 @@ final class BlendRules: PartyRules {
         let host = PartySeat.isHost(seat)
         switch action {
         case .seen:
-            guard phase == .reveal, seats.contains(seat) else { return }
-            seen.insert(seat)
-            moveOnIfReady()
+            guard seats.contains(seat) else { return }
+            if phase == .reveal {
+                seen.insert(seat)
+                moveOnIfReady()
+            } else if phase == .clues, seat == recheck {
+                recheck = nil
+            }
+        case let .forgot(target):
+            guard host, phase == .clues, seats.contains(target), !away.contains(target) else { return }
+            recheck = target
+        case .ready:
+            guard host, phase == .guess else { return }
+            guessReady = true
         case let .vote(target):
             guard phase == .vote, seats.contains(seat), seats.contains(target), target != seat else { return }
             votes[seat] = target
@@ -185,6 +249,7 @@ final class BlendRules: PartyRules {
             lap += 1
         case .startVote:
             guard host, phase == .clues else { return }
+            recheck = nil
             phase = .vote
             moveOnIfReady()
         case .skipWaiting:
@@ -207,6 +272,7 @@ final class BlendRules: PartyRules {
             guard host, phase == .over else { return }
             scores = Array(repeating: 0, count: players.count)
             round = 0
+            games += 1
             startRound()
         }
     }
@@ -216,6 +282,10 @@ final class BlendRules: PartyRules {
         case .reveal:
             if present.allSatisfy({ seen.contains($0) }) {
                 phase = .clues
+            }
+        case .clues:
+            if let seat = recheck, away.contains(seat) {
+                recheck = nil
             }
         case .vote:
             if present.allSatisfy({ votes[$0] != nil }) {
@@ -241,6 +311,8 @@ final class BlendRules: PartyRules {
             var pool = topics[topic].words.filter { $0 != secret && !(undercover && $0 == decoy) }.shuffled()
             pool = Array(pool.prefix(7))
             options = (pool + [secret]).shuffled()
+            // On one phone the table sees who got caught first, then passes them the phone.
+            guessReady = !onePhone
             phase = .guess
         } else {
             finishRound()
@@ -298,6 +370,10 @@ final class BlendRules: PartyRules {
             waitingFor: seats.filter { isWaiting(for: $0) }.map { players[$0] },
             imposters: fakers.count,
             undercover: undercover,
+            games: games,
+            tie: open && PartyTally.leaders(votes).count > 1,
+            guessHandoff: phase == .guess && !guessReady,
+            rechecking: player && phase == .clues && seat == recheck,
             seat: seat,
             word: word,
             isFaker: knows,
@@ -338,6 +414,8 @@ struct BlendScreen: View {
     @State private var peek = false
     /// The secret card has been turned over this round.
     @State private var flipped = false
+    /// One phone: the table is picking who forgot their word.
+    @State private var forgetting = false
 
     private func send(_ action: BlendRules.Action) {
         ctx.send(PartyCoder.encode(action))
@@ -354,10 +432,28 @@ struct BlendScreen: View {
             case .over: over
             }
         }
-        .partySuspense(view.phase == .result ? "round\(view.round)" : nil, game: .blend)
-        .onChange(of: view.round) { _, _ in
-            // The card starts face down again next round.
-            flipped = false
+        .partySuspense(suspense, game: .blend)
+        .onChange(of: view.phase) { _, now in
+            // The card starts face down again every round, and in every new game.
+            if now == .reveal {
+                flipped = false
+            }
+            forgetting = false
+        }
+        .onChange(of: view.rechecking) { _, now in
+            if now {
+                flipped = false
+            }
+        }
+    }
+
+    /// Who got caught, and how the round ended, wait behind a drumroll. The game count keeps
+    /// round one of a new game from reusing the last game's key.
+    private var suspense: String? {
+        switch view.phase {
+        case .guess: return view.options.isEmpty ? "game\(view.games)round\(view.round)caught" : nil
+        case .result: return "game\(view.games)round\(view.round)"
+        default: return nil
         }
     }
 
@@ -385,6 +481,26 @@ struct BlendScreen: View {
 
     @ViewBuilder
     private var clues: some View {
+        if view.rechecking {
+            // One phone: another look at the card for whoever forgot their word.
+            PartyFlipCard(game: .blend, onFlip: { flipped = true }) {
+                secretCard
+            }
+            if flipped {
+                Button(L("blend.hide")) {
+                    send(.seen)
+                }
+                .buttonStyle(BigButtonStyle.color(PartyGame.blend.accent))
+                .accessibilityIdentifier("blend-seen")
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        } else {
+            cluesTable
+        }
+    }
+
+    @ViewBuilder
+    private var cluesTable: some View {
         PartyHeadline(L("blend.clues.title"), detail: L("blend.clues.detail", ["name": view.starter]))
         FlowLayout(spacing: 8) {
             PartyPill(text: L("blend.topic", ["topic": view.topic]), color: PartyGame.blend.accent)
@@ -412,6 +528,26 @@ struct BlendScreen: View {
             .buttonStyle(BigButtonStyle.plain)
         } else {
             PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
+        }
+        if ctx.pass && ctx.seat < 0 {
+            // One phone: whoever forgot their word gets the phone back for another look.
+            if forgetting {
+                PartyHeadline(L("blend.forgot"), detail: L("blend.forgot.detail"))
+                PartyPicker(
+                    choices: view.voters.map { PartyChoice(seat: $0.seat, name: $0.name) },
+                    accent: PartyGame.blend.accent,
+                    confirmKey: "blend.forgot.confirm"
+                ) { seat in
+                    forgetting = false
+                    send(.forgot(seat))
+                }
+            } else {
+                Button(L("blend.forgot")) {
+                    forgetting = true
+                }
+                .buttonStyle(BigButtonStyle.plainCompact)
+                .accessibilityIdentifier("blend-forgot")
+            }
         }
     }
 
@@ -452,8 +588,33 @@ struct BlendScreen: View {
             }
         } else {
             PartyHeadline(L("blend.caught", ["name": faker]), detail: L("blend.guess.wait", ["name": faker]))
-            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
+            if view.guessHandoff {
+                // One phone: everyone sees who got caught, then the phone goes to them.
+                if ctx.isHost {
+                    Button(L("blend.passTo", ["name": faker])) {
+                        send(.ready)
+                    }
+                    .buttonStyle(BigButtonStyle.color(PartyGame.blend.accent))
+                    .accessibilityIdentifier("blend-pass")
+                }
+            } else {
+                PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
+            }
         }
+    }
+
+    /// The host on how the round went: two Imposters, a split vote and Undercover each get their own lines.
+    private func hostMoment(stole: Bool) -> String {
+        if view.caught {
+            return stole ? "blend.stole" : "blend.caught"
+        }
+        if view.imposters > 1 {
+            return "blend.escaped.two"
+        }
+        if view.tie {
+            return "blend.escaped.tie"
+        }
+        return view.undercover ? "blend.escaped.undercover" : "blend.escaped"
     }
 
     @ViewBuilder
@@ -468,11 +629,10 @@ struct BlendScreen: View {
             color: view.caught && !stole ? Theme.success : Theme.danger,
             icon: PartyGame.blend.icon
         )
-        HostLine(text: HostSays(
-            !view.caught ? "blend.escaped" : stole ? "blend.stole" : "blend.caught",
-            ["name": view.caught ? caught : (view.fakerName ?? ""), "word": view.secret ?? ""],
-            salt: (view.secret ?? "") + caught
-        ))
+        let moment = hostMoment(stole: stole)
+        let values: [String: String] = ["name": view.caught ? caught : (view.fakerName ?? ""), "word": view.secret ?? ""]
+        let salt = (view.secret ?? "") + caught
+        HostLine(text: HostSays(moment, values, salt: salt) ?? HostSays("blend.escaped", values, salt: salt))
         if view.caught, let guess = view.fakerGuess, !guess.isEmpty {
             PartyNote(L("blend.result.guessed", ["name": caught, "word": guess]))
         }
@@ -493,6 +653,7 @@ struct BlendScreen: View {
         }
         PartySection(L("party.scores"))
         PartyScores(scores: view.scores, color: PartyGame.blend.accent)
+        PartyNote(L("blend.points"))
         if ctx.isHost {
             Button(L("party.nextRound")) {
                 send(.next)
@@ -540,6 +701,7 @@ struct BlendScreen: View {
                 Text(view.word ?? "")
                     .font(Theme.rounded(40, .black))
                     .multilineTextAlignment(.center)
+                    .lineLimit(2)
                     .minimumScaleFactor(0.5)
                     .accessibilityIdentifier("blend-word")
                 Text(L("blend.topic", ["topic": view.topic]))
@@ -557,8 +719,7 @@ struct BlendScreen: View {
     /// The secret stays covered until it is held down, so nobody reads it over a shoulder.
     private var peekCard: some View {
         HStack(spacing: 12) {
-            Image(systemName: peek ? "eye.fill" : "eye.slash.fill")
-                .font(.system(size: 18, weight: .heavy))
+            Glyph(peek ? "eye" : "eye-off", size: 21)
             Text(peek ? (view.isFaker ? L("blend.you.faker") : (view.word ?? "")) : L("blend.peek"))
                 .font(Theme.rounded(18, .heavy))
             Spacer(minLength: 0)

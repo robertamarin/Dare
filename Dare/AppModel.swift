@@ -22,6 +22,8 @@ struct Preferences: Codable, Equatable {
     var deviceID = UUID().uuidString
     /// Blend In's Undercover mode, remembered for next time.
     var undercover = false
+    /// The game modes ("strikes", "fingers", "chat") whose how to play sheet has already opened by itself.
+    var seenHowTo: [String] = []
 
     init() {}
 
@@ -43,6 +45,7 @@ struct Preferences: Codable, Equatable {
         myName = (try? values.decodeIfPresent(String.self, forKey: .myName)) ?? ""
         deviceID = (try? values.decodeIfPresent(String.self, forKey: .deviceID)) ?? UUID().uuidString
         undercover = (try? values.decodeIfPresent(Bool.self, forKey: .undercover)) ?? false
+        seenHowTo = (try? values.decodeIfPresent([String].self, forKey: .seenHowTo)) ?? []
     }
 }
 
@@ -73,6 +76,11 @@ final class AppModel {
     private(set) var guess: GuessGame?
     /// A party room: one phone passed around, a room on this phone, or someone else's room.
     private(set) var party: PartyRoom?
+    /// The id this phone gives a room so it gets its seat back after a drop. The phone's own vendor id,
+    /// which a backup never copies to another phone; the saved id only if there is none.
+    private var partyDeviceID: String {
+        PartyNet.deviceID(fallback: prefs.deviceID)
+    }
     /// Tonight's stakes: what the loser of the next game has to do. Empty for none. Not saved.
     var stakes: String {
         get { stakesText }
@@ -84,6 +92,12 @@ final class AppModel {
     private var stakesText = ""
     /// The videos of losers doing their punishment, kept on this phone.
     let shame = ShameStore()
+    /// Tonight's finished games, for the Night Awards. Never saved: a fresh launch is a fresh night.
+    private(set) var night = NightStats()
+    @ObservationIgnored private var lastNightResult: NightResult?
+    /// No Peeking keeps its scores from lap to lap, so the awards remember what was already counted.
+    @ObservationIgnored private weak var countedGuess: GuessGame?
+    @ObservationIgnored private var countedScores: [Int] = []
     /// The cards this group has already been dealt. Saved between launches.
     let memory: CardMemory
     /// How many cards are in the memory, for the Options screen.
@@ -228,7 +242,38 @@ final class AppModel {
     // MARK: Game
 
     var canPlay: Bool {
-        prefs.names.count >= 2 && !activeSelection.isEmpty
+        prefs.names.count >= 2 && !activeSelection.isEmpty && startProblem == nil
+    }
+
+    /// Why the chosen decks cannot start with these players and comfort filters, or nil when
+    /// they can. Shown on the home screen in place of the Play button.
+    var startProblem: String? {
+        guard prefs.names.count >= 2, !activeSelection.isEmpty, !isGuessSelection else { return nil }
+        let decks = chosenDecks
+        guard !decks.isEmpty else { return nil }
+        let settings = gameSettings
+        let players = prefs.names.count
+        if GameEngine.playableCount(decks: decks, settings: settings, playerCount: players) > 0 {
+            return nil
+        }
+        let titles = decks.compactMap { content.deck($0.info.id)?.title }
+        let deckName = titles.count == 1 ? titles[0] : L("home.problem.decks")
+        // Enough cards for a bigger table: it is the players, not the filters.
+        if players < 3, GameEngine.playableCount(decks: decks, settings: settings, playerCount: 3) > 0 {
+            return L("home.problem.players", ["deck": deckName])
+        }
+        return L("home.problem.filters", ["deck": deckName])
+    }
+
+    /// The forfeit lists a loser draws from. Adult forfeits that need a phone (texting, posting,
+    /// calling) only join in when the comfort filters allow phone and sending cards.
+    /// Draw with `content.line(keys:)`.
+    func forfeitKeys(adult: Bool) -> [String] {
+        guard adult else { return ["forfeit.family"] }
+        if isBlocked("phone") || isBlocked("send") {
+            return ["forfeit.adult"]
+        }
+        return ["forfeit.adult", "forfeit.adult.phone"]
     }
 
     /// True when the chosen deck is a No Peeking deck.
@@ -237,16 +282,8 @@ final class AppModel {
         return content.info(id)?.mode == .guess
     }
 
-    func startGame() {
-        if isGuessSelection {
-            guard let id = activeSelection.first, let deck = content.loaded(id),
-                  let started = GuessGame(playerNames: prefs.names, deck: deck, memory: memory) else { return }
-            game = nil
-            party = nil
-            guess = started
-            playSound("Start")
-            return
-        }
+    /// The chosen decks, ready for a dare game.
+    private var chosenDecks: [LoadedDeck] {
         var decks: [LoadedDeck] = []
         for id in activeSelection {
             if let deck = content.loaded(id) {
@@ -260,18 +297,40 @@ final class AppModel {
             info.group = "family"
             decks[0] = LoadedDeck(info: info, file: decks[0].file)
         }
-        let settings = GameSettings(
+        return decks
+    }
+
+    private var gameSettings: GameSettings {
+        GameSettings(
             heat: prefs.heat,
             strikeLimit: prefs.strikeLimit,
             groupCards: prefs.groupCards,
             blockedTags: Set(prefs.blocked)
         )
+    }
+
+    func startGame() {
+        if isGuessSelection {
+            guard let id = activeSelection.first, let deck = content.loaded(id),
+                  let started = GuessGame(playerNames: prefs.names, deck: deck, memory: memory) else { return }
+            game = nil
+            party = nil
+            guess = started
+            playSound("Start")
+            return
+        }
+        // A rematch: whoever lost the last game goes first.
+        var startingTurn = 0
+        if let last = game, last.isOver, last.players.map({ $0.name }) == prefs.names, let loser = last.loser {
+            startingTurn = loser
+        }
         let engine = GameEngine(
             playerNames: prefs.names,
-            decks: decks,
+            decks: chosenDecks,
             groupDeck: content.deck(content.manifest.groupDeck),
-            settings: settings,
-            memory: memory
+            settings: gameSettings,
+            memory: memory,
+            startingTurn: startingTurn
         )
         guard let engine = engine else { return }
         guess = nil
@@ -301,7 +360,7 @@ final class AppModel {
     func startParty(_ partyGame: PartyGame, phones: Bool) {
         party?.close()
         if phones {
-            let room = PartyRoom(host: hostName, device: prefs.deviceID, game: partyGame, network: !AppModel.isUITest)
+            let room = PartyRoom(host: hostName, device: partyDeviceID, game: partyGame, network: !AppModel.isUITest)
             room.settings = partySettings
             room.setStakes(stakes)
             party = room
@@ -352,7 +411,7 @@ final class AppModel {
         party?.close()
         game = nil
         guess = nil
-        party = PartyRoom(guest: prefs.myName, device: prefs.deviceID, network: !AppModel.isUITest)
+        party = PartyRoom(guest: prefs.myName, device: partyDeviceID, network: !AppModel.isUITest)
     }
 
     func endParty() {
@@ -370,9 +429,47 @@ final class AppModel {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
     }
 
-    /// Called when a game is played to the end.
-    func gameFinished() {
+    /// Called when a game is played to the end, with what happened in it for the Night Awards.
+    func gameFinished(_ result: NightResult? = nil) {
         prefs.gamesFinished += 1
+        if let result = result {
+            lastNightResult = result
+            night.record(result)
+        }
+    }
+
+    // MARK: Night Awards
+
+    /// A party game reached its last screen. The same result twice in a row counts once, so a
+    /// screen that shows up again (a phone that reconnects) does not count the game twice.
+    func recordNight(_ result: NightResult) {
+        guard result != lastNightResult else { return }
+        lastNightResult = result
+        night.record(result)
+    }
+
+    /// What a lap of No Peeking adds to the night: only the words guessed since the last lap.
+    func nightResult(for guess: GuessGame) -> NightResult {
+        let before = countedGuess === guess ? countedScores : []
+        countedGuess = guess
+        countedScores = guess.players.map { $0.score }
+        return NightResult.guess(guess, before: before)
+    }
+
+    /// Punishments filmed for the Hall of Shame tonight, by name.
+    var filmedTonight: [String: Int] {
+        var counts: [String: Int] = [:]
+        for clip in shame.clips where clip.date >= night.started {
+            for name in clip.loser.components(separatedBy: " & ") where !name.isEmpty {
+                counts[name, default: 0] += 1
+            }
+        }
+        return counts
+    }
+
+    /// Tonight's awards. The jokes are picked again every time.
+    func nightAwards() -> [NightAward] {
+        NightAwards.make(night, filmed: filmedTonight)
     }
 
     /// True once per app version, after the second finished game. Asking marks it as asked.
@@ -408,5 +505,369 @@ final class AppModel {
         if prefs.haptics {
             Feedback.success()
         }
+    }
+}
+
+// MARK: Night Awards
+
+/// The numbers the Night Awards are made from. Each game adds the ones it knows.
+enum NightStat: String, CaseIterable {
+    /// Dare cards done, and how many of them were hard.
+    case dares, hard
+    case skips
+    /// Votes lost on a group card in the dare game.
+    case roasted
+    /// Rules broken, and Time Bombs that went off in their hands.
+    case chaos
+    /// 4Head words guessed.
+    case words
+    /// Fill in the Blank points.
+    case laughs
+    /// Two Truths and a Lie, and Imposter, points.
+    case lies
+    /// Trivia Night points.
+    case brains
+    /// Be Honest and Who Said That? points.
+    case reads
+    /// Sketchy points.
+    case art
+    /// Mafia: dealt a Devil, and sent home.
+    case devil, wentHome
+
+    /// The stat a scored party game's points count toward. Nil for a game that only counts wins.
+    static func forParty(_ game: PartyGame) -> NightStat? {
+        switch game.rawValue {
+        case "punch": return .laughs
+        case "fib", "blend": return .lies
+        case "buzz": return .brains
+        case "vibe", "whosaid": return .reads
+        case "doodle": return .art
+        default: return nil
+        }
+    }
+}
+
+/// One finished game, as the Night Awards remember it.
+struct NightResult: Equatable {
+    var game: String
+    var players: [String]
+    var winners: [String] = []
+    var losers: [String] = []
+    /// By player name.
+    var stats: [String: [NightStat: Int]] = [:]
+
+    mutating func add(_ stat: NightStat, _ value: Int, to name: String) {
+        guard value > 0 else { return }
+        stats[name, default: [:]][stat, default: 0] += value
+    }
+
+    /// A dare game: the loser, whoever finished furthest from losing, and what everyone did.
+    static func dare(_ game: GameEngine) -> NightResult {
+        let players = game.players
+        // Never Have I Ever can have two losers.
+        let losers = game.losers.filter { players.indices.contains($0) }.map { players[$0].name }
+        let others = players.filter { !losers.contains($0.name) }
+        var winners: [String] = []
+        if game.mode == .fingers {
+            if let best = others.map({ $0.fingers }).max() {
+                winners = others.filter { $0.fingers == best }.map { $0.name }
+            }
+        } else if let best = others.map({ $0.strikes }).min() {
+            winners = others.filter { $0.strikes == best }.map { $0.name }
+        }
+        var result = NightResult(game: "dare", players: players.map { $0.name }, winners: winners, losers: losers)
+        for player in players {
+            result.add(.dares, player.done, to: player.name)
+            result.add(.hard, player.hardDone, to: player.name)
+            result.add(.skips, player.skipped, to: player.name)
+            result.add(.roasted, player.votesLost, to: player.name)
+            result.add(.chaos, player.rulesBroken + player.blownUp, to: player.name)
+        }
+        return result
+    }
+
+    /// A lap of 4Head. `before` is everyone's score when the last lap was counted.
+    static func guess(_ game: GuessGame, before: [Int]) -> NightResult {
+        let losers = game.losers.map { $0.name }
+        var result = NightResult(
+            game: "guess",
+            players: game.players.map { $0.name },
+            winners: losers.isEmpty ? [] : game.winners.map { $0.name },
+            losers: losers
+        )
+        for player in game.players {
+            let earlier = player.id < before.count ? before[player.id] : 0
+            result.add(.words, player.score - earlier, to: player.name)
+        }
+        return result
+    }
+
+    /// A scored party game: the top score wins, last place loses, and the points count toward its award.
+    static func party(_ game: PartyGame, scores: [PartyScore]) -> NightResult {
+        let points = scores.map { $0.score }
+        let top = points.max() ?? 0
+        let low = points.min() ?? 0
+        var result = NightResult(game: "party." + game.rawValue, players: scores.sorted { $0.seat < $1.seat }.map { $0.name })
+        if scores.count > 1 && top > low {
+            result.winners = scores.filter { $0.score == top }.map { $0.name }
+            result.losers = scores.filter { $0.score == low }.map { $0.name }
+        }
+        if let stat = NightStat.forParty(game) {
+            for score in scores {
+                result.add(stat, score.score, to: score.name)
+            }
+        }
+        return result
+    }
+
+    /// Mafia: the winning side, who was a Devil, and who got sent home.
+    static func mafia(_ view: NightRules.View) -> NightResult {
+        var result = NightResult(game: "party.night", players: view.seats.map { $0.name })
+        if let winner = view.winner {
+            for seat in view.seats {
+                let won: Bool
+                switch winner {
+                case .devils: won = seat.role == .devil
+                case .crasher: won = seat.role == .crasher
+                case .guests: won = seat.role != .devil && seat.role != .crasher
+                }
+                if won {
+                    result.winners.append(seat.name)
+                } else {
+                    result.losers.append(seat.name)
+                }
+            }
+        }
+        for seat in view.seats {
+            if seat.role == .devil {
+                result.add(.devil, 1, to: seat.name)
+            }
+            if !seat.alive {
+                result.add(.wentHome, 1, to: seat.name)
+            }
+        }
+        return result
+    }
+
+    /// Fishbowl: the winning team's players against the other team's.
+    static func fishbowl(_ view: FishbowlRules.View) -> NightResult {
+        var result = NightResult(game: "party.fishbowl", players: view.members.map { $0.name })
+        if let winner = view.winner {
+            result.winners = view.members.filter { $0.team == winner }.map { $0.name }
+            result.losers = view.members.filter { $0.team != winner }.map { $0.name }
+        }
+        return result
+    }
+
+    /// Code Words: the winning team against the other one.
+    static func links(_ view: LinksRules.View) -> NightResult {
+        var result = NightResult(game: "party.links", players: view.members.map { $0.name })
+        if let winner = view.winner {
+            result.winners = view.members.filter { $0.team == winner }.map { $0.name }
+            result.losers = view.members.filter { $0.team != winner }.map { $0.name }
+        }
+        return result
+    }
+}
+
+/// One player's night so far.
+struct NightPlayer: Equatable, Identifiable {
+    let name: String
+    var played = 0
+    var won = 0
+    var lost = 0
+    var stats: [NightStat: Int] = [:]
+    var id: String { name }
+
+    func value(_ stat: NightStat) -> Int {
+        stats[stat] ?? 0
+    }
+}
+
+/// Every game finished since the app was opened, by player. Kept in memory only.
+struct NightStats: Equatable {
+    let started: Date
+    private(set) var games = 0
+    /// In the order they first showed up.
+    private(set) var players: [NightPlayer] = []
+
+    init(started: Date = Date()) {
+        self.started = started
+    }
+
+    var isEmpty: Bool { players.isEmpty }
+
+    func player(_ name: String) -> NightPlayer? {
+        players.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+    }
+
+    mutating func record(_ result: NightResult) {
+        games += 1
+        var seen = Set<String>()
+        for name in result.players {
+            guard !name.isEmpty, seen.insert(name.lowercased()).inserted else { continue }
+            let index: Int
+            if let found = players.firstIndex(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+                index = found
+            } else {
+                players.append(NightPlayer(name: name))
+                index = players.count - 1
+            }
+            players[index].played += 1
+            if result.winners.contains(name) {
+                players[index].won += 1
+            }
+            if result.losers.contains(name) {
+                players[index].lost += 1
+            }
+            for (stat, value) in result.stats[name] ?? [:] {
+                players[index].stats[stat, default: 0] += value
+            }
+        }
+    }
+}
+
+/// One award on the Night Awards card.
+struct NightAward: Identifiable, Equatable {
+    enum Kind: String, CaseIterable {
+        case mvp, shame, fearless, chicken, comedy, brain, poker, suspicious, mind, picasso, words, target, chaos
+        /// For players who won nothing else, so everyone gets a line on the card.
+        case happy, extra, snacks
+
+        static let fallbacks: [Kind] = [.happy, .extra, .snacks]
+
+        var isFallback: Bool { Kind.fallbacks.contains(self) }
+
+        var icon: String {
+            switch self {
+            case .mvp: return "Icon-fearless"
+            case .shame: return "Icon-skull"
+            case .fearless: return "Icon-daredevil"
+            case .chicken: return "Icon-chicken"
+            case .comedy: return "Icon-game-punch"
+            case .brain: return "Icon-game-buzz"
+            case .poker: return "Icon-game-fib"
+            case .suspicious: return "Icon-game-night"
+            case .mind: return "Icon-game-whosaid"
+            case .picasso: return "Icon-game-doodle"
+            case .words: return "Icon-peek-mix"
+            case .target: return "Icon-target"
+            case .chaos: return "Icon-chaos"
+            case .happy: return "Icon-night-guest"
+            case .extra: return "Icon-untouchable"
+            case .snacks: return "Icon-party"
+            }
+        }
+    }
+
+    let kind: Kind
+    let name: String
+    let count: Int
+    let title: String
+    /// The number behind it, like "3 wins". Empty for awards without one.
+    let unit: String
+    let line: String
+    var id: String { kind.rawValue + "|" + name }
+}
+
+/// An award's name, the number under it and its jokes, from Content/<language>/party/awards.json.
+struct NightAwardText: Decodable {
+    let title: String
+    var one: String?
+    var other: String?
+    let lines: [String]
+}
+
+/// Turns the night into awards with real names on them.
+enum NightAwards {
+    /// The most rows the card has room for.
+    static let maxRows = 8
+    /// Awards to hand out when everyone already has one and there is more to say.
+    static let target = 6
+
+    static let text: [String: NightAwardText] =
+        ContentStore.shared.partyFile("awards", as: [String: NightAwardText].self) ?? [:]
+
+    /// How a player ranks for an award (0 is not in the running), and the number shown with it.
+    static func score(_ kind: NightAward.Kind, _ player: NightPlayer, filmed: Int) -> (rank: Int, shown: Int) {
+        switch kind {
+        case .mvp: return (player.won, player.won)
+        case .shame: return (player.lost + filmed, player.lost + filmed)
+        case .fearless: return (player.value(.dares) + player.value(.hard), player.value(.dares))
+        case .chicken: return (player.value(.skips), player.value(.skips))
+        case .comedy: return (player.value(.laughs), player.value(.laughs))
+        case .brain: return (player.value(.brains), player.value(.brains))
+        case .poker: return (player.value(.lies), player.value(.lies))
+        case .suspicious: return (player.value(.devil) * 2 + player.value(.wentHome), 0)
+        case .mind: return (player.value(.reads), player.value(.reads))
+        case .picasso: return (player.value(.art), player.value(.art))
+        case .words: return (player.value(.words), player.value(.words))
+        case .target: return (player.value(.roasted), player.value(.roasted))
+        case .chaos: return (player.value(.chaos), player.value(.chaos))
+        case .happy, .extra, .snacks: return (0, 0)
+        }
+    }
+
+    /// Every award goes to whoever leads it. When the lead is shared, someone without an award
+    /// yet gets it. Anyone still empty handed gets a consolation award, then the card is topped
+    /// up to `target` rows with the awards that were left over.
+    static func make(_ night: NightStats, filmed: [String: Int] = [:]) -> [NightAward] {
+        let players = night.players
+        guard !players.isEmpty else { return [] }
+        var given: [NightAward] = []
+        var awarded = Set<String>()
+        var usedLines = Set<String>()
+        var leftovers: [(kind: NightAward.Kind, leaders: [NightPlayer])] = []
+
+        func give(_ kind: NightAward.Kind, _ player: NightPlayer) {
+            let shown = score(kind, player, filmed: filmed[player.name] ?? 0).shown
+            let made = award(kind, name: player.name, count: shown, avoiding: usedLines)
+            usedLines.insert(made.line)
+            given.append(made)
+            awarded.insert(player.name)
+        }
+
+        for kind in NightAward.Kind.allCases where !kind.isFallback {
+            let ranks = players.map { score(kind, $0, filmed: filmed[$0.name] ?? 0).rank }
+            guard let top = ranks.max(), top > 0 else { continue }
+            let leaders = players.indices.filter { ranks[$0] == top }.map { players[$0] }
+            if given.count < maxRows, let pick = leaders.first(where: { !awarded.contains($0.name) }) {
+                give(kind, pick)
+            } else {
+                leftovers.append((kind: kind, leaders: leaders))
+            }
+        }
+
+        var consolation = 0
+        for player in players where !awarded.contains(player.name) && given.count < maxRows {
+            let kinds = NightAward.Kind.fallbacks
+            give(kinds[consolation % kinds.count], player)
+            consolation += 1
+        }
+
+        for item in leftovers where given.count < target {
+            if let pick = item.leaders.first {
+                give(item.kind, pick)
+            }
+        }
+
+        let order = NightAward.Kind.allCases
+        return given.enumerated().sorted { first, second in
+            let a = order.firstIndex(of: first.element.kind) ?? 0
+            let b = order.firstIndex(of: second.element.kind) ?? 0
+            return a != b ? a < b : first.offset < second.offset
+        }.map { $0.element }
+    }
+
+    static func award(_ kind: NightAward.Kind, name: String, count: Int, avoiding used: Set<String> = []) -> NightAward {
+        let entry = text[kind.rawValue]
+        var unit = ""
+        if count > 0, let one = entry?.one, let other = entry?.other {
+            unit = (count == 1 ? one : other).replacingOccurrences(of: "{n}", with: String(count))
+        }
+        let lines = entry?.lines ?? []
+        let fresh = lines.filter { !used.contains($0.replacingOccurrences(of: "{name}", with: name)) }
+        let line = (fresh.randomElement() ?? lines.randomElement() ?? "").replacingOccurrences(of: "{name}", with: name)
+        return NightAward(kind: kind, name: name, count: count, title: entry?.title ?? kind.rawValue, unit: unit, line: line)
     }
 }

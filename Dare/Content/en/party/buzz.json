@@ -174,7 +174,7 @@
     "64"
    ],
    "c": 0,
-   "cat": "Pop culture"
+   "cat": "Music"
   },
   {
    "q": "Which composer kept writing music after losing his hearing?",
@@ -984,7 +984,7 @@
    "a": [
     "A guy named German",
     "Germany",
-    "A German baker",
+    "A German king's chef",
     "A German king"
    ],
    "c": 0,
@@ -2080,7 +2080,7 @@
    "cat": "Pop culture"
   },
   {
-   "q": "How many fingers does Homer Simpson have on each hand?",
+   "q": "Counting the thumb, how many fingers does Homer Simpson have on each hand?",
    "a": [
     "4",
     "5",

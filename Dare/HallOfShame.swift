@@ -43,14 +43,20 @@ final class ShameStore {
         folder.appendingPathComponent(clip.file)
     }
 
-    /// Copies a video in, newest first. Returns nil if the file could not be copied.
+    /// Moves a video in, newest first, so a two minute clip does not sit on the phone twice.
+    /// Copies it when it cannot be moved. Returns nil if the file could not be kept at all.
     @discardableResult
     func add(video: URL, loser: String, punishment: String, game: String) -> ShameClip? {
         let clip = ShameClip(id: UUID().uuidString, loser: loser, punishment: punishment, game: game, date: Date())
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         do {
-            try FileManager.default.copyItem(at: video, to: url(for: clip))
+            try FileManager.default.moveItem(at: video, to: url(for: clip))
         } catch {
-            return nil
+            do {
+                try FileManager.default.copyItem(at: video, to: url(for: clip))
+            } catch {
+                return nil
+            }
         }
         clips.insert(clip, at: 0)
         save()
@@ -92,20 +98,17 @@ struct HallOfShameView: View {
                     Button {
                         dismiss()
                     } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 15, weight: .heavy))
+                        Glyph("close", size: 18)
                             .frame(width: 40, height: 40)
                             .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.surface2), depth: 3, line: 2.5))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(L("party.exit.cancel"))
+                    .accessibilityLabel(L("over.poster.close"))
                     .accessibilityIdentifier("shame-close")
                 }
                 if model.shame.clips.isEmpty {
                     VStack(spacing: 12) {
-                        Image(systemName: "video.badge.plus")
-                            .font(.system(size: 54, weight: .bold))
-                            .foregroundStyle(Theme.gold)
+                        StickerIcon(name: "Icon-camera", size: 110)
                         Text(L("shame.empty"))
                             .font(Theme.rounded(17, .heavy))
                             .multilineTextAlignment(.center)
@@ -143,7 +146,7 @@ struct HallOfShameView: View {
                 }
                 deleting = nil
             }
-            Button(L("party.exit.cancel"), role: .cancel) {
+            Button(L("shame.keep"), role: .cancel) {
                 deleting = nil
             }
         }
@@ -170,7 +173,7 @@ struct HallOfShameView: View {
                     .foregroundStyle(Theme.muted)
                 HStack(spacing: 10) {
                     ShareLink(item: model.shame.url(for: clip)) {
-                        Label(L("shame.share"), systemImage: "square.and.arrow.up")
+                        Label(L("shame.share"), glyph: "share")
                             .font(Theme.rounded(13, .black))
                             .foregroundStyle(Theme.ink)
                             .padding(.horizontal, 12)
@@ -180,8 +183,7 @@ struct HallOfShameView: View {
                     Button {
                         deleting = clip
                     } label: {
-                        Image(systemName: "trash.fill")
-                            .font(.system(size: 13, weight: .black))
+                        Glyph("trash", size: 16)
                             .foregroundStyle(.white)
                             .frame(width: 34, height: 30)
                             .stickerCapsule(Theme.danger, depth: 2, line: 2)
@@ -213,8 +215,7 @@ struct ShameThumb: View {
                     .resizable()
                     .scaledToFill()
             }
-            Image(systemName: "play.fill")
-                .font(.system(size: 24, weight: .black))
+            Glyph("play", size: 27)
                 .foregroundStyle(.white)
                 .shadow(radius: 4)
         }
@@ -252,7 +253,7 @@ struct ShamePlayer: View {
                 .font(Theme.rounded(15, .semibold))
                 .fixedSize(horizontal: false, vertical: true)
             ShareLink(item: url) {
-                Label(L("shame.share"), systemImage: "square.and.arrow.up")
+                Label(L("shame.share"), glyph: "share")
             }
             .buttonStyle(BigButtonStyle.color(Theme.danger))
         }
@@ -269,7 +270,8 @@ struct ShamePlayer: View {
         }
         .onDisappear {
             player?.pause()
-            try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [])
+            // Back to the sound effects' setting: loud on silent, and mixed with the party's music.
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
         }
     }
 }

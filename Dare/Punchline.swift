@@ -4,7 +4,7 @@ import SwiftUI
 // without knowing who wrote what. Votes are points. The last round counts double.
 
 final class PunchRules: PartyRules {
-    enum Phase: String, Codable {
+    enum Phase: String, Codable, CaseIterable {
         case write, vote, results, over
     }
 
@@ -16,6 +16,8 @@ final class PunchRules: PartyRules {
         var author: String?
         var votes: Int?
         var sweep: Bool
+        /// The points this answer earned this round, once the votes are in.
+        var gained: Int?
     }
 
     struct View: Codable, Equatable {
@@ -33,14 +35,18 @@ final class PunchRules: PartyRules {
         var myAnswer: String?
         var myVote: Int?
         var canVote: Bool
+        /// The host may move on without the stragglers.
+        var canSkip: Bool
+        /// Where the game is. Votes and skips sent for an earlier step are ignored.
+        var step: Int
     }
 
     enum Action: Codable, Equatable {
         case answer(String)
-        case vote(Int)
+        case vote(Int, step: Int)
         case next
         case again
-        case skipWaiting
+        case skipWaiting(step: Int)
     }
 
     static let rounds = 3
@@ -61,6 +67,8 @@ final class PunchRules: PartyRules {
     private(set) var votes: [Int: Int] = [:]
     private(set) var scores: [Int]
     private var away: Set<Int> = []
+    /// Players a "{name}" prompt has already put on the hook, so everyone gets a turn.
+    private var named: Set<Int> = []
 
     init?(players: [String], prompts: [String]) {
         guard players.count >= PartyGame.punch.minPlayers, prompts.count >= PunchRules.rounds else { return nil }
@@ -73,6 +81,33 @@ final class PunchRules: PartyRules {
     private var seats: Range<Int> { 0..<players.count }
     private var isDouble: Bool { round == PunchRules.rounds }
 
+    /// Where the game is: the round and the phase.
+    var step: Int {
+        round * 10 + (Phase.allCases.firstIndex(of: phase) ?? 0)
+    }
+
+    /// The host may skip the stragglers: while writing only once there are two answers to vote between.
+    var canSkip: Bool {
+        switch phase {
+        case .write: return answers.count >= 2
+        case .vote: return true
+        default: return false
+        }
+    }
+
+    /// Someone at the table who hasn't been named in a prompt yet.
+    private func nextNamed() -> Int {
+        let here = seats.filter { !away.contains($0) }
+        var pool = here.filter { !named.contains($0) }
+        if pool.isEmpty {
+            named = []
+            pool = here.isEmpty ? Array(seats) : here
+        }
+        let pick = pool.randomElement() ?? 0
+        named.insert(pick)
+        return pick
+    }
+
     private func startRound() {
         round += 1
         var choices = Array(prompts.indices).filter { !used.contains($0) }
@@ -83,7 +118,8 @@ final class PunchRules: PartyRules {
         let pick = choices.randomElement() ?? 0
         used.append(pick)
         // "{name}" in a prompt puts someone at the party on the hook.
-        prompt = prompts[pick].replacingOccurrences(of: "{name}", with: players.randomElement() ?? "")
+        let line = prompts[pick]
+        prompt = line.contains("{name}") ? line.replacingOccurrences(of: "{name}", with: players[nextNamed()]) : line
         answers = [:]
         order = []
         votes = [:]
@@ -101,6 +137,15 @@ final class PunchRules: PartyRules {
         case .write: return answers[seat] == nil
         case .vote: return votes[seat] == nil && canVote(seat)
         default: return false
+        }
+    }
+
+    /// What a passed phone is for right now, said on the curtain.
+    func stepTitle(for seat: Int) -> String {
+        switch phase {
+        case .write: return L("punch.step.write")
+        case .vote: return L("punch.step.vote")
+        default: return ""
         }
     }
 
@@ -123,12 +168,12 @@ final class PunchRules: PartyRules {
             guard phase == .write, seats.contains(seat), !text.isEmpty else { return }
             answers[seat] = String(text.prefix(PunchRules.maxAnswer))
             moveOnIfReady()
-        case let .vote(author):
-            guard phase == .vote, seats.contains(seat), author != seat, order.contains(author), votes[seat] == nil else { return }
+        case let .vote(author, at):
+            guard phase == .vote, at == step, seats.contains(seat), author != seat, order.contains(author), votes[seat] == nil else { return }
             votes[seat] = author
             moveOnIfReady()
-        case .skipWaiting:
-            guard host else { return }
+        case let .skipWaiting(at):
+            guard host, at == step, canSkip else { return }
             if phase == .write {
                 startVote()
             } else if phase == .vote {
@@ -166,21 +211,24 @@ final class PunchRules: PartyRules {
     }
 
     private func score() {
-        let multiplier = isDouble ? 2 : 1
         for author in order {
-            let got = PartyTally.count(votes, for: author)
-            scores[author] += got * PunchRules.pointsPerVote * multiplier
-            if isSweep(author) {
-                scores[author] += PunchRules.sweepBonus * multiplier
-            }
+            scores[author] += gained(author)
         }
         phase = .results
     }
 
-    /// Every other voter picked this answer.
+    /// What an answer earns this round: points per vote, the sweep bonus, doubled in the last round.
+    private func gained(_ author: Int) -> Int {
+        let multiplier = isDouble ? 2 : 1
+        let votePoints = PartyTally.count(votes, for: author) * PunchRules.pointsPerVote
+        let bonus = isSweep(author) ? PunchRules.sweepBonus : 0
+        return (votePoints + bonus) * multiplier
+    }
+
+    /// Every other voter picked this answer, and there were at least three of them.
     private func isSweep(_ author: Int) -> Bool {
         let voters = votes.keys.filter { $0 != author }
-        return voters.count >= 2 && voters.allSatisfy { votes[$0] == author }
+        return voters.count >= 3 && voters.allSatisfy { votes[$0] == author }
     }
 
     func viewData(for seat: Int) -> Data {
@@ -196,7 +244,8 @@ final class PunchRules: PartyRules {
                 mine: author == seat,
                 author: open ? players[author] : nil,
                 votes: open ? PartyTally.count(votes, for: author) : nil,
-                sweep: open && isSweep(author)
+                sweep: open && isSweep(author),
+                gained: open ? gained(author) : nil
             )
         }
         if open {
@@ -215,7 +264,9 @@ final class PunchRules: PartyRules {
             answered: answers[seat] != nil,
             myAnswer: answers[seat],
             myVote: votes[seat],
-            canVote: phase == .vote && seats.contains(seat) && canVote(seat)
+            canVote: phase == .vote && seats.contains(seat) && canVote(seat),
+            canSkip: canSkip,
+            step: step
         )
     }
 
@@ -237,7 +288,7 @@ final class PunchRules: PartyRules {
             return view.answered ? nil : .answer(botLines.randomElement() ?? "Something")
         case .vote:
             guard view.canVote, view.myVote == nil else { return nil }
-            return view.entries.filter { !$0.mine }.randomElement().map { .vote($0.id) }
+            return view.entries.filter { !$0.mine }.randomElement().map { .vote($0.id, step: view.step) }
         default:
             return nil
         }
@@ -258,7 +309,7 @@ struct PunchScreen: View {
     }
 
     var body: some View {
-        PartyPage(game: .punch, kicker: L("party.roundOf", ["n": String(view.round), "of": String(view.rounds)])) {
+        PartyPage(game: .punch, kicker: view.phase == .over ? L("party.final") : L("party.roundOf", ["n": String(view.round), "of": String(view.rounds)])) {
             promptCard
             switch view.phase {
             case .write: write
@@ -306,12 +357,17 @@ struct PunchScreen: View {
                 .lineLimit(2...4)
                 .font(Theme.rounded(20, .heavy))
                 .focused($typing)
+                .submitLabel(.done)
                 .padding(16)
                 .sticker(Theme.surface2, radius: 18, depth: 4)
                 .padding(.bottom, 4)
                 .accessibilityIdentifier("punch-field")
                 .onChange(of: text) { _, value in
-                    if value.count > PunchRules.maxAnswer {
+                    // Return puts the keyboard away instead of starting a new line, so Send is never hidden.
+                    if value.contains(where: \.isNewline) {
+                        text = String(value.filter { !$0.isNewline }.prefix(PunchRules.maxAnswer))
+                        typing = false
+                    } else if value.count > PunchRules.maxAnswer {
                         text = String(value.prefix(PunchRules.maxAnswer))
                     }
                 }
@@ -329,8 +385,14 @@ struct PunchScreen: View {
                 PartyPill(text: L("punch.yours", ["text": mine]), color: Theme.surface2)
             }
             PartyHeadline(L("punch.writing"), detail: L("punch.writing.detail"))
-            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
+            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: view.canSkip ? skip : nil)
         }
+    }
+
+    /// The host's "Don't wait" for this step. The rules ignore it until there is enough to go on.
+    private var skip: () -> Void {
+        let step = view.step
+        return { send(.skipWaiting(step: step)) }
     }
 
     @ViewBuilder
@@ -367,7 +429,7 @@ struct PunchScreen: View {
             }
             Button(L("punch.vote.send")) {
                 if let picked = picked {
-                    send(.vote(picked))
+                    send(.vote(picked, step: view.step))
                 }
             }
             .buttonStyle(picked == nil ? BigButtonStyle.off : BigButtonStyle.color(PartyGame.punch.accent))
@@ -375,7 +437,7 @@ struct PunchScreen: View {
             .accessibilityIdentifier("punch-vote")
         } else {
             PartyHeadline(L("punch.voting"), detail: L("punch.voting.detail"))
-            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
+            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: view.canSkip ? skip : nil)
         }
     }
 
@@ -392,7 +454,7 @@ struct PunchScreen: View {
             moment = "punch.sweep"
         } else if tied {
             moment = "punch.tie"
-        } else if flop != nil && view.entries.count > 2 {
+        } else if flop != nil && view.entries.count >= 2 {
             moment = "punch.flop"
         } else {
             moment = "punch.win"
@@ -425,6 +487,10 @@ struct PunchScreen: View {
                     Spacer(minLength: 0)
                     Text(entry.votes == 1 ? L("punch.vote.one") : L("punch.votes", ["n": String(entry.votes ?? 0)]))
                         .font(Theme.rounded(13, .black))
+                    if let gained = entry.gained, gained > 0 {
+                        Text("+" + String(gained))
+                            .font(Theme.rounded(15, .black))
+                    }
                 }
                 Text(entry.text)
                     .font(Theme.rounded(18, .heavy))

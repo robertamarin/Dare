@@ -20,7 +20,7 @@ struct OptionsView: View {
                             }
                         }
                     )) {
-                        ForEach(Heat.allCases) { heat in
+                        ForEach(HeatPicker.order) { heat in
                             Text(L("heat." + heat.rawValue)).tag(heat)
                         }
                     }
@@ -161,8 +161,7 @@ struct PaywallView: View {
             .padding(.leading, -6)
             ForEach(["paywall.line1", "paywall.line2", "paywall.line3"], id: \.self) { key in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 14, weight: .heavy))
+                    Glyph("check", size: 17)
                         .foregroundStyle(Theme.success)
                     Text(L(key))
                         .font(Theme.rounded(16, .bold))
@@ -216,7 +215,8 @@ struct HeatPicker: View {
     let heat: Heat
     let onPick: (Heat) -> Void
 
-    private static let order: [Heat] = [.chill, .classic, .rising, .wild]
+    /// Mildest to wildest. The Options screen lists them in the same order.
+    static let order: [Heat] = [.chill, .classic, .rising, .wild]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -239,8 +239,9 @@ struct HeatPicker: View {
             onPick(option)
         } label: {
             VStack(spacing: 4) {
-                Image(systemName: Self.symbol(option))
-                    .font(.system(size: 17, weight: .black))
+                StickerIcon(name: "IconSmall-heat-" + option.rawValue, size: 30)
+                    .scaleEffect(on ? 1.12 : 1)
+                    .rotationEffect(.degrees(on ? -6 : 0))
                 Text(L("heat." + option.rawValue))
                     .font(Theme.rounded(13, .black))
                     .lineLimit(1)
@@ -263,9 +264,9 @@ struct HeatPicker: View {
     static func symbol(_ heat: Heat) -> String {
         switch heat {
         case .chill: return "snowflake"
-        case .classic: return "dice.fill"
-        case .rising: return "thermometer.medium"
-        case .wild: return "flame.fill"
+        case .classic: return "dice"
+        case .rising: return "thermometer"
+        case .wild: return "flame"
         }
     }
 
@@ -279,14 +280,16 @@ struct HeatPicker: View {
     }
 }
 
-/// Asked once, the first time an adult deck is picked.
+/// Asked once, the first time an adult deck or Wild heat is picked.
 struct AgeGateView: View {
+    /// What needs the check: a deck (the default) or Wild heat ("age.body.heat").
+    var message: String = L("age.body")
     let onConfirm: () -> Void
     let onCancel: () -> Void
 
     var body: some View {
         SheetScaffold(title: L("age.title")) {
-            Text(L("age.body"))
+            Text(message)
                 .font(Theme.rounded(16, .semibold))
                 .foregroundStyle(Theme.muted)
                 .padding(.bottom, 10)

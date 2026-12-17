@@ -65,7 +65,8 @@ final class GameEngine {
     private(set) var otherA = 0
     private(set) var otherB = 0
     private(set) var rules: [ActiveRule] = []
-    private(set) var loser: Int?
+    /// Everyone who lost. Usually one player; Never Have I Ever can knock out two on the same card.
+    private(set) var losers: [Int] = []
 
     @ObservationIgnored private let allCards: [GameCard]
     @ObservationIgnored private var pool: [GameCard]
@@ -73,43 +74,73 @@ final class GameEngine {
     @ObservationIgnored private var sinceGroup = 0
     @ObservationIgnored private var ruleCounter = 0
     @ObservationIgnored private let memory: CardMemory?
+    /// The last few moves, newest last, so a wrong tap can be taken back.
+    private var history: [Snapshot] = []
+
+    /// Everything a move can change, saved just before the move.
+    private struct Snapshot {
+        let players: [PlayerState]
+        let turn: Int
+        let turnCount: Int
+        let current: GameCard
+        let otherA: Int
+        let otherB: Int
+        let rules: [ActiveRule]
+        let losers: [Int]
+        let pool: [GameCard]
+        let groupPool: [GameCard]
+        let sinceGroup: Int
+        let ruleCounter: Int
+    }
 
     /// Strikes for holding the phone when a Time Bomb goes off.
     static let bombStrikes = 2
     /// With fewer unseen cards than this left, a deck starts over.
     static let freshMinimum = 12
+    /// How many moves can be taken back.
+    static let undoLimit = 5
 
-    /// Returns nil when there are fewer than two players or no cards to play.
-    /// With a memory, cards the group has already seen are held back until the rest are played.
+    /// Whether a card can be dealt to this table with these comfort filters.
+    static func allowed(_ card: Card, blocked: Set<String>, playerCount: Int) -> Bool {
+        if let tags = card.tags, !blocked.isDisjoint(with: tags) { return false }
+        if card.text.contains("{b}") && playerCount < 3 { return false }
+        // With two players a vote is just pointing at each other.
+        if card.kind == .vote && playerCount < 3 { return false }
+        return true
+    }
+
+    /// How many cards of these decks a game could deal, group cards not counted.
+    /// Zero means the comfort filters (or the number of players) leave nothing to play.
+    static func playableCount(decks: [LoadedDeck], settings: GameSettings, playerCount: Int) -> Int {
+        var count = 0
+        for deck in decks {
+            for card in deck.file.cards where allowed(card, blocked: settings.blockedTags, playerCount: playerCount) {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    /// Returns nil when there are fewer than two players or no cards to play, including when
+    /// the comfort filters remove every card. With a memory, cards the group has already seen
+    /// are held back until the rest are played. `startingTurn` is the player who goes first.
     init?(
         playerNames: [String],
         decks: [LoadedDeck],
         groupDeck: DeckFile?,
         settings: GameSettings,
-        memory: CardMemory? = nil
+        memory: CardMemory? = nil,
+        startingTurn: Int = 0
     ) {
         guard playerNames.count >= 2, let first = decks.first else { return nil }
         let playerCount = playerNames.count
+        let blocked = settings.blockedTags
 
-        func allowed(_ card: Card, blocked: Set<String>) -> Bool {
-            if let tags = card.tags, !blocked.isDisjoint(with: tags) { return false }
-            if card.text.contains("{b}") && playerCount < 3 { return false }
-            return true
-        }
-        func cards(blocked: Set<String>) -> [GameCard] {
-            var result: [GameCard] = []
-            for deck in decks {
-                for card in deck.file.cards where allowed(card, blocked: blocked) {
-                    result.append(GameCard(card: card, deckID: deck.info.id))
-                }
+        var everything: [GameCard] = []
+        for deck in decks {
+            for card in deck.file.cards where GameEngine.allowed(card, blocked: blocked, playerCount: playerCount) {
+                everything.append(GameCard(card: card, deckID: deck.info.id))
             }
-            return result
-        }
-
-        var everything = cards(blocked: settings.blockedTags)
-        if everything.isEmpty {
-            // The comfort filters removed every card. Ignore them rather than start an empty game.
-            everything = cards(blocked: [])
         }
         guard let firstCard = everything.first else { return nil }
 
@@ -117,7 +148,7 @@ final class GameEngine {
         let audiences = Set(decks.compactMap { $0.info.group })
         if settings.groupCards, first.info.mode == .strikes, !audiences.isEmpty, let groupDeck = groupDeck {
             let familyOnly = audiences.contains("family")
-            for card in groupDeck.cards where allowed(card, blocked: settings.blockedTags) {
+            for card in groupDeck.cards where GameEngine.allowed(card, blocked: blocked, playerCount: playerCount) {
                 if familyOnly && card.family != true { continue }
                 group.append(GameCard(card: card, deckID: groupDeck.id))
             }
@@ -151,6 +182,7 @@ final class GameEngine {
         self.groupPool = freshGroup
         self.memory = memory
         self.current = firstCard
+        self.turn = startingPlayers.indices.contains(startingTurn) ? startingTurn : 0
         draw()
     }
 
@@ -158,7 +190,18 @@ final class GameEngine {
 
     var currentPlayer: PlayerState { players[turn] }
     var round: Int { turnCount / max(players.count, 1) + 1 }
-    var isOver: Bool { loser != nil }
+    var isOver: Bool { !losers.isEmpty }
+
+    /// The player who lost, or the first of them when two went out on the same card.
+    var loser: Int? { losers.first }
+
+    /// The losers' names joined with " & ", the way the Hall of Shame writes them.
+    var loserNames: String {
+        losers.filter { players.indices.contains($0) }.map { players[$0].name }.joined(separator: " & ")
+    }
+
+    /// True when there is a move to take back.
+    var canUndo: Bool { !history.isEmpty }
 
     /// How many different cards this game can deal, group cards not counted.
     var cardCount: Int { allCards.count }
@@ -166,6 +209,11 @@ final class GameEngine {
     /// True for the rule cards that apply to the whole group (they come from the group deck).
     var isGroupRule: Bool {
         current.card.kind == .rule && current.deckID == groupDeckID
+    }
+
+    /// Votes, Time Bombs and group rules are for the whole table, not the player whose turn it is.
+    var isEveryoneCard: Bool {
+        mode == .strikes && (current.card.kind == .vote || current.card.kind == .bomb || isGroupRule)
     }
 
     /// Strikes taken for skipping the current card. Easy cards cost the most to skip.
@@ -258,6 +306,7 @@ final class GameEngine {
     @discardableResult
     func complete() -> Int {
         guard !isOver else { return 0 }
+        remember()
         let removes = completingRemovesStrike
         players[turn].done += 1
         if current.card.level == 3 {
@@ -277,6 +326,7 @@ final class GameEngine {
     @discardableResult
     func skip() -> Int {
         guard !isOver else { return 0 }
+        remember()
         let cost = skipCost
         players[turn].skipped += 1
         addStrikes(cost, to: turn)
@@ -287,6 +337,7 @@ final class GameEngine {
     /// Ends a vote or duel card. The loser, if there is one, takes a strike.
     func resolveGroup(loser index: Int?) {
         guard !isOver else { return }
+        remember()
         if let index = index, players.indices.contains(index) {
             players[index].votesLost += 1
             addStrikes(1, to: index)
@@ -297,6 +348,7 @@ final class GameEngine {
     /// Ends a Time Bomb card. Whoever was holding the phone takes the strikes.
     func explode(on index: Int?) {
         guard !isOver else { return }
+        remember()
         if let index = index, players.indices.contains(index) {
             players[index].blownUp += 1
             addStrikes(GameEngine.bombStrikes, to: index)
@@ -307,6 +359,7 @@ final class GameEngine {
     /// Starts a rule that applies to everyone until the current player's next turn.
     func acceptGroupRule() {
         guard !isOver else { return }
+        remember()
         addRule()
         advance()
     }
@@ -314,28 +367,70 @@ final class GameEngine {
     /// Someone broke an active rule and takes a strike.
     func breakRule(by index: Int) {
         guard !isOver, players.indices.contains(index) else { return }
+        remember()
         players[index].rulesBroken += 1
         addStrikes(1, to: index)
     }
 
     /// Never Have I Ever: everyone who has done it loses a finger.
+    /// Everyone who runs out on the same card loses together.
     func resolveNever(haveDone: Set<Int>) {
         guard !isOver else { return }
+        remember()
         for index in players.indices where haveDone.contains(index) {
             players[index].fingers -= 1
-            if players[index].fingers <= 0 && loser == nil {
-                loser = index
-            }
         }
+        losers = players.indices.filter { players[$0].fingers <= 0 }
         advance()
     }
 
     /// Curious Questions: move to the next question.
     func nextQuestion() {
+        guard !isOver else { return }
+        remember()
         advance()
     }
 
+    /// Takes back the last move: strikes, fingers, rules, whose turn it is and the card on screen.
+    /// Also takes back the move that ended the game.
+    func undo() {
+        guard let last = history.popLast() else { return }
+        players = last.players
+        turn = last.turn
+        turnCount = last.turnCount
+        current = last.current
+        otherA = last.otherA
+        otherB = last.otherB
+        rules = last.rules
+        losers = last.losers
+        pool = last.pool
+        groupPool = last.groupPool
+        sinceGroup = last.sinceGroup
+        ruleCounter = last.ruleCounter
+    }
+
     // MARK: Internals
+
+    /// Saves the state before a move, for undo.
+    private func remember() {
+        history.append(Snapshot(
+            players: players,
+            turn: turn,
+            turnCount: turnCount,
+            current: current,
+            otherA: otherA,
+            otherB: otherB,
+            rules: rules,
+            losers: losers,
+            pool: pool,
+            groupPool: groupPool,
+            sinceGroup: sinceGroup,
+            ruleCounter: ruleCounter
+        ))
+        if history.count > GameEngine.undoLimit {
+            history.removeFirst(history.count - GameEngine.undoLimit)
+        }
+    }
 
     private func addRule() {
         ruleCounter += 1
@@ -345,16 +440,22 @@ final class GameEngine {
     private func addStrikes(_ amount: Int, to index: Int) {
         guard players.indices.contains(index) else { return }
         players[index].strikes = max(0, players[index].strikes + amount)
-        if mode == .strikes && players[index].strikes >= settings.strikeLimit && loser == nil {
-            loser = index
+        if mode == .strikes && players[index].strikes >= settings.strikeLimit && losers.isEmpty {
+            losers = [index]
         }
     }
 
     private func advance() {
-        guard loser == nil else { return }
+        guard losers.isEmpty else { return }
         turn = (turn + 1) % players.count
         turnCount += 1
         draw()
+    }
+
+    /// How far Heat Up has climbed. A step is a round at a small table, but never more than
+    /// six turns, so a table of twelve does not wait 24 turns for its first hard card.
+    private var heatStep: Int {
+        turnCount / max(min(players.count, 6), 2) + 1
     }
 
     private func levelWeights() -> [Int: Double]? {
@@ -362,13 +463,14 @@ final class GameEngine {
         case .classic:
             return nil
         case .chill:
-            return [1: 0.7, 2: 0.3, 3: 0.0]
+            return [1: 0.85, 2: 0.15, 3: 0.0]
         case .wild:
             return [1: 0.1, 2: 0.4, 3: 0.5]
         case .rising:
-            if round <= 2 { return [1: 0.7, 2: 0.3, 3: 0.0] }
-            if round <= 4 { return [1: 0.4, 2: 0.45, 3: 0.15] }
-            if round <= 6 { return [1: 0.2, 2: 0.45, 3: 0.35] }
+            let step = heatStep
+            if step <= 2 { return [1: 0.7, 2: 0.3, 3: 0.0] }
+            if step <= 4 { return [1: 0.4, 2: 0.45, 3: 0.15] }
+            if step <= 6 { return [1: 0.2, 2: 0.45, 3: 0.35] }
             return [1: 0.1, 2: 0.4, 3: 0.5]
         }
     }
@@ -451,6 +553,18 @@ final class GameEngine {
             }
             if next == nil {
                 next = takeRandom(from: &pool)
+            }
+            // Right after a reshuffle the card just played can come straight back, which a small
+            // House Deck makes likely. Put it back and deal another, of the same level if there is one.
+            if turnCount > 0, let taken = next, taken.card.id == current.card.id, !pool.isEmpty {
+                var other = takeRandom(from: &pool, level: taken.card.level)
+                if other == nil {
+                    other = takeRandom(from: &pool)
+                }
+                if let other = other {
+                    pool.append(taken)
+                    next = other
+                }
             }
             sinceGroup += 1
         }

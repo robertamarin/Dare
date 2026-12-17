@@ -124,6 +124,25 @@ final class ContentStore {
         return filled(chosen, values)
     }
 
+    /// A random one-liner drawn from several lists of lines.json at once, as if they were one list.
+    /// Used for forfeits, where the phone ones only join in when the comfort filters allow them.
+    func line(keys: [String], _ values: [String: String] = [:], not previous: String? = nil) -> String? {
+        var options: [String] = []
+        for key in keys {
+            options += lines[key] ?? []
+        }
+        if options.count > 1, let previous = previous {
+            options.removeAll { filled($0, values) == previous }
+        }
+        guard let chosen = options.randomElement() else { return nil }
+        return filled(chosen, values)
+    }
+
+    /// How many lines the lists hold together.
+    func lineCount(keys: [String]) -> Int {
+        keys.reduce(0) { $0 + lineCount($1) }
+    }
+
     /// The party host's lines from party/host.json, by moment.
     private lazy var hostLines: [String: [String]] = partyFile("host", as: [String: [String]].self) ?? [:]
 

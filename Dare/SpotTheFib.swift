@@ -4,10 +4,19 @@ import SwiftUI
 // made up. Then each person's three come up in turn, and the room votes on which one is
 // the fib. Finding it scores a point. Every fooled voter scores a point for the writer,
 // and fooling the whole room earns a Poker Face bonus.
+// On one passed phone, everyone picks the lie in every set in a single turn instead.
 
 final class FibRules: PartyRules {
-    enum Phase: String, Codable {
-        case write, vote, reveal, over
+    enum Phase: String, Codable, CaseIterable {
+        case write, vote, voteAll, reveal, over
+    }
+
+    /// One writer's three, on a passed phone where everyone votes on them all at once.
+    struct Shown: Codable, Equatable, Identifiable {
+        /// Where this writer sits in the reveal order.
+        let id: Int
+        let writer: String
+        let statements: [String]
     }
 
     struct View: Codable, Equatable {
@@ -17,26 +26,38 @@ final class FibRules: PartyRules {
         var writer: String
         var statements: [String]
         var waitingFor: [String]
+        /// The host may move on without the stragglers.
+        var canSkip: Bool
+        /// Where the game is. Votes and skips sent for an earlier step are ignored.
+        var step: Int
         // This seat only.
         var seat: Int
         var wrote: Bool
         var isMine: Bool
         var myVote: Int?
         var ideas: [String]
+        /// One phone: everyone else's three, to vote on in one go.
+        var sets: [Shown]
+        var lockedIn: Bool
         // The reveal.
         var lie: Int?
         var counts: [Int]
         var finders: [String]
         var pokerFace: Bool
+        /// How many voters the writer fooled, and what the writer scored for it.
+        var fooled: Int
+        var writerPoints: Int
         var scores: [PartyScore]
     }
 
     enum Action: Codable, Equatable {
         case write([String], lie: Int)
-        case vote(Int)
+        case vote(Int, step: Int)
+        /// One phone: a pick for every writer, in reveal order. The voter's own three are ignored.
+        case voteAll([Int], step: Int)
         case next
         case again
-        case skipWaiting
+        case skipWaiting(step: Int)
     }
 
     static let maxStatement = 90
@@ -44,6 +65,8 @@ final class FibRules: PartyRules {
 
     let game = PartyGame.fib
     let players: [String]
+    /// One phone passed around: everyone votes on every set in one turn.
+    let onePhone: Bool
     private let ideas: [String]
     private(set) var phase = Phase.write
     private var statements: [Int: [String]] = [:]
@@ -56,17 +79,34 @@ final class FibRules: PartyRules {
     private(set) var scores: [Int]
     private var seatIdeas: [Int: [String]] = [:]
     private var away: Set<Int> = []
+    /// One phone: each voter's picks, one per writer in reveal order.
+    private var allVotes: [Int: [Int]] = [:]
 
-    init?(players: [String], ideas: [String]) {
+    init?(players: [String], ideas: [String], onePhone: Bool = false) {
         guard players.count >= PartyGame.fib.minPlayers, ideas.count >= 3 else { return nil }
         self.players = players
         self.ideas = ideas
+        self.onePhone = onePhone
         self.scores = Array(repeating: 0, count: players.count)
         start()
     }
 
     private var seats: Range<Int> { 0..<players.count }
     private var writer: Int? { order.indices.contains(current) ? order[current] : nil }
+
+    /// Where the game is: the writer on screen and the phase.
+    var step: Int {
+        current * 10 + (Phase.allCases.firstIndex(of: phase) ?? 0)
+    }
+
+    /// The host may skip the stragglers: while writing only once two people have written.
+    var canSkip: Bool {
+        switch phase {
+        case .write: return statements.count >= 2
+        case .vote, .voteAll: return true
+        default: return false
+        }
+    }
 
     private func start() {
         phase = .write
@@ -76,6 +116,7 @@ final class FibRules: PartyRules {
         order = []
         current = 0
         votes = [:]
+        allVotes = [:]
         seatIdeas = [:]
         for seat in seats {
             seatIdeas[seat] = Array(ideas.shuffled().prefix(3))
@@ -97,7 +138,17 @@ final class FibRules: PartyRules {
         switch phase {
         case .write: return statements[seat] == nil
         case .vote: return canVote(seat) && votes[seat] == nil
+        case .voteAll: return allVotes[seat] == nil && order.contains { $0 != seat }
         default: return false
+        }
+    }
+
+    /// What a passed phone is for right now, said on the curtain.
+    func stepTitle(for seat: Int) -> String {
+        switch phase {
+        case .write: return L("fib.step.write")
+        case .vote, .voteAll: return L("fib.step.vote")
+        default: return ""
         }
     }
 
@@ -128,17 +179,30 @@ final class FibRules: PartyRules {
             lies[seat] = lie
             shuffles[seat] = [0, 1, 2].shuffled()
             moveOnIfReady()
-        case let .vote(index):
-            guard phase == .vote, canVote(seat), votes[seat] == nil, (0..<3).contains(index) else { return }
+        case let .vote(index, at):
+            guard phase == .vote, at == step, canVote(seat), votes[seat] == nil, (0..<3).contains(index) else { return }
             votes[seat] = index
+            moveOnIfReady()
+        case let .voteAll(picks, at):
+            guard phase == .voteAll, at == step, isWaiting(for: seat), picks.count == order.count else { return }
+            for (index, pick) in picks.enumerated() where order[index] != seat {
+                guard (0..<3).contains(pick) else { return }
+            }
+            allVotes[seat] = picks
             moveOnIfReady()
         case .next:
             guard host, phase == .reveal else { return }
             if current + 1 < order.count {
                 current += 1
-                votes = [:]
-                phase = .vote
-                moveOnIfReady()
+                if onePhone {
+                    // Everyone already voted: the table walks through the reveals.
+                    loadVotes()
+                    reveal()
+                } else {
+                    votes = [:]
+                    phase = .vote
+                    moveOnIfReady()
+                }
             } else {
                 phase = .over
             }
@@ -146,12 +210,13 @@ final class FibRules: PartyRules {
             guard host, phase == .over else { return }
             scores = Array(repeating: 0, count: players.count)
             start()
-        case .skipWaiting:
-            guard host else { return }
-            if phase == .write {
-                startVoting()
-            } else if phase == .vote {
-                reveal()
+        case let .skipWaiting(at):
+            guard host, at == step, canSkip else { return }
+            switch phase {
+            case .write: startVoting()
+            case .vote: reveal()
+            case .voteAll: startReveals()
+            default: break
             }
         }
     }
@@ -162,6 +227,8 @@ final class FibRules: PartyRules {
             startVoting()
         } else if phase == .vote, here.allSatisfy({ !isWaiting(for: $0) }) {
             reveal()
+        } else if phase == .voteAll, here.allSatisfy({ !isWaiting(for: $0) }) {
+            startReveals()
         }
     }
 
@@ -169,13 +236,30 @@ final class FibRules: PartyRules {
         order = statements.keys.shuffled()
         current = 0
         votes = [:]
+        allVotes = [:]
         guard order.count >= 2 else {
             // Not enough people wrote three things to play.
             phase = .over
             return
         }
-        phase = .vote
+        phase = onePhone ? .voteAll : .vote
         moveOnIfReady()
+    }
+
+    /// One phone: everyone is in, so start revealing from the first writer.
+    private func startReveals() {
+        current = 0
+        loadVotes()
+        reveal()
+    }
+
+    /// One phone: the votes for the writer on screen, out of everyone's picks.
+    private func loadVotes() {
+        votes = [:]
+        guard let writer = writer else { return }
+        for (voter, picks) in allVotes where voter != writer && picks.indices.contains(current) {
+            votes[voter] = picks[current]
+        }
     }
 
     private func reveal() {
@@ -208,9 +292,19 @@ final class FibRules: PartyRules {
         } else {
             shownLines = []
         }
+        var sets: [Shown] = []
+        if phase == .voteAll && seats.contains(seat) {
+            for index in order.indices where order[index] != seat {
+                let who = order[index]
+                guard let lines = statements[who], let shuffle = shuffles[who] else { continue }
+                sets.append(Shown(id: index, writer: players[who], statements: shuffle.map { lines[$0] }))
+            }
+        }
         let lie = open ? lieShown : nil
         let counts = open ? (0..<3).map { index in votes.values.filter { $0 == index }.count } : []
         let finders = open ? votes.filter { $0.value == lie }.keys.sorted().map { players[$0] } : []
+        let pokerFace = open && votes.count >= 2 && finders.isEmpty
+        let fooled = open ? votes.count - finders.count : 0
         return View(
             phase: phase,
             number: current + 1,
@@ -218,15 +312,21 @@ final class FibRules: PartyRules {
             writer: writer.map { players[$0] } ?? "",
             statements: shownLines,
             waitingFor: seats.filter { isWaiting(for: $0) }.map { players[$0] },
+            canSkip: canSkip,
+            step: step,
             seat: seat,
             wrote: statements[seat] != nil,
-            isMine: writer == seat && seats.contains(seat),
+            isMine: writer == seat && seats.contains(seat) && phase != .voteAll,
             myVote: votes[seat],
             ideas: seatIdeas[seat] ?? [],
+            sets: sets,
+            lockedIn: allVotes[seat] != nil,
             lie: lie,
             counts: counts,
             finders: finders,
-            pokerFace: open && votes.count >= 2 && finders.isEmpty,
+            pokerFace: pokerFace,
+            fooled: fooled,
+            writerPoints: fooled + (pokerFace ? FibRules.pokerFaceBonus : 0),
             scores: PartyScore.ranked(players, scores)
         )
     }
@@ -244,7 +344,14 @@ final class FibRules: PartyRules {
             return .write(Array(botFacts.shuffled().prefix(3)), lie: Int.random(in: 0..<3))
         case .vote:
             guard !view.isMine, view.myVote == nil, view.seat >= 0 else { return nil }
-            return .vote(Int.random(in: 0..<3))
+            return .vote(Int.random(in: 0..<3), step: view.step)
+        case .voteAll:
+            guard !view.lockedIn, !view.sets.isEmpty, view.seat >= 0 else { return nil }
+            var picks = Array(repeating: -1, count: view.total)
+            for shown in view.sets where picks.indices.contains(shown.id) {
+                picks[shown.id] = Int.random(in: 0..<3)
+            }
+            return .voteAll(picks, step: view.step)
         default:
             return nil
         }
@@ -259,15 +366,25 @@ struct FibScreen: View {
     @State private var lines = ["", "", ""]
     @State private var lie: Int?
     @State private var picked: Int?
-    @FocusState private var typing: Bool
+    /// One phone: the pick for each writer, by their place in the reveal order.
+    @State private var picks: [Int: Int] = [:]
+    /// Which of the three boxes has the keyboard. Return moves on to the next one.
+    @FocusState private var focus: Int?
 
     private func send(_ action: FibRules.Action) {
         ctx.send(PartyCoder.encode(action))
     }
 
+    /// The host's "Don't wait" for this step. The rules ignore it until there is enough to go on.
+    private var skip: () -> Void {
+        let step = view.step
+        return { send(.skipWaiting(step: step)) }
+    }
+
     private var kicker: String {
         switch view.phase {
         case .write: return L("fib.kicker.write")
+        case .voteAll: return L("fib.kicker.all")
         case .vote, .reveal: return L("fib.kicker.vote", ["n": String(view.number), "of": String(view.total)])
         case .over: return L("party.final")
         }
@@ -278,6 +395,7 @@ struct FibScreen: View {
             switch view.phase {
             case .write: write
             case .vote: vote
+            case .voteAll: voteAll
             case .reveal: reveal
             case .over:
                 PartyFinal(scores: view.scores, game: .fib, ctx: ctx) {
@@ -290,6 +408,7 @@ struct FibScreen: View {
             picked = nil
         }
         .onChange(of: view.phase) { _, now in
+            picks = [:]
             if now == .write {
                 lines = ["", "", ""]
                 lie = nil
@@ -304,6 +423,7 @@ struct FibScreen: View {
         if ctx.seat >= 0 && !view.wrote {
             PartyHeadline(L("fib.write.title"), detail: L("fib.write.detail"))
             if !view.ideas.isEmpty {
+                PartySection(L("fib.ideas"))
                 FlowLayout(spacing: 6) {
                     ForEach(view.ideas, id: \.self) { idea in
                         Text(idea)
@@ -320,7 +440,7 @@ struct FibScreen: View {
             }
             let ready = lines.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } && lie != nil
             Button(lie == nil ? L("fib.pickLie") : L("fib.send")) {
-                typing = false
+                focus = nil
                 PartyFX.sound("pop")
                 send(.write(lines, lie: lie ?? 0))
             }
@@ -329,25 +449,36 @@ struct FibScreen: View {
             .accessibilityIdentifier("fib-send")
         } else {
             PartyHeadline(L("fib.writing"), detail: L("fib.writing.detail"))
-            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
+            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: view.canSkip ? skip : nil)
         }
     }
 
     private func statementField(_ index: Int) -> some View {
         let isLie = lie == index
         return VStack(alignment: .leading, spacing: 6) {
-            PartyField(
-                text: $lines[index],
-                placeholder: L("fib.placeholder", ["n": String(index + 1)]),
-                limit: FibRules.maxStatement,
-                id: "fib-field-\(index)",
-                typing: $typing
-            )
+            TextField("", text: $lines[index], prompt: Text(L("fib.placeholder", ["n": String(index + 1)])).foregroundColor(Color.white.opacity(0.45)), axis: .vertical)
+                .lineLimit(1...2)
+                .font(Theme.rounded(20, .heavy))
+                .focused($focus, equals: index)
+                .submitLabel(index < 2 ? .next : .done)
+                .padding(16)
+                .sticker(Theme.surface2, radius: 18, depth: 4)
+                .padding(.bottom, 4)
+                .accessibilityIdentifier("fib-field-\(index)")
+                .onChange(of: lines[index]) { _, value in
+                    // Return jumps to the next box, or puts the keyboard away after the last one.
+                    if value.contains(where: \.isNewline) {
+                        lines[index] = String(value.filter { !$0.isNewline }.prefix(FibRules.maxStatement))
+                        focus = index < 2 ? index + 1 : nil
+                    } else if value.count > FibRules.maxStatement {
+                        lines[index] = String(value.prefix(FibRules.maxStatement))
+                    }
+                }
             Button {
                 PartyFX.tap()
                 lie = index
             } label: {
-                Label(L(isLie ? "fib.isLie" : "fib.markLie"), systemImage: isLie ? "theatermasks.fill" : "theatermasks")
+                Label(L(isLie ? "fib.isLie" : "fib.markLie"), glyph: "masks")
                     .font(Theme.rounded(13, .black))
                     .foregroundStyle(isLie ? .white : Theme.ink)
                     .padding(.horizontal, 12)
@@ -372,20 +503,82 @@ struct FibScreen: View {
             Button(picked == nil ? L("fib.vote.pick") : L("fib.vote.send")) {
                 if let picked = picked {
                     PartyFX.sound("pop")
-                    send(.vote(picked))
+                    send(.vote(picked, step: view.step))
                 }
             }
             .buttonStyle(picked == nil ? BigButtonStyle.off : BigButtonStyle.color(PartyGame.fib.accent))
             .disabled(picked == nil)
             .accessibilityIdentifier("fib-vote")
         } else {
-            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
+            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: view.canSkip ? skip : nil)
         }
     }
 
-    /// The host's take: nobody found the fib, everybody did, or the room split.
+    // MARK: One phone: every set in one turn
+
+    @ViewBuilder
+    private var voteAll: some View {
+        if ctx.seat >= 0 && !view.lockedIn && !view.sets.isEmpty {
+            PartyHeadline(L("fib.all.title"), detail: L("fib.all.detail"))
+            ForEach(view.sets) { shown in
+                PartySection(L("fib.all.set", ["name": shown.writer]))
+                ForEach(shown.statements.indices, id: \.self) { index in
+                    pickCard(shown, index)
+                }
+            }
+            let ready = view.sets.allSatisfy { picks[$0.id] != nil }
+            Button(ready ? L("fib.all.send") : L("fib.all.pick")) {
+                PartyFX.sound("pop")
+                let all = (0..<view.total).map { picks[$0] ?? -1 }
+                send(.voteAll(all, step: view.step))
+            }
+            .buttonStyle(ready ? BigButtonStyle.color(PartyGame.fib.accent) : BigButtonStyle.off)
+            .disabled(!ready)
+            .accessibilityIdentifier("fib-vote-all")
+        } else {
+            PartyHeadline(L("fib.all.voting"), detail: L("fib.all.voting.detail"))
+            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: view.canSkip ? skip : nil)
+        }
+    }
+
+    private func pickCard(_ shown: FibRules.Shown, _ index: Int) -> some View {
+        let chosen = picks[shown.id] == index
+        return Button {
+            PartyFX.tap()
+            picks[shown.id] = index
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Text(String(index + 1))
+                    .font(Theme.rounded(16, .black))
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(Theme.ink.opacity(0.12)))
+                Text(shown.statements[index])
+                    .font(Theme.rounded(17, .heavy))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .sticker(chosen ? Theme.gold : Theme.paper, radius: 18, depth: chosen ? 2 : 4)
+            .offset(y: chosen ? 2 : 0)
+            .padding(.bottom, 4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("fib-all-\(shown.id)-\(index)")
+    }
+
+    // MARK: Reveal
+
+    private var noVotes: Bool {
+        view.counts.reduce(0, +) == 0
+    }
+
+    /// The host's take: nobody found the fib, everybody did, or the room split. Quiet when nobody voted.
     private var hostLine: String? {
         let votes = view.counts.reduce(0, +)
+        guard votes > 0 else { return nil }
         let moment = view.finders.isEmpty ? "fib.nobody" : view.finders.count >= votes ? "fib.everyone" : "fib.some"
         return HostSays(moment, ["name": view.writer, "finder": view.finders.first ?? ""], salt: view.writer + String(view.number))
     }
@@ -423,8 +616,7 @@ struct FibScreen: View {
                 }
                 Spacer(minLength: 0)
                 if view.phase == .reveal && isLie {
-                    Image(systemName: "theatermasks.fill")
-                        .font(.system(size: 22, weight: .bold))
+                    Glyph("masks", size: 25)
                 }
             }
             .foregroundStyle(view.phase == .reveal ? .white : Theme.ink)
@@ -439,19 +631,43 @@ struct FibScreen: View {
         .accessibilityIdentifier("fib-statement-\(index)")
     }
 
-    // MARK: Reveal
+    private var bannerTitle: String {
+        if view.pokerFace {
+            return L("fib.pokerFace", ["name": view.writer])
+        }
+        return noVotes ? L("fib.noVotes") : L("fib.found", ["n": String(view.finders.count)])
+    }
+
+    private var bannerDetail: String {
+        if noVotes {
+            return L("fib.noVotes.detail", ["name": view.writer])
+        }
+        return view.finders.isEmpty ? L("fib.nobody") : view.finders.joined(separator: ", ")
+    }
 
     @ViewBuilder
     private var reveal: some View {
         PartyBanner(
-            title: view.pokerFace ? L("fib.pokerFace", ["name": view.writer]) : L("fib.found", ["n": String(view.finders.count)]),
-            detail: view.finders.isEmpty ? L("fib.nobody") : view.finders.joined(separator: ", "),
+            title: bannerTitle,
+            detail: bannerDetail,
             color: view.pokerFace ? Theme.danger : PartyGame.fib.accent,
             icon: PartyGame.fib.icon
         )
         HostLine(text: hostLine)
         ForEach(view.statements.indices, id: \.self) { index in
             statementCard(index)
+        }
+        if !noVotes {
+            PartySection(L("fib.points"))
+            PartyRow(
+                title: view.writer,
+                detail: view.pokerFace ? L("fib.points.poker") : L("fib.points.fooled", ["n": String(view.fooled)]),
+                value: view.writerPoints > 0 ? "+" + String(view.writerPoints) : "",
+                highlight: view.pokerFace
+            )
+            ForEach(view.finders, id: \.self) { name in
+                PartyRow(title: name, detail: L("fib.points.found"), value: "+1", highlight: true)
+            }
         }
         PartySection(L("party.scores"))
         PartyScores(scores: view.scores, color: PartyGame.fib.accent)

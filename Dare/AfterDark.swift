@@ -1,9 +1,9 @@
 import SwiftUI
 
-// After Dark: a house party after midnight, and some of the guests are secretly Devils.
-// Every night everyone taps their phone at the same time, so nobody can tell who is doing what:
-// the Devils pick who goes home, the Angel protects someone, the Snoop checks someone,
-// and everyone else marks who they suspect. In the day the group talks and votes someone out.
+// Mafia: some of the players are secretly the Mafia. Every night everyone taps their phone
+// at the same time, and everyone confirms, so nobody can tell who is doing what: the Mafia
+// picks who gets whacked, the Doctor saves someone, the Detective checks someone, and
+// everyone else marks who they suspect. In the day the town talks and votes someone out.
 
 final class NightRules: PartyRules {
     enum Role: String, Codable {
@@ -18,11 +18,21 @@ final class NightRules: PartyRules {
         case devils, guests, crasher
     }
 
+    /// Why nobody went out in a day vote.
+    enum NoneReason: String, Codable {
+        /// The top of the vote was shared.
+        case tie
+        /// More votes for nobody than for anyone.
+        case nobody
+        /// Nobody voted at all.
+        case noVotes
+    }
+
     struct Seat: Codable, Equatable, Identifiable {
         let seat: Int
         let name: String
         var alive: Bool
-        /// Shown when the player is out, at the end, or to a fellow Devil.
+        /// Shown when the player is out, at the end, or to a fellow Mafia member.
         var role: Role?
         var votes: Int?
         var id: Int { seat }
@@ -33,16 +43,27 @@ final class NightRules: PartyRules {
         var outRole: Role?
         var saved = false
         var suspect: String?
-        var tie = false
+        /// True when the town voted this out in the day, false for a night's whacking.
+        var byVote = false
+        /// A day vote that put nobody out, and why.
+        var noneReason: NoneReason?
     }
 
     struct View: Codable, Equatable {
         var phase: Phase
         var day: Int
         var seats: [Seat]
+        /// Names the game waits for. Empty at night, so nobody learns who has more to do.
         var waitingFor: [String]
+        /// At night: how many players are still tapping.
+        var nightLeft: Int
         var news: News?
         var winner: Winner?
+        /// This game's lineup: how many Mafia, and whether there is a Jester.
+        var mafia: Int
+        var jester: Bool
+        /// Votes for nobody, once the votes are counted.
+        var nobodyVotes: Int
         // This seat only.
         var seat: Int
         var role: Role?
@@ -55,6 +76,8 @@ final class NightRules: PartyRules {
         var partnerPicks: [String]
         var snooped: String?
         var snoopedDevil: Bool?
+        /// The Detective's notes from every night so far.
+        var findings: [String]
         var votedFor: String?
     }
 
@@ -67,6 +90,12 @@ final class NightRules: PartyRules {
         case nextNight
         case skipWaiting
         case again
+    }
+
+    /// One night's investigation.
+    private struct Check {
+        let day: Int
+        let seat: Int
     }
 
     let game = PartyGame.night
@@ -84,6 +113,7 @@ final class NightRules: PartyRules {
     private var news: News?
     private(set) var winner: Winner?
     private var away: Set<Int> = []
+    private var checked: [Check] = []
 
     init?(players: [String]) {
         guard players.count >= PartyGame.night.minPlayers else { return nil }
@@ -123,6 +153,7 @@ final class NightRules: PartyRules {
         skipped = []
         news = nil
         winner = nil
+        checked = []
     }
 
     /// Who a seat may pick at night, or vote for in the day.
@@ -148,9 +179,9 @@ final class NightRules: PartyRules {
         case .reveal:
             return !seen.contains(seat)
         case .night:
+            // Every role picks and then confirms, so the Detective's extra tap gives nothing away.
             guard alive[seat] else { return false }
-            if picks[seat] == nil { return true }
-            return roles[seat] == .snoop && !acked.contains(seat)
+            return picks[seat] == nil || !acked.contains(seat)
         case .vote:
             return alive[seat] && votes[seat] == nil && !skipped.contains(seat)
         default:
@@ -244,7 +275,11 @@ final class NightRules: PartyRules {
 
     private func endNight() {
         var report = News()
-        // The Devils' pick: most votes among them, a coin flip on a tie.
+        // The Detective's answer goes in their notes, for the rest of the game.
+        if let detective = living.first(where: { roles[$0] == .snoop }), let pick = picks[detective] {
+            checked.append(Check(day: day, seat: pick))
+        }
+        // The Mafia's pick: most votes among them, a coin flip on a tie.
         var devilPicks: [Int: Int] = [:]
         for (seat, target) in picks where roles[seat] == .devil && alive[seat] {
             devilPicks[seat] = target
@@ -278,6 +313,7 @@ final class NightRules: PartyRules {
 
     private func endVote() {
         var report = News()
+        report.byVote = true
         let leaders = PartyTally.leaders(votes)
         let top = leaders.first.map { PartyTally.count(votes, for: $0) } ?? 0
         if leaders.count == 1, top > skipped.count {
@@ -291,14 +327,18 @@ final class NightRules: PartyRules {
                 phase = .over
                 return
             }
+        } else if votes.isEmpty && skipped.isEmpty {
+            report.noneReason = .noVotes
+        } else if skipped.count > top {
+            report.noneReason = .nobody
         } else {
-            report.tie = true
+            report.noneReason = .tie
         }
         news = report
         phase = checkWinner() ? .over : .verdict
     }
 
-    /// Ends the game when the Devils are all out, or when they match everyone else.
+    /// Ends the game when the Mafia is all out, or when it matches everyone else.
     private func checkWinner() -> Bool {
         let devilsLeft = devils.count
         let othersLeft = living.count - devilsLeft
@@ -342,18 +382,34 @@ final class NightRules: PartyRules {
         }
         var snooped: String?
         var snoopedDevil: Bool?
-        if myRole == .snoop, phase == .night, let pick = picks[seat] {
-            snooped = players[pick]
-            snoopedDevil = roles[pick] == .devil
+        var findings: [String] = []
+        if myRole == .snoop {
+            var notes = checked
+            if phase == .night, let pick = picks[seat] {
+                snooped = players[pick]
+                snoopedDevil = roles[pick] == .devil
+                if acked.contains(seat) {
+                    notes.append(Check(day: day, seat: pick))
+                }
+            }
+            findings = notes.map { check in
+                let result = L(roles[check.seat] == .devil ? "night.snoop.devil" : "night.snoop.clean", ["name": players[check.seat]])
+                return L("night.finding", ["n": String(check.day), "result": result])
+            }
         }
         let mine: Int? = player ? (phase == .night ? picks[seat] : votes[seat]) : nil
+        let waiting = seats.filter { isWaiting(for: $0) }
         return View(
             phase: phase,
             day: day,
             seats: list,
-            waitingFor: seats.filter { isWaiting(for: $0) }.map { players[$0] },
+            waitingFor: phase == .night ? [] : waiting.map { players[$0] },
+            nightLeft: phase == .night ? waiting.count : 0,
             news: phase == .morning || phase == .verdict || phase == .over ? news : nil,
             winner: winner,
+            mafia: roles.filter { $0 == .devil }.count,
+            jester: roles.contains(.crasher),
+            nobodyVotes: counting ? skipped.count : 0,
             seat: seat,
             role: myRole,
             alive: player ? alive[seat] : true,
@@ -365,6 +421,7 @@ final class NightRules: PartyRules {
             partnerPicks: partnerPicks,
             snooped: snooped,
             snoopedDevil: snoopedDevil,
+            findings: findings,
             votedFor: mine.map { players[$0] }
         )
     }
@@ -374,11 +431,12 @@ final class NightRules: PartyRules {
         case .reveal:
             return view.seen ? nil : .seen
         case .night:
-            guard view.alive else { return nil }
+            guard view.alive, view.role != nil else { return nil }
             if view.votedFor == nil {
                 return view.choices.randomElement().map { .pick($0) }
             }
-            return view.role == .snoop && !view.acted ? .ack : nil
+            // Every role confirms its pick, like a person would.
+            return view.acted ? nil : .ack
         case .vote:
             guard view.alive, !view.acted else { return nil }
             return view.choices.randomElement().map { .pick($0) }
@@ -416,6 +474,7 @@ extension NightRules.Role {
 struct NightScreen: View {
     let view: NightRules.View
     let ctx: PartyContext
+    @Environment(\.partyOnTV) private var onTV
     /// The role card has been turned over.
     @State private var flipped = false
 
@@ -443,7 +502,7 @@ struct NightScreen: View {
             case .over: over
             }
         }
-        .partySuspense(suspense, game: .night, title: L(view.phase == .morning ? "night.suspense.morning" : "party.counting"))
+        .partySuspense(suspense, game: .night, title: L(sunrise ? "night.suspense.morning" : "party.counting"))
         .onChange(of: view.phase) { _, now in
             if now == .reveal {
                 flipped = false
@@ -459,6 +518,16 @@ struct NightScreen: View {
         case .over: return "over\(view.day)"
         default: return nil
         }
+    }
+
+    /// The drumroll comes before a morning, including a morning that ends the game.
+    private var sunrise: Bool {
+        view.phase == .morning || (view.phase == .over && view.news?.byVote == false)
+    }
+
+    /// This game's lineup, so everyone knows how many Mafia to hunt.
+    private var lineup: String {
+        L(view.jester ? "night.lineup.jester" : "night.lineup", ["n": String(view.mafia)])
     }
 
     @ViewBuilder
@@ -498,24 +567,32 @@ struct NightScreen: View {
                 ) { seat in
                     send(.pick(seat))
                 }
-            } else if let snooped = view.snooped, !view.acted {
-                PartyBanner(
-                    title: L(view.snoopedDevil == true ? "night.snoop.devil" : "night.snoop.clean", ["name": snooped]),
-                    detail: L("night.snoop.keep"),
-                    color: view.snoopedDevil == true ? Theme.danger : Theme.success,
-                    icon: NightRules.Role.snoop.icon
-                )
+            } else if !view.acted {
+                // Everyone confirms their pick, so the Detective's extra tap looks like everyone else's.
+                if let snooped = view.snooped {
+                    PartyBanner(
+                        title: L(view.snoopedDevil == true ? "night.snoop.devil" : "night.snoop.clean", ["name": snooped]),
+                        detail: L("night.snoop.keep"),
+                        color: view.snoopedDevil == true ? Theme.danger : Theme.success,
+                        icon: NightRules.Role.snoop.icon
+                    )
+                } else {
+                    PartyHeadline(L("night.picked", ["name": view.votedFor ?? ""]), detail: L("night.picked.detail"))
+                }
                 Button(L("night.snoop.ack")) {
                     send(.ack)
                 }
                 .buttonStyle(BigButtonStyle.white)
+                .accessibilityIdentifier("night-ack")
             } else {
                 PartyHeadline(L("night.done"), detail: L("night.done.detail"))
-                PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
+                NightWaiting(left: view.nightLeft, ctx: ctx, skip: { send(.skipWaiting) })
             }
+            myRoleStrip
         } else {
             PartyHeadline(L(view.role == nil ? "night.table" : "night.out"), detail: L("night.table.detail"))
-            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
+            NightWaiting(left: view.nightLeft, ctx: ctx, skip: { send(.skipWaiting) })
+            myRoleStrip
         }
     }
 
@@ -547,7 +624,8 @@ struct NightScreen: View {
             ))
         }
         myRoleStrip
-        PartyHeadline(L("night.talk"), detail: L("night.talk.detail"))
+        PartyHeadline(L("night.talk"), detail: L(ctx.pass ? "night.talk.detail.pass" : "night.talk.detail"))
+        PartyNote(lineup)
         livingList
         if ctx.isHost {
             Button(L("night.vote.start")) {
@@ -558,6 +636,17 @@ struct NightScreen: View {
         } else {
             PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
         }
+    }
+
+    /// What a phone that is not voting says while the votes come in.
+    private var voteDetail: String {
+        if view.role == nil {
+            return L("night.vote.table")
+        }
+        if !view.alive {
+            return L("night.vote.out")
+        }
+        return view.votedFor.map { L("night.vote.mine", ["name": $0]) } ?? L("night.vote.secret")
     }
 
     @ViewBuilder
@@ -576,9 +665,20 @@ struct NightScreen: View {
             }
             .buttonStyle(BigButtonStyle.plain)
         } else {
-            PartyHeadline(L("night.vote.waiting"), detail: view.votedFor.map { L("night.vote.mine", ["name": $0]) } ?? L("night.vote.secret"))
+            PartyHeadline(L("night.vote.waiting"), detail: voteDetail)
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
         }
+    }
+
+    /// The host on a day vote: a hit, a miss, or why nobody went out.
+    private func verdictLine(_ news: NightRules.News) -> String? {
+        let values = ["name": news.out ?? ""]
+        let salt = "verdict" + String(view.day) + (news.out ?? "")
+        guard news.out != nil else {
+            let reason = (news.noneReason ?? .tie).rawValue
+            return HostSays("night.verdict.none.\(reason)", values, salt: salt) ?? HostSays("night.verdict.none", values, salt: salt)
+        }
+        return HostSays(news.outRole == .devil ? "night.verdict.devil" : "night.verdict.wrong", values, salt: salt)
     }
 
     @ViewBuilder
@@ -592,17 +692,21 @@ struct NightScreen: View {
                     icon: news.outRole?.icon ?? PartyGame.night.icon
                 )
             } else {
-                PartyBanner(title: L("night.verdict.none"), detail: L("night.verdict.none.detail"), color: Theme.surface2, icon: PartyGame.night.icon)
+                PartyBanner(
+                    title: L("night.verdict.none"),
+                    detail: L("night.verdict.none.\((news.noneReason ?? .tie).rawValue)"),
+                    color: Theme.surface2,
+                    icon: PartyGame.night.icon
+                )
             }
-            HostLine(text: HostSays(
-                news.out == nil ? "night.verdict.none" : news.outRole == .devil ? "night.verdict.devil" : "night.verdict.wrong",
-                ["name": news.out ?? ""],
-                salt: "verdict" + String(view.day) + (news.out ?? "")
-            ))
+            HostLine(text: verdictLine(news))
         }
         PartySection(L("night.votes"))
         ForEach(view.seats.filter { ($0.votes ?? 0) > 0 }) { seat in
             PartyRow(title: seat.name, detail: "", value: String(seat.votes ?? 0), highlight: seat.name == view.news?.out)
+        }
+        if view.nobodyVotes > 0 {
+            PartyRow(title: L("night.nobody"), detail: "", value: String(view.nobodyVotes))
         }
         myRoleStrip
         if ctx.isHost {
@@ -619,6 +723,15 @@ struct NightScreen: View {
     @ViewBuilder
     private var over: some View {
         let winner = view.winner ?? .guests
+        // The move that ended the game: a last whacking, or the vote that settled it.
+        if let news = view.news, let out = news.out {
+            PartyBanner(
+                title: L(news.byVote ? "night.verdict.out" : "night.morning.out", ["name": out]),
+                detail: news.outRole.map { L("night.wasA", ["role": $0.title]) } ?? "",
+                color: news.byVote && news.outRole == .devil ? Theme.success : Theme.danger,
+                icon: news.outRole?.icon ?? PartyGame.night.icon
+            )
+        }
         PartyBanner(
             title: L("night.win.\(winner.rawValue)"),
             detail: L("night.win.\(winner.rawValue).detail"),
@@ -634,16 +747,21 @@ struct NightScreen: View {
         ForEach(view.seats) { seat in
             PartyRow(
                 title: seat.name,
-                detail: (seat.role?.title ?? "") + (seat.alive ? "" : "  " + L("night.wentHome")),
+                detail: (seat.role?.title ?? "") + (seat.alive ? "" : ", " + L("night.wentHome")),
                 value: "",
                 highlight: seat.role == .devil
             )
+        }
+        if !onTV {
+            NightAwardsButton(result: NightResult.mafia(view))
         }
         if ctx.isHost {
             Button(L("party.playAgain")) {
                 send(.again)
             }
             .buttonStyle(BigButtonStyle.color(PartyGame.night.accent))
+        } else {
+            PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
         }
     }
 
@@ -675,6 +793,11 @@ struct NightScreen: View {
                     .padding(.vertical, 8)
                     .stickerCapsule(Theme.danger)
             }
+            Text(lineup)
+                .font(Theme.rounded(13, .bold))
+                .opacity(0.7)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(Theme.ink)
         .padding(24)
@@ -683,14 +806,29 @@ struct NightScreen: View {
         .padding(.bottom, 6)
     }
 
+    /// Your role, any fellow Mafia, and the Detective's notes, any time you need a reminder.
     @ViewBuilder
     private var myRoleStrip: some View {
         if let role = view.role {
-            HStack(spacing: 10) {
-                StickerIcon(name: role.icon, size: 34)
-                Text(view.alive ? L("night.stillA", ["role": role.title]) : L("night.youreOut"))
-                    .font(Theme.rounded(14, .heavy))
-                Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    StickerIcon(name: role.icon, size: 34)
+                    Text(view.alive ? L("night.stillA", ["role": role.title]) : L("night.youreOut"))
+                        .font(Theme.rounded(14, .heavy))
+                    Spacer(minLength: 0)
+                }
+                if !view.partners.isEmpty {
+                    Text(L("night.partners", ["names": view.partners.joined(separator: ", ")]))
+                        .font(Theme.rounded(13, .bold))
+                        .opacity(0.85)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(view.findings, id: \.self) { line in
+                    Text(line)
+                        .font(Theme.rounded(13, .bold))
+                        .opacity(0.85)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -711,6 +849,35 @@ struct NightScreen: View {
                     .stickerCapsule(seat.alive ? Theme.paper : Theme.surface)
                     .padding(.bottom, 3)
             }
+        }
+    }
+}
+
+/// The night's waiting line: only a head count, so nobody learns who still has something to do.
+/// The host may still move on without them.
+private struct NightWaiting: View {
+    let left: Int
+    let ctx: PartyContext
+    let skip: () -> Void
+
+    var body: some View {
+        if left > 0 {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    ProgressView()
+                        .tint(.white)
+                    Text(L("night.waitingCount", ["n": String(left)]))
+                        .font(Theme.rounded(15, .heavy))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if ctx.isHost && !ctx.pass {
+                    Button(L("party.dontWait")) {
+                        skip()
+                    }
+                    .buttonStyle(BigButtonStyle.plainCompact)
+                }
+            }
+            .padding(.top, 4)
         }
     }
 }

@@ -102,8 +102,7 @@ struct PartyFlipCard<Back: View>: View {
                 .font(Theme.rounded(15, .bold))
                 .opacity(0.85)
                 .multilineTextAlignment(.center)
-            Image(systemName: "hand.tap.fill")
-                .font(.system(size: 30, weight: .bold))
+            Glyph("tap", size: 33)
                 .padding(.top, 4)
                 .phaseAnimator([false, true]) { content, down in
                     content.offset(y: down ? 5 : -3)
@@ -174,16 +173,19 @@ private struct PartySuspense: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content
-            .opacity(waiting ? 0 : 1)
-            .scaleEffect(waiting ? 0.92 : 1, anchor: .top)
-            .overlay(alignment: .top) {
-                if waiting {
-                    SuspenseCard(game: game, title: title)
-                        .padding(.top, 60)
-                        .transition(.scale(scale: 0.8).combined(with: .opacity))
-                }
+        // The result isn't built until the drumroll ends, so its own entrance animations
+        // (pops, growing score bars, host lines) play when everyone is looking.
+        Group {
+            if waiting {
+                SuspenseCard(game: game, title: title)
+                    .padding(.top, 60)
+                    .frame(maxWidth: .infinity, minHeight: 420, alignment: .top)
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+            } else {
+                content
+                    .transition(.scale(scale: 0.92, anchor: .top).combined(with: .opacity))
             }
+        }
             .onAppear {
                 start(key)
             }
@@ -280,19 +282,45 @@ private struct PartyPop: ViewModifier {
 
 // MARK: Host
 
+/// The Host's faces. The Host is the app's mascot: a cocky retro microphone with a mustache.
+enum HostMood: String {
+    case smug, cackle, gasp, sideeye, sleepy
+
+    /// A face for a line: smug most of the time, the others for variety. Always the same for one line.
+    static func face(for text: String) -> HostMood {
+        let faces: [HostMood] = [.smug, .smug, .cackle, .gasp, .sideeye, .smug, .cackle]
+        let sum = text.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
+        return faces[sum % faces.count]
+    }
+}
+
+/// The Host, pulling a face. Talks (a little squash and stretch) when it appears.
+struct HostFace: View {
+    var mood = HostMood.smug
+    var size: CGFloat = 40
+
+    var body: some View {
+        StickerIcon(name: (size < 60 ? "IconSmall-host-" : "Icon-host-") + mood.rawValue, size: size)
+            .phaseAnimator([1.0, 1.06, 1.0, 1.04, 1.0], trigger: mood) { content, scale in
+                content.scaleEffect(x: 1, y: scale, anchor: .bottom)
+            } animation: { _ in
+                .easeInOut(duration: 0.16)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 /// The host's comment on what just happened, under a result. Shows nothing when there is no line.
 struct HostLine: View {
     let text: String?
     var delay = 0.6
+    /// Nil lets the line pick a face, the same face every time for the same line.
+    var mood: HostMood? = nil
 
     var body: some View {
         if let text = text {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "mic.fill")
-                    .font(.system(size: 14, weight: .black))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: 28, height: 28)
-                    .background(Circle().fill(Theme.gold))
+                HostFace(mood: mood ?? HostMood.face(for: text), size: 40)
                 Text(text)
                     .font(Theme.rounded(16, .heavy))
                     .foregroundStyle(.white)
@@ -348,8 +376,7 @@ struct PartyScoreBar: View {
                 .font(Theme.rounded(16, .heavy))
                 .lineLimit(1)
             if leader {
-                Image(systemName: "crown.fill")
-                    .font(.system(size: 14, weight: .bold))
+                StickerIcon(name: "IconSmall-crown", size: 24)
                     .partyPop(delay: 0.9)
             }
             Spacer(minLength: 0)

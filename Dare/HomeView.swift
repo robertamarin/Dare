@@ -24,7 +24,7 @@ enum HomeSheet: Identifiable {
 
 /// A game on the home screen. The deck games open their shelf of decks; the party games open a page.
 enum HomeGame: String, CaseIterable, Identifiable {
-    case blend, night, doodle, dares, buzz, peek, links, punch, vibe, whosaid, fib, never
+    case blend, night, doodle, dares, buzz, peek, links, fishbowl, punch, vibe, whosaid, fib, never
 
     var id: String { rawValue }
     var party: PartyGame? { PartyGame(rawValue: rawValue) }
@@ -91,6 +91,8 @@ struct HomeView: View {
     @State private var sheet: HomeSheet? = nil
     @State private var newName = ""
     @State private var hero = 0
+    /// The carousel holds still for a while after someone swipes it.
+    @State private var heroPausedUntil = Date.distantPast
     @FocusState private var nameFocused: Bool
 
     var body: some View {
@@ -100,6 +102,7 @@ struct HomeView: View {
                     topBar
                     heroCarousel(proxy)
                     playersSection
+                        .id("players")
                     heatSection
                         .padding(.horizontal, 20)
                         .padding(.top, 18)
@@ -137,11 +140,11 @@ struct HomeView: View {
                 .padding(.bottom, 28)
             }
             .scrollDismissesKeyboard(.interactively)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !model.activeSelection.isEmpty {
-                bottomBar
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !model.activeSelection.isEmpty {
+                    bottomBar(proxy)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: model.activeSelection.isEmpty)
@@ -171,8 +174,7 @@ struct HomeView: View {
                 model.joinParty()
             } label: {
                 HStack(spacing: 5) {
-                    Image(systemName: "antenna.radiowaves.left.and.right")
-                        .font(.system(size: 13, weight: .heavy))
+                    Glyph("antenna", size: 16)
                     Text(L("home.join.short"))
                         .font(Theme.rounded(15, .black))
                         .lineLimit(1)
@@ -191,7 +193,7 @@ struct HomeView: View {
                 model.tap()
                 sheet = .shame
             } label: {
-                roundIcon("film.stack.fill", fill: Theme.danger)
+                roundIcon("Icon-shame")
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L("shame.title"))
@@ -199,7 +201,7 @@ struct HomeView: View {
             Button {
                 sheet = .options
             } label: {
-                roundIcon("gearshape.fill", fill: Theme.surface2)
+                roundIcon("Icon-gear")
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L("options.title"))
@@ -209,13 +211,10 @@ struct HomeView: View {
         .padding(.bottom, 6)
     }
 
-    private func roundIcon(_ symbol: String, fill: Color) -> some View {
-        Image(systemName: symbol)
-            .font(.system(size: 16, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(width: 40, height: 40)
-            .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(fill), depth: 3))
-            .padding(.bottom, 3)
+    /// One of our stickers as a top bar button.
+    private func roundIcon(_ sticker: String) -> some View {
+        StickerIcon(name: sticker, size: 44)
+            .frame(width: 44, height: 44)
     }
 
     private func heroCarousel(_ proxy: ScrollViewProxy) -> some View {
@@ -234,6 +233,9 @@ struct HomeView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(height: 290)
+            .simultaneousGesture(DragGesture().onChanged { _ in
+                heroPausedUntil = Date().addingTimeInterval(15)
+            })
             HStack(spacing: 7) {
                 ForEach(games.indices, id: \.self) { index in
                     Capsule()
@@ -255,8 +257,9 @@ struct HomeView: View {
             // Turn the carousel every few seconds. Never during the screenshot walkthrough.
             guard !AppModel.isUITest else { return }
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 5_500_000_000)
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
                 guard !Task.isCancelled else { return }
+                guard Date() >= heroPausedUntil else { continue }
                 withAnimation(.easeInOut(duration: 0.5)) {
                     hero = (hero + 1) % games.count
                 }
@@ -294,8 +297,7 @@ struct HomeView: View {
             Button {
                 model.removePlayer(at: index)
             } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .heavy))
+                Glyph("close", size: 13)
                     .frame(width: 22, height: 22)
                     .background(Theme.ink.opacity(0.12), in: Circle())
             }
@@ -321,8 +323,7 @@ struct HomeView: View {
                 .onSubmit(addName)
                 .frame(width: 112)
             Button(action: addName) {
-                Image(systemName: "plus")
-                    .font(.system(size: 14, weight: .heavy))
+                Glyph("plus", size: 17)
                     .foregroundStyle(Theme.ink)
                     .frame(width: 30, height: 30)
                     .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.gold), depth: 0, line: 2.5))
@@ -463,8 +464,7 @@ struct HomeView: View {
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .heavy))
+                Glyph("chevron", size: 17)
                     .foregroundStyle(Theme.muted)
             }
             .foregroundStyle(.white)
@@ -509,11 +509,7 @@ struct HomeView: View {
             sheet = .stakes
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: "flame.fill")
-                    .font(.system(size: 20, weight: .black))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(Theme.danger))
+                StickerIcon(name: "Icon-flame", size: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("stakes.home"))
                         .font(Theme.rounded(16, .black))
@@ -524,8 +520,7 @@ struct HomeView: View {
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .heavy))
+                Glyph("chevron", size: 17)
                     .opacity(0.6)
             }
             .foregroundStyle(.white)
@@ -540,17 +535,31 @@ struct HomeView: View {
         .accessibilityIdentifier("stakes-row")
     }
 
-    private var bottomBar: some View {
+    private func bottomBar(_ proxy: ScrollViewProxy) -> some View {
         Button {
             if model.canPlay {
                 model.tap()
                 model.startGame()
+            } else if model.prefs.names.count < 2 {
+                // Take them to where the names go instead of doing nothing.
+                model.tap()
+                withAnimation(.easeInOut(duration: 0.4)) {
+                    proxy.scrollTo("players", anchor: .top)
+                }
+                nameFocused = true
             }
         } label: {
             VStack(spacing: 1) {
-                Text(playLabel)
+                if let problem = model.startProblem, model.prefs.names.count >= 2 {
+                    Text(problem)
+                        .font(Theme.rounded(14, .heavy))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(playLabel)
+                }
                 if model.canPlay {
-                    Text(selectionSummary)
+                    Text(houseWarning ?? selectionSummary)
                         .font(Theme.rounded(12, .semibold))
                         .opacity(0.85)
                         .lineLimit(1)
@@ -579,6 +588,12 @@ struct HomeView: View {
         if model.prefs.names.count < 2 { return L("home.needPlayers") }
         if model.activeSelection.isEmpty { return L("home.needDeck") }
         return L("home.play")
+    }
+
+    /// A House Deck alone with only a few cards deals the same ones over and over.
+    private var houseWarning: String? {
+        guard model.activeSelection == [ContentStore.houseID], model.prefs.house.count < 10 else { return nil }
+        return L("home.house.few", ["n": String(model.prefs.house.count)])
     }
 
     private var selectionSummary: String {
@@ -648,6 +663,7 @@ struct HomeView: View {
             }
         case .age(let deckID):
             AgeGateView(
+                message: deckID == HomeView.wildHeatID ? L("age.body.heat") : L("age.body"),
                 onConfirm: {
                     model.confirmAdult()
                     sheet = nil
@@ -744,7 +760,7 @@ struct HeroCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.trailing, 40)
                     HStack(spacing: 6) {
-                        Image(systemName: "play.fill")
+                        Glyph("play", size: 15)
                         Text(L("home.hero.play"))
                     }
                     .font(Theme.rounded(16, .black))
@@ -809,8 +825,7 @@ struct PosterCard: View {
             )
             .overlay(alignment: .topTrailing) {
                 if game.party != nil {
-                    Image(systemName: "antenna.radiowaves.left.and.right")
-                        .font(.system(size: 12, weight: .heavy))
+                    Glyph("antenna", size: 15)
                         .foregroundStyle(Theme.ink)
                         .frame(width: 28, height: 28)
                         .background(Color.white, in: Circle())
@@ -926,7 +941,7 @@ struct PartyGameSheet: View {
                 Button {
                     onStart(true)
                 } label: {
-                    Label(L("party.mode.phones"), systemImage: "antenna.radiowaves.left.and.right")
+                    Label(L("party.mode.phones"), glyph: "antenna")
                 }
                 .buttonStyle(BigButtonStyle.color(game.accent))
                 .accessibilityIdentifier("play-phones")
@@ -937,7 +952,7 @@ struct PartyGameSheet: View {
                 Button {
                     onStart(false)
                 } label: {
-                    Label(L("party.mode.pass"), systemImage: "iphone.gen3")
+                    Label(L("party.mode.pass"), glyph: "phone")
                 }
                 .buttonStyle(missing == 0 ? BigButtonStyle.white : BigButtonStyle.off)
                 .disabled(missing > 0)
@@ -1038,16 +1053,15 @@ struct DeckTile: View {
     @ViewBuilder
     private var badge: some View {
         if locked {
-            badgeIcon("lock.fill", filled: false)
+            badgeIcon("lock", filled: false)
                 .accessibilityLabel(L("home.locked"))
         } else if selected {
-            badgeIcon("checkmark", filled: true)
+            badgeIcon("check", filled: true)
         }
     }
 
     private func badgeIcon(_ symbol: String, filled: Bool) -> some View {
-        Image(systemName: symbol)
-            .font(.system(size: 13, weight: .heavy))
+        Glyph(symbol, size: 15)
             .foregroundStyle(filled ? Theme.ink : Color.white)
             .frame(width: 30, height: 30)
             .background(
@@ -1124,8 +1138,7 @@ struct HouseDeckView: View {
                             model.removeHouseCard(card.id)
                         }
                     } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 11, weight: .heavy))
+                        Glyph("close", size: 14)
                             .frame(width: 26, height: 26)
                             .background(Color.white.opacity(0.16), in: Circle())
                     }
