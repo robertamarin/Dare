@@ -542,7 +542,7 @@ struct WhoSaidScreen: View {
                 ForEach(view.choices) { choice in
                     let on = picks[card.id] == choice.seat
                     Button {
-                        Feedback.tap()
+                        PartyFX.play(.pick)
                         picks[card.id] = choice.seat
                     } label: {
                         Text(choice.name)

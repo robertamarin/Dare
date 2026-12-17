@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum GameSheet: Identifiable {
     case scores
@@ -29,6 +30,11 @@ struct GameView: View {
     @State private var bombTask: Task<Void, Never>? = nil
     /// Taps are ignored until then, so a double tap cannot answer the next player's card.
     @State private var lockedUntil = Date.distantPast
+    /// The last move, which decides how the card on screen leaves when the next one is dealt.
+    /// A box, because a leaving card keeps the transition it last drew with: the box lets it
+    /// read the move that is sending it away.
+    @State private var lastMove = CardMoveBox()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How long the buttons rest after a new card, and after the bomb goes off.
     /// Short in the UI tests, which tap quickly.
@@ -44,6 +50,20 @@ struct GameView: View {
     private struct Toast: Equatable {
         let title: String
         let roast: String?
+        /// The struck player's row of strikes, with the new ones stamped in.
+        var marks: Marks? = nil
+
+        struct Marks: Equatable {
+            let strikes: Int
+            let limit: Int
+            let gained: Int
+
+            var firstNew: Int { strikes - gained }
+
+            func isNew(_ index: Int) -> Bool {
+                index >= firstNew && index < strikes
+            }
+        }
     }
 
     private let moveAnimation = Animation.spring(response: 0.35, dampingFraction: 0.82)
@@ -80,20 +100,21 @@ struct GameView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     topBar
                     header
-                    CardView(card: card, segments: game.segments, deck: cardDeck, deckTitle: cardDeckTitle)
-                        .id(game.turnCount)
-                        .transition(
-                            .asymmetric(
-                                insertion: .scale(scale: 0.94).combined(with: .opacity),
-                                removal: .opacity
-                            )
-                        )
-                        // The banner sits on the card, so the next player's name stays readable.
-                        .overlay(alignment: .top) {
-                            toastView
-                                .offset(y: -22)
-                        }
-                        .padding(.vertical, 16)
+                    ZStack {
+                        CardView(card: card, segments: game.segments, deck: cardDeck, deckTitle: cardDeckTitle, pile: false)
+                            .id(game.turnCount)
+                            // The card leaving stays on top while the next one comes off the pile under it.
+                            .zIndex(-Double(game.turnCount))
+                            .transition(cardTransition)
+                    }
+                    // The pile stays put while cards fly off it and are dealt from it.
+                    .background(CardPile(deck: cardDeck))
+                    // The banner sits on the card, so the next player's name stays readable.
+                    .overlay(alignment: .top) {
+                        toastView
+                            .offset(y: -22)
+                    }
+                    .padding(.vertical, 16)
                     actions
                 }
                 .padding(.horizontal, 18)
@@ -121,6 +142,35 @@ struct GameView: View {
         }
     }
 
+    /// How the card leaves and how the next one arrives. "Did it" flicks the card up and away
+    /// with a spin, "Skip" shakes it and drops it, anything else fades it. The next card is dealt
+    /// off the pile underneath. Reduce Motion gets a short fade and slide instead.
+    private var cardTransition: AnyTransition {
+        if AppModel.isUITest {
+            return AnyTransition.opacity.animation(.easeOut(duration: 0.12))
+        }
+        if reduceMotion {
+            return .asymmetric(
+                insertion: AnyTransition.opacity.combined(with: .offset(y: 8)).animation(.easeOut(duration: 0.2)),
+                removal: AnyTransition.opacity.animation(.easeIn(duration: 0.15))
+            )
+        }
+        // The new card starts where the top card of the pile lies, then straightens up,
+        // a beat after the old one starts to leave.
+        let dealt = AnyTransition.modifier(
+            active: CardDeal(y: 6, angle: -2.5, scale: 0.94),
+            identity: CardDeal()
+        )
+        .animation(.spring(response: 0.38, dampingFraction: 0.72).delay(0.1))
+        // One clock for every exit. The move in the box picks the path along it.
+        let removal = AnyTransition.modifier(
+            active: CardExit(progress: 1, box: lastMove),
+            identity: CardExit(progress: 0, box: lastMove)
+        )
+        .animation(.linear(duration: 0.4))
+        return .asymmetric(insertion: dealt, removal: removal)
+    }
+
     /// The banner that drops in after a move.
     @ViewBuilder
     private var toastView: some View {
@@ -133,6 +183,23 @@ struct GameView: View {
                         .font(Theme.rounded(14, .bold))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+                if let marks = toast.marks {
+                    HStack(spacing: 3) {
+                        ForEach(0..<marks.limit, id: \.self) { index in
+                            StrikeMark(
+                                filled: index < marks.strikes,
+                                size: marks.limit > 10 ? 13 : 16,
+                                warning: marks.strikes == marks.limit - 1 && index == marks.limit - 1,
+                                stampDelay: marks.isNew(index) ? 0.18 + 0.12 * Double(index - marks.firstNew) : nil
+                            )
+                        }
+                    }
+                    .padding(.top, 6)
+                    .padding(.bottom, 2)
+                    // A fresh row for every banner, so each new strike stamps in.
+                    .id(toastCount)
+                    .accessibilityHidden(true)
                 }
             }
             .foregroundStyle(Theme.ink)
@@ -255,15 +322,24 @@ struct GameView: View {
             if !isEveryoneCard {
                 HStack(spacing: 4) {
                     ForEach(0..<limit, id: \.self) { index in
-                        StrikeMark(filled: index < player.strikes, size: limit > 10 ? 17 : 22)
+                        StrikeMark(
+                            filled: index < player.strikes,
+                            size: limit > 10 ? 17 : 22,
+                            // One strike from losing: the last empty slot pulses red.
+                            warning: player.strikes == limit - 1 && index == limit - 1,
+                            stampsOnFill: true
+                        )
                     }
                 }
+                // A new row for each player, so only a strike on this player stamps in.
+                .id(player.id)
                 .padding(.top, 10)
                 .padding(.bottom, 4)
                 .accessibilityHidden(true)
                 Text(L("game.strikes", ["n": String(player.strikes), "limit": String(limit)]))
                     .font(Theme.rounded(13, .semibold))
                     .foregroundStyle(Theme.muted)
+                    .contentTransition(.numericText())
             }
             if !game.rules.isEmpty {
                 rulesRow
@@ -319,10 +395,12 @@ struct GameView: View {
         case .chat:
             Button(L("chat.next")) {
                 guard isUnlocked else { return }
-                withAnimation(moveAnimation) {
-                    game.nextQuestion()
+                deal(.other) {
+                    withAnimation(moveAnimation) {
+                        game.nextQuestion()
+                    }
+                    model.tap()
                 }
-                model.tap()
             }
             .buttonStyle(BigButtonStyle.deck(mainDeck))
         case .guess:
@@ -372,10 +450,12 @@ struct GameView: View {
         } else if game.isGroupRule {
             Button(L("game.rule.accept")) {
                 guard isUnlocked else { return }
-                withAnimation(moveAnimation) {
-                    game.acceptGroupRule()
+                deal(.other) {
+                    withAnimation(moveAnimation) {
+                        game.acceptGroupRule()
+                    }
+                    model.tap()
                 }
-                model.tap()
             }
             .buttonStyle(BigButtonStyle.deck(mainDeck))
         } else {
@@ -387,9 +467,29 @@ struct GameView: View {
                 Button(skipLabel) {
                     skip()
                 }
-                .buttonStyle(BigButtonStyle.danger)
+                .buttonStyle(skipStyle)
             }
         }
+    }
+
+    /// Skip is red. A red or pink deck already paints "Did it" and "Rule is on" red, so there
+    /// Skip turns dark with red lettering and the two buttons never look alike.
+    private var skipStyle: BigButtonStyle {
+        if looksRed(mainDeck?.accent ?? Theme.danger) {
+            return BigButtonStyle(background: AnyShapeStyle(Theme.surface2), foreground: Theme.danger)
+        }
+        return BigButtonStyle.danger
+    }
+
+    private func looksRed(_ color: Color) -> Bool {
+        var hue: CGFloat = 0
+        var saturation: CGFloat = 0
+        var brightness: CGFloat = 0
+        var alpha: CGFloat = 0
+        guard UIColor(color).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha) else {
+            return false
+        }
+        return saturation > 0.45 && brightness > 0.45 && (hue < 0.07 || hue > 0.85)
     }
 
     @ViewBuilder
@@ -467,10 +567,12 @@ struct GameView: View {
                 guard isUnlocked else { return }
                 let chosen = picked
                 picked = []
-                withAnimation(moveAnimation) {
-                    game.resolveNever(haveDone: chosen)
+                deal(.other) {
+                    withAnimation(moveAnimation) {
+                        game.resolveNever(haveDone: chosen)
+                    }
+                    model.tap()
                 }
-                model.tap()
             }
             .buttonStyle(BigButtonStyle.deck(mainDeck))
         }
@@ -518,21 +620,29 @@ struct GameView: View {
 
     // MARK: Moves
 
+    /// Makes a move that deals the next card, after noting how the card on screen should leave.
+    private func deal(_ move: CardMove, _ change: () -> Void) {
+        lastMove.move = move
+        change()
+    }
+
     private func did() {
         guard isUnlocked else { return }
         let name = game.currentPlayer.name
         let wasHard = card.level == 3 && card.kind != .rule
-        var removed = 0
-        withAnimation(moveAnimation) {
-            removed = game.complete()
-        }
-        model.tap()
-        if removed > 0 {
-            show(L("toast.removed"), roast: roast("hard", name))
-        } else if wasHard {
-            show(L("toast.hard"), roast: roast("hard", name))
-        } else if Int.random(in: 0..<3) == 0, let line = roast("did", name) {
-            show(L("toast.did"), roast: line)
+        deal(.done) {
+            var removed = 0
+            withAnimation(moveAnimation) {
+                removed = game.complete()
+            }
+            PartyFX.play(.done)
+            if removed > 0 {
+                show(L("toast.removed"), roast: roast("hard", name))
+            } else if wasHard {
+                show(L("toast.hard"), roast: roast("hard", name))
+            } else if Int.random(in: 0..<3) == 0, let line = roast("did", name) {
+                show(L("toast.did"), roast: line)
+            }
         }
     }
 
@@ -540,13 +650,24 @@ struct GameView: View {
         guard isUnlocked else { return }
         let index = game.turn
         let name = game.currentPlayer.name
-        var cost = 0
-        withAnimation(moveAnimation) {
-            cost = game.skip()
+        deal(.skip) {
+            var cost = 0
+            withAnimation(moveAnimation) {
+                cost = game.skip()
+            }
+            PartyFX.play(.strike)
+            let title = cost == 1 ? L("toast.strike") : L("toast.strikes", ["n": String(cost)])
+            show(title, roast: roast(isOnTheEdge(index) ? "edge" : "skip", name), marks: marks(index, gained: cost))
         }
-        model.warn()
-        let title = cost == 1 ? L("toast.strike") : L("toast.strikes", ["n": String(cost)])
-        show(title, roast: roast(isOnTheEdge(index) ? "edge" : "skip", name))
+    }
+
+    /// The struck player's strikes for the banner, so the new ones can stamp in where everyone sees them.
+    private func marks(_ index: Int, gained: Int) -> Toast.Marks? {
+        guard game.mode == .strikes, gained > 0, game.players.indices.contains(index) else { return nil }
+        let limit = game.settings.strikeLimit
+        let have = min(max(game.players[index].strikes, 0), limit)
+        guard have > 0 else { return nil }
+        return Toast.Marks(strikes: have, limit: limit, gained: min(gained, have))
     }
 
     /// One strike away from losing.
@@ -568,13 +689,17 @@ struct GameView: View {
         if let loser = loser, game.players.indices.contains(loser) {
             name = game.players[loser].name
         }
-        withAnimation(moveAnimation) {
-            game.resolveGroup(loser: loser)
-        }
-        model.tap()
-        if let name = name {
-            let key = loser.map(isOnTheEdge) == true ? "edge" : "vote"
-            show(L("toast.player", ["name": name]), roast: roast(key, name))
+        deal(.other) {
+            withAnimation(moveAnimation) {
+                game.resolveGroup(loser: loser)
+            }
+            if let name = name, let loser = loser {
+                PartyFX.play(.strike)
+                let key = isOnTheEdge(loser) ? "edge" : "vote"
+                show(L("toast.player", ["name": name]), roast: roast(key, name), marks: marks(loser, gained: 1))
+            } else {
+                model.tap()
+            }
         }
     }
 
@@ -618,13 +743,18 @@ struct GameView: View {
         if let holder = holder, game.players.indices.contains(holder) {
             name = game.players[holder].name
         }
-        withAnimation(moveAnimation) {
-            game.explode(on: holder)
-        }
-        model.tap()
-        if let name = name, let holder = holder {
-            let title = L("toast.bomb", ["name": name, "n": String(GameEngine.bombStrikes)])
-            show(title, roast: roast(isOnTheEdge(holder) ? "edge" : "bomb", name))
+        deal(.other) {
+            withAnimation(moveAnimation) {
+                game.explode(on: holder)
+            }
+            if let name = name, let holder = holder {
+                PartyFX.play(.strike)
+                let title = L("toast.bomb", ["name": name, "n": String(GameEngine.bombStrikes)])
+                show(title, roast: roast(isOnTheEdge(holder) ? "edge" : "bomb", name),
+                     marks: marks(holder, gained: GameEngine.bombStrikes))
+            } else {
+                model.tap()
+            }
         }
     }
 
@@ -634,11 +764,13 @@ struct GameView: View {
         bombTask?.cancel()
         bomb = .idle
         picked = []
-        withAnimation(moveAnimation) {
-            game.undo()
+        deal(.other) {
+            withAnimation(moveAnimation) {
+                game.undo()
+            }
+            model.tap()
+            show(L("toast.undo"))
         }
-        model.tap()
-        show(L("toast.undo"))
     }
 
     private func brokeRule(_ index: Int) {
@@ -648,15 +780,16 @@ struct GameView: View {
         withAnimation(moveAnimation) {
             game.breakRule(by: index)
         }
-        model.warn()
-        show(L("toast.player", ["name": name]), roast: roast(isOnTheEdge(index) ? "edge" : "rule", name))
+        PartyFX.play(.strike)
+        show(L("toast.player", ["name": name]), roast: roast(isOnTheEdge(index) ? "edge" : "rule", name),
+             marks: marks(index, gained: 1))
     }
 
-    private func show(_ title: String, roast: String? = nil) {
+    private func show(_ title: String, roast: String? = nil, marks: Toast.Marks? = nil) {
         toastCount += 1
         let current = toastCount
         withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
-            toast = Toast(title: title, roast: roast)
+            toast = Toast(title: title, roast: roast, marks: marks)
         }
         // A roast needs longer on screen than a bare "+1 strike".
         let delay: UInt64 = roast == nil ? 1_400_000_000 : 2_600_000_000
@@ -754,6 +887,9 @@ struct CardView: View {
     let segments: [TextSegment]
     let deck: DeckInfo?
     let deckTitle: String
+    /// Draws two cards from the pile under this one. The game screen draws its own pile instead,
+    /// so the pile stays put while cards are dealt off it.
+    var pile = true
 
     @Environment(AppModel.self) private var model
     @State private var remaining: Int? = nil
@@ -773,11 +909,13 @@ struct CardView: View {
         return result
     }
 
+    /// Big enough to read across a table. Longer cards step down so they still fit.
     private var textSize: CGFloat {
         let length = segments.reduce(0) { $0 + $1.text.count }
-        if length > 150 { return 21 }
-        if length > 110 { return 23 }
-        return 27
+        if length > 150 { return 27 }
+        if length > 110 { return 29 }
+        if length > 70 { return 31 }
+        return 34
     }
 
     private var showsKind: Bool {
@@ -816,6 +954,7 @@ struct CardView: View {
                 .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
+                .minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.vertical, 14)
@@ -847,21 +986,16 @@ struct CardView: View {
     /// A cream card with the deck's sticker faded into one corner, on top of two more cards from the pile.
     private var plate: some View {
         ZStack {
-            shape.fill(Theme.surface2)
-                .overlay(shape.strokeBorder(Theme.ink, lineWidth: 3))
-                .rotationEffect(.degrees(2.5))
-                .offset(y: 6)
-            shape.fill(accent)
-                .overlay(shape.strokeBorder(Theme.ink, lineWidth: 3))
-                .rotationEffect(.degrees(-2.5))
-                .offset(y: 4)
+            if pile {
+                CardPile(deck: deck)
+            }
             shape.fill(Theme.ink)
                 .offset(y: 7)
             shape.fill(Theme.paper)
                 .overlay(alignment: .bottomTrailing) {
                     if let deck = deck {
                         DeckIcon(deck: deck, size: 170)
-                            .opacity(0.13)
+                            .opacity(0.18)
                             .offset(x: 34, y: 38)
                     }
                 }
@@ -983,23 +1117,238 @@ struct RuleSheet: View {
 }
 
 /// One slot in a player's row of strikes: empty, or stamped with a red X.
+/// A new strike lands like a rubber stamp. The last empty slot can pulse red as a warning.
 struct StrikeMark: View {
     let filled: Bool
-    var size: CGFloat = 22
+    var size: CGFloat
+    /// One strike from losing: this empty slot pulses red.
+    var warning: Bool
+    /// Starts empty and stamps in after this many seconds, for a strike that has just been given.
+    var stampDelay: Double?
+    /// Stamps when the slot fills while on screen. Only for a row that belongs to one player.
+    var stampsOnFill: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var stamps = 0
+    @State private var waiting: Bool
+
+    init(filled: Bool, size: CGFloat = 22, warning: Bool = false, stampDelay: Double? = nil, stampsOnFill: Bool = false) {
+        self.filled = filled
+        self.size = size
+        self.warning = warning
+        self.stampDelay = stampDelay
+        self.stampsOnFill = stampsOnFill
+        _waiting = State(initialValue: filled && stampDelay != nil && !AppModel.isUITest)
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+        let inked = filled && !waiting
         ZStack {
-            shape.fill(filled ? Theme.danger : Theme.ink.opacity(0.45))
+            shape.fill(inked ? Theme.danger : Theme.ink.opacity(0.45))
+            if warning && !inked {
+                shape.fill(Theme.danger)
+                    .modifier(EdgePulse(calm: reduceMotion || AppModel.isUITest))
+            }
             shape.strokeBorder(Theme.ink, lineWidth: 2)
-            if filled {
+            if inked {
                 Glyph("close", size: size * 0.55)
                     .foregroundStyle(.white)
             }
         }
         .frame(width: size, height: size)
-        .rotationEffect(.degrees(filled ? -8 : 0))
-        .scaleEffect(filled ? 1.1 : 1)
-        .animation(.spring(response: 0.3, dampingFraction: 0.5), value: filled)
+        .rotationEffect(.degrees(inked ? -8 : 0))
+        .scaleEffect(inked ? 1.1 : 1)
+        .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.3, dampingFraction: 0.5), value: inked)
+        .keyframeAnimator(initialValue: StampPose(), trigger: stamps) { content, pose in
+            content
+                .scaleEffect(pose.scale)
+                .rotationEffect(.degrees(pose.angle))
+        } keyframes: { _ in
+            // Comes down big, squashes a little past its size, settles.
+            KeyframeTrack(\StampPose.scale) {
+                MoveKeyframe(1.6)
+                CubicKeyframe(0.86, duration: 0.13)
+                CubicKeyframe(1.08, duration: 0.1)
+                CubicKeyframe(1.0, duration: 0.12)
+            }
+            KeyframeTrack(\StampPose.angle) {
+                MoveKeyframe(-16)
+                CubicKeyframe(5, duration: 0.13)
+                CubicKeyframe(0, duration: 0.22)
+            }
+        }
+        .onChange(of: filled) { old, new in
+            if stampsOnFill && new && !old {
+                land()
+            }
+        }
+        .onAppear {
+            guard waiting, let delay = stampDelay else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                waiting = false
+                land()
+            }
+        }
+    }
+
+    /// The stamp itself. Reduce Motion just fades the mark in.
+    private func land() {
+        guard !reduceMotion, !AppModel.isUITest else { return }
+        stamps += 1
+    }
+}
+
+/// Where a strike stamp is in its landing.
+private struct StampPose {
+    var scale: Double = 1
+    var angle: Double = 0
+}
+
+/// A red glow that pulses on and off. Holds still under Reduce Motion.
+private struct EdgePulse: ViewModifier {
+    let calm: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if calm {
+            content.opacity(0.55)
+        } else {
+            content.phaseAnimator([0.15, 0.9]) { view, level in
+                view.opacity(level)
+            } animation: { _ in
+                .easeInOut(duration: 0.55)
+            }
+        }
+    }
+}
+
+/// The two cards waiting under the one in play, in the deck's colors.
+private struct CardPile: View {
+    let deck: DeckInfo?
+    private let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+
+    var body: some View {
+        ZStack {
+            shape.fill(deck?.accent2 ?? Theme.surface2)
+                .overlay(shape.strokeBorder(Theme.ink, lineWidth: 3))
+                .rotationEffect(.degrees(2.5))
+                .offset(y: 6)
+            shape.fill(deck?.accent ?? Theme.danger)
+                .overlay(shape.strokeBorder(Theme.ink, lineWidth: 3))
+                .rotationEffect(.degrees(-2.5))
+                .offset(y: 4)
+        }
+        .animation(.easeInOut(duration: 0.3), value: deck?.id)
+    }
+}
+
+/// What a move does to the card on screen: "Did it" flicks it away, "Skip" drops it.
+private enum CardMove {
+    case done, skip, other
+}
+
+/// Holds the last move for the card that is leaving. A plain class, so the leaving card reads
+/// the move as it goes instead of the one it last drew with.
+private final class CardMoveBox {
+    var move = CardMove.other
+}
+
+/// A new card on its way from the pile: moved, turned and a little smaller.
+private struct CardDeal: ViewModifier {
+    var y: CGFloat = 0
+    var angle: Double = 0
+    var scale: CGFloat = 1
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(scale)
+            .rotationEffect(.degrees(angle))
+            .offset(y: y)
+    }
+}
+
+/// A card leaving. `progress` runs from 0 (in place) to 1 (gone) on a linear clock, and the move
+/// in the box picks the path: "Did it" flicks it up and away with a spin, "Skip" shakes it from
+/// side to side and drops it off the bottom, anything else fades it out.
+private struct CardExit: ViewModifier, Animatable {
+    var progress: Double
+    let box: CardMoveBox
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    /// The share of a skip spent shaking before the drop.
+    private static let shakeShare = 0.35
+
+    private var clamped: Double {
+        min(max(progress, 0), 1)
+    }
+
+    /// The flick is done in the first 80 percent of the clock, eased in so it whips away.
+    private var flick: Double {
+        let t = min(clamped / 0.8, 1)
+        return t * t
+    }
+
+    private var shake: Double {
+        let share = CardExit.shakeShare
+        guard clamped < share else { return 0 }
+        let t = clamped / share
+        return sin(t * .pi * 4) * 10 * (1 - t)
+    }
+
+    /// How far into the drop, eased in so it falls faster and faster.
+    private var fall: Double {
+        let share = CardExit.shakeShare
+        guard clamped > share else { return 0 }
+        let t = (clamped - share) / (1 - share)
+        return t * t
+    }
+
+    private var x: CGFloat {
+        switch box.move {
+        case .done: return CGFloat(150 * flick)
+        case .skip: return CGFloat(shake)
+        case .other: return 0
+        }
+    }
+
+    private var y: CGFloat {
+        switch box.move {
+        case .done: return CGFloat(-720 * flick)
+        case .skip: return CGFloat(720 * fall)
+        case .other: return 0
+        }
+    }
+
+    private var angle: Double {
+        switch box.move {
+        case .done: return 18 * flick
+        case .skip: return -10 * fall
+        case .other: return 0
+        }
+    }
+
+    private var scale: CGFloat {
+        box.move == .done ? CGFloat(1 - 0.08 * flick) : 1
+    }
+
+    private var opacity: Double {
+        switch box.move {
+        case .done: return 1 - flick * flick
+        case .skip: return 1 - fall * fall
+        case .other: return 1 - min(clamped / 0.5, 1)
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(scale)
+            .rotationEffect(.degrees(angle))
+            .offset(x: x, y: y)
+            .opacity(opacity)
     }
 }

@@ -1238,12 +1238,29 @@ struct PartyPill: View {
     }
 }
 
-/// Who the game is waiting for. The host may move on without them.
+/// Who the game is waiting for, as a row of name chips. A chip turns gold with a check
+/// the moment that person finishes, so the room watches itself fill up.
+/// The host may move on without them.
 struct PartyWaiting: View {
     let names: [String]
     let ctx: PartyContext
     /// Nil while the game can't move on yet, for example with only one answer in.
     let skip: (() -> Void)?
+    /// Everyone this screen has waited on, in the order they first showed up. Those no longer
+    /// in `names` are done.
+    @State private var seen: [String] = []
+    @Environment(\.partyOnTV) private var onTV
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The chips to show: everyone seen so far, plus anyone new to the list.
+    private var chips: [String] {
+        seen + names.filter { !seen.contains($0) }
+    }
+
+    private var chipAnimation: Animation {
+        if AppModel.isUITest { return .easeOut(duration: 0.1) }
+        return reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.55)
+    }
 
     var body: some View {
         if !names.isEmpty {
@@ -1255,6 +1272,14 @@ struct PartyWaiting: View {
                         .font(Theme.rounded(15, .heavy))
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                FlowLayout(spacing: 8) {
+                    ForEach(chips, id: \.self) { name in
+                        WaitingChip(name: name, done: !names.contains(name), calm: reduceMotion)
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    }
+                }
+                .animation(chipAnimation, value: names)
+                .accessibilityHidden(true)
                 if ctx.isHost && !ctx.pass, let skip = skip {
                     Button(L("party.dontWait")) {
                         skip()
@@ -1263,7 +1288,57 @@ struct PartyWaiting: View {
                 }
             }
             .padding(.top, 4)
+            .onAppear {
+                seen = names
+            }
+            .onChange(of: names) { old, new in
+                // Someone who was done is waited on again: this is a new step, so start over.
+                let doneBefore = seen.filter { !old.contains($0) }
+                if new.contains(where: { doneBefore.contains($0) }) {
+                    seen = new
+                    return
+                }
+                seen = chips
+                let finished = old.contains { !new.contains($0) }
+                // A small tick on the phone the room is watching, never on the TV.
+                if finished && !onTV && (ctx.isHost || ctx.pass) {
+                    PartyFX.play(.pick)
+                }
+            }
         }
+    }
+}
+
+/// One name on the waiting screen: dashed while they're still going, gold with a check once done.
+private struct WaitingChip: View {
+    let name: String
+    let done: Bool
+    let calm: Bool
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if done {
+                Glyph("check", size: 13)
+                    .transition(.scale(scale: 0.2).combined(with: .opacity))
+            }
+            Text(name)
+                .font(Theme.rounded(14, .heavy))
+                .lineLimit(1)
+        }
+        .foregroundStyle(done ? Theme.ink : Color.white.opacity(0.85))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background {
+            if done {
+                StickerPlate(shape: Capsule(), fill: AnyShapeStyle(Theme.gold), depth: 3, line: 2.5)
+            } else {
+                Capsule()
+                    .strokeBorder(Color.white.opacity(0.45), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+            }
+        }
+        .scaleEffect(done && !calm ? 1.06 : 1)
+        .rotationEffect(.degrees(done && !calm ? -3 : 0))
+        .padding(.bottom, 3)
     }
 }
 
@@ -1280,7 +1355,7 @@ struct PartyPicker: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 12) {
                 ForEach(choices) { choice in
                     Button {
-                        Feedback.tap()
+                        PartyFX.play(.pick)
                         selected = choice.seat
                     } label: {
                         Text(choice.name)
@@ -1300,7 +1375,7 @@ struct PartyPicker: View {
             let name = choices.first { $0.seat == selected }?.name ?? ""
             Button(selected == nil ? L("party.pickOne") : L(confirmKey, ["name": name])) {
                 if let selected = selected {
-                    PartyFX.sound("pop")
+                    PartyFX.play(.send)
                     onPick(selected)
                 }
             }
@@ -1454,6 +1529,9 @@ struct PartyFinal: View {
     /// For games where the scores are teams, not people: who really won and lost tonight.
     var night: NightResult? = nil
     @Environment(\.partyOnTV) private var onTV
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Set when the winner's name lands: confetti and the fanfare go off together.
+    @State private var fired = false
 
     /// The host on how the game finished: a tie, a blowout or a photo finish.
     private var winnerLine: String? {
@@ -1490,14 +1568,15 @@ struct PartyFinal: View {
         let top = scores.first?.score ?? 0
         let winners = scores.filter { $0.score == top }.map(\.name)
         let wait = PartyScores.podiumTime(scores.count)
+        let calm = reduceMotion
         VStack(alignment: .leading, spacing: 12) {
             VStack(spacing: 10) {
-                StickerIcon(name: "Icon-fearless", size: 120)
+                StickerIcon(name: "Icon-trophy", size: 120)
                     .partyPop()
                     .phaseAnimator([false, true]) { content, up in
                         content
-                            .offset(y: up ? -6 : 2)
-                            .rotationEffect(.degrees(up ? -5 : 5))
+                            .offset(y: calm ? 0 : (up ? -6 : 2))
+                            .rotationEffect(.degrees(calm ? 0 : (up ? -5 : 5)))
                     } animation: { _ in
                         .easeInOut(duration: 0.9)
                     }
@@ -1508,15 +1587,19 @@ struct PartyFinal: View {
                     .font(Theme.rounded(34, .black))
                     .hardShadow(3)
                     .multilineTextAlignment(.center)
-                    .partyPop(delay: wait + 0.2)
+                    .partyPop(delay: wait + 0.2, slam: true)
                     .accessibilityIdentifier("party-winner")
             }
             .frame(maxWidth: .infinity)
+            // Room above the trophy, so the top bar never crops it.
+            .padding(.top, 24)
             .padding(.vertical, 8)
             .overlay(alignment: .top) {
-                ConfettiBurst(colors: [game.accent, game.accent2, Theme.gold, Theme.pink, .white])
-                    .frame(height: 620)
-                    .offset(y: -80)
+                if fired {
+                    ConfettiBurst(colors: [game.accent, game.accent2, Theme.gold, Theme.pink, .white])
+                        .frame(height: 620)
+                        .offset(y: -80)
+                }
             }
             HostLine(text: winnerLine, delay: wait + 0.6)
             PartyScores(scores: scores, color: game.accent, podium: true)
@@ -1556,10 +1639,13 @@ struct PartyFinal: View {
             }
         }
         .onAppear {
-            guard !onTV else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
-                PartyFX.sound("fanfare")
-                PartyFX.cheer()
+            // After the podium, on the beat the winner's name lands.
+            let quiet = onTV
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait + (PartyFX.slow ? 0.35 : 0.2)) {
+                fired = true
+                if !quiet {
+                    PartyFX.play(.win)
+                }
             }
         }
     }

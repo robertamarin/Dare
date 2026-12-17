@@ -340,6 +340,30 @@ enum Feedback {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 
+    /// The kinds of buzz the app uses, from a soft tick to an error.
+    enum Buzz {
+        case selection, light, medium, heavy, success, warning, error
+    }
+
+    static func buzz(_ kind: Buzz) {
+        switch kind {
+        case .selection:
+            UISelectionFeedbackGenerator().selectionChanged()
+        case .light:
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        case .medium:
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        case .heavy:
+            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        case .success:
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case .warning:
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        case .error:
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+        }
+    }
+
     static func keepAwake(_ on: Bool) {
         UIApplication.shared.isIdleTimerDisabled = on
     }

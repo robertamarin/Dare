@@ -303,6 +303,7 @@ struct PunchScreen: View {
     @State private var text = ""
     @State private var picked: Int?
     @FocusState private var typing: Bool
+    @Environment(\.partyOnTV) private var onTV
 
     private func send(_ action: PunchRules.Action) {
         ctx.send(PartyCoder.encode(action))
@@ -402,7 +403,7 @@ struct PunchScreen: View {
             ForEach(view.entries) { entry in
                 Button {
                     guard !entry.mine else { return }
-                    Feedback.tap()
+                    PartyFX.play(.pick)
                     picked = entry.id
                 } label: {
                     HStack(alignment: .top, spacing: 10) {
@@ -429,6 +430,7 @@ struct PunchScreen: View {
             }
             Button(L("punch.vote.send")) {
                 if let picked = picked {
+                    PartyFX.play(.send)
                     send(.vote(picked, step: view.step))
                 }
             }
@@ -466,11 +468,25 @@ struct PunchScreen: View {
         )
     }
 
+    /// The gap between answers as they come in, last place first.
+    private var revealStep: Double {
+        PartyFX.slow ? 0.35 : 0
+    }
+
+    /// When an answer comes in. The list reads top down, winner first, but reveals bottom up,
+    /// so the winner lands last.
+    private func revealDelay(_ index: Int) -> Double {
+        revealStep * Double(max(view.entries.count - 1 - index, 0))
+    }
+
     @ViewBuilder
     private var results: some View {
-        HostLine(text: hostLine)
+        // The host has their say once the winner is in.
+        HostLine(text: hostLine, delay: revealDelay(0) + 0.6)
         ForEach(Array(view.entries.enumerated()), id: \.element.id) { item in
             let entry = item.element
+            let won = item.offset == 0 && (entry.votes ?? 0) > 0
+            let delay = revealDelay(item.offset)
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(entry.author ?? "")
@@ -493,15 +509,22 @@ struct PunchScreen: View {
                     }
                 }
                 Text(entry.text)
-                    .font(Theme.rounded(18, .heavy))
+                    .font(Theme.rounded(won ? 22 : 18, .heavy))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(item.offset == 0 && (entry.votes ?? 0) > 0 ? Theme.ink : .white)
-            .padding(16)
+            .foregroundStyle(won ? Theme.ink : .white)
+            .padding(won ? 18 : 16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .partyPop(delay: 0.15 * Double(item.offset))
-            .sticker(item.offset == 0 && (entry.votes ?? 0) > 0 ? Theme.gold : Theme.surface2, radius: 18, depth: 4)
+            .sticker(won ? Theme.gold : Theme.surface2, radius: 18, depth: won ? 5 : 4)
+            // After the sticker, so the whole plate pops and not just the words on it.
+            .partyPop(delay: delay, slam: won)
             .padding(.bottom, 4)
+            .onAppear {
+                guard won, !onTV else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay + (PartyFX.slow ? 0.2 : 0)) {
+                    PartyFX.play(.land)
+                }
+            }
         }
         PartySection(L("party.scores"))
         PartyScores(scores: view.scores, color: PartyGame.punch.accent)

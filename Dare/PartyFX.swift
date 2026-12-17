@@ -23,6 +23,67 @@ enum PartyFX {
 
     /// Animations are quick in the UI walkthrough so it does not wait on them.
     static var slow: Bool { !AppModel.isUITest }
+
+    /// Every outcome in one place: what it sounds like and how it buzzes.
+    enum Moment {
+        /// A game is won.
+        case win
+        /// Someone loses the night.
+        case lose
+        /// A result comes in, good news.
+        case reveal
+        /// A result comes in, bad news: the imposter got away, nobody found the lie.
+        case twist
+        /// A clock ticking down.
+        case tick
+        /// A name or answer is picked, before it is sent.
+        case pick
+        /// A vote or answer is sent.
+        case send
+        /// A strike lands in the dare game.
+        case strike
+        /// A dare card is done and flicked away.
+        case done
+        /// The top answer lands at the end of a results list.
+        case land
+
+        var sound: String? {
+            switch self {
+            case .win: return "fanfare"
+            case .lose: return "boom"
+            case .reveal: return "reveal"
+            case .twist: return "buzzer"
+            case .tick: return "tick"
+            case .pick: return nil
+            case .send: return "pop"
+            case .strike: return "pop"
+            case .done: return "whoosh"
+            case .land: return "ding"
+            }
+        }
+
+        var buzz: Feedback.Buzz {
+            switch self {
+            case .win, .reveal: return .success
+            case .lose, .twist: return .error
+            case .tick, .send: return .light
+            case .pick: return .selection
+            case .strike: return .heavy
+            case .done, .land: return .medium
+            }
+        }
+    }
+
+    /// Plays a moment's sound and buzz, each only when its switch in Options is on.
+    static func play(_ moment: Moment) {
+        guard let model = AppModel.current else { return }
+        if let sound = moment.sound {
+            model.playSound(sound)
+        }
+        if model.prefs.haptics {
+            Feedback.buzz(moment.buzz)
+        }
+    }
 }
 
 // MARK: Flip card
@@ -161,14 +222,17 @@ private struct PartySuspense: ViewModifier {
     let key: String?
     let game: PartyGame
     let title: String
+    /// Bad news under the drumroll gets its own sting.
+    let bad: Bool
     @Environment(\.partyOnTV) private var onTV
     @State private var shown: String?
     @State private var waiting: Bool
 
-    init(key: String?, game: PartyGame, title: String) {
+    init(key: String?, game: PartyGame, title: String, bad: Bool = false) {
         self.key = key
         self.game = game
         self.title = title
+        self.bad = bad
         _waiting = State(initialValue: key != nil)
     }
 
@@ -199,6 +263,7 @@ private struct PartySuspense: ViewModifier {
         shown = key
         waiting = true
         let quiet = onTV
+        let moment: PartyFX.Moment = bad ? .twist : .reveal
         if !quiet {
             PartyFX.sound("drumroll")
         }
@@ -207,8 +272,7 @@ private struct PartySuspense: ViewModifier {
                 waiting = false
             }
             if !quiet {
-                PartyFX.sound("reveal")
-                PartyFX.cheer()
+                PartyFX.play(moment)
             }
         }
     }
@@ -253,27 +317,46 @@ private struct SuspenseCard: View {
 
 extension View {
     /// Plays a drumroll the first time `key` turns up, before showing the result underneath.
-    func partySuspense(_ key: String?, game: PartyGame, title: String = L("party.counting")) -> some View {
-        modifier(PartySuspense(key: key, game: game, title: title))
+    /// `bad` swaps the reveal for a sting and an error buzz, for news the room won't like.
+    func partySuspense(_ key: String?, game: PartyGame, title: String = L("party.counting"), bad: Bool = false) -> some View {
+        modifier(PartySuspense(key: key, game: game, title: title, bad: bad))
     }
 
-    /// Springs in from a little smaller the first time it shows.
-    func partyPop(delay: Double = 0) -> some View {
-        modifier(PartyPop(delay: delay))
+    /// Springs in from a little smaller the first time it shows. A slam comes down from bigger
+    /// instead, for the one result everyone is waiting for. Reduce Motion gets a plain fade.
+    func partyPop(delay: Double = 0, slam: Bool = false) -> some View {
+        modifier(PartyPop(delay: delay, slam: slam))
     }
 }
 
 private struct PartyPop: ViewModifier {
     let delay: Double
+    let slam: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = !PartyFX.slow
+
+    private var startScale: CGFloat {
+        if reduceMotion { return 1 }
+        return slam ? 1.7 : 0.6
+    }
+
+    private var startAngle: Double {
+        if reduceMotion { return 0 }
+        return slam ? -8 : -6
+    }
+
+    private var popAnimation: Animation {
+        if reduceMotion { return .easeOut(duration: 0.25) }
+        return slam ? .spring(response: 0.38, dampingFraction: 0.55) : .spring(response: 0.5, dampingFraction: 0.6)
+    }
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(shown ? 1 : 0.6)
-            .rotationEffect(.degrees(shown ? 0 : -6))
+            .scaleEffect(shown ? 1 : startScale)
+            .rotationEffect(.degrees(shown ? 0 : startAngle))
             .opacity(shown ? 1 : 0)
             .onAppear {
-                withAnimation(.spring(response: 0.5, dampingFraction: 0.6).delay(delay)) {
+                withAnimation(popAnimation.delay(delay)) {
                     shown = true
                 }
             }
@@ -415,6 +498,7 @@ struct ConfettiBurst: View {
 
     private let pieces: [Piece]
     @State private var start = Date()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(colors: [Color], count: Int = 90) {
         pieces = (0..<count).map { _ in
@@ -430,19 +514,26 @@ struct ConfettiBurst: View {
         }
     }
 
+    /// Reduce Motion gets a few pieces falling straight down, without the spin and drift.
+    private var shownPieces: [Piece] {
+        reduceMotion ? Array(pieces.prefix(20)) : pieces
+    }
+
     var body: some View {
+        let calm = reduceMotion
+        let falling = shownPieces
         TimelineView(.animation(paused: !PartyFX.slow)) { timeline in
             let elapsed = timeline.date.timeIntervalSince(start)
             Canvas { context, size in
-                for piece in pieces {
+                for piece in falling {
                     let t = elapsed - piece.delay
                     guard t > 0 else { continue }
                     let y = -0.05 + t * piece.speed
                     guard y < 1.1 else { continue }
-                    let x = piece.x + sin(t * 2 + piece.spin) * piece.drift
+                    let x = calm ? piece.x : piece.x + sin(t * 2 + piece.spin) * piece.drift
                     var copy = context
                     copy.translateBy(x: x * size.width, y: y * size.height)
-                    copy.rotate(by: .radians(t * piece.spin))
+                    copy.rotate(by: .radians(calm ? 0 : t * piece.spin))
                     let rect = CGRect(x: -piece.size / 2, y: -piece.size / 4, width: piece.size, height: piece.size / 2)
                     copy.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(piece.color))
                 }
