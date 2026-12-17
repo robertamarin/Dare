@@ -694,13 +694,13 @@ final class DareUITests: XCTestCase {
         shot("whosaid-reveal")
         leaveParty("Close the room")
 
-        // Doodle Chain on everyone's phone: five players, so write, draw, guess, draw, guess.
+        // Sketchy on everyone's phone: five players, so write, draw, guess, draw, guess.
         openRoom("doodle")
         startRoom()
-        XCTAssertTrue(app.buttons["doodle-send"].waitForExistence(timeout: 6), "no Doodle Chain first word")
+        XCTAssertTrue(app.buttons["doodle-send"].waitForExistence(timeout: 6), "no Sketchy secret word")
         pause()
         shot("doodle-write")
-        tapDeck("Start the chain", element: app.buttons["doodle-send"])
+        tapDeck("Start my book", element: app.buttons["doodle-send"])
         // How many turns depends on how many pretend friends made it in before the start.
         let pad = app.descendants(matching: .any)["doodle-pad"]
         let guessField = app.descendants(matching: .any)["doodle-field"]
@@ -722,18 +722,37 @@ final class DareUITests: XCTestCase {
             guessField.typeText("A house with a door")
             tapDeck("Send my guess", element: app.buttons["doodle-send"])
         }
-        XCTAssertGreaterThanOrEqual(drawings, 1, "no Doodle Chain drawing pad")
+        XCTAssertGreaterThanOrEqual(drawings, 1, "no Sketchy drawing pad")
+        // The host's own book comes back first, and the host flips through it.
         let doodleNext = app.buttons["doodle-next"]
-        XCTAssertTrue(doodleNext.waitForExistence(timeout: 10), "no Doodle Chain replay")
+        XCTAssertTrue(doodleNext.waitForExistence(timeout: 10), "no Sketchy replay")
         pause()
-        tapDeck("Next step", element: doodleNext)
+        tapDeck("Next page", element: doodleNext)
         pause()
-        tapDeck("Next step", element: doodleNext)
+        tapDeck("Next page", element: doodleNext)
         pause()
-        if app.buttons["heart-1"].exists {
-            tapDeck("a heart", element: app.buttons["heart-1"])
-        }
         shot("doodle-reveal")
+        // The last page opens the owner's picks: the best drawing, then the best guess.
+        let pickTile = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'doodle-pick-' AND isEnabled == true")).firstMatch
+        var pages = 0
+        while !pickTile.waitForExistence(timeout: 1) && doodleNext.exists && pages < 6 {
+            tapDeck("Next page", element: doodleNext)
+            pause()
+            pages += 1
+        }
+        if pickTile.waitForExistence(timeout: 5) {
+            pause()
+            shot("doodle-pick")
+            tapDeck("the best drawing", element: pickTile)
+            pause()
+            if pickTile.waitForExistence(timeout: 3) {
+                tapDeck("the best guess", element: pickTile)
+                pause()
+            }
+        }
+        XCTAssertTrue(doodleNext.waitForExistence(timeout: 10), "no Sketchy picks and points")
+        pause()
+        shot("doodle-results")
         leaveParty("Close the room")
 
         // Vibe Check on everyone's phone.

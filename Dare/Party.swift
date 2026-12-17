@@ -75,7 +75,7 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
             return WhoSaidRules(players: players, questions: WildMix.mix(file?.prompts ?? [], file?.wild, share: share), onePhone: settings.onePhone)
         case .doodle:
             let file = content.partyFile("doodle", as: PromptList.self)
-            return DoodleRules(players: players, prompts: WildMix.mix(file?.prompts ?? [], file?.wild, share: share))
+            return DoodleRules(players: players, prompts: WildMix.mix(file?.prompts ?? [], file?.wild, share: share), onePhone: settings.onePhone)
         case .vibe:
             let file = content.partyFile("vibe", as: VibeFile.self)
             return VibeRules(players: players, scales: WildMix.mix(file?.scales ?? [], file?.wild, share: share))
@@ -263,7 +263,7 @@ enum PartyMessage: Codable, Equatable {
     case closed
 
     /// Goes up whenever a message, or any game's view or action, changes shape.
-    static let version = 3
+    static let version = 4
 }
 
 /// A connection to another phone. On the host there is one per guest; on a guest, one to the host.

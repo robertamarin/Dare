@@ -796,6 +796,9 @@ final class DareTests: XCTestCase {
         XCTAssertGreaterThan(model.partySettings.wild, 0.5)
         XCTAssertEqual(model.setHeat(.chill), .changed)
         XCTAssertEqual(model.partySettings.wild, 0)
+        // Classic keeps the party games clean too: adult rounds only at Heat Up and Wild.
+        XCTAssertEqual(model.setHeat(.classic), .changed)
+        XCTAssertEqual(model.partySettings.wild, 0)
 
         // A room from an older phone, with no heat in it, still reads.
         let old = try JSONDecoder().decode(PartySettings.self, from: Data(#"{"undercover":true}"#.utf8))
@@ -1264,6 +1267,37 @@ final class DareTests: XCTestCase {
         XCTAssertTrue(rules.view(for: 0).entries.first { $0.id == 0 }?.sweep == true)
     }
 
+    func testPunchlineClockMovesTheGameOn() throws {
+        let prompts = ["One ____", "Two ____", "Three ____"]
+        let rules = try XCTUnwrap(PunchRules(players: ["Ann", "Bo", "Cy", "Di"], prompts: prompts))
+        XCTAssertEqual(rules.view(for: 0).timeLimit, PunchRules.writeSeconds)
+
+        // Time runs out with one answer: the game adds time instead of voting on nothing.
+        act(rules, PunchRules.Action.answer("Only me"), from: 1)
+        let firstClock = rules.clock
+        act(rules, PunchRules.Action.timeUp(step: rules.step, clock: firstClock), from: 0)
+        XCTAssertEqual(rules.phase, .write)
+        XCTAssertEqual(rules.view(for: 0).timeLimit, PunchRules.extraSeconds)
+        XCTAssertNotEqual(rules.clock, firstClock)
+
+        // A stale clock and a guest calling time are both ignored.
+        act(rules, PunchRules.Action.answer("Me too"), from: 2)
+        act(rules, PunchRules.Action.timeUp(step: rules.step, clock: firstClock), from: 0)
+        act(rules, PunchRules.Action.timeUp(step: rules.step, clock: rules.clock), from: 2)
+        XCTAssertEqual(rules.phase, .write)
+
+        // The host calls time with two answers in: on to the vote, on a fresh clock.
+        act(rules, PunchRules.Action.timeUp(step: rules.step, clock: rules.clock), from: 0)
+        XCTAssertEqual(rules.phase, .vote)
+        XCTAssertEqual(rules.view(for: 0).timeLimit, PunchRules.voteSeconds)
+
+        // Time runs out on the vote: score whatever votes are in.
+        act(rules, PunchRules.Action.vote(1, step: rules.step), from: 0)
+        act(rules, PunchRules.Action.timeUp(step: rules.step, clock: rules.clock), from: 0)
+        XCTAssertEqual(rules.phase, .results)
+        XCTAssertEqual(rules.scores[1], PunchRules.pointsPerVote)
+    }
+
     func testPunchlineWaitsForTwoAnswersBeforeSkipping() throws {
         let prompts = ["One ____", "Two ____", "Three ____"]
         let rules = try XCTUnwrap(PunchRules(players: ["Ann", "Bo", "Cy"], prompts: prompts))
@@ -1327,7 +1361,9 @@ final class DareTests: XCTestCase {
             "night.morning.out", "night.morning.saved", "night.morning.quiet",
             "night.verdict.none", "night.verdict.devil", "night.verdict.wrong",
             "night.over.devils", "night.over.guests", "night.over.crasher",
-            "final.tie", "final.blowout", "final.close", "final.last",
+            "final.tie", "final.blowout", "final.close", "final.last", "final.nobody",
+            "doodle.match", "doodle.miss", "doodle.survived", "doodle.drifted",
+            "doodle.picks", "doodle.picks.same", "doodle.picks.one", "doodle.picks.none",
         ]
         for moment in moments {
             XCTAssertGreaterThanOrEqual(host[moment]?.count ?? 0, 4, moment)
@@ -1592,36 +1628,272 @@ final class DareTests: XCTestCase {
         XCTAssertTrue(rules.chains.allSatisfy { $0.count == 3 })
         XCTAssertEqual(rules.view(for: 1).shown.count, 1)
         XCTAssertEqual(rules.view(for: 1).shown.first?.text, "W0")
-        // Hearts: not for your own, not for what hasn't been shown yet, and a second tap takes it back.
-        act(rules, DoodleRules.Action.like(0, 0), from: 0)
-        act(rules, DoodleRules.Action.like(2, 0), from: 0)
+        // Nothing scores before it is shown. The host can turn every page and skip every owner's picks.
         XCTAssertEqual(rules.scores, [0, 0, 0])
-        act(rules, DoodleRules.Action.like(0, 0), from: 1)
-        act(rules, DoodleRules.Action.like(0, 0), from: 2)
-        XCTAssertEqual(rules.scores[0], 2)
-        act(rules, DoodleRules.Action.like(0, 0), from: 2)
-        XCTAssertEqual(rules.scores[0], 1)
-        XCTAssertTrue(rules.view(for: 1).shown[0].liked)
-        // Three steps per chain, three chains, then the favorites.
-        for _ in 0..<9 {
-            act(rules, DoodleRules.Action.next, from: 0)
+        var moves = 0
+        while rules.phase != .over && moves < 30 {
+            if rules.phase == .pick {
+                act(rules, DoodleRules.Action.skipWaiting, from: 0)
+            } else {
+                act(rules, DoodleRules.Action.next(rules.position), from: 0)
+            }
+            moves += 1
         }
         XCTAssertEqual(rules.phase, .over)
-        XCTAssertEqual(rules.view(for: 0).scores.first?.name, "Ann")
-        // The end shows the favorites, not a whole chain.
+        // The end shows the owners' picks, not a whole book. Nobody picked, so there are none.
         let end = rules.view(for: 1)
         XCTAssertTrue(end.shown.isEmpty)
-        XCTAssertEqual(end.best.count, 1)
-        XCTAssertEqual(end.best.first?.hearts, 1)
-        XCTAssertEqual(end.best.first?.text, "W0")
+        XCTAssertTrue(end.best.isEmpty)
+    }
+
+    func testSketchyMatchesAGuessLikeAPersonWould() {
+        XCTAssertTrue(DoodleMatch.matches("A Cat", "cat"))
+        XCTAssertTrue(DoodleMatch.matches("cats!", "The cat"))
+        XCTAssertTrue(DoodleMatch.matches("puppy", "Puppies"))
+        XCTAssertTrue(DoodleMatch.matches("boxes", "a box"))
+        XCTAssertTrue(DoodleMatch.matches("icecream", "Ice cream"))
+        XCTAssertTrue(DoodleMatch.matches("rocket pizza", "Pizza on a rocket"))
+        XCTAssertTrue(DoodleMatch.matches("Raccoon doing taxes", "A raccoon filing its taxes"))
+        XCTAssertTrue(DoodleMatch.matches("It's a caf\u{E9}", "cafe"))
+        XCTAssertTrue(DoodleMatch.matches("elephent", "Elephant"), "one slip in a long word")
+        XCTAssertFalse(DoodleMatch.matches("horse", "house"), "short words a letter apart are different things")
+        XCTAssertFalse(DoodleMatch.matches("dog", "cat"))
+        XCTAssertFalse(DoodleMatch.matches("", "cat"))
+        XCTAssertFalse(DoodleMatch.matches("   ", "cat"))
+        XCTAssertFalse(DoodleMatch.matches("cat dog house tree sun", "cat"), "listing every idea doesn't count")
+        XCTAssertFalse(DoodleMatch.matches("moon", "The moon eating cheese"), "one word of three is not enough")
+        XCTAssertTrue(DoodleMatch.matches("moon cheese", "The moon eating cheese"))
+    }
+
+    func testSketchyScoresNailedItPicksAndBooksThatMakeItAround() throws {
+        let rules = try XCTUnwrap(DoodleRules(players: ["Ann", "Bo", "Cy"], prompts: ["Cat", "Dog", "Fish"]))
+        let words = ["Cat", "Dog", "Fish"]
+        for seat in 0..<3 {
+            act(rules, DoodleRules.Action.write(words[seat]), from: seat)
+        }
+        for seat in 0..<3 {
+            act(rules, DoodleRules.Action.draw(DoodleRules.botDrawing()), from: seat)
+        }
+        // Book c is guessed by seat c + 2 and was drawn by seat c + 1.
+        let guesses = ["Horse", "Fishes", "a cat!"]
+        for seat in 0..<3 {
+            act(rules, DoodleRules.Action.write(guesses[seat]), from: seat)
+        }
+        XCTAssertEqual(rules.phase, .reveal)
+        XCTAssertEqual(rules.scores, [0, 0, 0], "nothing scores before it is shown")
+
+        // Ann's book. A Next from an older screen is ignored, so two taps never skip a page.
+        let at = rules.position
+        act(rules, DoodleRules.Action.next(at), from: 0)
+        act(rules, DoodleRules.Action.next(at), from: 0)
+        XCTAssertEqual(rules.revealCount, 2)
+        XCTAssertEqual(rules.scores, [0, 0, 0])
+        act(rules, DoodleRules.Action.next(rules.position), from: 0)
+        XCTAssertEqual(rules.phase, .pick)
+        // Cy nailed Bo's drawing: 2 each. "A cat!" came back to "Cat": 1 for everyone in the book.
+        XCTAssertEqual(rules.scores, [1, 3, 3])
+        let ending = rules.view(for: 1)
+        XCTAssertTrue(ending.survived)
+        XCTAssertEqual(ending.finale?.match, true)
+        XCTAssertEqual(ending.finale?.drawer, "Bo")
+        XCTAssertEqual(ending.opener?.text, "Cat")
+
+        // Only the owner picks: one best drawing, one best guess, never the first page.
+        XCTAssertTrue(rules.view(for: 0).canPick)
+        XCTAssertFalse(rules.view(for: 1).canPick)
+        XCTAssertTrue(rules.isWaiting(for: 0))
+        XCTAssertFalse(rules.isWaiting(for: 1))
+        act(rules, DoodleRules.Action.pick(chain: 0, entry: 1), from: 1)
+        act(rules, DoodleRules.Action.pick(chain: 0, entry: 0), from: 0)
+        XCTAssertTrue(rules.picks[0, default: []].isEmpty)
+        act(rules, DoodleRules.Action.pick(chain: 0, entry: 1), from: 0)
+        XCTAssertEqual(rules.phase, .pick, "the best guess is still to pick")
+        XCTAssertFalse(rules.view(for: 0).pickDrawing)
+        XCTAssertTrue(rules.view(for: 0).pickGuess)
+        act(rules, DoodleRules.Action.pick(chain: 0, entry: 1), from: 0)
+        act(rules, DoodleRules.Action.pick(chain: 0, entry: 2), from: 0)
+        XCTAssertEqual(rules.phase, .results)
+        XCTAssertEqual(rules.picks[0], [1, 2])
+        XCTAssertEqual(rules.scores, [1, 4, 4])
+        let gains = rules.view(for: 0).gains
+        XCTAssertEqual(gains.first { $0.name == "Bo" }?.points, 4)
+        XCTAssertEqual(gains.first { $0.name == "Bo" }?.bestDrawing, true)
+        XCTAssertEqual(gains.first { $0.name == "Cy" }?.bestGuess, true)
+        XCTAssertEqual(gains.first { $0.name == "Ann" }?.survived, true)
+
+        // Cy owns neither this book nor the next, so Cy can't move on. Bo opens Bo's own book.
+        act(rules, DoodleRules.Action.next(rules.position), from: 2)
+        XCTAssertEqual(rules.phase, .results)
+        act(rules, DoodleRules.Action.next(rules.position), from: 1)
+        XCTAssertEqual(rules.phase, .reveal)
+        XCTAssertEqual(rules.revealChain, 1)
+        XCTAssertTrue(rules.view(for: 1).canAdvance)
+        XCTAssertFalse(rules.view(for: 2).canAdvance)
+
+        // Bo flips through. "Horse" is not "Dog": no points. The host skips Bo's picks.
+        act(rules, DoodleRules.Action.next(rules.position), from: 1)
+        act(rules, DoodleRules.Action.next(rules.position), from: 1)
+        XCTAssertEqual(rules.phase, .pick)
+        XCTAssertEqual(rules.scores, [1, 4, 4])
+        act(rules, DoodleRules.Action.skipWaiting, from: 1)
+        XCTAssertEqual(rules.phase, .pick, "only the host can skip")
+        act(rules, DoodleRules.Action.skipWaiting, from: 0)
+        XCTAssertEqual(rules.phase, .results)
+
+        // Cy's book: Bo nailed Ann's drawing, and it came back as fish. Cy runs out of time to pick.
+        act(rules, DoodleRules.Action.next(rules.position), from: 2)
+        act(rules, DoodleRules.Action.next(rules.position), from: 2)
+        act(rules, DoodleRules.Action.next(rules.position), from: 2)
+        XCTAssertEqual(rules.phase, .pick)
+        act(rules, DoodleRules.Action.timeUp, from: 0)
+        XCTAssertEqual(rules.phase, .pick, "too early to call time")
+        rules.now = { Date().addingTimeInterval(DoodleRules.pickSeconds + 5) }
+        act(rules, DoodleRules.Action.timeUp, from: 1)
+        XCTAssertEqual(rules.phase, .pick, "only the host calls time")
+        act(rules, DoodleRules.Action.timeUp, from: 0)
+        XCTAssertEqual(rules.phase, .results)
+        act(rules, DoodleRules.Action.next(rules.position), from: 2)
+        XCTAssertEqual(rules.phase, .over)
+        XCTAssertEqual(rules.scores, [4, 7, 5])
+        let end = rules.view(for: 0)
+        XCTAssertEqual(end.scores.first?.name, "Bo")
+        XCTAssertEqual(end.best.map(\.index), [1, 2])
+        XCTAssertTrue(end.best.allSatisfy(\.picked))
+    }
+
+    func testSketchyOwnersNeverPickTheirOwnDrawing() throws {
+        let rules = try XCTUnwrap(DoodleRules(players: ["Ann", "Bo", "Cy", "Di"], prompts: ["A", "B", "C", "D"]))
+        XCTAssertTrue(rules.ownerDraws)
+        for step in 0..<rules.steps {
+            for seat in 0..<4 {
+                if rules.task(at: step) == .draw {
+                    act(rules, DoodleRules.Action.draw(DoodleRules.botDrawing()), from: seat)
+                } else {
+                    act(rules, DoodleRules.Action.write("S\(step)P\(seat)"), from: seat)
+                }
+            }
+        }
+        XCTAssertEqual(rules.phase, .reveal)
+        for _ in 0..<4 {
+            act(rules, DoodleRules.Action.next(rules.position), from: 0)
+        }
+        XCTAssertEqual(rules.phase, .pick)
+        // Ann wrote page one and drew page two of her own book.
+        XCTAssertEqual(rules.chains[0][1].author, 0)
+        let view = rules.view(for: 0)
+        XCTAssertEqual(view.moments.first { $0.index == 1 }?.pickable, false)
+        XCTAssertEqual(view.moments.first { $0.index == 3 }?.pickable, true)
+        act(rules, DoodleRules.Action.pick(chain: 0, entry: 1), from: 0)
+        XCTAssertTrue(rules.picks[0, default: []].isEmpty)
+        act(rules, DoodleRules.Action.pick(chain: 0, entry: 3), from: 0)
+        act(rules, DoodleRules.Action.pick(chain: 0, entry: 4), from: 0)
+        XCTAssertEqual(rules.phase, .results)
+        XCTAssertEqual(rules.picks[0], [3, 4])
+    }
+
+    func testSketchyClockRunsOutAndSendsWhatIsThere() throws {
+        let rules = try XCTUnwrap(DoodleRules(players: ["Ann", "Bo", "Cy"], prompts: ["Cat", "Dog", "Fish"]))
+        let start = rules.view(for: 0)
+        XCTAssertEqual(start.timeLimit, DoodleRules.writeSeconds)
+        XCTAssertEqual(start.timeLeft ?? 0, DoodleRules.writeSeconds, accuracy: 1)
+        XCTAssertEqual(start.passTo, "Bo")
+        act(rules, DoodleRules.Action.write("Hat"), from: 0)
+        act(rules, DoodleRules.Action.timeUp, from: 0)
+        XCTAssertEqual(rules.step, 0, "too early to call time")
+        rules.now = { Date().addingTimeInterval(DoodleRules.writeSeconds + 1) }
+        act(rules, DoodleRules.Action.timeUp, from: 0)
+        XCTAssertEqual(rules.step, 1)
+        // The ones who ran out of time keep the word they were dealt.
+        XCTAssertEqual(rules.chains[0][0].text, "Hat")
+        XCTAssertFalse(rules.chains[1][0].skipped)
+        let drawing = rules.view(for: 1)
+        XCTAssertEqual(drawing.task, .draw)
+        XCTAssertEqual(drawing.from, "Ann")
+        XCTAssertEqual(drawing.prompt, "Hat")
+        XCTAssertEqual(drawing.timeLimit, DoodleRules.drawSeconds)
+        XCTAssertEqual(drawing.timeLeft ?? 0, DoodleRules.drawSeconds, accuracy: 1)
+    }
+
+    func testSketchyOnOnePhoneIsUntimedAndOwnersPickOnTheSharedScreen() throws {
+        let rules = try XCTUnwrap(DoodleRules(players: ["Ann", "Bo", "Cy"], prompts: ["Cat", "Dog", "Fish"], onePhone: true))
+        XCTAssertNil(rules.view(for: 0).timeLeft)
+        XCTAssertEqual(rules.stepTitle(for: 0), L("doodle.step.write"))
+        for step in 0..<rules.steps {
+            for seat in 0..<3 {
+                if rules.task(at: step) == .draw {
+                    act(rules, DoodleRules.Action.draw(DoodleRules.botDrawing()), from: seat)
+                } else {
+                    act(rules, DoodleRules.Action.write("W\(step)\(seat)"), from: seat)
+                }
+            }
+        }
+        XCTAssertEqual(rules.phase, .reveal)
+        act(rules, DoodleRules.Action.next(rules.position), from: PartySeat.table)
+        act(rules, DoodleRules.Action.next(rules.position), from: PartySeat.table)
+        XCTAssertEqual(rules.phase, .pick)
+        XCTAssertNil(rules.view(for: PartySeat.table).timeLeft)
+        // Nobody is handed the phone: Ann picks on the shared screen in front of everyone.
+        XCTAssertTrue((0..<3).allSatisfy { !rules.isWaiting(for: $0) })
+        XCTAssertTrue(rules.view(for: PartySeat.table).canPick)
+        XCTAssertEqual(rules.view(for: PartySeat.table).picker, "Ann")
+        act(rules, DoodleRules.Action.pick(chain: 0, entry: 1), from: 0)
+        XCTAssertTrue(rules.picks[0, default: []].isEmpty)
+        act(rules, DoodleRules.Action.pick(chain: 0, entry: 1), from: PartySeat.table)
+        act(rules, DoodleRules.Action.pick(chain: 0, entry: 2), from: PartySeat.table)
+        XCTAssertEqual(rules.phase, .results)
+        XCTAssertGreaterThan(rules.scores.reduce(0, +), 0)
+    }
+
+    func testSketchyFullGameWithBotsEndsWithRealScores() throws {
+        let room = PartyRoom(host: "Host", device: "host", game: .doodle, network: false)
+        for name in ["Ava", "Ben", "Cleo", "Dev"] {
+            room.addBot(BotLink(name: name, delay: 0))
+        }
+        room.start()
+        XCTAssertEqual(room.stage, .playing)
+        var moves = 0
+        var view = try XCTUnwrap(PartyCoder.decode(DoodleRules.View.self, try XCTUnwrap(room.views[0])))
+        XCTAssertEqual(view.steps, 5)
+        while view.phase != .over && moves < 300 {
+            if let action = DoodleRules.bot(view) {
+                room.send(PartyCoder.encode(action), seat: 0)
+            } else if view.canAdvance {
+                room.send(PartyCoder.encode(DoodleRules.Action.next(view.position)), seat: 0)
+            } else {
+                room.send(PartyCoder.encode(DoodleRules.Action.skipWaiting), seat: 0)
+            }
+            moves += 1
+            view = try XCTUnwrap(PartyCoder.decode(DoodleRules.View.self, try XCTUnwrap(room.views[0])))
+        }
+        XCTAssertEqual(view.phase, .over)
+        // Every owner picked a best drawing and a best guess, so nobody can end on a four-way zero.
+        XCTAssertEqual(view.best.count, 10)
+        XCTAssertGreaterThan(view.scores.first?.score ?? 0, 0)
+        XCTAssertGreaterThanOrEqual(view.scores.map(\.score).reduce(0, +), 10)
     }
 
     func testSketchyChainsAlwaysEndOnAGuess() throws {
         let prompts = (0..<12).map { "Prompt \($0)" }
-        for (count, steps) in [(3, 3), (4, 3), (5, 5), (8, 7), (9, 9), (12, 9)] {
+        for (count, steps) in [(3, 3), (4, 5), (5, 5), (6, 7), (8, 9), (9, 9), (10, 9), (12, 9)] {
             let rules = try XCTUnwrap(DoodleRules(players: (0..<count).map { "P\($0)" }, prompts: prompts))
             XCTAssertEqual(rules.steps, steps, "\(count) players")
             XCTAssertEqual(rules.task(at: rules.steps - 1), .guess, "\(count) players")
+        }
+    }
+
+    func testSketchyEveryPlayerIsInEveryChainWithFour() throws {
+        let rules = try XCTUnwrap(DoodleRules(players: ["Ann", "Bo", "Cy", "Di"], prompts: ["A", "B", "C", "D"]))
+        XCTAssertEqual(rules.steps, 5)
+        for step in 0..<rules.steps {
+            // Every step, each chain is worked on by exactly one player.
+            let chains = Set((0..<4).map { rules.chain(for: $0, step: step) })
+            XCTAssertEqual(chains.count, 4, "step \(step)")
+        }
+        for chain in 0..<4 {
+            let authors = (0..<rules.steps).map { step in (0..<4).first { rules.chain(for: $0, step: step) == chain }! }
+            XCTAssertEqual(Set(authors).count, 4, "chain \(chain) visits everyone")
+            XCTAssertEqual(authors[0], authors[1], "the writer draws their own prompt")
+            XCTAssertNotEqual(authors.last, authors[0], "nobody guesses their own chain")
         }
     }
 
@@ -2196,7 +2468,7 @@ final class DareTests: XCTestCase {
         let message = PartyMessage.forfeit("Do ten push-ups")
         let decoded = try JSONDecoder().decode(PartyMessage.self, from: JSONEncoder().encode(message))
         XCTAssertEqual(decoded, message)
-        XCTAssertEqual(PartyMessage.version, 3)
+        XCTAssertEqual(PartyMessage.version, 4)
     }
 
     func testPassingAPhoneNeedsEnoughNames() throws {

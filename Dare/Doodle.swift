@@ -1,8 +1,11 @@
 import SwiftUI
 
-// Doodle Chain: everyone starts a chain with a word. The next player draws it, the next
-// guesses what the drawing is, the next draws that guess, and so on around the group.
-// Then the chains are played back one step at a time, and everyone hands out hearts.
+// Sketchy: everyone is dealt a secret word (or writes their own) and that chain is their sketchbook.
+// It travels around the group, draw, guess, draw, guess, each step on a clock, and comes back to
+// its owner ending on a guess. Then each owner flips through their own book a page at a time,
+// ending on what it started as next to what it ended as, and picks its best drawing and best guess.
+// Points: a guess that gets the drawing right scores for the drawer and the guesser, each owner's
+// two picks score, and a book that comes back still saying its word scores for everyone in it.
 
 struct DoodleStroke: Codable, Equatable {
     var color: Int
@@ -41,9 +44,93 @@ struct DoodleDrawing: Codable, Equatable {
     }
 }
 
+/// Decides whether a guess got a drawing right. Generous on purpose: case, accents, punctuation,
+/// little words like "a" and "the", plurals and word order don't matter, and half the words is enough.
+enum DoodleMatch {
+    /// Words that carry no meaning in a guess.
+    static let little: Set<String> = [
+        "a", "an", "the", "some", "my", "your", "yours", "his", "her", "hers", "their", "theirs", "our", "ours",
+        "its", "it", "is", "are", "was", "be", "this", "that", "thats", "these", "those", "there", "theres",
+        "of", "on", "in", "at", "with", "and", "to", "for", "from", "by", "im", "i", "what", "whats",
+        "maybe", "probably", "think", "guess", "look", "looks", "like", "kind", "sort",
+    ]
+
+    /// True when `guess` says what `target` said, near enough.
+    static func matches(_ guess: String, _ target: String) -> Bool {
+        let said = core(words(guess))
+        let wanted = core(words(target))
+        guard !said.isEmpty, !wanted.isEmpty else { return false }
+        // "Ice cream" and "icecream".
+        if said.joined() == wanted.joined() { return true }
+        let shared = wanted.filter { word in said.contains { same($0, word) } }.count
+        // At least half of the words on the longer side. Listing every idea you have doesn't count.
+        return shared * 2 >= max(said.count, wanted.count)
+    }
+
+    /// Lowercase words without accents or punctuation. "It's" becomes "its".
+    static func words(_ text: String) -> [String] {
+        let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US")).lowercased()
+        var kept = String.UnicodeScalarView()
+        for scalar in folded.unicodeScalars {
+            if scalar == "'" || scalar == "\u{2019}" {
+                continue
+            }
+            let space: Unicode.Scalar = " "
+            kept.append(CharacterSet.alphanumerics.contains(scalar) ? scalar : space)
+        }
+        return String(kept).split(separator: " ").map { String($0) }
+    }
+
+    /// The words that carry the meaning, each once. A guess of only little words keeps them all.
+    static func core(_ words: [String]) -> [String] {
+        var seen: [String] = []
+        for word in words where !seen.contains(word) {
+            seen.append(word)
+        }
+        let big = seen.filter { !little.contains($0) }
+        return big.isEmpty ? seen : big
+    }
+
+    /// The same word, give or take a plural, or one slip of the thumb in a long word.
+    static func same(_ a: String, _ b: String) -> Bool {
+        if a == b || a + "s" == b || b + "s" == a || a + "es" == b || b + "es" == a {
+            return true
+        }
+        if a.hasSuffix("y") && String(a.dropLast()) + "ies" == b { return true }
+        if b.hasSuffix("y") && String(b.dropLast()) + "ies" == a { return true }
+        // Short words that differ by a letter are usually different things: horse, house.
+        guard min(a.count, b.count) >= 7, abs(a.count - b.count) <= 1 else { return false }
+        return distance(Array(a), Array(b)) <= 1
+    }
+
+    /// How many letters to add, take away or change to turn one word into the other.
+    static func distance(_ a: [Character], _ b: [Character]) -> Int {
+        guard !a.isEmpty else { return b.count }
+        guard !b.isEmpty else { return a.count }
+        var previous = Array(0...b.count)
+        for i in 1...a.count {
+            var current = [i] + Array(repeating: 0, count: b.count)
+            for j in 1...b.count {
+                let change = a[i - 1] == b[j - 1] ? 0 : 1
+                current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + change)
+            }
+            previous = current
+        }
+        return previous[b.count]
+    }
+}
+
 final class DoodleRules: PartyRules {
-    enum Phase: String, Codable {
-        case play, reveal, over
+    enum Phase: String, Codable, CaseIterable {
+        /// The chains go around: write, draw, guess, draw, guess.
+        case play
+        /// One chain plays back, a step at a time.
+        case reveal
+        /// The book's ending is out. Its owner picks the best drawing and the best guess in it.
+        case pick
+        /// The owner's picks and the book's points.
+        case results
+        case over
     }
 
     enum Task: String, Codable {
@@ -67,9 +154,30 @@ final class DoodleRules: PartyRules {
         let text: String?
         let drawing: DoodleDrawing?
         let skipped: Bool
-        var hearts: Int
-        var liked: Bool
+        /// Whoever started the chain.
+        let owner: String
+        /// A guess that got the drawing before it right: points for the guesser and for `drawer`.
+        let match: Bool
+        let drawer: String?
+        /// The owner may pick it as the book's best drawing or best guess: not skipped, not their own.
+        let pickable: Bool
+        /// The owner picked it, once the picks are in.
+        let picked: Bool
         var id: Int { chain * 1000 + index }
+    }
+
+    /// What one player earned from one book.
+    struct Gain: Codable, Equatable, Identifiable {
+        let seat: Int
+        let name: String
+        let points: Int
+        /// Guesses that got the drawing right, counting both the drawings and the guesses.
+        let matches: Int
+        let bestDrawing: Bool
+        let bestGuess: Bool
+        /// In a book that came back still saying its word.
+        let survived: Bool
+        var id: Int { seat }
     }
 
     struct View: Codable, Equatable {
@@ -79,6 +187,12 @@ final class DoodleRules: PartyRules {
         var waitingFor: [String]
         /// The host said not to wait: a few seconds left before the chains move on.
         var hurry: Bool
+        /// Seconds left on the clock, or nil when nothing is timed (one phone, or the replay).
+        var timeLeft: Double?
+        /// How long the running clock is in all, for the bar.
+        var timeLimit: Double
+        /// Where the replay is. A Next sent from an older screen is ignored, so two taps never skip a step.
+        var position: Int
         // While playing, this seat only.
         var seat: Int
         var task: Task?
@@ -88,13 +202,43 @@ final class DoodleRules: PartyRules {
         /// The drawing to guess.
         var drawing: DoodleDrawing?
         var done: Bool
-        // The reveal, the same for everyone.
+        /// Who handed this seat what it is working on. Nil for your own words.
+        var from: String?
+        /// Who gets this seat's work next. Nil on the last step, or when it is yours again.
+        var passTo: String?
+        /// The writer draws their own words next (even numbers of players).
+        var drawsOwn: Bool
+        // The replay, the same for everyone.
         var chain: Int
         var chains: Int
         var chainOwner: String
+        /// This seat started the chain on show, so it runs the replay.
+        var myChain: Bool
+        /// Whoever moves the replay on: the book's owner, or after the picks whoever's book is next.
+        var presenter: String
+        /// The owner of the next chain, if there is one.
+        var nextOwner: String?
+        /// This seat may move the replay on.
+        var canAdvance: Bool
         var shown: [Shown]
         var chainLength: Int
-        /// At the end: the moments with the most hearts, best first.
+        /// The chain's first words and its last guess, once the replay gets to the end.
+        var opener: Shown?
+        var finale: Shown?
+        /// The last guess came back to the words the chain started with.
+        var survived: Bool
+        /// The drawings and guesses of the book, to pick from and then to show the picks.
+        var moments: [Shown]
+        /// Who picks this book's favorites: its owner, or the host if the owner left.
+        var picker: String
+        /// This seat picks this book's favorites now.
+        var canPick: Bool
+        /// Still to pick: the best drawing, the best guess.
+        var pickDrawing: Bool
+        var pickGuess: Bool
+        /// After the picks: who scored what in this book, most first.
+        var gains: [Gain]
+        /// At the end: every owner's picks, book by book.
         var best: [Shown]
         var scores: [PartyScore]
     }
@@ -102,13 +246,15 @@ final class DoodleRules: PartyRules {
     enum Action: Codable, Equatable {
         case write(String)
         case draw(DoodleDrawing)
-        case like(Int, Int)
-        case next
-        /// Host: the rest of this chain at once.
-        case showAll
+        /// The owner of the book on show: its best drawing or its best guess. One tap each, never their own.
+        case pick(chain: Int, entry: Int)
+        /// The chain's owner or the host: the next step of the replay. Carries the view's position.
+        case next(Int)
+        /// The chain's owner or the host: everything but the ending at once.
+        case showAll(Int)
         case again
         case skipWaiting
-        /// Host: the few seconds after "Don't wait" are up.
+        /// Host: the clock ran out, or the few seconds after "Don't wait" are up.
         case timeUp
     }
 
@@ -116,11 +262,25 @@ final class DoodleRules: PartyRules {
     static let maxText = 60
     /// Seconds everyone gets to finish after the host says not to wait.
     static let hurrySeconds: Double = 5
-    /// How many favorites the end screen shows.
-    static let bestCount = 3
+    /// Seconds on the clock for each kind of step, and for the owner's picks. Nothing is timed on one phone.
+    static let writeSeconds: Double = 30
+    static let drawSeconds: Double = 70
+    static let guessSeconds: Double = 30
+    static let pickSeconds: Double = 20
+    /// "Nailed it": a guess that gets the drawing right, to the guesser and to the drawer each.
+    static let matchPoints = 2
+    /// The owner's pick for best drawing, and for best guess.
+    static let pickPoints = 1
+    /// A book that comes back still saying its word, to everyone who drew or guessed in it.
+    static let survivalPoints = 1
 
     /// Steps in a chain. Always odd, so every chain ends on a guess and the replay has a punchline.
+    /// With an even number of players, whoever writes the prompt also draws it first, so the chain
+    /// still passes through every player instead of leaving one of them out.
     static func steps(for players: Int) -> Int {
+        if players % 2 == 0 && players + 1 <= maxSteps {
+            return players + 1
+        }
         var steps = min(players, maxSteps)
         if steps % 2 == 0 {
             steps -= 1
@@ -128,9 +288,19 @@ final class DoodleRules: PartyRules {
         return max(1, steps)
     }
 
+    static func seconds(for task: Task) -> Double {
+        switch task {
+        case .write: return writeSeconds
+        case .draw: return drawSeconds
+        case .guess: return guessSeconds
+        }
+    }
+
     let game = PartyGame.doodle
     let players: [String]
     let steps: Int
+    /// One phone passed around: nothing is timed, and each owner picks their favorites on the shared screen.
+    let onePhone: Bool
     private let prompts: [String]
     private var used: [Int] = []
     private(set) var phase = Phase.play
@@ -139,18 +309,22 @@ final class DoodleRules: PartyRules {
     private var suggestions: [String] = []
     private var away: Set<Int> = []
     private var hurryUntil: Date?
+    private var clockStart = Date()
+    /// Nil while nothing is timed.
+    private var clockLength: Double?
     private(set) var revealChain = 0
     private(set) var revealCount = 1
-    /// Who gave a heart to each entry, keyed "chain-entry". The shared screen counts as one seat.
-    private var hearts: [String: Set<Int>] = [:]
-    private(set) var scores: [Int]
+    /// Each book's picks by its owner: the entries of its best drawing and its best guess.
+    private(set) var picks: [Int: [Int]] = [:]
+    /// The time now. The tests move it on to run the clock out.
+    var now: () -> Date = { Date() }
 
-    init?(players: [String], prompts: [String]) {
+    init?(players: [String], prompts: [String], onePhone: Bool = false) {
         guard players.count >= PartyGame.doodle.minPlayers, prompts.count >= players.count else { return nil }
         self.players = players
         self.prompts = prompts
+        self.onePhone = onePhone
         self.steps = DoodleRules.steps(for: players.count)
-        self.scores = Array(repeating: 0, count: players.count)
         deal()
     }
 
@@ -168,17 +342,46 @@ final class DoodleRules: PartyRules {
         chains = Array(repeating: [], count: players.count)
         step = 0
         phase = .play
-        hurryUntil = nil
         revealChain = 0
         revealCount = 1
-        hearts = [:]
-        scores = Array(repeating: 0, count: players.count)
+        picks = [:]
+        startClock(DoodleRules.seconds(for: .write))
     }
 
+    // MARK: Clock
+
+    private func startClock(_ seconds: Double) {
+        clockStart = now()
+        clockLength = onePhone ? nil : seconds
+        hurryUntil = nil
+    }
+
+    private func stopClock() {
+        clockLength = nil
+        hurryUntil = nil
+    }
+
+    /// When the step or the picks run out: their own clock, or sooner if the host said not to wait.
+    var deadline: Date? {
+        guard phase == .play || phase == .pick else { return nil }
+        var end = clockLength.map { clockStart.addingTimeInterval($0) }
+        if let hurry = hurryUntil {
+            end = min(end ?? hurry, hurry)
+        }
+        return end
+    }
+
+    // MARK: Chains
+
+    /// True when the prompt writer also draws their own prompt (even player counts).
+    var ownerDraws: Bool { steps > players.count }
+
     /// The chain a seat works on at a step. Chain `c` starts with seat `c` and moves one seat along each step.
+    /// When the writer draws their own prompt, the chain stays with them for the first drawing.
     func chain(for seat: Int, step: Int) -> Int {
         let count = players.count
-        return ((seat - step) % count + count) % count
+        let offset = ownerDraws ? max(0, step - 1) : step
+        return ((seat - offset) % count + count) % count
     }
 
     func task(at step: Int) -> Task {
@@ -190,8 +393,26 @@ final class DoodleRules: PartyRules {
     }
 
     func isWaiting(for seat: Int) -> Bool {
-        guard seats.contains(seat), !away.contains(seat), phase == .play else { return false }
-        return !hasDone(seat)
+        guard seats.contains(seat), !away.contains(seat) else { return false }
+        switch phase {
+        case .play:
+            return !hasDone(seat)
+        case .pick:
+            // On one phone the owner picks on the shared screen, in front of everyone, so nobody is handed the phone.
+            return !onePhone && seat == picker && !picksLeft.isEmpty
+        default:
+            return false
+        }
+    }
+
+    /// On one phone: what the next person is being handed the phone for.
+    func stepTitle(for seat: Int) -> String {
+        guard phase == .play, seats.contains(seat) else { return "" }
+        switch task(at: step) {
+        case .write: return L("doodle.step.write")
+        case .draw: return L("doodle.step.draw")
+        case .guess: return L("doodle.step.guess")
+        }
     }
 
     func setAway(_ seat: Int, _ isAway: Bool) {
@@ -201,6 +422,21 @@ final class DoodleRules: PartyRules {
             away.remove(seat)
         }
         moveOnIfReady()
+        closePicksIfReady()
+    }
+
+    /// Where the replay is, so a Next from an older screen can be told apart from a fresh one.
+    var position: Int {
+        revealChain * 1000 + revealCount * 10 + (Phase.allCases.firstIndex(of: phase) ?? 0)
+    }
+
+    /// The book's owner flips through it. After the picks, whoever's book is next may start it.
+    /// The host (or the shared screen on one phone) can always move it on.
+    func canAdvance(_ seat: Int) -> Bool {
+        guard phase == .reveal || phase == .results else { return false }
+        if PartySeat.isHost(seat) { return true }
+        guard seats.contains(seat) else { return false }
+        return seat == revealChain || (phase == .results && seat == revealChain + 1)
     }
 
     func perform(_ data: Data, from seat: Int) {
@@ -220,52 +456,44 @@ final class DoodleRules: PartyRules {
             // A blank page is passed along like a skipped turn, so the next player has something to guess.
             chains[index].append(clean.isEmpty ? filler(for: seat, chain: index) : Entry(author: seat, text: nil, drawing: clean))
             moveOnIfReady()
-        case let .like(chain, entry):
-            guard phase == .reveal || phase == .over, seats.contains(seat) || seat == PartySeat.table,
-                  chains.indices.contains(chain), chains[chain].indices.contains(entry),
-                  chains[chain][entry].author != seat, isRevealed(chain, entry) else { return }
-            let key = "\(chain)-\(entry)"
-            var given = hearts[key] ?? []
-            if given.contains(seat) {
-                given.remove(seat)
-            } else {
-                given.insert(seat)
-            }
-            hearts[key] = given
-            tally()
-        case .next:
-            guard host, phase == .reveal else { return }
-            if revealCount < chains[revealChain].count {
-                revealCount += 1
-            } else if revealChain + 1 < chains.count {
-                revealChain += 1
-                revealCount = 1
-            } else {
-                phase = .over
-            }
-        case .showAll:
-            guard host, phase == .reveal, chains.indices.contains(revealChain) else { return }
-            revealCount = chains[revealChain].count
+        case let .pick(chain, entry):
+            guard phase == .pick, chain == revealChain, seat == picker, canPick(chain, entry) else { return }
+            let kind = isDrawing(chain, entry)
+            // One best drawing and one best guess. The first tap of each kind counts.
+            guard !(picks[chain] ?? []).contains(where: { isDrawing(chain, $0) == kind }) else { return }
+            picks[chain, default: []].append(entry)
+            closePicksIfReady()
+        case let .next(at):
+            guard at == position, canAdvance(seat) else { return }
+            moveReveal()
+        case let .showAll(at):
+            guard phase == .reveal, at == position, canAdvance(seat), chains.indices.contains(revealChain) else { return }
+            // Everything but the ending, which is saved for the big finish.
+            revealCount = max(revealCount, chains[revealChain].count - 1)
         case .again:
             guard host, phase == .over else { return }
             deal()
         case .skipWaiting:
-            guard host, phase == .play else { return }
-            if task(at: step) == .write {
-                // Nothing half done to lose: the suggested words start the chains.
-                advance()
-            } else if hurryUntil == nil {
-                // Pencils down in a few seconds: every phone sends what it has, then the host calls time.
-                hurryUntil = Date().addingTimeInterval(DoodleRules.hurrySeconds)
+            guard host else { return }
+            if phase == .pick {
+                closePicks()
+            } else if phase == .play {
+                if task(at: step) == .write {
+                    // Nothing half done to lose: the suggested words start the chains.
+                    advance()
+                } else if hurryUntil == nil {
+                    // Pencils down in a few seconds: every phone sends what it has, then the host calls time.
+                    hurryUntil = now().addingTimeInterval(DoodleRules.hurrySeconds)
+                }
             }
         case .timeUp:
-            guard host, phase == .play, let until = hurryUntil, Date() >= until.addingTimeInterval(-0.5) else { return }
-            advance()
+            guard host, let end = deadline, now() >= end.addingTimeInterval(-0.5) else { return }
+            if phase == .play {
+                advance()
+            } else if phase == .pick {
+                closePicks()
+            }
         }
-    }
-
-    private func isRevealed(_ chain: Int, _ entry: Int) -> Bool {
-        phase == .over || chain < revealChain || (chain == revealChain && entry < revealCount)
     }
 
     static func clean(_ raw: String) -> String {
@@ -306,25 +534,188 @@ final class DoodleRules: PartyRules {
             let index = chain(for: seat, step: step)
             chains[index].append(filler(for: seat, chain: index))
         }
-        hurryUntil = nil
         step += 1
         if step >= steps {
             phase = .reveal
             revealChain = 0
             revealCount = 1
+            stopClock()
         } else {
+            startClock(DoodleRules.seconds(for: task(at: step)))
             moveOnIfReady()
         }
     }
 
-    private func tally() {
-        var totals = Array(repeating: 0, count: players.count)
-        for (key, given) in hearts {
-            let parts = key.split(separator: "-").compactMap { Int($0) }
-            guard parts.count == 2, chains.indices.contains(parts[0]), chains[parts[0]].indices.contains(parts[1]) else { continue }
-            totals[chains[parts[0]][parts[1]].author] += given.count
+    // MARK: Replay and picks
+
+    /// The next page of the replay. The last page of a book is its ending, and the owner's picks open with it.
+    private func moveReveal() {
+        guard chains.indices.contains(revealChain) else { return }
+        switch phase {
+        case .reveal:
+            if revealCount + 1 < chains[revealChain].count {
+                revealCount += 1
+            } else {
+                startPicks()
+            }
+        case .results:
+            if revealChain + 1 < chains.count {
+                revealChain += 1
+                revealCount = 1
+                phase = .reveal
+            } else {
+                phase = .over
+            }
+        default:
+            break
         }
-        scores = totals
+    }
+
+    private func startPicks() {
+        revealCount = chains[revealChain].count
+        phase = .pick
+        startClock(DoodleRules.pickSeconds)
+        closePicksIfReady()
+    }
+
+    /// Who picks the favorites in the book on show: its owner, the host if the owner left,
+    /// or on one phone the shared screen, where the owner picks in front of everyone.
+    var picker: Int {
+        if onePhone { return PartySeat.table }
+        return away.contains(revealChain) ? 0 : revealChain
+    }
+
+    /// A drawing or guess the owner may pick: shown in the replay, not skipped, and not the owner's own.
+    func canPick(_ chain: Int, _ entry: Int) -> Bool {
+        guard chains.indices.contains(chain), entry >= 1, chains[chain].indices.contains(entry) else { return false }
+        return !chains[chain][entry].skipped && chains[chain][entry].author != chain
+    }
+
+    private func isDrawing(_ chain: Int, _ entry: Int) -> Bool {
+        guard chains.indices.contains(chain), chains[chain].indices.contains(entry) else { return false }
+        return !(chains[chain][entry].drawing?.isEmpty ?? true)
+    }
+
+    /// What the owner still has to pick in the book on show: true for a drawing, false for a guess.
+    /// A kind with nothing to pick from is not asked for.
+    private var picksLeft: [Bool] {
+        guard chains.indices.contains(revealChain) else { return [] }
+        let made = picks[revealChain] ?? []
+        return [true, false].filter { kind in
+            let available = chains[revealChain].indices.contains { canPick(revealChain, $0) && isDrawing(revealChain, $0) == kind }
+            let done = made.contains { isDrawing(revealChain, $0) == kind }
+            return available && !done
+        }
+    }
+
+    private func closePicksIfReady() {
+        guard phase == .pick else { return }
+        if picksLeft.isEmpty {
+            closePicks()
+        }
+    }
+
+    private func closePicks() {
+        guard phase == .pick else { return }
+        phase = .results
+        stopClock()
+    }
+
+    private func isRevealed(_ chain: Int, _ entry: Int) -> Bool {
+        switch phase {
+        case .play: return false
+        case .over: return true
+        default: return chain < revealChain || (chain == revealChain && entry < revealCount)
+        }
+    }
+
+    /// The book's picks count once its owner is done picking.
+    private func picksAreIn(_ chain: Int) -> Bool {
+        switch phase {
+        case .play: return false
+        case .over: return true
+        default: return chain < revealChain || (chain == revealChain && phase == .results)
+        }
+    }
+
+    /// A guess that got the drawing right: who drew it and who guessed it. Turns that were
+    /// skipped or passed along never count, and neither does a guess with no drawing to go on.
+    func match(_ chain: Int, _ entry: Int) -> (drawer: Int, guesser: Int)? {
+        guard chains.indices.contains(chain), entry >= 2, chains[chain].indices.contains(entry), task(at: entry) == .guess else { return nil }
+        let guess = chains[chain][entry]
+        let drawn = chains[chain][entry - 1]
+        let source = chains[chain][entry - 2]
+        guard !guess.skipped, !drawn.skipped, !(drawn.drawing?.isEmpty ?? true), guess.author != drawn.author,
+              let said = guess.text, let wanted = source.text, DoodleMatch.matches(said, wanted) else { return nil }
+        return (drawn.author, guess.author)
+    }
+
+    /// The book came back to its owner still saying the word it started with.
+    func survived(_ chain: Int) -> Bool {
+        guard chains.indices.contains(chain), chains[chain].count > 1, let last = chains[chain].last,
+              !last.skipped, let start = chains[chain][0].text, let end = last.text else { return false }
+        return DoodleMatch.matches(end, start)
+    }
+
+    /// Everyone who took a real turn in a book.
+    private func crew(_ chain: Int) -> Set<Int> {
+        Set(chains[chain].filter { !$0.skipped }.map(\.author).filter { seats.contains($0) })
+    }
+
+    /// Points from one book, seat by seat, as far as the replay has got.
+    private func points(in chain: Int) -> (matches: [Int], drawing: Int?, guess: Int?, survived: Bool) {
+        var matches = Array(repeating: 0, count: players.count)
+        for entry in chains[chain].indices where isRevealed(chain, entry) {
+            if let pair = match(chain, entry) {
+                matches[pair.drawer] += 1
+                matches[pair.guesser] += 1
+            }
+        }
+        var drawing: Int?
+        var guess: Int?
+        if picksAreIn(chain) {
+            for entry in picks[chain] ?? [] where chains[chain].indices.contains(entry) {
+                if isDrawing(chain, entry) {
+                    drawing = chains[chain][entry].author
+                } else {
+                    guess = chains[chain][entry].author
+                }
+            }
+        }
+        let ending = !chains[chain].isEmpty && isRevealed(chain, chains[chain].count - 1)
+        return (matches, drawing, guess, ending && survived(chain))
+    }
+
+    /// Points so far: nailed-it guesses as they come up in the replay, the survival bonus at the
+    /// book's ending, and the owner's picks once they are in.
+    var scores: [Int] {
+        var totals = Array(repeating: 0, count: players.count)
+        for chain in chains.indices {
+            for gain in gains(in: chain) {
+                totals[gain.seat] += gain.points
+            }
+        }
+        return totals
+    }
+
+    /// Who scored what in one book, most first.
+    private func gains(in chain: Int) -> [Gain] {
+        guard chains.indices.contains(chain) else { return [] }
+        let got = points(in: chain)
+        let around = got.survived ? crew(chain) : []
+        let list: [Gain] = seats.compactMap { seat in
+            let bestDrawing = got.drawing == seat
+            let bestGuess = got.guess == seat
+            let made = around.contains(seat)
+            let total = got.matches[seat] * DoodleRules.matchPoints
+                + (bestDrawing ? DoodleRules.pickPoints : 0)
+                + (bestGuess ? DoodleRules.pickPoints : 0)
+                + (made ? DoodleRules.survivalPoints : 0)
+            guard total > 0 else { return nil }
+            return Gain(seat: seat, name: players[seat], points: total, matches: got.matches[seat],
+                        bestDrawing: bestDrawing, bestGuess: bestGuess, survived: made)
+        }
+        return list.sorted { $0.points != $1.points ? $0.points > $1.points : $0.seat < $1.seat }
     }
 
     func viewData(for seat: Int) -> Data {
@@ -333,7 +724,7 @@ final class DoodleRules: PartyRules {
 
     private func shownEntry(_ chain: Int, _ index: Int, for seat: Int) -> Shown {
         let entry = chains[chain][index]
-        let given = hearts["\(chain)-\(index)"] ?? []
+        let pair = isRevealed(chain, index) ? match(chain, index) : nil
         return Shown(
             chain: chain,
             index: index,
@@ -342,9 +733,18 @@ final class DoodleRules: PartyRules {
             text: entry.text,
             drawing: entry.drawing,
             skipped: entry.skipped,
-            hearts: given.count,
-            liked: given.contains(seat)
+            owner: players.indices.contains(chain) ? players[chain] : "",
+            match: pair != nil,
+            drawer: pair.map { players[$0.drawer] },
+            pickable: canPick(chain, index),
+            picked: picksAreIn(chain) && (picks[chain] ?? []).contains(index)
         )
+    }
+
+    /// Someone who is still at the party, or the host if they left.
+    private func presentName(_ seat: Int) -> String {
+        guard seats.contains(seat) else { return players.first ?? "" }
+        return away.contains(seat) ? (players.first ?? "") : players[seat]
     }
 
     func view(for seat: Int) -> View {
@@ -354,6 +754,9 @@ final class DoodleRules: PartyRules {
         let task: Task? = playing ? self.task(at: step) : nil
         var prompt: String?
         var drawing: DoodleDrawing?
+        var from: String?
+        var passTo: String?
+        var drawsOwn = false
         if playing {
             let earlier = chains[index].prefix(step)
             switch task {
@@ -368,39 +771,80 @@ final class DoodleRules: PartyRules {
                 }
             case nil: break
             }
-        }
-        // The replay shows one chain at a time. At the end only the favorites go out, not a whole chain.
-        let shown: [Shown] = phase == .reveal && chains.indices.contains(revealChain)
-            ? (0..<min(revealCount, chains[revealChain].count)).map { shownEntry(revealChain, $0, for: seat) }
-            : []
-        var best: [Shown] = []
-        if phase == .over {
-            var loved: [Shown] = []
-            for chain in chains.indices {
-                for entry in chains[chain].indices where !(hearts["\(chain)-\(entry)"] ?? []).isEmpty {
-                    loved.append(shownEntry(chain, entry, for: seat))
+            if step > 0, chains[index].indices.contains(step - 1) {
+                let author = chains[index][step - 1].author
+                if author != seat && seats.contains(author) {
+                    from = players[author]
                 }
             }
-            best = Array(loved.sorted {
-                $0.hearts != $1.hearts ? $0.hearts > $1.hearts : ($0.chain, $0.index) < ($1.chain, $1.index)
-            }.prefix(DoodleRules.bestCount))
+            if step + 1 < steps, let next = seats.first(where: { chain(for: $0, step: step + 1) == index }) {
+                if next == seat {
+                    drawsOwn = true
+                } else {
+                    passTo = players[next]
+                }
+            }
         }
+        let onShow = chains.indices.contains(revealChain)
+        // The replay shows one chain at a time, a step at a time.
+        let shown: [Shown] = phase == .reveal && onShow
+            ? (0..<min(revealCount, chains[revealChain].count)).map { shownEntry(revealChain, $0, for: seat) }
+            : []
+        // At the ending: the first words, the last guess, and everything in between to pick from.
+        let ending = (phase == .pick || phase == .results) && onShow
+        let moments: [Shown] = ending
+            ? chains[revealChain].indices.filter { $0 >= 1 && !chains[revealChain][$0].skipped }.map { shownEntry(revealChain, $0, for: seat) }
+            : []
+        let opener = ending && !chains[revealChain].isEmpty ? shownEntry(revealChain, 0, for: seat) : nil
+        let finale = ending && chains[revealChain].count > 1 ? shownEntry(revealChain, chains[revealChain].count - 1, for: seat) : nil
+        var best: [Shown] = []
+        if phase == .over {
+            for chain in chains.indices {
+                for entry in (picks[chain] ?? []).sorted() where chains[chain].indices.contains(entry) {
+                    best.append(shownEntry(chain, entry, for: seat))
+                }
+            }
+        }
+        let stillToPick = phase == .pick ? picksLeft : []
+        let hasNext = revealChain + 1 < players.count
+        let presenter = phase == .results && hasNext ? presentName(revealChain + 1) : presentName(revealChain)
+        let left = deadline.map { max(0, ($0.timeIntervalSince(now()) * 10).rounded(.down) / 10) }
+        let hurry = phase == .play && hurryUntil != nil
         return View(
             phase: phase,
             step: step,
             steps: steps,
             waitingFor: seats.filter { isWaiting(for: $0) }.map { players[$0] },
-            hurry: phase == .play && hurryUntil != nil,
+            hurry: hurry,
+            timeLeft: left,
+            timeLimit: hurry ? DoodleRules.hurrySeconds : (clockLength ?? 0),
+            position: position,
             seat: seat,
             task: task,
             prompt: prompt,
             drawing: drawing,
             done: playing && hasDone(seat),
+            from: from,
+            passTo: passTo,
+            drawsOwn: drawsOwn,
             chain: revealChain,
             chains: chains.count,
             chainOwner: players.indices.contains(revealChain) ? players[revealChain] : "",
+            myChain: player && seat == revealChain,
+            presenter: presenter,
+            nextOwner: hasNext ? players[revealChain + 1] : nil,
+            canAdvance: canAdvance(seat),
             shown: shown,
-            chainLength: chains.indices.contains(revealChain) ? chains[revealChain].count : 0,
+            chainLength: onShow ? chains[revealChain].count : 0,
+            opener: opener,
+            finale: finale,
+            survived: ending && survived(revealChain),
+            moments: moments,
+            picker: presentName(revealChain),
+            canPick: phase == .pick && seat == picker && !stillToPick.isEmpty,
+            pickDrawing: stillToPick.contains(true),
+            pickGuess: stillToPick.contains(false),
+            gains: phase == .results ? gains(in: revealChain) : [],
             best: best,
             scores: PartyScore.ranked(players, scores)
         )
@@ -429,11 +873,20 @@ final class DoodleRules: PartyRules {
     }
 
     static func bot(_ view: View) -> Action? {
-        guard view.phase == .play, !view.done, let task = view.task else { return nil }
-        switch task {
-        case .write: return .write(view.prompt ?? "A cat in a bathtub")
-        case .draw: return .draw(botDrawing())
-        case .guess: return .write(botGuesses.randomElement() ?? "A blob")
+        switch view.phase {
+        case .play:
+            guard !view.done, let task = view.task else { return nil }
+            switch task {
+            case .write: return .write(view.prompt ?? "A cat in a bathtub")
+            case .draw: return .draw(botDrawing())
+            case .guess: return .write(botGuesses.randomElement() ?? "A blob")
+            }
+        case .pick:
+            guard view.canPick else { return nil }
+            let wanted = view.moments.filter { $0.pickable && ($0.drawing != nil ? view.pickDrawing : view.pickGuess) }
+            return wanted.randomElement().map { .pick(chain: $0.chain, entry: $0.index) }
+        default:
+            return nil
         }
     }
 }
@@ -645,11 +1098,12 @@ struct DoodleScreen: View {
     let ctx: PartyContext
     @State private var text = ""
     @State private var drawing = DoodleDrawing()
-    /// When this phone saw the host say not to wait, for the pencils down countdown.
-    @State private var hurryStart: Date?
+    /// When the clock on this phone runs out: the step's own time, or the few seconds after the host said not to wait.
+    @State private var deadline: Date?
     /// The height the page has to fill, to fit the drawing pad on a small screen.
     @State private var pageHeight: CGFloat = 0
     @FocusState private var typing: Bool
+    @Environment(\.partyOnTV) private var onTV
 
     /// Below this height the pad's controls squeeze into one row so the pad can be bigger.
     static let compactHeight: CGFloat = 720
@@ -661,14 +1115,34 @@ struct DoodleScreen: View {
     private var kicker: String {
         switch view.phase {
         case .play: return L("doodle.step", ["n": String(view.step + 1), "of": String(view.steps)])
-        case .reveal: return L("doodle.chainOf", ["n": String(view.chain + 1), "of": String(view.chains)])
-        case .over: return L("doodle.favorites")
+        case .reveal, .pick, .results: return L("doodle.chainOf", ["n": String(view.chain + 1), "of": String(view.chains)])
+        case .over: return L("party.final")
         }
     }
 
-    /// The card the replay should scroll to: the newest step on show. Each card carries its step as its id.
+    /// The controls under the newest step of the replay. They carry the number of steps on show
+    /// as their id, so the page scrolls to them, and the newest step above them, as each one lands.
     var scrollTarget: Int? {
-        view.phase == .reveal && !view.shown.isEmpty ? view.shown.count - 1 : nil
+        view.phase == .reveal && !view.shown.isEmpty ? view.shown.count : nil
+    }
+
+    /// A fresh page for each part of the replay, so it starts at the top.
+    private var pageKey: String {
+        view.phase == .play ? "play" : view.phase.rawValue + String(view.chain)
+    }
+
+    /// Changes whenever a new clock starts.
+    private var clockKey: String {
+        "\(view.phase.rawValue)-\(view.step)-\(view.chain)-\(view.hurry)-\(view.timeLeft == nil)"
+    }
+
+    /// A drumroll before each book's ending and before its owner's picks come out.
+    private var suspenseKey: String? {
+        switch view.phase {
+        case .pick: return "end\(view.chain)"
+        case .results: return "picks\(view.chain)"
+        default: return nil
+        }
     }
 
     private var canSendText: Bool {
@@ -676,10 +1150,12 @@ struct DoodleScreen: View {
     }
 
     var body: some View {
-        PartyPage(game: .doodle, kicker: kicker, scrolls: !(view.task == .draw && !view.done), scrollTarget: scrollTarget) {
+        PartyPage(game: .doodle, kicker: kicker, scrolls: !(view.task == .draw && !view.done && ctx.seat >= 0), scrollTarget: scrollTarget) {
             switch view.phase {
             case .play: play
             case .reveal: reveal
+            case .pick: picking
+            case .results: results
             case .over:
                 favorites
                 PartyFinal(scores: view.scores, game: .doodle, ctx: ctx) {
@@ -687,6 +1163,8 @@ struct DoodleScreen: View {
                 }
             }
         }
+        .id(pageKey)
+        .partySuspense(suspenseKey, game: .doodle, title: L(view.phase == .pick ? "doodle.suspense" : "doodle.suspense.picks", ["name": view.picker]))
         .background {
             GeometryReader { box in
                 Color.clear
@@ -699,40 +1177,108 @@ struct DoodleScreen: View {
             }
         }
         .onAppear {
-            if view.hurry {
-                hurryStart = Date()
-            }
+            anchorClock()
+        }
+        .onChange(of: clockKey) { _, _ in
+            anchorClock()
         }
         .onChange(of: view.step) { _, _ in
             text = ""
             drawing = DoodleDrawing()
-            if view.task != nil && !view.done {
+            if view.task != nil && !view.done && !onTV {
                 PartyFX.sound("whoosh")
                 PartyFX.tap()
             }
         }
-        .onChange(of: view.hurry) { _, now in
-            hurryStart = now ? Date() : nil
-        }
         .onChange(of: view.shown.count) { before, now in
-            if now > before {
+            guard now > before, !onTV else { return }
+            if view.shown.last?.match == true {
+                PartyFX.play(.land)
+            } else {
                 PartyFX.sound("flip")
             }
         }
-        .task(id: view.hurry) {
-            guard view.hurry else { return }
-            // Just before time is called, whatever is on the screen goes in.
-            try? await Task.sleep(nanoseconds: UInt64((DoodleRules.hurrySeconds - 0.5) * 1_000_000_000))
-            guard !Task.isCancelled else { return }
-            sendWhatIsThere()
-            guard ctx.isHost else { return }
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
-            guard !Task.isCancelled else { return }
-            send(.timeUp)
+        .task(id: clockKey) {
+            await runClock()
         }
     }
 
-    /// Pencils down: sends the drawing or the words on this phone, if there are any.
+    // MARK: Clock
+
+    /// Starts this phone's clock from the seconds the host's phone says are left.
+    private func anchorClock() {
+        deadline = view.timeLeft.map { Date().addingTimeInterval($0) }
+    }
+
+    /// A tick five seconds out, whatever is on the screen goes in a second before time,
+    /// and then the host's phone calls time.
+    private func runClock() async {
+        guard let left = view.timeLeft else { return }
+        let start = Date()
+        func wait(until offset: Double) async -> Bool {
+            let delay = offset - Date().timeIntervalSince(start)
+            if delay > 0 {
+                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            }
+            return !Task.isCancelled
+        }
+        if view.phase == .play {
+            if view.task != nil && ctx.seat >= 0 && !onTV && left > DoodleRules.hurrySeconds + 0.5 {
+                guard await wait(until: left - DoodleRules.hurrySeconds) else { return }
+                PartyFX.play(.tick)
+            }
+            guard await wait(until: max(0, left - 1)) else { return }
+            sendWhatIsThere()
+        }
+        guard ctx.isHost else { return }
+        guard await wait(until: left + 0.5) else { return }
+        send(.timeUp)
+    }
+
+    /// "45" or "1:10".
+    static func clockText(_ left: Double) -> String {
+        let seconds = max(0, Int(left.rounded(.up)))
+        return seconds >= 60 ? String(format: "%ld:%02ld", seconds / 60, seconds % 60) : String(seconds)
+    }
+
+    /// The time left on this step or for the picks, as seconds and a bar that runs down.
+    @ViewBuilder
+    private var clock: some View {
+        if let deadline = deadline, view.timeLimit > 0 {
+            let limit = view.timeLimit
+            let choosing = view.phase == .pick
+            TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
+                let left = max(0, deadline.timeIntervalSince(timeline.date))
+                let share = min(1, left / limit)
+                let urgent = left <= DoodleRules.hurrySeconds
+                let count = String(max(1, Int(left.rounded(.up))))
+                HStack(spacing: 10) {
+                    Glyph("timer", size: 18)
+                    Text(urgent ? L(choosing ? "doodle.pick.closing" : "doodle.pencilsDown", ["n": count]) : DoodleScreen.clockText(left))
+                        .font(Theme.rounded(urgent ? 16 : 18, .black))
+                        .foregroundStyle(urgent ? Theme.gold : .white)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                    GeometryReader { box in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Theme.surface2)
+                            Capsule()
+                                .fill(urgent ? Theme.danger : PartyGame.doodle.accent2)
+                                .frame(width: box.size.width * share)
+                        }
+                    }
+                    .frame(height: 12)
+                    .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: 2))
+                }
+                .foregroundStyle(.white)
+                .frame(height: 24)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("doodle-clock")
+        }
+    }
+
+    /// Time's up: sends the drawing or the words on this phone, if there are any.
     private func sendWhatIsThere() {
         guard ctx.seat >= 0, let task = view.task, !view.done else { return }
         switch task {
@@ -760,7 +1306,6 @@ struct DoodleScreen: View {
 
     @ViewBuilder
     private var play: some View {
-        pencilsDown
         if let task = view.task, ctx.seat >= 0, !view.done {
             switch task {
             case .write: write
@@ -769,40 +1314,17 @@ struct DoodleScreen: View {
             }
         } else {
             PartyHeadline(L("doodle.waiting"), detail: L("doodle.waiting.detail"))
+            clock
             stepDots
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
         }
     }
 
-    /// The few seconds after the host said not to wait.
-    @ViewBuilder
-    private var pencilsDown: some View {
-        if view.hurry, let start = hurryStart {
-            TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
-                let left = max(0, DoodleRules.hurrySeconds - timeline.date.timeIntervalSince(start))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("doodle.pencilsDown", ["n": String(max(1, Int(left.rounded(.up))))]))
-                        .font(Theme.rounded(20, .black))
-                        .monospacedDigit()
-                    Text(L("doodle.pencilsDown.detail"))
-                        .font(Theme.rounded(13, .bold))
-                        .opacity(0.85)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .sticker(Theme.danger, radius: 18, depth: 4)
-                .padding(.bottom, 4)
-            }
-            .accessibilityIdentifier("doodle-hurry")
-        }
-    }
-
     @ViewBuilder
     private var write: some View {
-        PartyHeadline(L("doodle.write.title"), detail: L("doodle.write.detail"))
+        let next = view.drawsOwn ? L("doodle.write.own") : L("doodle.write.next", ["name": view.passTo ?? ""])
+        PartyHeadline(L("doodle.write.title"), detail: L("doodle.write.detail") + " " + next)
+        clock
         PartyField(text: $text, placeholder: L("doodle.write.placeholder"), limit: DoodleRules.maxText, id: "doodle-field", typing: $typing, onReturn: { sendText() })
             .onAppear {
                 if text.isEmpty {
@@ -833,7 +1355,8 @@ struct DoodleScreen: View {
 
     @ViewBuilder
     private var draw: some View {
-        wordsCard(L("doodle.draw.title"), view.prompt ?? "")
+        wordsCard(view.from.map { L("doodle.draw.from", ["name": $0]) } ?? L("doodle.draw.own"), view.prompt ?? "")
+        clock
         DoodlePad(drawing: $drawing, compact: pageHeight > 0 && pageHeight < DoodleScreen.compactHeight)
         let ready = !drawing.isEmpty
         Button(L("doodle.draw.send")) {
@@ -845,9 +1368,20 @@ struct DoodleScreen: View {
         .accessibilityIdentifier("doodle-send-drawing")
     }
 
+    /// Who drew it, what a right guess is worth, and where the guess goes next.
+    private var guessDetail: String {
+        guard view.drawing != nil else { return L("doodle.guess.words.detail") }
+        let drew = L("doodle.guess.detail", ["name": view.from ?? "", "n": String(DoodleRules.matchPoints)])
+        if let next = view.passTo {
+            return drew + " " + L("doodle.guess.next", ["name": next])
+        }
+        return drew + " " + L("doodle.guess.last")
+    }
+
     @ViewBuilder
     private var guess: some View {
-        PartyHeadline(L("doodle.guess.title"), detail: L("doodle.guess.detail"))
+        PartyHeadline(L("doodle.guess.title"), detail: guessDetail)
+        clock
         if let drawing = view.drawing {
             DoodleCanvas(drawing: drawing)
                 .frame(maxWidth: 360)
@@ -882,59 +1416,90 @@ struct DoodleScreen: View {
         .padding(.vertical, 6)
     }
 
-    // MARK: Reveal
+    // MARK: Replay
+
+    /// The host on the newest guess in the replay: it got the drawing, or it went somewhere else.
+    private var revealLine: String? {
+        guard view.shown.count >= 2, let newest = view.shown.last, newest.drawing == nil, !newest.skipped else { return nil }
+        let before = view.shown[view.shown.count - 2]
+        guard before.drawing != nil, !before.skipped else { return nil }
+        return HostSays(
+            newest.match ? "doodle.match" : "doodle.miss",
+            ["guesser": newest.author, "drawer": before.author, "guess": newest.text ?? ""],
+            salt: String(newest.id)
+        )
+    }
 
     @ViewBuilder
     private var reveal: some View {
-        PartyHeadline(L("doodle.chain.title", ["name": view.chainOwner]), detail: L("doodle.chain.detail"))
+        PartyHeadline(
+            L("doodle.chain.title", ["name": view.chainOwner]),
+            detail: L(view.myChain ? "doodle.chain.yours" : "doodle.chain.detail", ["name": view.presenter])
+        )
         ForEach(view.shown) { entry in
             shownCard(entry)
                 .partyPop()
                 .id(entry.index)
         }
-        if ctx.isHost {
-            let last = view.shown.count >= view.chainLength
-            let finalChain = view.chain + 1 >= view.chains
-            Button(L(!last ? "doodle.next" : finalChain ? "doodle.toFavorites" : "doodle.nextChain")) {
-                send(.next)
-            }
-            .buttonStyle(BigButtonStyle.color(PartyGame.doodle.accent))
-            .accessibilityIdentifier("doodle-next")
-            if !last && view.chainLength - view.shown.count > 1 {
-                Button(L("doodle.showAll")) {
-                    send(.showAll)
+        VStack(alignment: .leading, spacing: 12) {
+            HostLine(text: revealLine, delay: 0.4)
+            if view.canAdvance && !onTV {
+                let last = view.shown.count + 1 >= view.chainLength
+                Button(L(last ? "doodle.finish" : "doodle.next")) {
+                    send(.next(view.position))
                 }
-                .buttonStyle(BigButtonStyle.plainCompact)
-                .accessibilityIdentifier("doodle-show-all")
-            }
-        } else {
-            PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
-        }
-    }
-
-    /// The end: the moments that got the most hearts, above the scores.
-    @ViewBuilder
-    private var favorites: some View {
-        if !view.best.isEmpty {
-            PartySection(L("doodle.best"))
-            ForEach(view.best) { entry in
-                shownCard(entry)
-                    .partyPop()
+                .buttonStyle(BigButtonStyle.color(PartyGame.doodle.accent))
+                .accessibilityIdentifier("doodle-next")
+                if view.chainLength - view.shown.count > 2 {
+                    Button(L("doodle.showAll")) {
+                        send(.showAll(view.position))
+                    }
+                    .buttonStyle(BigButtonStyle.plainCompact)
+                    .accessibilityIdentifier("doodle-show-all")
+                }
+            } else if !onTV {
+                PartyNote(L("doodle.presenterMoves", ["name": view.presenter]))
             }
         }
+        .id(view.shown.count)
     }
 
-    private func shownCard(_ entry: DoodleRules.Shown) -> some View {
-        let byline = entry.skipped
-            ? entry.author + " " + L("doodle.skipped")
-            : L(entry.drawing != nil ? "doodle.drew" : entry.index == 0 ? "doodle.started" : "doodle.guessed", ["name": entry.author])
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(byline)
+    private func byline(_ entry: DoodleRules.Shown) -> String {
+        if entry.skipped {
+            return entry.author + " " + L("doodle.skipped")
+        }
+        return L(entry.drawing != nil ? "doodle.drew" : entry.index == 0 ? "doodle.started" : "doodle.guessed", ["name": entry.author])
+    }
+
+    /// "Best drawing" or "Best guess", for an owner's pick.
+    private func pickTitle(_ entry: DoodleRules.Shown) -> String {
+        L(entry.drawing != nil ? "doodle.best.drawing" : "doodle.best.guess")
+    }
+
+    /// One page of a book. A guess that got the drawing right says so, with the points.
+    /// `showPick` marks the owner's picks with their point; `showOwner` says whose book it came from.
+    private func shownCard(_ entry: DoodleRules.Shown, showPick: Bool = false, showOwner: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(byline(entry))
                     .font(Theme.rounded(13, .black))
                     .opacity(0.75)
                 Spacer(minLength: 0)
-                heartButton(entry)
+                if showPick && entry.picked {
+                    Text(L("doodle.pick.badge", ["n": String(DoodleRules.pickPoints), "what": pickTitle(entry), "name": entry.owner]))
+                        .font(Theme.rounded(12, .black))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.trailing)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 3)
+                        .background(Theme.gold, in: Capsule())
+                }
+            }
+            if showOwner {
+                Text(L("doodle.inBook", ["name": entry.owner]))
+                    .font(Theme.rounded(12, .heavy))
+                    .opacity(0.65)
             }
             if let drawing = entry.drawing {
                 DoodleCanvas(drawing: drawing)
@@ -945,6 +1510,9 @@ struct DoodleScreen: View {
                     .font(Theme.rounded(24, .black))
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if entry.match, let drawer = entry.drawer {
+                matchBadge(guesser: entry.author, drawer: drawer)
+            }
         }
         .foregroundStyle(entry.drawing == nil ? Theme.ink : .white)
         .padding(16)
@@ -953,38 +1521,230 @@ struct DoodleScreen: View {
         .padding(.bottom, 4)
     }
 
+    /// "Nailed it! +2 Mango, +2 Jaz": the guess and the drawing both score.
+    private func matchBadge(guesser: String, drawer: String) -> some View {
+        HStack(spacing: 6) {
+            Glyph("check", size: 15)
+            Text(L("doodle.match", ["n": String(DoodleRules.matchPoints), "guesser": guesser, "drawer": drawer]))
+                .font(Theme.rounded(14, .black))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .stickerCapsule(Theme.success)
+        .partyPop(delay: 0.3, slam: true)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("doodle-match")
+    }
+
+    // MARK: The ending and the owner's picks
+
+    /// What the book started as, next to what it ended as.
     @ViewBuilder
-    private func heartButton(_ entry: DoodleRules.Shown) -> some View {
-        if entry.mine {
-            if entry.hearts > 0 {
-                Label(String(entry.hearts), glyph: "heart-fill", size: 15)
-                    .font(Theme.rounded(14, .black))
-                    .foregroundStyle(Theme.danger)
+    private var payoff: some View {
+        if let opener = view.opener, let finale = view.finale {
+            HStack(alignment: .top, spacing: 10) {
+                endCard(L("doodle.startedAs"), opener.text ?? "", by: opener.author, color: Theme.paper)
+                endCard(L("doodle.endedAs"), finale.text ?? "", by: finale.author, color: view.survived ? Theme.gold : PartyGame.doodle.accent2)
             }
-        } else {
-            Button {
-                PartyFX.sound("pop")
-                PartyFX.tap()
-                send(.like(entry.chain, entry.index))
-            } label: {
-                HStack(spacing: 4) {
-                    Glyph(entry.liked ? "heart-fill" : "heart", size: 16)
-                    if entry.hearts > 0 {
-                        Text(String(entry.hearts))
+            .fixedSize(horizontal: false, vertical: true)
+            .partyPop(slam: true)
+            if view.survived {
+                PartyPill(text: L("doodle.survived", ["n": String(DoodleRules.survivalPoints)]), color: Theme.success)
+            }
+            if finale.match, let drawer = finale.drawer {
+                matchBadge(guesser: finale.author, drawer: drawer)
+            }
+            HostLine(
+                text: HostSays(
+                    view.survived ? "doodle.survived" : "doodle.drifted",
+                    ["name": view.chainOwner, "start": opener.text ?? "", "end": finale.text ?? ""],
+                    salt: view.chainOwner + String(view.chain)
+                ),
+                delay: 0.7
+            )
+        }
+    }
+
+    private func endCard(_ title: String, _ words: String, by name: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(Theme.rounded(12, .black))
+                .opacity(0.7)
+            Text(words)
+                .font(Theme.rounded(21, .black))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Text(name)
+                .font(Theme.rounded(12, .heavy))
+                .opacity(0.7)
+                .lineLimit(1)
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .sticker(color, radius: 20, depth: 5)
+        .padding(.bottom, 5)
+    }
+
+    /// The owner of the book picks its best drawing and its best guess. Everyone else watches.
+    @ViewBuilder
+    private var picking: some View {
+        payoff
+        if view.canPick && !onTV {
+            PartyHeadline(
+                L(view.pickDrawing ? "doodle.pick.drawing" : "doodle.pick.guess"),
+                detail: L("doodle.pick.detail", ["n": String(DoodleRules.pickPoints)])
+            )
+            clock
+            // Drawings first, then guesses, one kind at a time, two to a row. Not lazy, so every tile is
+            // there to tap at once.
+            let tiles = view.moments.filter { ($0.drawing != nil) == view.pickDrawing }
+            VStack(spacing: 10) {
+                ForEach(Array(stride(from: 0, to: tiles.count, by: 2)), id: \.self) { start in
+                    HStack(alignment: .top, spacing: 10) {
+                        pickTile(tiles[start])
+                        if start + 1 < tiles.count {
+                            pickTile(tiles[start + 1])
+                        } else {
+                            Color.clear
+                                .frame(maxWidth: .infinity, maxHeight: 1)
+                        }
                     }
                 }
-                .font(Theme.rounded(15, .black))
-                .foregroundStyle(entry.liked ? .white : Theme.danger)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(entry.liked ? Theme.danger : Color.white.opacity(0.9)))
-                .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: 2))
-                .scaleEffect(entry.liked ? 1.08 : 1)
-                .animation(.spring(response: 0.3, dampingFraction: 0.5), value: entry.liked)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L("doodle.heart"))
-            .accessibilityIdentifier("heart-\(entry.index)")
+        } else {
+            PartyHeadline(L("doodle.picking", ["name": view.picker]), detail: L("doodle.picking.detail", ["n": String(DoodleRules.pickPoints)]))
+            clock
+            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
         }
+    }
+
+    /// A drawing or a guess to pick. One tap picks it. The owner's own are there but can't be picked.
+    private func pickTile(_ entry: DoodleRules.Shown) -> some View {
+        Button {
+            guard entry.pickable else { return }
+            PartyFX.play(.send)
+            send(.pick(chain: entry.chain, entry: entry.index))
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                if let drawing = entry.drawing {
+                    DoodleCanvas(drawing: drawing)
+                } else {
+                    Text(entry.text ?? "")
+                        .font(Theme.rounded(17, .black))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 70, alignment: .topLeading)
+                }
+                Text(entry.pickable ? entry.author : L("doodle.pick.yours"))
+                    .font(Theme.rounded(12, .black))
+                    .opacity(0.75)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(entry.drawing == nil ? Theme.ink : .white)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .sticker(entry.drawing == nil ? Theme.paper : Theme.surface2, radius: 18, depth: entry.pickable ? 4 : 1)
+            .opacity(entry.pickable ? 1 : 0.45)
+            .padding(.bottom, 4)
+        }
+        .buttonStyle(.plain)
+        .disabled(!entry.pickable)
+        .accessibilityLabel(byline(entry))
+        .accessibilityIdentifier("doodle-pick-\(entry.index)")
+    }
+
+    // MARK: After the picks
+
+    /// The host on the owner's picks.
+    private func picksLine(_ picked: [DoodleRules.Shown]) -> String? {
+        let drawing = picked.first { $0.drawing != nil }?.author
+        let guess = picked.first { $0.drawing == nil }?.author
+        let salt = view.chainOwner + String(view.chain)
+        switch (drawing, guess) {
+        case let (.some(drawer), .some(guesser)):
+            if drawer == guesser {
+                return HostSays("doodle.picks.same", ["owner": view.chainOwner, "name": drawer], salt: salt)
+            }
+            return HostSays("doodle.picks", ["owner": view.chainOwner, "drawer": drawer, "guesser": guesser], salt: salt)
+        case (nil, nil):
+            return HostSays("doodle.picks.none", ["owner": view.chainOwner], salt: salt)
+        default:
+            return HostSays("doodle.picks.one", ["owner": view.chainOwner, "name": drawing ?? guess ?? ""], salt: salt)
+        }
+    }
+
+    private func gainDetail(_ gain: DoodleRules.Gain) -> String {
+        var parts: [String] = []
+        if gain.matches > 0 {
+            parts.append(L(gain.matches == 1 ? "doodle.gain.match" : "doodle.gain.matches", ["n": String(gain.matches)]))
+        }
+        if gain.bestDrawing {
+            parts.append(L("doodle.best.drawing"))
+        }
+        if gain.bestGuess {
+            parts.append(L("doodle.best.guess"))
+        }
+        if gain.survived {
+            parts.append(L("doodle.gain.around"))
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    @ViewBuilder
+    private var results: some View {
+        let picked = view.moments.filter(\.picked)
+        PartyHeadline(L("doodle.results.title", ["name": view.chainOwner]))
+        if !picked.isEmpty {
+            PartySection(L("doodle.results.picks", ["name": view.chainOwner]))
+            ForEach(picked) { entry in
+                shownCard(entry, showPick: true)
+                    .partyPop(slam: true)
+            }
+        }
+        HostLine(text: picksLine(picked), delay: 0.6)
+        if !view.gains.isEmpty {
+            PartySection(L("doodle.results.points"))
+            ForEach(view.gains) { gain in
+                PartyRow(title: gain.name, detail: gainDetail(gain), value: "+" + String(gain.points), highlight: gain.seat == ctx.seat)
+            }
+        }
+        PartySection(L("party.scores"))
+        PartyScores(scores: view.scores, color: PartyGame.doodle.accent)
+        if view.canAdvance && !onTV {
+            let title: String = {
+                guard let next = view.nextOwner else { return L("doodle.toFinal") }
+                return ctx.seat == view.chain + 1 ? L("doodle.showMine") : L("doodle.nextChain", ["name": next])
+            }()
+            Button(title) {
+                send(.next(view.position))
+            }
+            .buttonStyle(BigButtonStyle.color(PartyGame.doodle.accent))
+            .accessibilityIdentifier("doodle-next")
+        } else if !onTV {
+            PartyNote(L(view.nextOwner == nil ? "doodle.presenterMoves" : "doodle.presenterNext", ["name": view.presenter]))
+        }
+    }
+
+    // MARK: The end
+
+    /// Every owner's picks, and how the points worked, above the final scores.
+    @ViewBuilder
+    private var favorites: some View {
+        if !view.best.isEmpty {
+            PartySection(L("doodle.best"))
+            ForEach(view.best) { entry in
+                shownCard(entry, showPick: true, showOwner: true)
+                    .partyPop()
+            }
+        }
+        PartySection(L("doodle.scoring.title"))
+        PartyNote(L("doodle.scoring", [
+            "match": String(DoodleRules.matchPoints),
+            "pick": String(DoodleRules.pickPoints),
+            "around": String(DoodleRules.survivalPoints),
+        ]))
     }
 }
