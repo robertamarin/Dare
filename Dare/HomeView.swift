@@ -298,7 +298,7 @@ struct HomeView: View {
     // MARK: Top
 
     private var topBar: some View {
-        // One slim row: the logo sits between Join and the icons, as big as the row allows.
+        // One slim row: the logo on the left, then Join and the icons together on the right.
         topButtons
             .padding(.horizontal, 20)
             // The iPad's buttons are taller than their row, so they need room to clear the status bar.
@@ -306,9 +306,20 @@ struct HomeView: View {
             .padding(.bottom, 6)
     }
 
-    /// Join on the left, the logo in the middle, the Hall of Shame and settings on the right.
+    /// The logo on the left; Join, the Hall of Shame and settings grouped on the right.
     private var topButtons: some View {
         HStack(spacing: 8) {
+            // On a phone the logo sits in the middle of the room it has, so the gaps either side
+            // match. An iPad has far more room than logo, so there it keeps to the left.
+            Image("DareDaddy")
+                .resizable()
+                .scaledToFit()
+                .frame(maxHeight: pad == nil ? 48 : 60)
+                .shadow(color: Theme.ink, radius: 0, x: 0, y: 2)
+                .padding(.leading, pad == nil ? 0 : 6)
+                .frame(maxWidth: .infinity, alignment: pad == nil ? .center : .leading)
+                .accessibilityLabel("Dare")
+                .accessibilityAddTraits(.isHeader)
             Button {
                 model.tap()
                 model.joinParty()
@@ -329,14 +340,6 @@ struct HomeView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(L("home.join"))
             .accessibilityIdentifier("home-join")
-            Image("DareDaddy")
-                .resizable()
-                .scaledToFit()
-                .frame(maxHeight: pad == nil ? 44 : 56)
-                .shadow(color: Theme.ink, radius: 0, x: 0, y: 2)
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel("Dare")
-                .accessibilityAddTraits(.isHeader)
             Button {
                 model.tap()
                 sheet = .shame
