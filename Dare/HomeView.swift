@@ -183,6 +183,8 @@ struct HomeView: View {
         stakesRow
             .padding(.horizontal, 20)
             .padding(.top, 12)
+        // Near the top, so nobody has to dig for the TV.
+        bigScreenSection
     }
 
     /// Every game and deck, shelf by shelf.
@@ -214,7 +216,6 @@ struct HomeView: View {
             decks: decks { $0.mode == .guess },
             house: false
         )
-        bigScreenSection
     }
 
     // MARK: Top

@@ -439,8 +439,82 @@ struct PartyRootView: View {
             )
             PartyGameView(game: room.game, data: data, ctx: context)
                 .id(room.game.rawValue + String(seat))
+                .overlay {
+                    PartyIntro(game: room.game)
+                }
         } else {
             PartyStatus(icon: "Icon-hourglass", title: L("party.loading"), detail: "", busy: true)
+        }
+    }
+}
+
+/// The Host opens each game in two lines instead of a page of rules. Once per game per launch,
+/// so Play again goes straight in. Tap anywhere, or it gets out of the way after a few seconds.
+struct PartyIntro: View {
+    let game: PartyGame
+    /// Games the Host has already introduced since the app opened.
+    private static var introduced: Set<String> = []
+    @State private var showing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if showing {
+                Color.black.opacity(0.55)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+                VStack(spacing: 14) {
+                    StickerIcon(name: game.icon, size: 96)
+                        .bob()
+                    Text(L("party.intro.kicker"))
+                        .font(Theme.rounded(13, .black))
+                        .tracking(1.2)
+                        .foregroundStyle(Theme.gold)
+                    Text(game.title)
+                        .font(Theme.rounded(40, .black))
+                        .foregroundStyle(.white)
+                        .hardShadow(3)
+                        .multilineTextAlignment(.center)
+                    HostLine(text: HostSays("intro." + game.rawValue, [:], salt: game.rawValue + String(Int.random(in: 0...9))), delay: 0.25)
+                    Button(L("party.intro.go")) {
+                        close()
+                    }
+                    .buttonStyle(BigButtonStyle.color(game.accent))
+                    .accessibilityIdentifier("party-intro-go")
+                }
+                .padding(22)
+                .frame(maxWidth: 460)
+                .background(
+                    RoundedRectangle(cornerRadius: 30, style: .continuous)
+                        .fill(LinearGradient(colors: [Theme.surface, Theme.ink], startPoint: .top, endPoint: .bottom))
+                )
+                .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(game.accent, lineWidth: 3))
+                .padding(24)
+                .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 0.85).combined(with: .opacity))
+            }
+        }
+        .contentShape(Rectangle())
+        .allowsHitTesting(showing)
+        .onTapGesture {
+            close()
+        }
+        .onAppear {
+            guard !AppModel.isUITest, !PartyIntro.introduced.contains(game.rawValue) else { return }
+            PartyIntro.introduced.insert(game.rawValue)
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                showing = true
+            }
+            PartyFX.play(.reveal)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                close()
+            }
+        }
+    }
+
+    private func close() {
+        guard showing else { return }
+        withAnimation(.easeOut(duration: 0.25)) {
+            showing = false
         }
     }
 }

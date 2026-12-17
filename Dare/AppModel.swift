@@ -395,7 +395,7 @@ final class AppModel {
         guard prefs.adultConfirmed else { return 0 }
         switch prefs.heat {
         case .chill: return 0
-        case .classic: return 0.3
+        case .classic: return 0
         case .rising: return 0.45
         case .wild: return 0.8
         }

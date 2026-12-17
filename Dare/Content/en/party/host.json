@@ -1,4 +1,102 @@
 {
+ "doodle.match": [
+  "{guesser} got it. {drawer}, that drawing actually worked. Frame it.",
+  "Nailed it. {drawer} drew it, {guesser} read it. A rare moment of teamwork.",
+  "{guesser} saw exactly what {drawer} meant. Suspicious. Are you two cheating?",
+  "Look at that, {drawer} can draw and {guesser} can see. Points all round.",
+  "{drawer} and {guesser}, on the same wavelength. Enjoy it, it won't last.",
+  "Correct! {guesser} deserves a medal. {drawer} deserves a gallery."
+ ],
+ "doodle.miss": [
+  "{drawer} drew it. {guesser} saw \"{guess}\". Both of you are wrong somehow.",
+  "\"{guess}\". Bold read, {guesser}. {drawer}, we need to talk about that drawing.",
+  "{guesser} looked at {drawer}'s masterpiece and said \"{guess}\". Fair, honestly.",
+  "Somewhere between {drawer}'s pen and {guesser}'s eyes, everything went wrong.",
+  "{drawer}, that was not \"{guess}\". {guesser}, we see why you thought so.",
+  "\"{guess}\" is a brave answer, {guesser}. Brave and very wrong."
+ ],
+ "doodle.survived": [
+  "It made it all the way around. {name}'s word survived. Nobody expected that.",
+  "\"{start}\" went out and \"{end}\" came back. This group is scarily good.",
+  "A clean trip around the table. Everyone in this book gets a point and a nap.",
+  "Back home in one piece. {name}, your friends actually listen to you.",
+  "Full circle. Somebody check if you've played this before.",
+  "It survived! Treasure this, it almost never happens."
+ ],
+ "doodle.drifted": [
+  "\"{start}\" became \"{end}\". Somebody owes {name} an apology.",
+  "{name} sent out \"{start}\" and got back \"{end}\". Classic.",
+  "From \"{start}\" to \"{end}\". Every one of you had a hand in this.",
+  "\"{start}\" left the house and came back as \"{end}\". Kids grow up so fast.",
+  "{name}, your book went on a journey. It did not come back the same.",
+  "\"{end}\". That's what \"{start}\" turned into. Nobody is innocent here."
+ ],
+ "doodle.picks": [
+  "{owner} picked {drawer}'s drawing and {guesser}'s guess. Bribes are being investigated.",
+  "{drawer} for the art, {guesser} for the words. {owner} has spoken.",
+  "{owner}'s favorites: {drawer} and {guesser}. Everyone else, try harder next book.",
+  "Taste confirmed. {owner} went with {drawer} and {guesser}.",
+  "{drawer} and {guesser} get the nod from {owner}. Thank-you notes expected.",
+  "{owner} picks {drawer}'s drawing and {guesser}'s guess. Bold choices, both of them."
+ ],
+ "doodle.picks.same": [
+  "{owner} picked {name} for both. {name}, act surprised.",
+  "Best drawing and best guess, both {name}. {owner}, are you two related?",
+  "{name} sweeps {owner}'s book. Everyone else just watched.",
+  "Two picks, one winner: {name}. {owner} knows what they like."
+ ],
+ "doodle.picks.one": [
+  "{owner} picked {name}. Only one pick to give, and {name} got it.",
+  "{name} gets {owner}'s pick. Take the point and run.",
+  "{owner} went with {name}. Short list, clear winner.",
+  "One pick in this book, and it's {name}. Congratulations, I guess."
+ ],
+ "doodle.picks.none": [
+  "No picks from {owner}. Too stunned by the art, probably.",
+  "{owner} ran out of time. The art left them speechless.",
+  "Nothing picked. {owner}, that's a bold way to stay neutral.",
+  "{owner} didn't pick anyone. Nobody wins this book. Everyone loses a little."
+ ],
+ "intro.blend": [
+  "Everyone gets the secret word except the Imposter. Give a one word clue, then find the liar before they figure out the word.",
+  "One of you doesn't know the word and is about to bluff. Clues are one word each. Vote out the fake."
+ ],
+ "intro.night": [
+  "Some of you are secretly the Mafia. At night they strike, in the morning you argue, then you vote someone out. Trust no one, especially the quiet ones.",
+  "Close your eyes when I say night falls. The Mafia picks a victim, the town tries to find them. Lying is not just allowed, it's encouraged."
+ ],
+ "intro.links": [
+  "Two teams, one board of words. Your captain gives a one word clue and a number, you flip the words that match. Hit the Devil word and your team loses on the spot.",
+  "Captains see which words are yours. One word, one number, that's all the help you get. Avoid the Devil word like your ex."
+ ],
+ "intro.punch": [
+  "Everyone finishes the same line in secret. Then you vote for the funniest answer without knowing who wrote it. The last round counts double.",
+  "Fill in the blank, make the room laugh, collect the votes. Anonymous, so be brave. Or disgusting. Ideally both."
+ ],
+ "intro.whosaid": [
+  "Everyone answers the same question about themselves. Then you guess who wrote each answer. Points for fooling people and for knowing your friends.",
+  "Answer honestly, or don't. Then figure out who said what. You'll learn things. You'll regret learning things."
+ ],
+ "intro.doodle": [
+  "Draw your secret word, pass it on. The next person guesses, the next draws the guess. Then we flip through every sketchbook and watch it fall apart.",
+  "It's telephone with drawings. Your word goes around the table and comes back unrecognizable. Points for drawings that land and guesses that nail it."
+ ],
+ "intro.vibe": [
+  "I ask a question, you put yourself on the scale. Then everyone guesses where you landed. Closer guess, more points.",
+  "Rate yourself honestly. Your friends will guess where you put yourself. Then we find out who actually knows you."
+ ],
+ "intro.buzz": [
+  "I ask, you tap. Right answers score, fast right answers score more. Wrong answers get roasted by me, personally.",
+  "Trivia time. Four answers, one is right, the clock is running. Speed counts. Dignity does not."
+ ],
+ "intro.fib": [
+  "Write two truths and one lie about yourself. Everyone tries to spot the lie. Fool them and you score.",
+  "Two truths, one lie. Make the lie believable and the truths ridiculous. The room votes on which one is fake."
+ ],
+ "intro.fishbowl": [
+  "Everyone fills the bowl with words. Round one, describe it. Round two, one word only. Round three, act it out. Same words every round, so pay attention.",
+  "Two teams, one bowl, three rounds that get harder. By round three you'll be miming a word nobody can say out loud."
+ ],
  "lobby.welcome": [
   "Good evening. I'm your host. {name} invited me, so blame {name}.",
   "Welcome to {name}'s room. I'll be judging all of you. Quietly. Then loudly.",
@@ -12,9 +110,10 @@
   "Everyone's here. Phones up, dignity down."
  ],
  "final.nobody": [
-  "Zero hearts. Zero points. You were all too busy laughing to tap anything.",
-  "Not one point between you. Next time, tap the hearts on the good ones.",
-  "A perfect zero for everybody. Tap a heart when something's funny, that's the whole scoring system."
+  "Zero points. Every single one of you. Impressive, in a way.",
+  "Not one point between you. A historic night for nobody.",
+  "A perfect zero for everybody. The scoreboard is as empty as my faith in you.",
+  "Nobody scored. I've never been prouder of a group of people doing nothing."
  ],
  "final.everyone": [
   "Everyone tied. Everyone wins. Everyone is insufferable now.",

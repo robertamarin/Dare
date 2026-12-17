@@ -465,6 +465,60 @@ struct HostBubbleTail: Shape {
     }
 }
 
+// MARK: Clock
+
+/// The shared countdown bar for any timed step: a number and a bar that turns red near the end.
+/// Each screen keeps its own start time (reset when the step changes) so phones with slightly
+/// different clocks still agree. Pair it with `.partyClock` to act when time runs out.
+struct PartyClockBar: View {
+    let limit: Int
+    let startedAt: Date
+    var color: Color = Theme.gold
+
+    var body: some View {
+        let total = Double(max(1, limit))
+        TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
+            let left = max(0, total - timeline.date.timeIntervalSince(startedAt))
+            let share = left / total
+            HStack(spacing: 10) {
+                Glyph("timer", size: 19)
+                Text(String(Int(left.rounded(.up))))
+                    .font(Theme.rounded(18, .black))
+                    .monospacedDigit()
+                    .frame(width: 34)
+                GeometryReader { box in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.surface2)
+                        Capsule()
+                            .fill(share < 0.25 ? Theme.danger : color)
+                            .frame(width: box.size.width * share)
+                    }
+                }
+                .frame(height: 14)
+                .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: 2))
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.bottom, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L("party.clock.label", ["n": String(limit)]))
+        .accessibilityIdentifier("party-clock")
+    }
+}
+
+extension View {
+    /// Runs `expired` once when `seconds` have passed since the step identified by `key` began.
+    /// A new key (the next step, or time added) restarts it. Does nothing when `seconds` is zero.
+    func partyClock(key: String, seconds: Int, expired: @escaping () -> Void) -> some View {
+        task(id: key) {
+            guard seconds > 0 else { return }
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            expired()
+        }
+    }
+}
+
 // MARK: Scores
 
 /// A number that counts up to its value when it changes.
