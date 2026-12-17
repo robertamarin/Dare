@@ -311,7 +311,8 @@ struct HomeView: View {
                 .accessibilityAddTraits(.isHeader)
         }
         .padding(.horizontal, 20)
-        .padding(.top, 4)
+        // The iPad's buttons are taller than their row, so they need room to clear the status bar.
+        .padding(.top, pad == nil ? 4 : 16)
         .padding(.bottom, 6)
     }
 

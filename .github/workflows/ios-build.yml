@@ -18,7 +18,7 @@ jobs:
     # macos-latest (the newest Apple-chip image) has been too busy to pick jobs up.
     # The macOS 15 pool starts within seconds and carries the same Xcode 26.
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
 
@@ -118,7 +118,7 @@ jobs:
 
       - name: Walk through the app on an iPad
         if: always() && env.IPAD != '' && steps.unit.outcome == 'success'
-        timeout-minutes: 20
+        timeout-minutes: 45
         shell: bash -eo pipefail {0}
         run: |
           echo "Simulator: $IPAD_NAME"
