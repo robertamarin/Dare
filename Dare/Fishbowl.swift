@@ -1050,7 +1050,7 @@ struct FishbowlScreen: View {
     @ViewBuilder
     private var overStage: some View {
         PartyFinal(scores: finalScores, game: .fishbowl, ctx: ctx, again: {
-            send(.again)
+            ctx.playAgain(PartyCoder.encode(FishbowlRules.Action.again))
         }, night: NightResult.fishbowl(view))
         PartySection(L("fishbowl.byRound"))
         ForEach(0..<min(view.rounds, view.roundScores.count), id: \.self) { index in

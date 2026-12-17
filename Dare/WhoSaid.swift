@@ -405,7 +405,7 @@ struct WhoSaidScreen: View {
             case .guess: guess
             case .guessAll: guessAll
             case .reveal: reveal
-            case .over: PartyFinal(scores: view.scores, game: .whosaid, ctx: ctx) { send(.again) }
+            case .over: PartyFinal(scores: view.scores, game: .whosaid, ctx: ctx) { ctx.playAgain(PartyCoder.encode(WhoSaidRules.Action.again)) }
             }
         }
         .partySuspense(view.phase == .reveal ? "reveal\(view.round)-\(view.number)" : nil, game: .whosaid, title: L("whosaid.suspense"))

@@ -315,7 +315,7 @@ struct PunchScreen: View {
             case .write: write
             case .vote: vote
             case .results: results
-            case .over: PartyFinal(scores: view.scores, game: .punch, ctx: ctx) { send(.again) }
+            case .over: PartyFinal(scores: view.scores, game: .punch, ctx: ctx) { ctx.playAgain(PartyCoder.encode(PunchRules.Action.again)) }
             }
         }
         .partySuspense(view.phase == .results ? "results\(view.round)" : nil, game: .punch)

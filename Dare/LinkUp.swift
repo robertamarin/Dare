@@ -857,10 +857,7 @@ struct LinksScreen: View {
             NightAwardsButton(result: NightResult.links(view))
         }
         if ctx.isHost {
-            Button(L("party.playAgain")) {
-                send(.again)
-            }
-            .buttonStyle(BigButtonStyle.color(PartyGame.links.accent))
+            PartyAgainButtons(ctx: ctx, accent: PartyGame.links.accent, again: PartyCoder.encode(LinksRules.Action.again))
         } else {
             PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
         }

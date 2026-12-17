@@ -330,7 +330,7 @@ struct VibeScreen: View {
             case .reveal: reveal
             case .over:
                 PartyFinal(scores: view.scores, game: .vibe, ctx: ctx) {
-                    send(.again)
+                    ctx.playAgain(PartyCoder.encode(VibeRules.Action.again))
                 }
             }
         }

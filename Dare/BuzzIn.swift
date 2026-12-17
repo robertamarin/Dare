@@ -309,7 +309,7 @@ struct BuzzScreen: View {
             case .reveal: reveal
             case .over:
                 PartyFinal(scores: view.scores, game: .buzz, ctx: ctx) {
-                    send(.again)
+                    ctx.playAgain(PartyCoder.encode(BuzzRules.Action.again))
                 }
             }
         }
@@ -464,8 +464,7 @@ struct BuzzScreen: View {
             let left = max(0, Double(view.timeLimit) - timeline.date.timeIntervalSince(askedAt))
             let share = left / Double(max(1, view.timeLimit))
             HStack(spacing: 10) {
-                Image(systemName: "timer")
-                    .font(.system(size: 16, weight: .heavy))
+                Glyph("timer", size: 18)
                 Text(String(Int(left.rounded(.up))))
                     .font(Theme.rounded(18, .black))
                     .monospacedDigit()

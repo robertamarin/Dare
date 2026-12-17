@@ -145,10 +145,29 @@ struct PunishmentCard: View {
     let game: String
     /// False on a TV, which can only show the card.
     var canRecord = true
+    /// In a party room: the punishment drawn for every phone, empty until it is drawn.
+    /// Nil outside a room, where the card draws its own.
+    var shared: String? = nil
+    /// In a party room: draws the punishment for every phone. Nil on phones that wait for the host to draw it.
+    var draw: ((String) -> Void)? = nil
+    /// In a party room: who draws the punishment, for the phones that wait.
+    var drawer = ""
     @State private var drawn: String?
 
+    /// The punishment drawn so far: the room's, or this card's own outside a room.
+    private var current: String? {
+        guard let shared = shared else { return drawn }
+        return shared.isEmpty ? nil : shared
+    }
+
+    /// This phone may draw (or draw again): always outside a room, only the host's phone in one.
+    private var canDraw: Bool {
+        shared == nil || draw != nil
+    }
+
     var body: some View {
-        let punishment: String? = stakes.isEmpty ? drawn : stakes
+        let punishment: String? = stakes.isEmpty ? current : stakes
+        let waiting = stakes.isEmpty && punishment == nil && !canDraw
         VStack(spacing: 10) {
             Text(L("stakes.punishment"))
                 .font(Theme.rounded(13, .heavy))
@@ -161,7 +180,7 @@ struct PunishmentCard: View {
                 .font(Theme.rounded(15, .heavy))
                 .foregroundStyle(Theme.ink.opacity(0.7))
                 .multilineTextAlignment(.center)
-            Text(punishment ?? L("stakes.none"))
+            Text(punishment ?? (waiting ? L("party.forfeit.wait", ["name": drawer]) : L("stakes.none")))
                 .font(Theme.rounded(punishment == nil ? 16 : 21, .heavy))
                 .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
@@ -170,11 +189,16 @@ struct PunishmentCard: View {
                 .id(punishment ?? "")
                 .transition(.scale(scale: 0.85).combined(with: .opacity))
                 .accessibilityIdentifier("punishment-text")
-            if stakes.isEmpty && canRecord {
+            if stakes.isEmpty && canRecord && canDraw {
                 Button(punishment == nil ? L("over.forfeit.draw") : L("over.forfeit.again")) {
                     PartyFX.warn()
+                    let next = Stakes.suggestion(not: current, loser: loser)
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
-                        drawn = Stakes.suggestion(not: drawn, loser: loser)
+                        if let draw = draw {
+                            draw(next)
+                        } else {
+                            drawn = next
+                        }
                     }
                 }
                 .buttonStyle(punishment == nil ? BigButtonStyle.danger : BigButtonStyle.plainCompact)

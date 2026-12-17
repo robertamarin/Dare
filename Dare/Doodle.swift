@@ -481,12 +481,15 @@ struct DoodleCanvas: View {
 /// The drawing pad: draw with a finger, pick a color and a pen, undo, clear.
 struct DoodlePad: View {
     @Binding var drawing: DoodleDrawing
+    /// On a small screen the colors and pens share one row, and undo and clear sit on the pad,
+    /// so the pad itself gets the room.
+    var compact = false
     @State private var color = 0
     @State private var width = 1
     @State private var current: DoodleStroke?
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: compact ? 8 : 10) {
             GeometryReader { box in
                 let side = box.size.width
                 DoodleCanvas(drawing: drawing, extra: current)
@@ -506,64 +509,104 @@ struct DoodlePad: View {
             .accessibilityElement()
             .accessibilityLabel(L("doodle.pad"))
             .accessibilityIdentifier("doodle-pad")
-            HStack(spacing: 6) {
-                ForEach(DoodleDrawing.palette.indices, id: \.self) { index in
-                    Button {
-                        PartyFX.tap()
-                        color = index
-                    } label: {
-                        Circle()
-                            .fill(Color(hex: DoodleDrawing.palette[index]))
-                            .frame(width: 30, height: 30)
-                            .overlay(Circle().strokeBorder(color == index ? Theme.gold : Theme.ink, lineWidth: color == index ? 4 : 2.5))
-                            .scaleEffect(color == index ? 1.15 : 1)
+            .overlay(alignment: .topTrailing) {
+                if compact {
+                    HStack(spacing: 6) {
+                        undoButton
+                        clearButton
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L("doodle.color", ["n": String(index + 1)]))
+                    .padding(8)
                 }
             }
-            HStack(spacing: 8) {
-                ForEach(DoodleDrawing.widths.indices, id: \.self) { index in
-                    Button {
-                        PartyFX.tap()
-                        width = index
-                    } label: {
-                        Circle()
-                            .fill(width == index ? Theme.ink : .white)
-                            .frame(width: 6 + CGFloat(index) * 6, height: 6 + CGFloat(index) * 6)
-                            .frame(width: 40, height: 36)
-                            .background(Capsule().fill(width == index ? Theme.gold : Theme.surface2))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L("doodle.pen", ["n": String(index + 1)]))
+            if compact {
+                HStack(spacing: 4) {
+                    colorButtons(size: 24)
+                    Spacer(minLength: 6)
+                    penButtons(size: 28)
                 }
-                Spacer(minLength: 0)
-                Button {
-                    PartyFX.tap()
-                    if !drawing.strokes.isEmpty {
-                        drawing.strokes.removeLast()
-                    }
-                } label: {
-                    Image(systemName: "arrow.uturn.backward")
-                        .font(.system(size: 16, weight: .heavy))
-                        .frame(width: 44, height: 36)
-                        .background(Capsule().fill(Theme.surface2))
+            } else {
+                HStack(spacing: 6) {
+                    colorButtons(size: 30)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L("doodle.undo"))
-                Button {
-                    PartyFX.warn()
-                    drawing.strokes.removeAll()
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.system(size: 16, weight: .heavy))
-                        .frame(width: 44, height: 36)
-                        .background(Capsule().fill(Theme.surface2))
+                HStack(spacing: 8) {
+                    penButtons(size: 40)
+                    Spacer(minLength: 0)
+                    undoButton
+                    clearButton
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L("doodle.clear"))
             }
         }
+    }
+
+    /// One round button per color. `size` is the width of each.
+    @ViewBuilder
+    private func colorButtons(size: CGFloat) -> some View {
+        ForEach(DoodleDrawing.palette.indices, id: \.self) { index in
+            Button {
+                PartyFX.tap()
+                color = index
+            } label: {
+                Circle()
+                    .fill(Color(hex: DoodleDrawing.palette[index]))
+                    .frame(width: size, height: size)
+                    .overlay(Circle().strokeBorder(color == index ? Theme.gold : Theme.ink, lineWidth: color == index ? 4 : 2.5))
+                    .scaleEffect(color == index ? 1.15 : 1)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("doodle.color", ["n": String(index + 1)]))
+        }
+    }
+
+    /// One button per pen size, each showing a dot that size. `size` is the width of each.
+    @ViewBuilder
+    private func penButtons(size: CGFloat) -> some View {
+        ForEach(DoodleDrawing.widths.indices, id: \.self) { index in
+            Button {
+                PartyFX.tap()
+                width = index
+            } label: {
+                let dot = (size < 40 ? 4 : 6) + CGFloat(index) * (size < 40 ? 5 : 6)
+                Circle()
+                    .fill(width == index ? Theme.ink : .white)
+                    .frame(width: dot, height: dot)
+                    .frame(width: size, height: size < 40 ? size : 36)
+                    .background(Capsule().fill(width == index ? Theme.gold : Theme.surface2))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("doodle.pen", ["n": String(index + 1)]))
+        }
+    }
+
+    private var undoButton: some View {
+        Button {
+            PartyFX.tap()
+            if !drawing.strokes.isEmpty {
+                drawing.strokes.removeLast()
+            }
+        } label: {
+            Glyph("undo", size: 18)
+                .foregroundStyle(.white)
+                .frame(width: compact ? 38 : 44, height: compact ? 32 : 36)
+                .background(Capsule().fill(Theme.surface2))
+                .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: compact ? 2 : 0))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("doodle.undo"))
+    }
+
+    private var clearButton: some View {
+        Button {
+            PartyFX.warn()
+            drawing.strokes.removeAll()
+        } label: {
+            Glyph("trash", size: 18)
+                .foregroundStyle(.white)
+                .frame(width: compact ? 38 : 44, height: compact ? 32 : 36)
+                .background(Capsule().fill(Theme.surface2))
+                .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: compact ? 2 : 0))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("doodle.clear"))
     }
 
     private func add(_ location: CGPoint, side: CGFloat) {
@@ -604,7 +647,12 @@ struct DoodleScreen: View {
     @State private var drawing = DoodleDrawing()
     /// When this phone saw the host say not to wait, for the pencils down countdown.
     @State private var hurryStart: Date?
+    /// The height the page has to fill, to fit the drawing pad on a small screen.
+    @State private var pageHeight: CGFloat = 0
     @FocusState private var typing: Bool
+
+    /// Below this height the pad's controls squeeze into one row so the pad can be bigger.
+    static let compactHeight: CGFloat = 720
 
     private func send(_ action: DoodleRules.Action) {
         ctx.send(PartyCoder.encode(action))
@@ -628,15 +676,26 @@ struct DoodleScreen: View {
     }
 
     var body: some View {
-        PartyPage(game: .doodle, kicker: kicker, scrolls: !(view.task == .draw && !view.done)) {
+        PartyPage(game: .doodle, kicker: kicker, scrolls: !(view.task == .draw && !view.done), scrollTarget: scrollTarget) {
             switch view.phase {
             case .play: play
             case .reveal: reveal
             case .over:
                 favorites
                 PartyFinal(scores: view.scores, game: .doodle, ctx: ctx) {
-                    send(.again)
+                    ctx.playAgain(PartyCoder.encode(DoodleRules.Action.again))
                 }
+            }
+        }
+        .background {
+            GeometryReader { box in
+                Color.clear
+                    .onAppear {
+                        pageHeight = box.size.height
+                    }
+                    .onChange(of: box.size.height) { _, now in
+                        pageHeight = now
+                    }
             }
         }
         .onAppear {
@@ -744,7 +803,7 @@ struct DoodleScreen: View {
     @ViewBuilder
     private var write: some View {
         PartyHeadline(L("doodle.write.title"), detail: L("doodle.write.detail"))
-        PartyField(text: $text, placeholder: L("doodle.write.placeholder"), limit: DoodleRules.maxText, id: "doodle-field", typing: $typing)
+        PartyField(text: $text, placeholder: L("doodle.write.placeholder"), limit: DoodleRules.maxText, id: "doodle-field", typing: $typing, onReturn: { sendText() })
             .onAppear {
                 if text.isEmpty {
                     text = view.prompt ?? ""
@@ -775,7 +834,7 @@ struct DoodleScreen: View {
     @ViewBuilder
     private var draw: some View {
         wordsCard(L("doodle.draw.title"), view.prompt ?? "")
-        DoodlePad(drawing: $drawing)
+        DoodlePad(drawing: $drawing, compact: pageHeight > 0 && pageHeight < DoodleScreen.compactHeight)
         let ready = !drawing.isEmpty
         Button(L("doodle.draw.send")) {
             PartyFX.sound("pop")
@@ -796,7 +855,7 @@ struct DoodleScreen: View {
         } else {
             wordsCard(L("doodle.guess.words"), view.prompt ?? "")
         }
-        PartyField(text: $text, placeholder: L("doodle.guess.placeholder"), limit: DoodleRules.maxText, id: "doodle-field", typing: $typing)
+        PartyField(text: $text, placeholder: L("doodle.guess.placeholder"), limit: DoodleRules.maxText, id: "doodle-field", typing: $typing, onReturn: { sendText() })
         sendButton(L("doodle.guess.send"))
     }
 
@@ -898,7 +957,7 @@ struct DoodleScreen: View {
     private func heartButton(_ entry: DoodleRules.Shown) -> some View {
         if entry.mine {
             if entry.hearts > 0 {
-                Label(String(entry.hearts), systemImage: "heart.fill")
+                Label(String(entry.hearts), glyph: "heart-fill", size: 15)
                     .font(Theme.rounded(14, .black))
                     .foregroundStyle(Theme.danger)
             }
@@ -909,7 +968,7 @@ struct DoodleScreen: View {
                 send(.like(entry.chain, entry.index))
             } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: entry.liked ? "heart.fill" : "heart")
+                    Glyph(entry.liked ? "heart-fill" : "heart", size: 16)
                     if entry.hearts > 0 {
                         Text(String(entry.hearts))
                     }

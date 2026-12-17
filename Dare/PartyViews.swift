@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // The screens around the party games: the room, joining one, the pass-the-phone curtain,
 // and the pieces every game screen is built from.
@@ -50,7 +51,49 @@ struct PartyContext {
     let hostName: String
     /// What the loser has to do, if the group set it before the game.
     var stakes = ""
+    /// The punishment drawn at the end of a game with no stakes, the same on every phone. Empty until drawn.
+    var forfeit = ""
+    /// Host or pass mode: draws the punishment for every phone. Nil on phones that wait for the host.
+    var setForfeit: ((String) -> Void)?
+    /// Host or pass mode: the same game again, given the game's own encoded Play again action.
+    var again: ((Data) -> Void)?
+    /// Host: back to the room to pick another game.
+    var toLobby: (() -> Void)?
     let send: (Data) -> Void
+
+    init(
+        seat: Int,
+        isHost: Bool,
+        pass: Bool,
+        hostName: String,
+        stakes: String = "",
+        forfeit: String = "",
+        setForfeit: ((String) -> Void)? = nil,
+        again: ((Data) -> Void)? = nil,
+        toLobby: (() -> Void)? = nil,
+        send: @escaping (Data) -> Void
+    ) {
+        self.seat = seat
+        self.isHost = isHost
+        self.pass = pass
+        self.hostName = hostName
+        self.stakes = stakes
+        self.forfeit = forfeit
+        self.setForfeit = setForfeit
+        self.again = again
+        self.toLobby = toLobby
+        self.send = send
+    }
+
+    /// Plays the same game again. `action` is the game's own encoded Play again action.
+    /// The room deals again for everyone if players came or went; without a room it goes straight to the game.
+    func playAgain(_ action: Data) {
+        if let again = again {
+            again(action)
+        } else {
+            send(action)
+        }
+    }
 }
 
 /// A name to pick, in votes and night moves.
@@ -65,12 +108,15 @@ struct PartyChoice: Codable, Equatable, Identifiable {
 /// Everything while a room is open: the lobby, the game, the curtain, or a guest's status.
 struct PartyRootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     let room: PartyRoom
     /// Pass mode: the seat the phone was handed to.
     @State private var handed: Int?
     /// Pass mode: everyone has had their turn with the phone and it should go back in the middle.
     @State private var handBack = false
     @State private var confirmExit = false
+    /// The list of who's in the room, opened from the head count.
+    @State private var showPeople = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -98,8 +144,21 @@ struct PartyRootView: View {
                 handBack = true
             }
         }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active:
+                room.resume()
+            case .background:
+                room.pause()
+            default:
+                break
+            }
+        }
         .confirmationDialog(L("party.exit.title"), isPresented: $confirmExit, titleVisibility: .visible) {
             exitButtons
+        }
+        .sheet(isPresented: $showPeople) {
+            PartyPeopleSheet(room: room)
         }
     }
 
@@ -122,17 +181,25 @@ struct PartyRootView: View {
             }
             if room.mode != .pass && !room.roomName.isEmpty {
                 let count = room.players.filter(\.connected).count
-                HStack(spacing: 5) {
-                    Glyph("people", size: 16)
-                    Text(String(count))
-                        .font(Theme.rounded(15, .black))
-                        .monospacedDigit()
+                // Tap the head count to see who's in, and who dropped out.
+                Button {
+                    model.tap()
+                    showPeople = true
+                } label: {
+                    HStack(spacing: 5) {
+                        Glyph("people", size: 16)
+                        Text(String(count))
+                            .font(Theme.rounded(15, .black))
+                            .monospacedDigit()
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .frame(height: 40)
+                    .stickerCapsule(Theme.surface2)
                 }
-                .padding(.horizontal, 12)
-                .frame(height: 40)
-                .stickerCapsule(Theme.surface2)
-                .accessibilityElement(children: .ignore)
+                .buttonStyle(.plain)
                 .accessibilityLabel(L("party.roomCount", ["n": String(count)]))
+                .accessibilityIdentifier("party-people")
             }
         }
         .padding(.horizontal, 20)
@@ -173,11 +240,31 @@ struct PartyRootView: View {
             if room.stage == .lobby {
                 PartyLobby(room: room)
             } else {
-                gameView(seat: 0, host: true)
+                VStack(spacing: 0) {
+                    if room.hidden {
+                        hiddenBanner
+                    }
+                    gameView(seat: 0, host: true)
+                }
             }
         case .guest:
             guestContent
         }
+    }
+
+    /// Host: other phones can't see the room right now, so nobody can get back in.
+    private var hiddenBanner: some View {
+        Text(L("party.hidden"))
+            .font(Theme.rounded(12.5, .heavy))
+            .foregroundStyle(.white)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .sticker(Theme.danger, radius: 14, depth: 3, line: 2.5)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 6)
+            .accessibilityIdentifier("party-hidden")
     }
 
     @ViewBuilder
@@ -208,13 +295,49 @@ struct PartyRootView: View {
         }
     }
 
+    /// Guest: the game is on this phone, or was until the connection dropped a moment ago.
+    private var guestHasGame: Bool {
+        switch room.stage {
+        case .playing, .connecting, .lost:
+            return room.views[room.mySeat] != nil
+        default:
+            return false
+        }
+    }
+
     @ViewBuilder
     private var guestContent: some View {
+        if guestHasGame {
+            // One place for the game whether or not the connection is up, so a short drop
+            // keeps a half-done drawing or answer on screen.
+            let dropped = room.stage != .playing
+            ZStack(alignment: .bottom) {
+                gameView(seat: room.mySeat, host: false)
+                    .opacity(dropped ? 0.45 : 1)
+                    .allowsHitTesting(!dropped)
+                if dropped {
+                    reconnectingCard
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+        } else {
+            guestStatus
+        }
+    }
+
+    @ViewBuilder
+    private var guestStatus: some View {
         switch room.stage {
         case .finding:
             PartyJoin(room: room)
         case .connecting:
-            PartyStatus(icon: "Icon-radar", title: L("party.connecting"), detail: room.roomName, busy: true)
+            PartyStatus(icon: "Icon-radar", title: L("party.connecting"), detail: room.roomName, busy: true) {
+                Button(L("party.lost.other")) {
+                    room.findAgain()
+                }
+                .buttonStyle(BigButtonStyle.plain)
+                .accessibilityIdentifier("party-find-other")
+            }
         case .lobby:
             PartyLobby(room: room)
         case .playing:
@@ -240,7 +363,7 @@ struct PartyRootView: View {
                 .buttonStyle(BigButtonStyle.white)
             }
         case .refused:
-            PartyStatus(icon: "Icon-lock", title: L("party.refused"), detail: L(room.refusal == "full" ? "party.refused.full" : "party.refused.version")) {
+            PartyStatus(icon: "Icon-lock", title: L("party.refused"), detail: L(refusalKey)) {
                 Button(L("party.home")) {
                     model.endParty()
                 }
@@ -249,18 +372,66 @@ struct PartyRootView: View {
         }
     }
 
+    private var refusalKey: String {
+        switch room.refusal {
+        case "full": return "party.refused.full"
+        case "removed": return "party.refused.removed"
+        default: return "party.refused.version"
+        }
+    }
+
+    /// Guest: the connection dropped in the middle of a game. It sits over the game while the phone gets back in.
+    private var reconnectingCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                ProgressView()
+                    .tint(Theme.ink)
+                Text(L("party.reconnecting"))
+                    .font(Theme.rounded(18, .black))
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 10) {
+                Button(L("party.lost.retry")) {
+                    room.rejoin()
+                }
+                .buttonStyle(BigButtonStyle(background: AnyShapeStyle(room.game.accent), compact: true))
+                .accessibilityIdentifier("party-retry")
+                Button(L("party.lost.other")) {
+                    room.findAgain()
+                }
+                .buttonStyle(BigButtonStyle.plainCompact)
+                .accessibilityIdentifier("party-find-other")
+            }
+        }
+        .padding(16)
+        .sticker(Theme.paper, radius: 22, depth: 5)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 16)
+    }
+
     @ViewBuilder
     private func gameView(seat: Int, host: Bool) -> some View {
         if let data = room.views[seat] {
+            let runsGame = room.isHost
+            let setForfeit: ((String) -> Void)? = runsGame ? { text in room.setForfeit(text) } : nil
+            let again: ((Data) -> Void)? = runsGame ? { action in room.playAgain(action) } : nil
+            let toLobby: (() -> Void)? = room.mode == .host ? { room.backToLobby() } : nil
             let context = PartyContext(
                 seat: seat,
                 isHost: host,
                 pass: room.mode == .pass,
                 hostName: room.mode == .pass ? L("party.group") : room.name(0),
-                stakes: room.stakes
-            ) { action in
-                room.send(action, seat: seat)
-            }
+                stakes: room.stakes,
+                forfeit: room.forfeit,
+                setForfeit: setForfeit,
+                again: again,
+                toLobby: toLobby,
+                send: { action in
+                    room.send(action, seat: seat)
+                }
+            )
             PartyGameView(game: room.game, data: data, ctx: context)
                 .id(room.game.rawValue + String(seat))
         } else {
@@ -280,44 +451,69 @@ struct PartyGameView: View {
         case .blend:
             if let view = PartyCoder.decode(BlendRules.View.self, data) {
                 BlendScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
             }
         case .night:
             if let view = PartyCoder.decode(NightRules.View.self, data) {
                 NightScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
             }
         case .links:
             if let view = PartyCoder.decode(LinksRules.View.self, data) {
                 LinksScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
             }
         case .punch:
             if let view = PartyCoder.decode(PunchRules.View.self, data) {
                 PunchScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
             }
         case .whosaid:
             if let view = PartyCoder.decode(WhoSaidRules.View.self, data) {
                 WhoSaidScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
             }
         case .doodle:
             if let view = PartyCoder.decode(DoodleRules.View.self, data) {
                 DoodleScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
             }
         case .vibe:
             if let view = PartyCoder.decode(VibeRules.View.self, data) {
                 VibeScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
             }
         case .buzz:
             if let view = PartyCoder.decode(BuzzRules.View.self, data) {
                 BuzzScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
             }
         case .fib:
             if let view = PartyCoder.decode(FibRules.View.self, data) {
                 FibScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
             }
         case .fishbowl:
             if let view = PartyCoder.decode(FishbowlRules.View.self, data) {
                 FishbowlScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
             }
         }
+    }
+
+    /// The view came in a shape this phone can't read, most likely from a different version of the app.
+    private var mismatch: some View {
+        PartyStatus(icon: "Icon-unplugged", title: L("party.refused"), detail: L("party.mismatch"))
     }
 }
 
@@ -424,23 +620,18 @@ struct PartyLobby: View {
                 PartySection(L("party.inRoom", ["n": String(room.players.count)]))
                 FlowLayout(spacing: 8) {
                     ForEach(room.players) { player in
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(player.connected ? Theme.success : Theme.danger)
-                                .frame(width: 9, height: 9)
-                            Text(player.name)
-                                .font(Theme.rounded(16, .bold))
-                            if player.id == 0 {
-                                Text(L("party.hostTag"))
-                                    .font(Theme.rounded(10, .black))
-                                    .opacity(0.6)
-                            }
+                        if room.mode == .host && player.id != 0 {
+                            // Host: press and hold a name to take that phone out of the room.
+                            playerChip(player)
+                                .contextMenu {
+                                    Button(L("party.remove", ["name": player.name]), role: .destructive) {
+                                        model.tap()
+                                        room.remove(seat: player.id)
+                                    }
+                                }
+                        } else {
+                            playerChip(player)
                         }
-                        .foregroundStyle(Theme.ink)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .stickerCapsule(player.id == room.mySeat ? Theme.gold : Theme.paper)
-                        .padding(.bottom, 3)
                     }
                 }
                 if room.isHost {
@@ -500,6 +691,26 @@ struct PartyLobby: View {
         } message: {
             Text(L("age.body.heat"))
         }
+    }
+
+    private func playerChip(_ player: PartyPlayer) -> some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(player.connected ? Theme.success : Theme.danger)
+                .frame(width: 9, height: 9)
+            Text(player.name)
+                .font(Theme.rounded(16, .bold))
+            if player.id == 0 {
+                Text(L("party.hostTag"))
+                    .font(Theme.rounded(10, .black))
+                    .opacity(0.6)
+            }
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .stickerCapsule(player.id == room.mySeat ? Theme.gold : Theme.paper)
+        .padding(.bottom, 3)
     }
 
     @ViewBuilder
@@ -593,6 +804,72 @@ struct PartyLobby: View {
     }
 }
 
+/// Who's in the room, opened from the head count at the top. Phones that dropped out show in red.
+/// During a game the host can let someone sit the rest of it out.
+struct PartyPeopleSheet: View {
+    let room: PartyRoom
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L("party.inRoom", ["n": String(room.players.count)]))
+                    .font(Theme.rounded(28, .black))
+                    .hardShadow(3)
+                    .padding(.bottom, 4)
+                ForEach(room.players) { player in
+                    row(player)
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 20)
+            .padding(.top, 28)
+            .padding(.bottom, 24)
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.surface)
+        .preferredColorScheme(.dark)
+    }
+
+    private func row(_ player: PartyPlayer) -> some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(player.connected ? Theme.success : Theme.danger)
+                .frame(width: 10, height: 10)
+            Text(player.name)
+                .font(Theme.rounded(17, .heavy))
+                .foregroundStyle(player.connected ? Color.white : Theme.danger)
+                .lineLimit(1)
+            if player.id == 0 {
+                Text(L("party.hostTag"))
+                    .font(Theme.rounded(10, .black))
+                    .opacity(0.6)
+            }
+            Spacer(minLength: 0)
+            if room.mode == .host && room.isPlaying && player.id != 0 && player.connected {
+                Button {
+                    PartyFX.tap()
+                    room.remove(seat: player.id)
+                } label: {
+                    Text(L("party.sitOut"))
+                        .font(Theme.rounded(13, .heavy))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .stickerCapsule(Theme.paper, depth: 2, line: 2)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("party.sitOut") + ", " + player.name)
+                .accessibilityIdentifier("sit-out-\(player.id)")
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .sticker(Theme.surface2, radius: 16, depth: 3, line: 2.5)
+        .padding(.bottom, 3)
+    }
+}
+
 struct PartyJoin: View {
     @Environment(AppModel.self) private var model
     let room: PartyRoom
@@ -624,7 +901,10 @@ struct PartyJoin: View {
                         }
                     }
                 PartySection(L("join.nearby"))
-                if room.found.isEmpty {
+                if room.blocked {
+                    blockedCard
+                }
+                if room.found.isEmpty && !room.blocked {
                     HStack(spacing: 12) {
                         ProgressView()
                             .tint(.white)
@@ -639,7 +919,7 @@ struct PartyJoin: View {
                                 .foregroundStyle(Theme.muted)
                         }
                     }
-                } else {
+                } else if !room.found.isEmpty {
                     ForEach(room.found) { found in
                         Button {
                             guard !trimmed.isEmpty else {
@@ -687,6 +967,30 @@ struct PartyJoin: View {
         .onAppear {
             name = model.prefs.myName
         }
+    }
+
+    /// Wi-Fi is off or Local Network access is turned off, so no room can ever show up.
+    private var blockedCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 10) {
+                Glyph("wifi-off", size: 22)
+                Text(L("party.blocked"))
+                    .font(Theme.rounded(15, .heavy))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Button(L("party.settings")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            .buttonStyle(BigButtonStyle.white)
+            .accessibilityIdentifier("party-settings")
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .sticker(Theme.danger, radius: 20, depth: 4)
+        .padding(.bottom, 4)
     }
 }
 
@@ -757,23 +1061,37 @@ struct PartyPage<Content: View>: View {
     var dark = false
     /// Off while drawing, so a finger on the pad never scrolls the page.
     var scrolls = true
+    /// The id of a view in the content to scroll to whenever it changes, like the newest step of a replay.
+    var scrollTarget: Int? = nil
     let content: Content
 
-    init(game: PartyGame, kicker: String, dark: Bool = false, scrolls: Bool = true, @ViewBuilder content: () -> Content) {
+    init(game: PartyGame, kicker: String, dark: Bool = false, scrolls: Bool = true, scrollTarget: Int? = nil, @ViewBuilder content: () -> Content) {
         self.game = game
         self.kicker = kicker
         self.dark = dark
         self.scrolls = scrolls
+        self.scrollTarget = scrollTarget
         self.content = content()
     }
 
     var body: some View {
         Group {
             if scrolls {
-                ScrollView {
-                    page
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        page
+                    }
+                    .scrollDismissesKeyboard(.interactively)
+                    .onChange(of: scrollTarget) { _, target in
+                        guard let target = target else { return }
+                        // A moment later, once the new view is laid out.
+                        DispatchQueue.main.async {
+                            withAnimation(.easeInOut(duration: 0.4)) {
+                                proxy.scrollTo(target, anchor: .bottom)
+                            }
+                        }
+                    }
                 }
-                .scrollDismissesKeyboard(.interactively)
             } else {
                 page
                     .frame(maxHeight: .infinity, alignment: .top)
@@ -821,6 +1139,8 @@ struct PartyField: View {
     let id: String
     var lines = 2
     var typing: FocusState<Bool>.Binding
+    /// What Return on the keyboard does after putting the keyboard away, like sending the answer.
+    var onReturn: (() -> Void)? = nil
 
     var body: some View {
         TextField("", text: $text, prompt: Text(placeholder).foregroundColor(Color.white.opacity(0.45)), axis: .vertical)
@@ -837,6 +1157,7 @@ struct PartyField: View {
                 if value.contains(where: \.isNewline) {
                     text = value.filter { !$0.isNewline }
                     typing.wrappedValue = false
+                    onReturn?()
                     return
                 }
                 if value.count > limit {
@@ -1201,8 +1522,16 @@ struct PartyFinal: View {
             PartyScores(scores: scores, color: game.accent, podium: true)
             HostLine(text: lastLine, delay: wait + 1.2)
             if let losers = losers {
-                PunishmentCard(loser: losers, stakes: ctx.stakes, game: game.title, canRecord: !onTV)
-                    .partyPop(delay: wait + 1.5)
+                PunishmentCard(
+                    loser: losers,
+                    stakes: ctx.stakes,
+                    game: game.title,
+                    canRecord: !onTV,
+                    shared: ctx.forfeit,
+                    draw: ctx.setForfeit,
+                    drawer: ctx.hostName
+                )
+                .partyPop(delay: wait + 1.5)
             }
             // Showing the button is what counts this game toward tonight's awards, on every phone but the TV.
             if !onTV {
@@ -1215,6 +1544,13 @@ struct PartyFinal: View {
                 }
                 .buttonStyle(BigButtonStyle.color(game.accent))
                 .accessibilityIdentifier("party-again")
+                if let toLobby = ctx.toLobby {
+                    Button(L("party.pickAnother")) {
+                        toLobby()
+                    }
+                    .buttonStyle(BigButtonStyle.plain)
+                    .accessibilityIdentifier("party-pick-another")
+                }
             } else if !ctx.pass && !onTV {
                 PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
             }
@@ -1224,6 +1560,32 @@ struct PartyFinal: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
                 PartyFX.sound("fanfare")
                 PartyFX.cheer()
+            }
+        }
+    }
+}
+
+/// The host's buttons at the end of a game with its own end screen: the same game again,
+/// or back to the room to pick another one.
+struct PartyAgainButtons: View {
+    let ctx: PartyContext
+    let accent: Color
+    /// The game's own Play again action, encoded.
+    let again: Data
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Button(L("party.playAgain")) {
+                ctx.playAgain(again)
+            }
+            .buttonStyle(BigButtonStyle.color(accent))
+            .accessibilityIdentifier("party-again")
+            if let toLobby = ctx.toLobby {
+                Button(L("party.pickAnother")) {
+                    toLobby()
+                }
+                .buttonStyle(BigButtonStyle.plain)
+                .accessibilityIdentifier("party-pick-another")
             }
         }
     }

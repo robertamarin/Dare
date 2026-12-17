@@ -756,10 +756,7 @@ struct NightScreen: View {
             NightAwardsButton(result: NightResult.mafia(view))
         }
         if ctx.isHost {
-            Button(L("party.playAgain")) {
-                send(.again)
-            }
-            .buttonStyle(BigButtonStyle.color(PartyGame.night.accent))
+            PartyAgainButtons(ctx: ctx, accent: PartyGame.night.accent, again: PartyCoder.encode(NightRules.Action.again))
         } else {
             PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
         }

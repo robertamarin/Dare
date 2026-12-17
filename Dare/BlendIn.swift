@@ -672,7 +672,7 @@ struct BlendScreen: View {
     @ViewBuilder
     private var over: some View {
         PartyFinal(scores: view.scores, game: .blend, ctx: ctx) {
-            send(.again)
+            ctx.playAgain(PartyCoder.encode(BlendRules.Action.again))
         }
     }
 

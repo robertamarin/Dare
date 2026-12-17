@@ -399,7 +399,7 @@ struct FibScreen: View {
             case .reveal: reveal
             case .over:
                 PartyFinal(scores: view.scores, game: .fib, ctx: ctx) {
-                    send(.again)
+                    ctx.playAgain(PartyCoder.encode(FibRules.Action.again))
                 }
             }
         }
