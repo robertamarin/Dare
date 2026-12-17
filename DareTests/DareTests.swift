@@ -4289,7 +4289,7 @@ final class DareTests: XCTestCase {
         let message = PartyMessage.forfeit("Do ten push-ups")
         let decoded = try JSONDecoder().decode(PartyMessage.self, from: JSONEncoder().encode(message))
         XCTAssertEqual(decoded, message)
-        XCTAssertEqual(PartyMessage.version, 5)
+        XCTAssertEqual(PartyMessage.version, 6)
     }
 
     func testPassingAPhoneNeedsEnoughNames() throws {

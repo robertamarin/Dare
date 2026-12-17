@@ -26,7 +26,7 @@ enum HomeSheet: Identifiable {
 
 /// A game on the home screen. The deck games open their shelf of decks; the party games open a page.
 enum HomeGame: String, CaseIterable, Identifiable {
-    case blend, night, doodle, dares, buzz, peek, links, fishbowl, punch, vibe, whosaid, fib, never
+    case blend, night, doodle, dares, buzz, peek, links, fishbowl, punch, vibe, whosaid, fib, never, kings, spoons, derby, bus, cheat
 
     var id: String { rawValue }
     var party: PartyGame? { PartyGame(rawValue: rawValue) }
@@ -42,6 +42,14 @@ enum HomeGame: String, CaseIterable, Identifiable {
         case .dares, .never: return L("home.kicker.pass")
         case .peek: return L("home.kicker.forehead")
         default: return party?.bestOnPhones == true ? L("home.kicker.phones") : L("home.kicker.both")
+        }
+    }
+
+    /// Played with a deck of cards on the phones. These get their own shelf on Home.
+    var isCardGame: Bool {
+        switch self {
+        case .kings, .spoons, .derby, .bus, .cheat: return true
+        default: return false
         }
     }
 
@@ -250,6 +258,8 @@ struct HomeView: View {
     @ViewBuilder
     private func gameSections(_ proxy: ScrollViewProxy) -> some View {
         partyShelf(proxy)
+            .padding(.top, HomeView.gap)
+        partyShelf(proxy, cards: true)
             .padding(.top, HomeView.gap)
         VStack(alignment: .leading, spacing: 14) {
             deckShelf(
@@ -522,10 +532,12 @@ struct HomeView: View {
     }
 
     /// Every party game once, as a poster that opens its page: a strip on a phone, a grid on an iPad.
-    private func partyShelf(_ proxy: ScrollViewProxy) -> some View {
-        let games = HomeGame.allCases.filter { $0.party != nil }
+    /// The card games get a shelf of their own under the party games.
+    private func partyShelf(_ proxy: ScrollViewProxy, cards: Bool = false) -> some View {
+        let games = HomeGame.allCases.filter { $0.party != nil && $0.isCardGame == cards }
+        let shelf = cards ? "shelf-cards" : "shelf-party"
         return VStack(alignment: .leading, spacing: 12) {
-            shelfHeader(L("home.shelf.party"), hint: L("home.shelf.party.hint"), accent: Theme.gold)
+            shelfHeader(L(cards ? "home.shelf.cards" : "home.shelf.party"), hint: L(cards ? "home.shelf.cards.hint" : "home.shelf.party.hint"), accent: cards ? Color(hex: "#F43F5E") : Theme.gold)
             if pad != nil {
                 shelfGrid(minimum: 120) {
                     ForEach(games) { game in
@@ -547,10 +559,10 @@ struct HomeView: View {
                     .padding(.vertical, 4)
                 }
                 .contentMargins(.horizontal, 20, for: .scrollContent)
-                .accessibilityIdentifier("shelf-party")
+                .accessibilityIdentifier(shelf)
             }
         }
-        .id("shelf-party")
+        .id(shelf)
     }
 
     @ViewBuilder

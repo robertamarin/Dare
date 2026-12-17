@@ -35,6 +35,17 @@
 		DA7E00360000000000000000 /* SpotTheFib.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00350000000000000000 /* SpotTheFib.swift */; };
 		DA7E00380000000000000000 /* Stakes.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00370000000000000000 /* Stakes.swift */; };
 		DA7E003A0000000000000000 /* HallOfShame.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00390000000000000000 /* HallOfShame.swift */; };
+		DA7E00510000000000000000 /* PlayingCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00500000000000000000 /* PlayingCards.swift */; };
+		DA7E00530000000000000000 /* Kings.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00520000000000000000 /* Kings.swift */; };
+		DA7E00550000000000000000 /* Spoons.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00540000000000000000 /* Spoons.swift */; };
+		DA7E00570000000000000000 /* Derby.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00560000000000000000 /* Derby.swift */; };
+		DA7E00590000000000000000 /* Bus.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00580000000000000000 /* Bus.swift */; };
+		DA7E005B0000000000000000 /* Cheat.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E005A0000000000000000 /* Cheat.swift */; };
+		DA7E00610000000000000000 /* KingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00600000000000000000 /* KingsTests.swift */; };
+		DA7E00630000000000000000 /* SpoonsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00620000000000000000 /* SpoonsTests.swift */; };
+		DA7E00650000000000000000 /* DerbyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00640000000000000000 /* DerbyTests.swift */; };
+		DA7E00670000000000000000 /* BusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00660000000000000000 /* BusTests.swift */; };
+		DA7E00690000000000000000 /* CheatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00680000000000000000 /* CheatTests.swift */; };
 		DA7E003C0000000000000000 /* Fishbowl.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E003B0000000000000000 /* Fishbowl.swift */; };
 		DA7E003E0000000000000000 /* Icons.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E003D0000000000000000 /* Icons.swift */; };
 		DA7E00420000000000000000 /* ScreenLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00410000000000000000 /* ScreenLink.swift */; };
@@ -97,6 +108,17 @@
 		DA7E00350000000000000000 /* SpotTheFib.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotTheFib.swift; sourceTree = "<group>"; };
 		DA7E00370000000000000000 /* Stakes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stakes.swift; sourceTree = "<group>"; };
 		DA7E00390000000000000000 /* HallOfShame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HallOfShame.swift; sourceTree = "<group>"; };
+		DA7E00500000000000000000 /* PlayingCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayingCards.swift; sourceTree = "<group>"; };
+		DA7E00520000000000000000 /* Kings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kings.swift; sourceTree = "<group>"; };
+		DA7E00540000000000000000 /* Spoons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spoons.swift; sourceTree = "<group>"; };
+		DA7E00560000000000000000 /* Derby.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Derby.swift; sourceTree = "<group>"; };
+		DA7E00580000000000000000 /* Bus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bus.swift; sourceTree = "<group>"; };
+		DA7E005A0000000000000000 /* Cheat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cheat.swift; sourceTree = "<group>"; };
+		DA7E00600000000000000000 /* KingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KingsTests.swift; sourceTree = "<group>"; };
+		DA7E00620000000000000000 /* SpoonsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpoonsTests.swift; sourceTree = "<group>"; };
+		DA7E00640000000000000000 /* DerbyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DerbyTests.swift; sourceTree = "<group>"; };
+		DA7E00660000000000000000 /* BusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BusTests.swift; sourceTree = "<group>"; };
+		DA7E00680000000000000000 /* CheatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheatTests.swift; sourceTree = "<group>"; };
 		DA7E003B0000000000000000 /* Fishbowl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fishbowl.swift; sourceTree = "<group>"; };
 		DA7E003D0000000000000000 /* Icons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Icons.swift; sourceTree = "<group>"; };
 		DA7E00410000000000000000 /* ScreenLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenLink.swift; sourceTree = "<group>"; };
@@ -195,6 +217,12 @@
 				DA7E00370000000000000000 /* Stakes.swift */,
 				DA7E00390000000000000000 /* HallOfShame.swift */,
 				DA7E003B0000000000000000 /* Fishbowl.swift */,
+				DA7E005A0000000000000000 /* Cheat.swift */,
+				DA7E00580000000000000000 /* Bus.swift */,
+				DA7E00560000000000000000 /* Derby.swift */,
+				DA7E00540000000000000000 /* Spoons.swift */,
+				DA7E00520000000000000000 /* Kings.swift */,
+				DA7E00500000000000000000 /* PlayingCards.swift */,
 				DA7E003D0000000000000000 /* Icons.swift */,
 				DA7E00410000000000000000 /* ScreenLink.swift */,
 				DA7E00450000000000000000 /* PadLayout.swift */,
@@ -219,6 +247,11 @@
 			isa = PBXGroup;
 			children = (
 				055A4A052D6D9EB300542E98 /* DareTests.swift */,
+				DA7E00680000000000000000 /* CheatTests.swift */,
+				DA7E00660000000000000000 /* BusTests.swift */,
+				DA7E00640000000000000000 /* DerbyTests.swift */,
+				DA7E00620000000000000000 /* SpoonsTests.swift */,
+				DA7E00600000000000000000 /* KingsTests.swift */,
 			);
 			path = DareTests;
 			sourceTree = "<group>";
@@ -396,6 +429,12 @@
 				DA7E00380000000000000000 /* Stakes.swift in Sources */,
 				DA7E003A0000000000000000 /* HallOfShame.swift in Sources */,
 				DA7E003C0000000000000000 /* Fishbowl.swift in Sources */,
+				DA7E005B0000000000000000 /* Cheat.swift in Sources */,
+				DA7E00590000000000000000 /* Bus.swift in Sources */,
+				DA7E00570000000000000000 /* Derby.swift in Sources */,
+				DA7E00550000000000000000 /* Spoons.swift in Sources */,
+				DA7E00530000000000000000 /* Kings.swift in Sources */,
+				DA7E00510000000000000000 /* PlayingCards.swift in Sources */,
 				DA7E003E0000000000000000 /* Icons.swift in Sources */,
 				DA7E00420000000000000000 /* ScreenLink.swift in Sources */,
 				DA7E00460000000000000000 /* PadLayout.swift in Sources */,
@@ -407,6 +446,11 @@
 			buildActionMask = 2147483647;
 			files = (
 				055A4A062D6D9EB300542E98 /* DareTests.swift in Sources */,
+				DA7E00690000000000000000 /* CheatTests.swift in Sources */,
+				DA7E00670000000000000000 /* BusTests.swift in Sources */,
+				DA7E00650000000000000000 /* DerbyTests.swift in Sources */,
+				DA7E00630000000000000000 /* SpoonsTests.swift in Sources */,
+				DA7E00610000000000000000 /* KingsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

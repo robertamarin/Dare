@@ -852,5 +852,463 @@
   "{name} finished last, which is a kind of first if you think about it.",
   "Shoutout to {name}, the backbone of this leaderboard.",
   "{name} came last. Not a loser, just a different kind of winner."
+ ],
+ "intro.cheat": [
+  "Everyone gets a secret hand. Play your cards face down and say what they are. Lying is allowed. Getting caught is not.",
+  "Aces, then Twos, then Threes. Say you have them whether you do or not. If someone calls Cheat, we all find out."
+ ],
+ "intro.cheat.screen": [
+  "Welcome to Cheat. Hands are on your phones, the pile is right here, and nobody at this table can be trusted.",
+  "Watch the pile. Watch their faces. When the story doesn't add up, call Cheat."
+ ],
+ "cheat.calling": [
+  "{name} says {claim}. Anyone buying that?",
+  "{claim}, according to {name}. Look at that face. Is that a truthful face?",
+  "{name} put down {claim} like it was nothing. Suspicious.",
+  "{claim}. Sure, {name}. Sure.",
+  "Bold words from {name}: {claim}. The floor is open."
+ ],
+ "cheat.busted": [
+  "Caught! {name}, that was the least convincing thing I've seen tonight.",
+  "{caller} saw right through you, {name}. Enjoy your new cards.",
+  "{name} lied, {caller} knew it, and now everyone knows it.",
+  "Busted. {name}, your poker face needs a software update.",
+  "The cards don't lie, {name}. You do. Badly.",
+  "{name} tried it and {caller} said absolutely not."
+ ],
+ "cheat.truth": [
+  "It was true! {caller}, that's what you get for having trust issues.",
+  "{name} told the truth and {caller} pays for it. Beautiful.",
+  "Every word was true. {caller}, sit with that for a while.",
+  "{caller} called it and {caller} was wrong. Take the pile, detective.",
+  "Honest as a puppy. {caller}, you owe {name} an apology and a fresh hand.",
+  "{name} was telling the truth the whole time. The room feels bad. {caller} feels worse."
+ ],
+ "cheat.bigpile": [
+  "{taker} just picked up {n} cards. That's not a hand, that's a library.",
+  "{n} cards to {taker}. You'll need both hands and a shelf.",
+  "Somebody help {taker} carry {n} cards home.",
+  "{taker} now holds {n} more cards. The comeback starts here. Or it doesn't."
+ ],
+ "cheat.bold": [
+  "Four {rank} from {name}, and nobody blinked. Either honest or terrifying.",
+  "{name} dropped four {rank} and got away with it. Something to think about.",
+  "Four at once, {name}? Nobody called it. Brave room. Or a scared one."
+ ],
+ "cheat.onecard": [
+  "{name} is down to one card. Everybody, eyes on {name}.",
+  "One card left for {name}. This is the part where you all start calling Cheat.",
+  "{name} has one card. If you've been waiting for a reason to get suspicious, here it is."
+ ],
+ "cheat.win": [
+  "{name} is out of cards. Honest or not, that's a win.",
+  "{name} emptied their hand. Nobody here will ever believe them again.",
+  "And {name} is done. Whatever they did, it worked.",
+  "{name} wins. I'd count my cards if I were you."
+ ],
+ "cheat.early": [
+  "We're calling it. {name} had the lightest hand at the table.",
+  "Time's up. {name} holds the fewest cards, so {name} takes it.",
+  "Game over on the count. {name}, you look innocent. Suspiciously innocent."
+ ],
+ "intro.bus": [
+  "Four calls about the next card: red or black, higher or lower, inside or outside, then the suit. Climb, hand out strikes, and pray you don't end up on the bus.",
+  "Climb the ladder one card at a time. Bank your pot or push your luck. Whoever collects the most strikes rides my bus, and my bus has no brakes."
+ ],
+ "intro.bus.screen": [
+  "Eyes up here. Four cards, four calls, and one of you is riding the bus tonight.",
+  "Welcome aboard. Watch the ladder, judge every call, and save a seat for the loser."
+ ],
+ "bus.climb": [
+  "{name}, step up. Red or black, and no pressure. Well, some pressure.",
+  "Your ladder, {name}. Four calls between you and handing out misery.",
+  "{name} is up. The deck is shuffled and it does not like you.",
+  "Climb carefully, {name}. Every rung you miss is a strike with your name on it.",
+  "Here comes {name}. Pick a color, any color. Well, one of two."
+ ],
+ "bus.right": [
+  "Nice. The pot is up to {n}. Get off now or keep climbing, {name}?",
+  "{name} called it. {n} in the pot and the next rung is shakier.",
+  "Look at {name} go. {n} strikes ready to hand out, if you dare stop.",
+  "Right again. {name}, the smart move and the fun move are different moves.",
+  "Correct. The room is getting nervous, {name}. That pot is aimed at them."
+ ],
+ "bus.suitNext": [
+  "One rung left, {name}. Guess the suit and the pot jumps to ten. Or take the {n} and run.",
+  "The suit. One in four. {name}, this is where heroes and fools look the same.",
+  "{n} in the pot and one card to go. Bank it, {name}, or go for all of it.",
+  "Last rung. I can hear {name} sweating from here.",
+  "It all comes down to the suit. {name}, feeling lucky or feeling smart?"
+ ],
+ "bus.miss": [
+  "Ouch. {name} takes {n} and the ladder falls over.",
+  "Wrong card, {name}. That's {n} for you and nothing for anyone else.",
+  "The deck said no. {name} eats {n} strikes.",
+  "{name} slipped off the ladder. {n} strikes, gently applied.",
+  "So close to looking clever. {name}, that's {n}."
+ ],
+ "bus.post": [
+  "Same rank. A tie goes to the bus, {name}. That's {n}.",
+  "Right on the edge. House rule, {name}: that's a miss. Take {n}.",
+  "A tie! The cruelest miss there is. {n} for {name}.",
+  "{name} hit the post. The house always wins ties. {n} strikes."
+ ],
+ "bus.cashout": [
+  "{name} got off with {n} to hand out. Cowardly. Effective.",
+  "Smart. {name} banks {n} and walks away. Somebody is about to suffer.",
+  "{name} took the money and ran. {n} strikes, coming right up.",
+  "No suit, no risk. {name} hands out {n}. Very responsible. Very boring."
+ ],
+ "bus.cleared": [
+  "All four! {name} cleared the ladder. {n} strikes to spread around. Run.",
+  "{name} called the suit! That's {n} strikes of pure revenge.",
+  "A perfect ladder from {name}. Everybody act nice, right now.",
+  "Unbelievable. {name} climbed all four and the room is in trouble."
+ ],
+ "bus.rider": [
+  "{name}, with {n} strikes, this bus was always yours.",
+  "Step aboard, {name}. {n} strikes buys you a one way ticket.",
+  "Ladies and gentlemen, your bus rider: {name}. Wave goodbye.",
+  "{name} collected {n} strikes and earned the window seat.",
+  "The bus is here and it has {name}'s name on it. In big letters."
+ ],
+ "bus.tie": [
+  "A tie at the top. I shuffled, and the deck picked {name}. Nothing personal.",
+  "Too many losers, one bus. {name}, the cards have chosen you.",
+  "Tied for worst! The deck breaks ties, and it broke {name}.",
+  "We had a tie, and now we have {name} on a bus. Funny how that works."
+ ],
+ "bus.ride.start": [
+  "Four right in a row, {name}. {n} misses and it's the end of the line.",
+  "Buckle up, {name}. The only way off is four perfect calls.",
+  "The doors are closed, {name}. Red or black, and the whole room is watching.",
+  "{name}, you have {n} stops. Make them count."
+ ],
+ "bus.ride.right": [
+  "Still rolling. Keep going, {name}.",
+  "Good call, {name}. The exit is getting closer.",
+  "{name} is on a streak. The room is not happy about it.",
+  "Right. Don't get cocky, {name}. The bus loves cocky."
+ ],
+ "bus.ride.last": [
+  "One card from freedom, {name}. The suit. Drumroll, please.",
+  "Three down. Name the suit and {name} walks free.",
+  "This is it, {name}. One in four, and the whole room is holding its breath.",
+  "The door is open a crack. {name} needs the suit."
+ ],
+ "bus.ride.miss": [
+  "Back to the start, {name}. {left} stops left.",
+  "Wrong. The bus rolls on, {name}, and {left} stops remain.",
+  "{name} missed. Start over, and you've got {left} misses left.",
+  "Nope. {name}, the bus would like you to stay a while. {left} left."
+ ],
+ "bus.ride.close": [
+  "So close! Wrong suit, {name}. All the way back to red or black. {left} left.",
+  "Three right and the wrong suit. That one hurt to watch, {name}.",
+  "The bus just laughed at {name}. Back to the start, {left} stops left.",
+  "One card away and it slipped. {name}, the ladder starts over."
+ ],
+ "bus.escaped": [
+  "{name} got off the bus! Four in a row. I'm almost proud.",
+  "Freedom! {name} walks off the bus and nobody pays tonight.",
+  "Against all odds, {name} escaped. The deck wants a rematch.",
+  "{name} beat the bus. Everybody who handed out strikes, look worried."
+ ],
+ "bus.endOfLine": [
+  "End of the line, {name}. Everybody off except you. Time to pay up.",
+  "The bus has stopped, and so has {name}'s luck. Punishment time.",
+  "{name} rode it all the way. The last stop is the punishment.",
+  "That's the last stop, {name}. The room has been waiting for this."
+ ],
+ "intro.kings": [
+  "The phone is the deck and every card is a rule. Lose a round, take a strike. Four Kings are hiding in there, and whoever draws the last one does everything in the Crown.",
+  "Draw a card, follow the rule, try not to collect strikes. Each King puts a punishment in the Crown. The fourth King does all of them. Draw carefully. You can't, but try."
+ ],
+ "intro.kings.screen": [
+  "Four Kings, on the big screen. Every card is a rule, every King fills the Crown, and the fourth King pays for all of it.",
+  "Keep an eye on the Crown up here. Every King drawn adds a punishment, and the fourth King does the lot."
+ ],
+ "kings.first": [
+  "{name} draws first. Somewhere in this deck are four Kings, and one of you is going to regret this.",
+  "{name}, you're up. No pressure. Well, four Kings of pressure.",
+  "Shuffled and ready. {name}, take a card. Any card. Actually no, the top one.",
+  "Welcome to Four Kings. {name} goes first, and I will be keeping score of everyone's shame."
+ ],
+ "kings.edge": [
+  "Three Kings are out. {name}, there is exactly one left in there. Breathe.",
+  "One King left. {name}, your hand is shaking. I can see it from here.",
+  "The last King is in there somewhere. {name}, draw like you mean it.",
+  "Three down, one to go. {name}, the Crown is looking right at you."
+ ],
+ "kings.drew.drumroll": [
+  "Drumroll! {name} decides when it ends, and {name} loves power a little too much.",
+  "Everybody drum. Your hands are now hostages of {name}.",
+  "Keep drumming until the person before you stops. {name}, make them suffer.",
+  "A drumroll for nothing. My favorite kind."
+ ],
+ "kings.drew.you": [
+  "A 2. {name} gets to ruin someone else's turn. Choose wisely, or cruelly.",
+  "{name} is handing out a dare. Everybody suddenly very interested in the floor.",
+  "Pick a victim, {name}. Revenge is allowed. Encouraged, even.",
+  "{name} has the power. Somebody in this room is about to have a story."
+ ],
+ "kings.drew.me": [
+  "A 3. Your own medicine, {name}.",
+  "{name} drew the one card that points straight back at you. Enjoy.",
+  "Do it or take two strikes, {name}. I know which one the room wants.",
+  "Self service dare for {name}. No refunds."
+ ],
+ "kings.drew.floor": [
+  "Floor! Why are you still reading this?",
+  "Touch the floor! Last one down, I saw you.",
+  "Floor! {name}, watch them all scramble.",
+  "Everyone down! The slowest knees in the room just took a strike."
+ ],
+ "kings.drew.thumb": [
+  "{name} is Thumb Master. Watch that thumb like your life depends on it.",
+  "All hail the Thumb Master, {name}. Sneaky is the whole point.",
+  "{name} has the thumb. Keep one eye on the table at all times.",
+  "Thumb Master {name}. Wait until everyone forgets, then strike."
+ ],
+ "kings.drew.never": [
+  "Never Have I Ever. Honesty is mandatory. Faces will be studied.",
+  "{name} reads it out. If you've done it, you know what to do.",
+  "Let's find out who's been busy. Strikes for the guilty.",
+  "This one's a confession booth. No lying, I can smell it."
+ ],
+ "kings.drew.heaven": [
+  "Hands up! Last one to heaven takes a strike.",
+  "Reach for the sky! Slowest arm in the room, that's a strike.",
+  "Heaven! {name}, who was last? Be honest. Be brutal.",
+  "Hands up, everyone. This is not a robbery, it's worse."
+ ],
+ "kings.drew.mate": [
+  "{name} needs a mate. Strikes are better shared. Well, for {name}.",
+  "Pick a partner, {name}. Your strikes are their strikes now.",
+  "A mate for {name}. Choose someone careful. Or someone doomed.",
+  "Strikes come in pairs now. Romantic, in a terrible way."
+ ],
+ "kings.drew.rhyme": [
+  "Rhyme Time. Freeze up and it's a strike. No pressure, poets.",
+  "{name} starts the rhyme. Somebody always says orange. Don't.",
+  "Rhymes go round the circle. First to stall takes the strike.",
+  "Rhyme Time! Repeats don't count, and I will notice."
+ ],
+ "kings.drew.categories": [
+  "Categories! Starting with {name}. Go round until somebody blanks.",
+  "Name them fast. First to freeze or repeat takes a strike.",
+  "Categories. The easy ones go first, so don't sit at the end.",
+  "{name} kicks it off. Everybody else, start thinking now."
+ ],
+ "kings.drew.rule": [
+  "{name} makes the law now. Abuse it.",
+  "A Jack. {name} writes a house rule that lasts all game. Make it hurt.",
+  "New rule time. {name}, make it something people will forget. Then catch them.",
+  "{name} is the government now. Everybody remember the rules. You won't."
+ ],
+ "kings.drew.question": [
+  "{name} is Question Master. Answering is dangerous now.",
+  "Don't answer {name}. Not even \"what?\". Especially not \"what?\".",
+  "Question Master {name}. Ask innocent questions. Collect strikes.",
+  "Anyone who answers {name} takes a strike. Answer with a question if you have to."
+ ],
+ "kings.king1": [
+  "The first King! {name} puts the first punishment in the Crown.",
+  "One King down. {name}, fill the Crown with something memorable.",
+  "King number one. The Crown is open for business, {name}.",
+  "First King, {name}. Make it something you'd hate to do yourself."
+ ],
+ "kings.king2": [
+  "Two Kings out. The Crown is getting heavy. {name}, add to it.",
+  "King number two. Somebody's hands are getting sweaty.",
+  "Second King. {name}, make the Crown even worse.",
+  "Two down, two to go. {name}, this one is your legacy."
+ ],
+ "kings.king3": [
+  "The third King! One more left, and it's doing all of this. {name}, add the last one.",
+  "Three Kings. The next one ends it. {name}, make it count.",
+  "King number three. Everyone just started drawing very slowly.",
+  "Third King, {name}. The last punishment. Make it legendary."
+ ],
+ "kings.fourth": [
+  "The fourth King! {name}, the Crown is yours. All {n} of it.",
+  "{name} drew it. Long live the King. Now do your punishments.",
+  "And there it is. {name}, everyone has been waiting for this.",
+  "The Crown has chosen {name}. The camera is ready. Are you?"
+ ],
+ "kings.early": [
+  "We're ending early, so the Crown goes to the most strikes. That's {name}.",
+  "No fourth King tonight, but {name} has the most strikes. Close enough.",
+  "Game called. {name} collected the most strikes, so {name} gets the Crown.",
+  "The deck survives, {name} doesn't. Most strikes takes the Crown."
+ ],
+ "kings.clean": [
+  "Nobody took a single strike. Either you're all saints or nobody was paying attention.",
+  "Zero strikes. I don't believe it, but fine.",
+  "Not one strike. The Crown goes home lonely.",
+  "A spotless game. Suspicious. Very suspicious."
+ ],
+ "intro.derby": [
+  "Four aces, one track. Back a horse, bet your strikes, and yell at the screen like it can hear you. It can't. I can.",
+  "Welcome to the races. Pick an ace, bet some strikes, and pray the deck likes you. Back the loser and you pay for it.",
+  "Every card that flips moves a horse. Every row they pass can send one back. Nobody is good at this game, so everybody can win."
+ ],
+ "intro.derby.screen": [
+  "Good evening and welcome to the track. Four aces at the gate, and every single one of you has strikes riding on this.",
+  "Eyes on the big screen. Cards flip, aces gallop, and I call every second of it. Cheer loud, it doesn't help, do it anyway."
+ ],
+ "derby.gate": [
+  "{suit} are the crowd favorite tonight. Favorites lose all the time. Just saying.",
+  "Most of the strikes are riding on {suit}. The other three horses heard that.",
+  "Everybody loves {suit}. Let's see if {suit} love you back."
+ ],
+ "derby.gate.open": [
+  "The bets are spread all over the track. Nobody trusts anybody. Good.",
+  "No clear favorite. Four aces, four chances to be wrong.",
+  "A wide open field tonight. Somebody in this room is about to regret everything."
+ ],
+ "derby.off": [
+  "And they're off! Four aces out of the gate and nobody knows anything!",
+  "The gates are open! Here they come!",
+  "They're off and running! Hold on to something!"
+ ],
+ "derby.lead": [
+  "{suit} take the early lead! Don't get comfortable.",
+  "{suit} are out in front! It's early, it's very early.",
+  "First blood to {suit}! The rest of the field is not impressed."
+ ],
+ "derby.pass": [
+  "{suit} go past {other}! New leader!",
+  "Lead change! {suit} take it from {other}!",
+  "{other} had it and {suit} took it away! That's racing!"
+ ],
+ "derby.comeback": [
+  "Look at {suit}! Dead last a minute ago, now leading the pack!",
+  "From the back of the field to the front! {suit} are not done!",
+  "Nobody believed in {suit}. Nobody! And now they're in front!"
+ ],
+ "derby.setback": [
+  "Oh no! The track turns and sends {suit} back a step!",
+  "{suit} stumble! Back they go!",
+  "The track bites {suit}! Somebody's bet just got nervous."
+ ],
+ "derby.stretch": [
+  "{suit} are one step from the line! Into the home stretch!",
+  "{suit} can see the finish! One more card!",
+  "Here come {suit} down the stretch! One step away!"
+ ],
+ "derby.finish": [
+  "{suit} cross the line! {suit} win it!",
+  "And it's {suit} at the finish! Better luck next race, everybody else.",
+  "{suit} take the race! What a run!"
+ ],
+ "derby.photo": [
+  "Photo finish! {suit} by a nose over {other}!",
+  "Too close to call! No, wait, it's {suit}! {other} so close!",
+  "{suit} and {other} neck and neck and {suit} get there first! Unbelievable!"
+ ],
+ "derby.payday": [
+  "{names} backed {suit}. Your horse came in. Hand out those strikes with love. Or without.",
+  "{names} called it! {suit} delivered. Now go ruin someone's night.",
+  "Sharp eyes on {suit}. {names}, choose your victims."
+ ],
+ "derby.nobody": [
+  "Nobody backed {suit}. Not one of you. {suit} will remember this.",
+  "{suit} won and nobody had a single strike on them. Embarrassing for everyone.",
+  "Zero backers for {suit}. The horse did it alone."
+ ],
+ "derby.takes": [
+  "{names} went with {suit}. {suit} went nowhere. Those strikes are yours.",
+  "{suit} came dead last. {names}, that's on you.",
+  "Rough night for {names}. {suit} never really left the gate."
+ ],
+ "intro.spoons": [
+  "Four cards each, on your own phone. Pass fast. Make four of a kind and take a spoon, quietly. There's one spoon too few, so the slowest hands get a letter.",
+  "Pick up, pass on, repeat. The spoons disappear without a sound. Notice late and you start spelling SPOONS.",
+  "Everyone passes cards around the circle. When a spoon vanishes, grab one. Last hands empty get a letter. Spell SPOONS and you lose."
+ ],
+ "intro.spoons.screen": [
+  "Everyone plays on their own phone. Up here, watch the spoons. They vanish quietly, and someone in this room won't notice.",
+  "The cards are on the phones. The spoons are up here. Keep an eye on them, because nobody will tell you when one goes."
+ ],
+ "spoons.deal": [
+  "{name} deals. Pass fast, and keep one eye on the spoons.",
+  "Fresh cards. {name} is on the deck. Nobody blink.",
+  "{name} deals. Somebody at this table is about to be very slow.",
+  "Cards are moving. {name} deals. The spoons won't announce themselves.",
+  "{name} deals. Sort fast, pass faster, and watch the spoons."
+ ],
+ "spoons.letter": [
+  "{name} gets a {letter}. That spells {word} so far. Keep going, you're doing great at losing.",
+  "A {letter} for {name}. The spoons were right there.",
+  "{name} was last to the spoons. {word}. The word is coming together nicely.",
+  "Letter {letter} to {name}. Hands of a sloth, heart of a champion.",
+  "{name} takes a {letter}. Next time, look up from your cards."
+ ],
+ "spoons.photo": [
+  "Photo finish. {other} got there first, {name} gets the letter. The Spoon Cam does not lie.",
+  "{name} missed {other}'s spoon by a hair. A hair still counts.",
+  "That was close. {other} by a whisker, and {name} takes the letter.",
+  "Hundredths of a second. {other} grabbed, {name} grabbed air."
+ ],
+ "spoons.slow": [
+  "{name} took {time} to notice. The spoons left a note.",
+  "{time}. {name}, the spoons were gone long enough to miss you.",
+  "{name} reacted in {time}, which is technically a reaction.",
+  "It took {name} {time}. We were all watching. It was beautiful."
+ ],
+ "spoons.asleep": [
+  "{name} never grabbed at all. Still sorting cards, probably.",
+  "{name} didn't notice a thing. The spoons are gone, {name}. All of them.",
+  "Zero grabs from {name}. Somebody wake them up and tell them about the letter.",
+  "{name} was busy building a perfect hand while the whole table grabbed spoons."
+ ],
+ "spoons.bottleneck": [
+  "{name} had {n} cards stacked up. The whole table was waiting on you.",
+  "Shoutout to {name}, sitting on {n} cards like a dragon on gold.",
+  "{name} held up the circle with {n} cards waiting. Pass the cards, {name}.",
+  "{n} cards piled up in front of {name}. That's not strategy, that's a traffic jam."
+ ],
+ "spoons.danger": [
+  "{name} is on {word}. One more letter and it's over.",
+  "{word}. {name}, you are one slow grab from the punishment.",
+  "{name} has {word}. Everyone, watch {name}'s hands. Actually, watch the spoons.",
+  "One letter left for {name}. The room can smell it."
+ ],
+ "spoons.out": [
+  "{name} spelled it. S P O O N S. Somebody bring the punishment.",
+  "That's the last letter. {name}, it's over. The spoons have spoken.",
+  "{word}. {name} finished the word nobody wanted to finish.",
+  "Six letters for {name}. The slowest hands in the room, officially."
+ ],
+ "spoons.nobody": [
+  "Everyone grabbed a spoon. Somebody left, so we all get a free one.",
+  "No letter this round. Don't get used to it.",
+  "A spoon for everyone. That never happens. Enjoy it.",
+  "Nobody lost that one. The spoons are confused."
+ ],
+ "spoons.real": [
+  "Real cards, real spoons. {name} deals. I'll keep score, you keep your hands fast.",
+  "{name}, shuffle and deal four each. Spoons in the middle. I'm watching.",
+  "Deck out, spoons down. {name} deals. Whoever comes up empty, tap their name.",
+  "{name} deals. Pass fast, grab faster, and tell me who was slow."
+ ],
+ "spoons.end": [
+  "{name} spelled SPOONS. Slowest hands of the night. Pay up.",
+  "And that's the game. {name}, the spoons were right there the whole time.",
+  "{name} loses. Next time, maybe look at the table once or twice.",
+  "Six letters, one loser. {name}, the punishment is yours.",
+  "{name} spelled it out for all of us. Time to pay."
+ ],
+ "spoons.end.early": [
+  "We stopped early, but {name} had the most letters. That counts.",
+  "Game called. {name} was furthest down the road to SPOONS. Pay up.",
+  "Early finish. {name} had the most letters, so {name} gets the punishment.",
+  "Cut short, but the letters don't lie. {name}, you're up."
+ ],
+ "spoons.end.clean": [
+  "Nobody has a single letter. Suspicious. Rematch.",
+  "A clean table. Everyone was fast, or nobody played. Either way, run it back.",
+  "No letters, no loser. That's not how Spoons works, but fine."
  ]
 }

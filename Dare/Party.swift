@@ -30,6 +30,16 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
     case fib
     /// Everyone fills the bowl with words, then two teams describe, one-word and act them out.
     case fishbowl
+    /// A deck where every card is a rule. Whoever draws the fourth King does every punishment in the pot.
+    case kings
+    /// Pass cards around fast to make four of a kind, then grab a spoon. The last one to grab gets a letter.
+    case spoons
+    /// Four aces race down a track of cards. Everyone backs a suit.
+    case derby
+    /// Four guesses in a row about the next card. Miss one and you start again.
+    case bus
+    /// Play cards face down and claim what they are. Anyone can call Cheat.
+    case cheat
 
     var id: String { rawValue }
     var title: String { L("party.\(rawValue).title") }
@@ -38,7 +48,8 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
 
     var minPlayers: Int {
         switch self {
-        case .buzz: return 2
+        case .buzz, .kings, .derby, .bus: return 2
+        case .spoons, .cheat: return 3
         case .blend, .punch, .whosaid, .doodle, .vibe, .fib: return 3
         case .links, .fishbowl: return 4
         case .night: return 5
@@ -47,10 +58,18 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
 
     static let maxPlayers = 12
 
+    /// One player at a time holds the phone in pass mode, so handing it back means "your turn is over".
+    var isTurnBased: Bool {
+        switch self {
+        case .cheat, .bus, .kings: return true
+        default: return false
+        }
+    }
+
     /// Games where everyone types, which go much faster on everyone's own phone.
     var bestOnPhones: Bool {
         switch self {
-        case .punch, .whosaid, .doodle, .buzz, .fib: return true
+        case .punch, .whosaid, .doodle, .buzz, .fib, .spoons, .cheat: return true
         default: return false
         }
     }
@@ -94,6 +113,16 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
             let file = content.partyFile("fishbowl", as: WordList.self)
             // "Fill it for me" draws from these, so the heat setting decides how wild the bowl gets.
             return FishbowlRules(players: players, words: WildMix.mix(file?.words ?? [], file?.wild, share: share))
+        case .kings:
+            return KingsRules(players: players, content: content, settings: settings)
+        case .spoons:
+            return SpoonsRules(players: players, content: content, settings: settings)
+        case .derby:
+            return DerbyRules(players: players, content: content, settings: settings)
+        case .bus:
+            return BusRules(players: players, content: content, settings: settings)
+        case .cheat:
+            return CheatRules(players: players, content: content, settings: settings)
         }
     }
 
@@ -129,6 +158,21 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
             return PartyCoder.encode(action)
         case .fishbowl:
             guard let decoded = PartyCoder.decode(FishbowlRules.View.self, view), let action = FishbowlRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .kings:
+            guard let decoded = PartyCoder.decode(KingsRules.View.self, view), let action = KingsRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .spoons:
+            guard let decoded = PartyCoder.decode(SpoonsRules.View.self, view), let action = SpoonsRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .derby:
+            guard let decoded = PartyCoder.decode(DerbyRules.View.self, view), let action = DerbyRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .bus:
+            guard let decoded = PartyCoder.decode(BusRules.View.self, view), let action = BusRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .cheat:
+            guard let decoded = PartyCoder.decode(CheatRules.View.self, view), let action = CheatRules.bot(decoded) else { return nil }
             return PartyCoder.encode(action)
         }
     }
@@ -271,7 +315,7 @@ enum PartyMessage: Codable, Equatable {
     case closed
 
     /// Goes up whenever a message, or any game's view or action, changes shape.
-    static let version = 5
+    static let version = 6
 }
 
 /// A connection to another phone. On the host there is one per guest; on a guest, one to the host.

@@ -17,6 +17,11 @@ extension PartyGame {
         case .buzz: return Color(hex: "#D97706")
         case .fib: return Color(hex: "#4F46E5")
         case .fishbowl: return Color(hex: "#0891B2")
+        case .kings: return Color(hex: "#B91C1C")
+        case .spoons: return Color(hex: "#2563EB")
+        case .derby: return Color(hex: "#9A3412")
+        case .bus: return Color(hex: "#EAB308")
+        case .cheat: return Color(hex: "#0F172A")
         }
     }
 
@@ -32,6 +37,11 @@ extension PartyGame {
         case .buzz: return Color(hex: "#38BDF8")
         case .fib: return Color(hex: "#FB7185")
         case .fishbowl: return Color(hex: "#FB923C")
+        case .kings: return Color(hex: "#FACC15")
+        case .spoons: return Color(hex: "#F9A8D4")
+        case .derby: return Color(hex: "#A7F3D0")
+        case .bus: return Color(hex: "#1D4ED8")
+        case .cheat: return Color(hex: "#22D3EE")
         }
     }
 
@@ -469,6 +479,15 @@ struct PartyIntro: View {
     @State private var showing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// The big screen gets its own opening line when the game has one ("intro.<game>.screen").
+    private var introLine: String? {
+        let salt = game.rawValue + String(Int.random(in: 0...9))
+        if onScreen, let line = HostSays("intro." + game.rawValue + ".screen", [:], salt: salt) {
+            return line
+        }
+        return HostSays("intro." + game.rawValue, [:], salt: salt)
+    }
+
     var body: some View {
         ZStack {
             if showing {
@@ -487,7 +506,7 @@ struct PartyIntro: View {
                         .foregroundStyle(.white)
                         .hardShadow(3)
                         .multilineTextAlignment(.center)
-                    HostLine(text: HostSays("intro." + game.rawValue, [:], salt: game.rawValue + String(Int.random(in: 0...9))), delay: 0.25)
+                    HostLine(text: introLine, delay: 0.25)
                     Button(L("party.intro.go")) {
                         close()
                     }
@@ -602,6 +621,36 @@ struct PartyGameView: View {
             } else {
                 mismatch
             }
+        case .kings:
+            if let view = PartyCoder.decode(KingsRules.View.self, data) {
+                KingsScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
+            }
+        case .spoons:
+            if let view = PartyCoder.decode(SpoonsRules.View.self, data) {
+                SpoonsScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
+            }
+        case .derby:
+            if let view = PartyCoder.decode(DerbyRules.View.self, data) {
+                DerbyScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
+            }
+        case .bus:
+            if let view = PartyCoder.decode(BusRules.View.self, data) {
+                BusScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
+            }
+        case .cheat:
+            if let view = PartyCoder.decode(CheatRules.View.self, data) {
+                CheatScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
+            }
         }
     }
 
@@ -679,8 +728,8 @@ struct PartyHandBack: View {
             Spacer(minLength: 10)
             StickerIcon(name: "Icon-thumbs-up", size: 120)
                 .partyPop()
-            // In Code Words only the captain had a turn, so "everyone's done" would be wrong.
-            Text(L(game == .links ? "links.handBack" : "party.handBack"))
+            // In Code Words and the turn-based card games only one player had a turn, so "everyone's done" would be wrong.
+            Text(L(game == .links ? "links.handBack" : (game.isTurnBased ? "party.handBack.turn" : "party.handBack")))
                 .font(Theme.rounded(34, .black))
                 .hardShadow(3)
                 .multilineTextAlignment(.center)

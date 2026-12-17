@@ -1,0 +1,38 @@
+{
+  "dares": [
+    "{name} does their best runway walk across the room and back.",
+    "{name} talks in a robot voice until their next turn.",
+    "{name} lets the group pick a new nickname for them for the rest of the game.",
+    "{name} does ten jumping jacks while everyone counts out loud.",
+    "{name} sings the next thing they say.",
+    "{name} gives a dramatic apology speech to the pile.",
+    "{name} holds their cards upside down until their next turn.",
+    "{name} does their best impression of someone in the room. Everyone guesses who.",
+    "{name} has to compliment every player before their next turn.",
+    "{name} speaks only in questions until their next turn.",
+    "{name} does a slow motion replay of getting caught.",
+    "{name} narrates their next turn like a sports commentator.",
+    "{name} wears a sock on one hand until the end of the game.",
+    "{name} does their best evil laugh, as loud as they dare.",
+    "{name} lets the player on their left send a text from their phone (no deleting it).",
+    "{name} stands up for the rest of the round.",
+    "{name} explains, in detail, why they thought that lie would work.",
+    "{name} does a victory dance as if they hadn't just been caught.",
+    "{name} plays their next turn with their eyes closed while someone else picks the cards.",
+    "{name} has to say \"I am a terrible liar\" in three different accents.",
+    "{name} holds a plank until the next player has played.",
+    "{name} lets the group choose a pose they hold until their next turn."
+  ],
+  "wild": [
+    "{name} reads out their last three sent texts. The group picks which three.",
+    "{name} shows the group the most recent photo in their camera roll.",
+    "{name} lets the player on their right post a story from their phone.",
+    "{name} calls someone the group picks and says \"I've been caught lying\" before hanging up.",
+    "{name} lets the group go through their search history for ten seconds.",
+    "{name} gives a two minute speech on their worst date ever.",
+    "{name} lets the group write a word on their arm in pen.",
+    "{name} confesses the last lie they told outside this game.",
+    "{name} does a dramatic reading of their last voice note, or records a new one for the group.",
+    "{name} lets the group change their phone wallpaper until the end of the night."
+  ]
+}
