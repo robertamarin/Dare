@@ -5,6 +5,7 @@ import XCTest
 /// run on its own: a control that is not there is skipped.
 final class CardGameShots: XCTestCase {
     var app: XCUIApplication!
+    /// Each game numbers its pictures in its own hundred, so they sort by game.
     private var shotCount = 0
 
     override func setUpWithError() throws {
@@ -18,7 +19,7 @@ final class CardGameShots: XCTestCase {
 
     func shot(_ name: String) {
         shotCount += 1
-        let file = String(format: "c%02d-%@", shotCount, name)
+        let file = String(format: "c%03d-%@", shotCount, name)
         let image = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: image)
         attachment.name = file
@@ -114,11 +115,16 @@ final class CardGameShots: XCTestCase {
     /// Opens a card game's page, opens a room and starts it once the pretend friends are in.
     private func start(_ id: String) -> Bool {
         let poster = app.buttons["poster-" + id]
+        if !poster.exists {
+            // A shelf only builds the posters near the screen. Bring the shelf up, then slide along it.
+            let first = app.buttons["poster-kings"]
+            reveal(first)
+            for _ in 0..<6 where !poster.exists && first.exists {
+                dragRow(y: first.frame.midY, from: 0.8, to: 0.3)
+            }
+        }
         reveal(poster)
         guard poster.waitForExistence(timeout: 4), poster.isHittable else { return false }
-        if id == "kings" {
-            shot("home-card-games")
-        }
         poster.tap()
         guard app.buttons["play-phones"].waitForExistence(timeout: 5) else { return false }
         pause()
@@ -137,51 +143,43 @@ final class CardGameShots: XCTestCase {
         return true
     }
 
-    /// Closes the room and waits for the home screen, however far the game got.
-    private func leave() {
-        if tapIf("party-exit", 4) {
-            pause(0.6)
-            for label in ["Close the room", "End the game"] {
-                let confirm = app.buttons[label]
-                if confirm.waitForExistence(timeout: 2) {
-                    confirm.tap()
-                    break
-                }
-            }
-        }
-        if !app.staticTexts["Who's playing?"].waitForExistence(timeout: 8) {
-            // Something is still in the way. Start over from a clean launch.
-            app.terminate()
-            app.launch()
-            _ = app.staticTexts["Who's playing?"].waitForExistence(timeout: 10)
-        }
-        pause()
-    }
-
     // MARK: The photo round
 
-    func testCardGames() {
+    /// Adds the four regulars if the home screen has no players yet.
+    private func ensurePlayers() {
         guard app.staticTexts["Who's playing?"].waitForExistence(timeout: 15) else { return }
-        shot("home")
-        addPlayers(["Sam", "Alex", "Jo", "Riley"])
-        pause()
-        shot("home-players")
-        let games: [(String, () -> Void)] = [
-            ("kings", playKings), ("spoons", playSpoons), ("derby", playDerby),
-            ("bus", playBus), ("cheat", playCheat),
-        ]
-        for (id, play) in games {
-            if start(id) {
-                play()
-                leave()
-            } else {
-                // The page or the room did not open. Start over from a clean launch.
-                app.terminate()
-                app.launch()
-                _ = app.staticTexts["Who's playing?"].waitForExistence(timeout: 10)
-            }
+        let sam = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sam'")).firstMatch
+        if !sam.exists {
+            addPlayers(["Sam", "Alex", "Jo", "Riley"])
+            pause()
         }
     }
+
+    /// One game per test, each from a fresh launch, so a game that gets stuck cannot cost the others
+    /// their pictures.
+    private func photograph(_ id: String, from first: Int, _ play: () -> Void) {
+        shotCount = first
+        ensurePlayers()
+        if start(id) {
+            play()
+        }
+    }
+
+    func testHome() {
+        guard app.staticTexts["Who's playing?"].waitForExistence(timeout: 15) else { return }
+        ensurePlayers()
+        shot("home-players")
+        let poster = app.buttons["poster-kings"]
+        reveal(poster)
+        pause()
+        shot("home-card-games")
+    }
+
+    func testKings() { photograph("kings", from: 100, playKings) }
+    func testSpoons() { photograph("spoons", from: 200, playSpoons) }
+    func testDerby() { photograph("derby", from: 300, playDerby) }
+    func testBus() { photograph("bus", from: 400, playBus) }
+    func testCheat() { photograph("cheat", from: 500, playCheat) }
 
     // MARK: One function per game
 
