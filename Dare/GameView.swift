@@ -179,10 +179,16 @@ struct GameView: View {
                 Text(toast.title)
                     .font(Theme.rounded(17, .black))
                 if let roast = toast.roast {
-                    Text(roast)
-                        .font(Theme.rounded(14, .bold))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .center, spacing: 8) {
+                        // The Host delivers the roast: he laughs at strikes and has opinions about the rest.
+                        HostFace(mood: toast.marks != nil ? .cackle : HostMood.face(for: roast), size: 40)
+                            .accessibilityHidden(true)
+                        Text(roast)
+                            .font(Theme.rounded(14, .bold))
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.top, 2)
                 }
                 if let marks = toast.marks {
                     HStack(spacing: 3) {
