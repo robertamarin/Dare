@@ -924,6 +924,8 @@ struct CheatScreen: View {
             }
         }
         .frame(maxWidth: .infinity)
+        // A container of its own, so each card keeps its own identifier.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("cheat-hand")
     }
 

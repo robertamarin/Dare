@@ -1141,13 +1141,13 @@ struct BusScreen: View {
             stepButton("+", enabled: left > 0) {
                 counts[target.seat] = count + 1
             }
+            .accessibilityIdentifier("bus-give-plus-\(target.seat)")
         }
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .sticker(count > 0 ? Theme.gold : Theme.paper, radius: 18, depth: 4)
         .padding(.bottom, 4)
-        .accessibilityIdentifier("bus-give-\(target.seat)")
     }
 
     private func stepButton(_ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {

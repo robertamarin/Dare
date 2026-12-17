@@ -298,25 +298,15 @@ struct HomeView: View {
     // MARK: Top
 
     private var topBar: some View {
-        // The buttons get a slim row of their own, so the logo can be big and centered under them.
-        VStack(spacing: 2) {
-            topButtons
-            Image("DareDaddy")
-                .resizable()
-                .scaledToFit()
-                .frame(height: pad == nil ? 64 : 76)
-                .shadow(color: Theme.ink, radius: 0, x: 0, y: 3)
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel("Dare")
-                .accessibilityAddTraits(.isHeader)
-        }
-        .padding(.horizontal, 20)
-        // The iPad's buttons are taller than their row, so they need room to clear the status bar.
-        .padding(.top, pad == nil ? 4 : 16)
-        .padding(.bottom, 6)
+        // One slim row: the logo sits between Join and the icons, as big as the row allows.
+        topButtons
+            .padding(.horizontal, 20)
+            // The iPad's buttons are taller than their row, so they need room to clear the status bar.
+            .padding(.top, pad == nil ? 4 : 16)
+            .padding(.bottom, 6)
     }
 
-    /// Join on the left, the Hall of Shame and settings on the right.
+    /// Join on the left, the logo in the middle, the Hall of Shame and settings on the right.
     private var topButtons: some View {
         HStack(spacing: 8) {
             Button {
@@ -339,7 +329,14 @@ struct HomeView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(L("home.join"))
             .accessibilityIdentifier("home-join")
-            Spacer(minLength: 8)
+            Image("DareDaddy")
+                .resizable()
+                .scaledToFit()
+                .frame(maxHeight: pad == nil ? 44 : 56)
+                .shadow(color: Theme.ink, radius: 0, x: 0, y: 2)
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel("Dare")
+                .accessibilityAddTraits(.isHeader)
             Button {
                 model.tap()
                 sheet = .shame

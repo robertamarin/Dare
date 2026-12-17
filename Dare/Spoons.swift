@@ -1016,7 +1016,7 @@ struct SpoonsScreen: View {
                         insertion: AnyTransition.move(edge: .trailing).combined(with: AnyTransition.opacity),
                         removal: AnyTransition.opacity
                     ))
-                    .accessibilityIdentifier("spoons-incoming")
+                    .accessibilityIdentifier("spoons-incoming-" + card.id)
                 }
             }
             Text(slotLabel)

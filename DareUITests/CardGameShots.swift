@@ -1,0 +1,935 @@
+import XCTest
+
+/// Opens each card game in a room with pretend friends and photographs it.
+/// These pictures are for the App Store. The rules have unit tests, so nothing in here fails the
+/// run on its own: a control that is not there is skipped.
+final class CardGameShots: XCTestCase {
+    var app: XCUIApplication!
+    private var shotCount = 0
+
+    override func setUpWithError() throws {
+        continueAfterFailure = true
+        app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-uitest", "1"]
+        app.launch()
+    }
+
+    // MARK: Helpers
+
+    func shot(_ name: String) {
+        shotCount += 1
+        let file = String(format: "c%02d-%@", shotCount, name)
+        let image = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: image)
+        attachment.name = file
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        if let home = ProcessInfo.processInfo.environment["SIMULATOR_HOST_HOME"] {
+            let folder = URL(fileURLWithPath: home).appendingPathComponent("dare-shots")
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? image.pngRepresentation.write(to: folder.appendingPathComponent(file + ".png"))
+        }
+    }
+
+    func pause(_ seconds: TimeInterval = 0.8) {
+        Thread.sleep(forTimeInterval: seconds)
+    }
+
+    func el(_ id: String) -> XCUIElement {
+        app.descendants(matching: .any)[id]
+    }
+
+    func there(_ id: String, _ timeout: TimeInterval = 3) -> Bool {
+        el(id).waitForExistence(timeout: timeout)
+    }
+
+    func firstStarting(_ prefix: String) -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
+    }
+
+    /// Waits for a control, scrolls it into view and taps it. False when it is not there.
+    @discardableResult
+    func tapIf(_ id: String, _ timeout: TimeInterval = 3) -> Bool {
+        let element = el(id)
+        guard element.waitForExistence(timeout: timeout) else { return false }
+        reveal(element)
+        guard element.exists, element.isHittable else { return false }
+        element.tap()
+        return true
+    }
+
+    /// Scrolls until the element sits inside the screen: up and down for the page, sideways for a shelf.
+    private func reveal(_ element: XCUIElement) {
+        let size = app.frame.size
+        for _ in 0..<14 {
+            guard element.exists else {
+                drag(from: CGVector(dx: 0.5, dy: 0.7), to: CGVector(dx: 0.5, dy: 0.35))
+                continue
+            }
+            let frame = element.frame
+            if frame.midY > size.height - 150 {
+                drag(from: CGVector(dx: 0.5, dy: 0.7), to: CGVector(dx: 0.5, dy: 0.42))
+            } else if frame.midY < 110 {
+                drag(from: CGVector(dx: 0.5, dy: 0.35), to: CGVector(dx: 0.5, dy: 0.62))
+            } else if frame.maxX > size.width - 4 {
+                dragRow(y: frame.midY, from: 0.85, to: 0.35)
+            } else if frame.minX < 4 {
+                dragRow(y: frame.midY, from: 0.15, to: 0.65)
+            } else {
+                return
+            }
+        }
+    }
+
+    private func drag(from: CGVector, to: CGVector) {
+        let start = app.coordinate(withNormalizedOffset: from)
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: to))
+        pause(0.4)
+    }
+
+    private func dragRow(y: CGFloat, from: CGFloat, to: CGFloat) {
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let width = app.frame.width
+        origin.withOffset(CGVector(dx: width * from, dy: y))
+            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: width * to, dy: y)))
+        pause(0.4)
+    }
+
+    private func addPlayers(_ names: [String]) {
+        for name in names {
+            let field = app.textFields.firstMatch
+            guard field.waitForExistence(timeout: 5) else { return }
+            field.tap()
+            field.typeText(name + "\n")
+        }
+        // Return on an empty field puts the keyboard away.
+        let field = app.textFields.firstMatch
+        if field.waitForExistence(timeout: 2) {
+            field.tap()
+            field.typeText("\n")
+        }
+    }
+
+    /// Opens a card game's page, opens a room and starts it once the pretend friends are in.
+    private func start(_ id: String) -> Bool {
+        let poster = app.buttons["poster-" + id]
+        reveal(poster)
+        guard poster.waitForExistence(timeout: 4), poster.isHittable else { return false }
+        if id == "kings" {
+            shot("home-card-games")
+        }
+        poster.tap()
+        guard app.buttons["play-phones"].waitForExistence(timeout: 5) else { return false }
+        pause()
+        shot(id + "-page")
+        guard tapIf("play-phones") else { return false }
+        let go = app.buttons["party-start"]
+        guard go.waitForExistence(timeout: 6) else { return false }
+        for _ in 0..<20 where !go.isEnabled {
+            pause(0.5)
+        }
+        pause()
+        shot(id + "-room")
+        guard go.isEnabled else { return false }
+        go.tap()
+        pause(1.2)
+        return true
+    }
+
+    /// Closes the room and waits for the home screen, however far the game got.
+    private func leave() {
+        if tapIf("party-exit", 4) {
+            pause(0.6)
+            for label in ["Close the room", "End the game"] {
+                let confirm = app.buttons[label]
+                if confirm.waitForExistence(timeout: 2) {
+                    confirm.tap()
+                    break
+                }
+            }
+        }
+        if !app.staticTexts["Who's playing?"].waitForExistence(timeout: 8) {
+            // Something is still in the way. Start over from a clean launch.
+            app.terminate()
+            app.launch()
+            _ = app.staticTexts["Who's playing?"].waitForExistence(timeout: 10)
+        }
+        pause()
+    }
+
+    // MARK: The photo round
+
+    func testCardGames() {
+        guard app.staticTexts["Who's playing?"].waitForExistence(timeout: 15) else { return }
+        shot("home")
+        addPlayers(["Sam", "Alex", "Jo", "Riley"])
+        pause()
+        shot("home-players")
+        let games: [(String, () -> Void)] = [
+            ("kings", playKings), ("spoons", playSpoons), ("derby", playDerby),
+            ("bus", playBus), ("cheat", playCheat),
+        ]
+        for (id, play) in games {
+            if start(id) {
+                play()
+                leave()
+            } else {
+                // The page or the room did not open. Start over from a clean launch.
+                app.terminate()
+                app.launch()
+                _ = app.staticTexts["Who's playing?"].waitForExistence(timeout: 10)
+            }
+        }
+    }
+
+    // MARK: One function per game
+
+    // Four Kings: Sam (seat 0, the host) plays against four bots. Shoots the deck, a drawn card,
+    // a pick or a write, a King, the table, then the finale. Ends early from the menu if time runs out.
+    func playKings() {
+        let started: Date = Date()
+        let kingPredicate: NSPredicate = NSPredicate(
+            format: "label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@",
+            "King 1 of 4", "King 2 of 4", "King 3 of 4"
+        )
+        let kingQuery: XCUIElementQuery = app.descendants(matching: .any).matching(kingPredicate)
+        var taken: Set<String> = []
+        var samTurns: Int = 0
+        var steps: Int = 0
+
+        // One shot per moment, at most six before the finale.
+        func once(_ name: String) {
+            if !taken.contains(name) && taken.count < 6 {
+                taken.insert(name)
+                shot(name)
+            }
+        }
+
+        // Back to the top of the page, a few swipes at most.
+        func toTop() {
+            for _ in 0..<2 {
+                app.swipeDown()
+            }
+            pause(0.4)
+        }
+
+        _ = there("kings-counter", 5)
+        pause(0.8)
+        once("kings-deck")
+
+        while steps < 220 && Date().timeIntervalSince(started) < 80 {
+            steps += 1
+            if el("kings-crowned").exists {
+                break
+            }
+
+            // A King drawn by a bot: the card is only up for a moment, so shoot right away.
+            if !taken.contains("kings-king") && kingQuery.firstMatch.exists {
+                once("kings-king")
+            }
+
+            // Sam's turn: the Draw button only shows on the drawer's own phone.
+            if el("kings-draw").exists {
+                if !tapIf("kings-draw", 1) {
+                    pause(0.3)
+                    continue
+                }
+                samTurns += 1
+                pause(1.0)
+                if el("kings-crowned").exists {
+                    break
+                }
+                toTop()
+                if !taken.contains("kings-card") {
+                    once("kings-card")
+                } else if !taken.contains("kings-king") && kingQuery.firstMatch.exists {
+                    once("kings-king")
+                }
+
+                // Pick someone for a dare or as a mate.
+                if el("choice-confirm").exists {
+                    for seat in 1...4 {
+                        if tapIf("choice-\(seat)", 0.5) {
+                            break
+                        }
+                    }
+                    pause(0.4)
+                    once("kings-pick")
+                    _ = tapIf("choice-confirm", 2)
+                    pause(0.6)
+                }
+
+                // Write a house rule, or a punishment for the pot, from the first idea.
+                if el("kings-write").exists {
+                    if !tapIf("kings-idea-0", 1) {
+                        if tapIf("kings-field", 1) {
+                            app.typeText("Talk like a pirate")
+                        }
+                    }
+                    pause(0.4)
+                    once("kings-write")
+                    _ = tapIf("kings-write", 2)
+                    pause(0.6)
+                }
+
+                // Second turn: give a bot a strike and show the pot, powers and strike board.
+                if samTurns >= 2 && !taken.contains("kings-table") {
+                    _ = tapIf("kings-strike-1", 1)
+                    pause(0.4)
+                    app.swipeUp()
+                    app.swipeUp()
+                    pause(0.6)
+                    once("kings-table")
+                    toTop()
+                }
+
+                _ = tapIf("kings-next", 2)
+                pause(0.5)
+                continue
+            }
+
+            // Still on Sam's card (a step above did not finish): move on.
+            if el("kings-next").exists {
+                _ = tapIf("choice-1", 0.5)
+                _ = tapIf("choice-confirm", 0.5)
+                _ = tapIf("kings-idea-0", 0.5)
+                _ = tapIf("kings-write", 0.5)
+                _ = tapIf("kings-next", 1)
+                pause(0.4)
+                continue
+            }
+
+            // A bot is playing.
+            pause(0.3)
+        }
+
+        // Out of time: end early from the close menu so the finale still shows.
+        if !el("kings-crowned").exists {
+            if tapIf("party-exit", 2) {
+                let finish: XCUIElement = app.buttons["Finish now and see the scores"]
+                if finish.waitForExistence(timeout: 3) {
+                    finish.tap()
+                }
+            }
+        }
+
+        if there("kings-crowned", 10) {
+            pause(1.5)
+            toTop()
+            shot("kings-finale")
+            app.swipeUp()
+            app.swipeUp()
+            pause(0.8)
+            shot("kings-result")
+        }
+    }
+
+    /// Spoons: Sam plays the hand like the bots do (keeps his most common rank), grabs when the
+    /// spoons go, then photographs the Spoon Cam and the start of round two.
+    func playSpoons() {
+        let began: Date = Date()
+        let screen: CGRect = app.frame
+
+        // Every identifier on screen with its frame and label, from one snapshot, so nothing races.
+        func walk(_ node: any XCUIElementSnapshot, _ depth: Int, _ frames: inout [String: CGRect], _ labels: inout [String: String]) {
+            let id: String = node.identifier
+            if !id.isEmpty && frames[id] == nil {
+                frames[id] = node.frame
+                labels[id] = node.label
+            }
+            if depth > 60 {
+                return
+            }
+            for child in node.children {
+                walk(child, depth + 1, &frames, &labels)
+            }
+        }
+
+        // Rank from an id like "spoons-card-7-hearts".
+        func rank(_ id: String, _ prefix: String) -> Int? {
+            guard id.hasPrefix(prefix) else { return nil }
+            let rest: String = String(id.dropFirst(prefix.count))
+            let parts: [Substring] = rest.split(separator: "-")
+            guard let first = parts.first else { return nil }
+            return Int(String(first))
+        }
+
+        // Taps a spot on screen. Never fails, even if the control just went away.
+        func poke(_ frame: CGRect) -> Bool {
+            guard !frame.isEmpty, frame.midY > 30, frame.midY < screen.height - 20 else { return false }
+            let origin: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+            origin.withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
+            return true
+        }
+
+        func dragPage(_ from: CGFloat, _ to: CGFloat) {
+            let start: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+            let end: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            pause(0.5)
+        }
+
+        guard there("spoons-grab", 8) else { return }
+        pause(1.0)
+        shot("spoons-hand")
+
+        var full: Int = 0
+        var passes: Int = 0
+        var grabbed: Bool = false
+        var setShot: Bool = false
+        var goneShot: Bool = false
+
+        for _ in 0..<200 {
+            if Date().timeIntervalSince(began) > 85 {
+                break
+            }
+            guard let root = try? app.snapshot() else {
+                pause(0.3)
+                continue
+            }
+            var frames: [String: CGRect] = [:]
+            var labels: [String: String] = [:]
+            walk(root, 0, &frames, &labels)
+
+            if frames["spoons-next"] != nil || frames["spoons-cam"] != nil || frames["spoons-loser"] != nil {
+                break
+            }
+            guard let grabFrame = frames["spoons-grab"] else {
+                pause(0.3)
+                continue
+            }
+            // "Grab a spoon. 4 left." The first number seen is the full table.
+            let digits: String = (labels["spoons-grab"] ?? "").filter { $0.isNumber }
+            let left: Int = Int(digits) ?? 0
+            if full == 0 {
+                full = left
+            }
+
+            if grabbed {
+                // Waiting for the others to finish grabbing.
+                pause(0.4)
+                continue
+            }
+
+            // Four of a kind in Sam's own hand.
+            if frames["spoons-set"] != nil {
+                if !setShot {
+                    setShot = true
+                    pause(0.3)
+                    shot("spoons-four-of-a-kind")
+                }
+                if poke(grabFrame) || tapIf("spoons-grab", 1) {
+                    grabbed = true
+                }
+                pause(0.5)
+                continue
+            }
+
+            // Someone else made a set: spoons are vanishing. Grab one.
+            if full > 0 && left < full {
+                if !goneShot {
+                    goneShot = true
+                    pause(0.3)
+                    shot("spoons-grab")
+                }
+                if poke(grabFrame) || tapIf("spoons-grab", 1) {
+                    grabbed = true
+                }
+                pause(0.5)
+                continue
+            }
+
+            // Pass a card. The new card and the hand, by rank.
+            var ids: [String] = []
+            var ranks: [Int] = []
+            for (id, _) in frames {
+                if let r = rank(id, "spoons-incoming-") {
+                    ids.insert(id, at: 0)
+                    ranks.insert(r, at: 0)
+                } else if let r = rank(id, "spoons-card-") {
+                    ids.append(id)
+                    ranks.append(r)
+                }
+            }
+            guard let newRank = rank(ids.first ?? "", "spoons-incoming-") else {
+                pause(0.3)
+                continue
+            }
+            var counts: [Int: Int] = [:]
+            for r in ranks {
+                counts[r] = (counts[r] ?? 0) + 1
+            }
+            let top: Int = counts.values.max() ?? 0
+            let tied: [Int] = counts.keys.filter { (counts[$0] ?? 0) == top }.sorted()
+            let keep: Int = tied.isEmpty ? newRank : tied[(passes / 6) % tied.count]
+            // The card we hold fewest of goes, the new card first on a tie.
+            var pick: String = ""
+            var pickCount: Int = 99
+            for index in 0..<ids.count where ranks[index] != keep {
+                let c: Int = counts[ranks[index]] ?? 0
+                if c < pickCount {
+                    pickCount = c
+                    pick = ids[index]
+                }
+            }
+            if pick.isEmpty {
+                pick = ids[0]
+            }
+            if let frame = frames[pick], poke(frame) {
+                passes += 1
+                if passes == 6 {
+                    pause(0.6)
+                    shot("spoons-passing")
+                }
+            }
+            pause(0.15)
+        }
+
+        // The round's result and the Spoon Cam replay.
+        if there("spoons-next", 6) || there("spoons-cam", 2) {
+            pause(1.5)
+            shot("spoons-result")
+            if el("spoons-cam").exists {
+                dragPage(0.75, 0.4)
+                pause(1.0)
+                shot("spoons-cam")
+            }
+            if tapIf("spoons-next", 3) {
+                pause(1.2)
+                dragPage(0.3, 0.8)
+                dragPage(0.3, 0.8)
+                if there("spoons-grab", 5) {
+                    pause(0.6)
+                    shot("spoons-round-two")
+                }
+            }
+        } else {
+            // No result in time: show the table and the letters instead.
+            dragPage(0.75, 0.35)
+            pause(0.6)
+            shot("spoons-table")
+        }
+    }
+
+    // Horse Race: Sam (seat 0, host) bets on Hearts, starts the race, holds it mid race for
+    // shots, steps it on by hand, then settles and reaches the results. Never fails, always capped.
+    func playDerby() {
+        // Scrolls back up until the track is fully in view (only when it is on screen and scrolled off).
+        let toTop: () -> Void = {
+            var tries: Int = 0
+            while tries < 3 {
+                tries += 1
+                let track: XCUIElement = self.el("derby-track")
+                if !track.exists || track.isHittable { return }
+                let from: XCUICoordinate = self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+                let to: XCUICoordinate = self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+                from.press(forDuration: 0.05, thenDragTo: to)
+                self.pause(0.4)
+            }
+        }
+
+        var shotBet: Bool = false
+        var shotGate: Bool = false
+        var shotRace: Bool = false
+        var shotFinish: Bool = false
+        var shotPayout: Bool = false
+        var cheered: Int = 0
+        var raceSeen: Date? = nil
+        let start: Date = Date()
+        var rounds: Int = 0
+
+        while rounds < 160 && Date().timeIntervalSince(start) < 90 {
+            rounds += 1
+
+            // The results: the host gets Play again.
+            if el("party-again").exists { break }
+
+            // Betting: pick Hearts for 2 strikes, photograph the horse picker, lock it in.
+            if el("derby-bet").exists {
+                if !shotBet {
+                    _ = tapIf("derby-suit-hearts", 2)
+                    _ = tapIf("derby-strikes-2", 2)
+                    pause(0.6)
+                    shot("derby-bet")
+                    shotBet = true
+                } else {
+                    _ = tapIf("derby-suit-spades", 1)
+                }
+                _ = tapIf("derby-bet", 2)
+                pause(0.8)
+                continue
+            }
+
+            // At the gate: the track at the start and the odds board, then Go.
+            if el("derby-go").exists {
+                if !shotGate {
+                    pause(0.6)
+                    toTop()
+                    shot("derby-gate")
+                    shotGate = true
+                }
+                _ = tapIf("derby-go", 2)
+                pause(0.3)
+                continue
+            }
+
+            // The race is running (the host's phone flips a card every 0.3 s under test).
+            if el("derby-hold").exists && !el("derby-winner").exists {
+                if raceSeen == nil { raceSeen = Date() }
+                let since: TimeInterval = Date().timeIntervalSince(raceSeen ?? Date())
+                if cheered < 3 {
+                    let cheer: XCUIElement = el("derby-cheer")
+                    if cheer.exists && cheer.isHittable {
+                        cheer.tap()
+                        cheered += 1
+                    } else {
+                        cheered = 3
+                    }
+                }
+                if !shotRace && since > 2.0 {
+                    // Hold the race, photograph the horses spread out.
+                    _ = tapIf("derby-hold", 1)
+                    pause(0.8)
+                    toTop()
+                    shot("derby-race")
+                    shotRace = true
+                    // Step it on by hand while held, toward the home stretch.
+                    var flips: Int = 0
+                    while flips < 9 && el("derby-flip").exists && !el("derby-winner").exists {
+                        _ = tapIf("derby-flip", 1)
+                        flips += 1
+                        pause(0.35)
+                    }
+                    if !el("derby-winner").exists {
+                        pause(0.8)
+                        toTop()
+                        shot("derby-race-late")
+                        // Let it run again.
+                        _ = tapIf("derby-hold", 1)
+                    }
+                    continue
+                }
+                // Still held (the resume tap missed): step it on by hand.
+                if shotRace && el("derby-flip").exists {
+                    _ = tapIf("derby-flip", 1)
+                }
+                pause(0.4)
+                continue
+            }
+
+            // A horse is home: the winner, the flag and the rosette.
+            if el("derby-winner").exists {
+                if !shotFinish {
+                    pause(1.4)
+                    toTop()
+                    shot("derby-finish")
+                    shotFinish = true
+                }
+                if el("derby-settle").exists {
+                    _ = tapIf("derby-settle", 2)
+                    pause(0.8)
+                    continue
+                }
+                pause(0.5)
+                continue
+            }
+
+            // Payout: Sam backed the winner and hands strikes out.
+            let give: XCUIElement = firstStarting("derby-give-")
+            if give.exists {
+                if !shotPayout {
+                    pause(0.6)
+                    shot("derby-payout")
+                    shotPayout = true
+                }
+                if give.isHittable {
+                    give.tap()
+                } else {
+                    _ = tapIf(give.identifier, 1)
+                }
+                pause(0.6)
+                continue
+            }
+
+            pause(0.4)
+        }
+
+        // The results: winner, standings and who takes the strikes.
+        if there("party-again", 10) {
+            pause(1.5)
+            shot("derby-over")
+            app.swipeUp()
+            pause(0.8)
+            shot("derby-standings")
+        }
+    }
+
+    // Ride the Bus screenshot walkthrough. Sam (seat 0, the host) climbs first,
+    // cashes out to hand out strikes, then the bots climb, the bus leaves, someone rides it,
+    // and the final screen shows. Every wait has a timeout and every loop a hard cap.
+    func playBus() {
+        var taken: Set<String> = []
+        func once(_ name: String) {
+            if taken.contains(name) { return }
+            taken.insert(name)
+            shot(name)
+        }
+        func exists(_ id: String) -> Bool {
+            return el(id).exists
+        }
+        func enabled(_ id: String) -> Bool {
+            let element: XCUIElement = el(id)
+            return element.exists && element.isEnabled
+        }
+        func tapOne(_ first: String, _ second: String) {
+            let pick: String = Bool.random() ? first : second
+            if !tapIf(pick, 1) {
+                _ = tapIf(first == pick ? second : first, 1)
+            }
+        }
+
+        let deadline: Date = Date().addingTimeInterval(95)
+        var boarded: Bool = false
+        var rideGuesses: Int = 0
+        var loops: Int = 0
+
+        // The first screen: Sam's climb, red or black.
+        if there("bus-guess-red", 6) {
+            pause(1.0)
+            once("bus-start")
+        }
+
+        while loops < 400 && Date() < deadline {
+            loops += 1
+
+            // The end: off the bus or the end of the line.
+            if exists("party-again") {
+                pause(1.5)
+                once("bus-final")
+                return
+            }
+
+            // Who rides the bus.
+            if enabled("bus-board") {
+                pause(1.0)
+                once("bus-boarding")
+                _ = tapIf("bus-board", 1)
+                boarded = true
+                pause(1.4)
+                if !exists("bus-guess-red") {
+                    // A friend is riding: catch the ride on Sam's phone.
+                    once("bus-ride")
+                }
+                continue
+            }
+
+            // Handing out the pot as strikes.
+            if exists("bus-give-send") {
+                pause(0.6)
+                let pluses: XCUIElementQuery = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "bus-give-plus-"))
+                var taps: Int = 0
+                while taps < 12 && !enabled("bus-give-send") {
+                    let count: Int = pluses.count
+                    if count == 0 { break }
+                    let plus: XCUIElement = pluses.element(boundBy: taps % count)
+                    if plus.exists && plus.isEnabled {
+                        plus.tap()
+                    }
+                    taps += 1
+                    pause(0.25)
+                    if taps == 2 {
+                        once("bus-give")
+                    }
+                }
+                once("bus-give")
+                _ = tapIf("bus-give-send", 1)
+                pause(0.8)
+                continue
+            }
+
+            // After a climb: the result, then on to the next climber.
+            if enabled("bus-next") {
+                pause(0.8)
+                once("bus-result")
+                _ = tapIf("bus-next", 1)
+                pause(0.6)
+                continue
+            }
+
+            // Sam's calls, on the ladder or on the bus.
+            if enabled("bus-guess-red") {
+                if boarded && rideGuesses > 0 {
+                    once("bus-ride")
+                }
+                tapOne("bus-guess-red", "bus-guess-black")
+                if boarded { rideGuesses += 1 }
+                pause(0.7)
+                continue
+            }
+            if enabled("bus-guess-higher") {
+                if boarded { once("bus-ride") }
+                tapOne("bus-guess-higher", "bus-guess-lower")
+                if boarded { rideGuesses += 1 }
+                pause(0.7)
+                continue
+            }
+            if enabled("bus-guess-inside") {
+                if boarded {
+                    once("bus-ride")
+                    tapOne("bus-guess-inside", "bus-guess-outside")
+                    rideGuesses += 1
+                } else {
+                    // Two cards up and a pot to hand out: the ladder shot, then get off.
+                    pause(0.6)
+                    once("bus-ladder")
+                    if !taken.contains("bus-give") && enabled("bus-cash-out") {
+                        _ = tapIf("bus-cash-out", 1)
+                    } else {
+                        tapOne("bus-guess-inside", "bus-guess-outside")
+                    }
+                }
+                pause(0.7)
+                continue
+            }
+            if enabled("bus-guess-spades") {
+                pause(0.5)
+                once("bus-last-card")
+                if !boarded && enabled("bus-cash-out") {
+                    _ = tapIf("bus-cash-out", 1)
+                } else {
+                    let suits: [String] = ["bus-guess-spades", "bus-guess-hearts", "bus-guess-diamonds", "bus-guess-clubs"]
+                    let pick: String = suits[Int.random(in: 0..<suits.count)]
+                    _ = tapIf(pick, 1)
+                    if boarded { rideGuesses += 1 }
+                }
+                pause(0.7)
+                continue
+            }
+
+            // A friend is climbing or riding: wait for them.
+            pause(0.4)
+        }
+    }
+
+    // Cheat: Sam (seat 0, the host) plays against four bots. Shoots the hand, a claim,
+    // a call and its verdict, the table, then ends the game early for the final screen.
+    func playCheat() {
+        let started: Date = Date()
+        let cardQuery: XCUIElementQuery = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "cheat-card-"))
+        var taken: Set<String> = []
+        var calls: Int = 0
+        var steps: Int = 0
+
+        // One shot per moment, at most seven before the final screen.
+        func once(_ name: String) {
+            if !taken.contains(name) && taken.count < 7 {
+                taken.insert(name)
+                shot(name)
+            }
+        }
+
+        _ = there("cheat-play", 4)
+        pause(0.8)
+        once("cheat-start")
+
+        while steps < 150 && Date().timeIntervalSince(started) < 70 {
+            steps += 1
+            if el("party-winner").exists {
+                break
+            }
+            // Enough moments: stop playing and end the game from the menu.
+            if taken.count >= 6 && steps > 20 {
+                break
+            }
+            if el("cheat-play").exists {
+                // My turn: pick up to two cards from the left of the fan (Aces sort first).
+                let first: XCUIElement = cardQuery.element(boundBy: 0)
+                if first.exists && !first.isHittable {
+                    app.swipeUp()
+                    pause(0.4)
+                }
+                let pick: Int = min(2, cardQuery.count)
+                var index: Int = 0
+                while index < pick {
+                    let card: XCUIElement = cardQuery.element(boundBy: index)
+                    if card.exists && card.isHittable {
+                        card.tap()
+                        pause(0.3)
+                    }
+                    index += 1
+                }
+                pause(0.4)
+                once("cheat-hand")
+                if !tapIf("cheat-play", 2) {
+                    pause(0.5)
+                }
+                pause(0.8)
+                continue
+            }
+            if el("cheat-call").exists {
+                // A bot just played: the claim card and the big Cheat button.
+                pause(0.5)
+                once("cheat-claim")
+                calls += 1
+                if calls % 2 == 1 {
+                    _ = tapIf("cheat-call", 2)
+                } else {
+                    _ = tapIf("cheat-pass", 2)
+                }
+                pause(0.8)
+                continue
+            }
+            if el("cheat-next").exists {
+                // A reveal: the cards turned over and the verdict stamp on them.
+                pause(1.0)
+                let verdict: XCUIElement = el("cheat-verdict")
+                let label: String = verdict.exists ? verdict.label : ""
+                if label.contains("LIE") {
+                    once("cheat-busted")
+                    if !taken.contains("cheat-dare") && taken.count < 6 {
+                        app.swipeUp()
+                        pause(0.6)
+                        once("cheat-dare")
+                    }
+                } else if label.contains("TRUE") {
+                    once("cheat-truth")
+                } else {
+                    once("cheat-reveal")
+                }
+                _ = tapIf("cheat-next", 3)
+                pause(0.8)
+                continue
+            }
+            if steps > 10 && el("cheat-board").exists {
+                // A bot's turn, with the pile grown in the middle.
+                pause(0.3)
+                once("cheat-table")
+            }
+            pause(0.5)
+        }
+
+        if !el("party-winner").exists {
+            // End early from the close menu so the final scores show.
+            if tapIf("party-exit", 2) {
+                let finish: XCUIElement = app.buttons["Finish now and see the scores"]
+                if finish.waitForExistence(timeout: 3) {
+                    finish.tap()
+                } else {
+                    let keep: XCUIElement = app.buttons["Keep playing"]
+                    if keep.exists {
+                        keep.tap()
+                    }
+                }
+            }
+        }
+        if there("party-winner", 5) {
+            pause(1.2)
+            if !taken.contains("cheat-final") {
+                taken.insert("cheat-final")
+                shot("cheat-final")
+            }
+        }
+    }
+}
