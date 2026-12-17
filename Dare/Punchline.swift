@@ -39,6 +39,9 @@ final class PunchRules: PartyRules {
         var canSkip: Bool
         /// Where the game is. Votes and skips sent for an earlier step are ignored.
         var step: Int
+        /// Seconds on the clock for this step, and which clock it is (bumped when time is added).
+        var timeLimit: Int
+        var clock: Int
     }
 
     enum Action: Codable, Equatable {
@@ -47,9 +50,15 @@ final class PunchRules: PartyRules {
         case next
         case again
         case skipWaiting(step: Int)
+        /// Host: the clock for this step ran out.
+        case timeUp(step: Int, clock: Int)
     }
 
     static let rounds = 3
+    static let writeSeconds = 75
+    static let voteSeconds = 30
+    /// Added when the clock runs out before there are two answers to vote between.
+    static let extraSeconds = 30
     static let maxAnswer = 80
     static let pointsPerVote = 100
     static let sweepBonus = 250
@@ -69,6 +78,9 @@ final class PunchRules: PartyRules {
     private var away: Set<Int> = []
     /// Players a "{name}" prompt has already put on the hook, so everyone gets a turn.
     private var named: Set<Int> = []
+    /// Which clock is running for this step. Bumped when time is added, so every screen restarts it.
+    private(set) var clock = 0
+    private var extra = false
 
     init?(players: [String], prompts: [String]) {
         guard players.count >= PartyGame.punch.minPlayers, prompts.count >= PunchRules.rounds else { return nil }
@@ -124,6 +136,17 @@ final class PunchRules: PartyRules {
         order = []
         votes = [:]
         phase = .write
+        clock += 1
+        extra = false
+    }
+
+    /// Seconds on the clock right now.
+    var timeLimit: Int {
+        switch phase {
+        case .write: return extra ? PunchRules.extraSeconds : PunchRules.writeSeconds
+        case .vote: return PunchRules.voteSeconds
+        default: return 0
+        }
     }
 
     /// A seat can vote when there is at least one answer that is not its own.
@@ -179,6 +202,19 @@ final class PunchRules: PartyRules {
             } else if phase == .vote {
                 score()
             }
+        case let .timeUp(at, which):
+            guard host, at == step, which == clock else { return }
+            if phase == .write {
+                if answers.count >= 2 {
+                    startVote()
+                } else {
+                    // Not enough to vote between yet: a little more time instead of a dead end.
+                    extra = true
+                    clock += 1
+                }
+            } else if phase == .vote {
+                score()
+            }
         case .next:
             guard host, phase == .results else { return }
             if round >= PunchRules.rounds {
@@ -207,6 +243,7 @@ final class PunchRules: PartyRules {
         order = answers.keys.shuffled()
         votes = [:]
         phase = .vote
+        clock += 1
         moveOnIfReady()
     }
 
@@ -266,7 +303,9 @@ final class PunchRules: PartyRules {
             myVote: votes[seat],
             canVote: phase == .vote && seats.contains(seat) && canVote(seat),
             canSkip: canSkip,
-            step: step
+            step: step,
+            timeLimit: timeLimit,
+            clock: clock
         )
     }
 
@@ -302,6 +341,7 @@ struct PunchScreen: View {
     let ctx: PartyContext
     @State private var text = ""
     @State private var picked: Int?
+    @State private var startedAt = Date()
     @FocusState private var typing: Bool
     @Environment(\.partyOnTV) private var onTV
 
@@ -312,6 +352,7 @@ struct PunchScreen: View {
     var body: some View {
         PartyPage(game: .punch, kicker: view.phase == .over ? L("party.final") : L("party.roundOf", ["n": String(view.round), "of": String(view.rounds)])) {
             promptCard
+            clockBar
             switch view.phase {
             case .write: write
             case .vote: vote
@@ -323,6 +364,69 @@ struct PunchScreen: View {
         .onChange(of: view.phase) { _, _ in
             picked = nil
             text = ""
+        }
+        .onChange(of: view.clock, initial: true) { _, _ in
+            startedAt = Date()
+        }
+        .task(id: view.clock) {
+            await runClock()
+        }
+    }
+
+    /// Everyone on their own phone plays against the clock. One phone passed around does not.
+    private var timed: Bool {
+        !ctx.pass && !onTV && (view.phase == .write || view.phase == .vote) && view.timeLimit > 0
+    }
+
+    /// When the clock runs out: send whatever is typed, then the host moves the game on.
+    private func runClock() async {
+        guard timed else { return }
+        let step = view.step
+        let clock = view.clock
+        let limit = view.timeLimit
+        try? await Task.sleep(for: .seconds(limit))
+        guard !Task.isCancelled else { return }
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if view.phase == .write && ctx.seat >= 0 && !view.answered && !typed.isEmpty {
+            typing = false
+            send(.answer(typed))
+        }
+        // A moment for the last answers to arrive before the host calls time.
+        try? await Task.sleep(for: .seconds(1.5))
+        guard !Task.isCancelled, ctx.isHost else { return }
+        send(.timeUp(step: step, clock: clock))
+    }
+
+    /// The clock for this step, running down.
+    @ViewBuilder
+    private var clockBar: some View {
+        if timed {
+            let started = startedAt
+            let limit = Double(max(1, view.timeLimit))
+            TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
+                let left = max(0, limit - timeline.date.timeIntervalSince(started))
+                let share = left / limit
+                HStack(spacing: 10) {
+                    Glyph("timer", size: 19)
+                    Text(String(Int(left.rounded(.up))))
+                        .font(Theme.rounded(18, .black))
+                        .monospacedDigit()
+                        .frame(width: 34)
+                    GeometryReader { box in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Theme.surface2)
+                            Capsule()
+                                .fill(share < 0.25 ? Theme.danger : Theme.gold)
+                                .frame(width: box.size.width * share)
+                        }
+                    }
+                    .frame(height: 14)
+                    .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: 2))
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(.bottom, 4)
+            .accessibilityIdentifier("punch-clock")
         }
     }
 

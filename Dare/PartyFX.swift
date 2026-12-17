@@ -394,31 +394,74 @@ struct HostFace: View {
 }
 
 /// The host's comment on what just happened, under a result. Shows nothing when there is no line.
+/// He is a character, not an icon: big, with his name on a speech bubble, and he bounces as he talks.
 struct HostLine: View {
     let text: String?
     var delay = 0.6
     /// Nil lets the line pick a face, the same face every time for the same line.
     var mood: HostMood? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var talking = false
 
     var body: some View {
         if let text = text {
-            HStack(alignment: .top, spacing: 10) {
-                HostFace(mood: mood ?? HostMood.face(for: text), size: 40)
-                Text(text)
-                    .font(Theme.rounded(16, .heavy))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+            let face = mood ?? HostMood.face(for: text)
+            HStack(alignment: .bottom, spacing: 2) {
+                HostFace(mood: face, size: 78)
+                    // A few quick bounces while he delivers the line, then he settles.
+                    .phaseAnimator([0.0, -7.0, 0.0, -4.0, 0.0], trigger: talking) { content, lift in
+                        content.offset(y: reduceMotion ? 0 : lift)
+                    } animation: { _ in
+                        .easeOut(duration: 0.13)
+                    }
+                    .offset(y: 6)
+                ZStack(alignment: .bottomLeading) {
+                    HostBubbleTail()
+                        .fill(Theme.surface)
+                        .overlay(HostBubbleTail().stroke(Theme.ink, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round)))
+                        .frame(width: 16, height: 18)
+                        .offset(x: -11, y: -10)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L("host.name"))
+                            .font(Theme.rounded(11, .black))
+                            .tracking(1.2)
+                            .foregroundStyle(Theme.gold)
+                        Text(text)
+                            .font(Theme.rounded(16.5, .heavy))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .sticker(Theme.surface, radius: 18, depth: 3, line: 2.5)
+                }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .sticker(Theme.surface, radius: 16, depth: 3, line: 2.5)
             .padding(.bottom, 3)
             .partyPop(delay: PartyFX.slow ? delay : 0)
+            .onAppear {
+                DispatchQueue.main.asyncAfter(deadline: .now() + (PartyFX.slow ? delay : 0) + 0.15) {
+                    talking.toggle()
+                }
+            }
+            .onChange(of: text) { _, _ in
+                talking.toggle()
+            }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("host-line")
         }
+    }
+}
+
+/// The little point on the host's speech bubble, aimed at his face.
+struct HostBubbleTail: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY * 0.55))
+        return path
     }
 }
 

@@ -1,4 +1,26 @@
 {
+ "lobby.welcome": [
+  "Good evening. I'm your host. {name} invited me, so blame {name}.",
+  "Welcome to {name}'s room. I'll be judging all of you. Quietly. Then loudly.",
+  "I'm the Host. I keep score, I keep receipts, and I never forget.",
+  "Ah, an audience. Get your friends in here, I need more people to roast."
+ ],
+ "lobby.full": [
+  "{n} of you. Lovely. At least one of you is about to embarrass themselves.",
+  "Full house. I've already picked who's losing tonight. I won't say who. It's you.",
+  "{n} players. That's {n} reputations on the line. Let's begin.",
+  "Everyone's here. Phones up, dignity down."
+ ],
+ "final.nobody": [
+  "Zero hearts. Zero points. You were all too busy laughing to tap anything.",
+  "Not one point between you. Next time, tap the hearts on the good ones.",
+  "A perfect zero for everybody. Tap a heart when something's funny, that's the whole scoring system."
+ ],
+ "final.everyone": [
+  "Everyone tied. Everyone wins. Everyone is insufferable now.",
+  "A tie between literally all of you. Rematch, no excuses.",
+  "Nobody beat anybody. Run it back."
+ ],
  "fib.nobody": [
   "Nobody found it. {name}, we're going to need to check everything you've ever told us.",
   "Not one person. {name} lies like it's a paid position.",

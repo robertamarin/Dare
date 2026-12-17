@@ -623,6 +623,15 @@ struct PartyLobby: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 roomCard
+                // The Host says hello, and notices when the room fills up.
+                HostLine(
+                    text: HostSays(
+                        room.players.count < 3 ? "lobby.welcome" : "lobby.full",
+                        ["name": room.name(0), "n": String(room.players.count)],
+                        salt: room.roomName + String(min(room.players.count, 3))
+                    ),
+                    delay: 0.3
+                )
                 PartySection(L("party.inRoom", ["n": String(room.players.count)]))
                 FlowLayout(spacing: 8) {
                     ForEach(room.players) { player in
@@ -905,6 +914,11 @@ struct PartyJoin: View {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// People type the room number into the name box. A name that is only digits is almost always that.
+    private var looksLikeCode: Bool {
+        !trimmed.isEmpty && trimmed.allSatisfy { $0.isNumber || $0 == "#" || $0 == " " }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -925,6 +939,12 @@ struct PartyJoin: View {
                             name = String(value.prefix(AppModel.maxNameLength))
                         }
                     }
+                if looksLikeCode {
+                    Text(L("join.name.digits"))
+                        .font(Theme.rounded(14, .heavy))
+                        .foregroundStyle(Theme.gold)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 PartySection(L("join.nearby"))
                 if room.blocked {
                     blockedCard
@@ -947,7 +967,7 @@ struct PartyJoin: View {
                 } else if !room.found.isEmpty {
                     ForEach(room.found) { found in
                         Button {
-                            guard !trimmed.isEmpty else {
+                            guard !trimmed.isEmpty, !looksLikeCode else {
                                 typing = true
                                 return
                             }
@@ -970,7 +990,7 @@ struct PartyJoin: View {
                                     .foregroundStyle(Theme.ink)
                                     .padding(.horizontal, 14)
                                     .padding(.vertical, 8)
-                                    .stickerCapsule(trimmed.isEmpty ? Theme.muted : Theme.gold)
+                                    .stickerCapsule(trimmed.isEmpty || looksLikeCode ? Theme.muted : Theme.gold)
                             }
                             .foregroundStyle(.white)
                             .padding(14)
@@ -1573,6 +1593,22 @@ struct UndercoverSwitch: View {
     }
 }
 
+/// Names for the end of a game: "Jaz", "Jaz and Sara", "Jaz, Sara and Mango".
+enum PartyNames {
+    static func list(_ names: [String]) -> String {
+        guard names.count > 1, let last = names.last else { return names.first ?? "" }
+        return names.dropLast().joined(separator: ", ") + " " + L("party.and") + " " + last
+    }
+
+    /// The big line on the final screen.
+    static func headline(_ winners: [String], everyone: Int, top: Int) -> String {
+        if top == 0 { return L("party.final.none") }
+        if winners.count == 1 { return L("party.wins", ["name": winners[0]]) }
+        if winners.count == everyone && everyone > 2 { return L("party.tie.everyone") }
+        return L("party.tie", ["names": list(winners)])
+    }
+}
+
 /// The last screen of a scored game.
 struct PartyFinal: View {
     let scores: [PartyScore]
@@ -1593,14 +1629,18 @@ struct PartyFinal: View {
         let second = scores[1].score
         let names = scores.filter { $0.score == top }.map(\.name)
         let moment: String
-        if names.count > 1 {
+        if top == 0 {
+            moment = "final.nobody"
+        } else if names.count == scores.count {
+            moment = "final.everyone"
+        } else if names.count > 1 {
             moment = "final.tie"
         } else if top - second >= max(3, top / 2) {
             moment = "final.blowout"
         } else {
             moment = "final.close"
         }
-        return HostSays(moment, ["name": names.joined(separator: " & "), "second": scores[1].name], salt: game.rawValue + scores.map(\.name).joined())
+        return HostSays(moment, ["name": PartyNames.list(names), "second": scores[1].name], salt: game.rawValue + scores.map(\.name).joined())
     }
 
     /// Whoever came last, tied ones together. Nil when everyone tied.
@@ -1633,10 +1673,10 @@ struct PartyFinal: View {
                     } animation: { _ in
                         .easeInOut(duration: 0.9)
                     }
-                Text(L("party.final.kicker"))
+                Text(L(top == 0 ? "party.final.kicker.none" : "party.final.kicker"))
                     .font(Theme.rounded(15, .black))
                     .foregroundStyle(Theme.gold)
-                Text(winners.count == 1 ? L("party.wins", ["name": winners[0]]) : L("party.tie", ["names": winners.joined(separator: " & ")]))
+                Text(PartyNames.headline(winners, everyone: scores.count, top: top))
                     .font(Theme.rounded(34, .black))
                     .hardShadow(3)
                     .multilineTextAlignment(.center)
@@ -1695,6 +1735,8 @@ struct PartyFinal: View {
             // After the podium, on the beat the winner's name lands.
             let quiet = onTV
             DispatchQueue.main.asyncAfter(deadline: .now() + wait + (PartyFX.slow ? 0.35 : 0.2)) {
+                // Nobody scored: no confetti and no fanfare for a winner who doesn't exist.
+                guard top > 0 else { return }
                 fired = true
                 if !quiet {
                     PartyFX.play(.win)
