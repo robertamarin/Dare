@@ -771,6 +771,8 @@ struct SpoonsScreen: View {
             if !view.canGrab && grabSeenRound == view.round {
                 ms = Int((Date().timeIntervalSince(grabSeenAt) * 1000).rounded())
             }
+            // The grab is already out in the open, so this one can make a noise.
+            PartyFX.sound("pop")
             PartyFX.tap()
             send(.grab(round: view.round, ms: ms))
         case .result, .over:
@@ -799,30 +801,23 @@ struct SpoonsScreen: View {
 
     // MARK: Pieces
 
+    /// The spoons on their tablecloth. `size` is the biggest a spoon gets; with many players they shrink to fit.
     private func spoonTray(size: CGFloat) -> some View {
-        let total = max(0, view.spoons)
-        let scaled = total > 7 ? size * 0.72 : size
-        return HStack(spacing: scaled * 0.22) {
-            ForEach(0..<total, id: \.self) { index in
-                SpoonsSpoon(gone: index >= view.spoonsLeft, color: accent2, size: scaled)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .animation(.easeOut(duration: 0.35), value: view.spoonsLeft)
+        SpoonsTray(
+            total: max(0, view.spoons),
+            left: view.spoonsLeft,
+            size: size,
+            budget: stage ? 640 : 286,
+            accent: accent,
+            accent2: accent2
+        )
         .accessibilityHidden(true)
     }
 
     private func letterTiles(_ count: Int, size: CGFloat) -> some View {
-        HStack(spacing: size * 0.14) {
+        HStack(spacing: size * 0.12) {
             ForEach(Array(view.word.enumerated()), id: \.offset) { item in
-                let on = item.offset < count
-                let shape = RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-                Text(item.element)
-                    .font(Theme.rounded(size * 0.58, .black))
-                    .foregroundStyle(on ? Color.white : Color.white.opacity(0.28))
-                    .frame(width: size, height: size)
-                    .background(shape.fill(on ? Theme.danger : Color.white.opacity(0.06)))
-                    .overlay(shape.strokeBorder(on ? Theme.ink : Color.white.opacity(0.22), lineWidth: on ? 2.5 : 1.5))
+                SpoonsLetter(letter: item.element, on: item.offset < count, size: size, tilt: item.offset % 2 == 0 ? -4 : 3)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -870,11 +865,14 @@ struct SpoonsScreen: View {
             if live && !view.companion && person.waiting >= 2 {
                 Text(L("spoons.waiting", ["n": String(person.waiting)]))
                     .font(Theme.rounded(12, .black))
-                    .foregroundStyle(person.waiting >= 4 ? Theme.danger : Theme.gold)
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(person.waiting >= 4 ? Theme.danger : Theme.gold))
                     .lineLimit(1)
                     .fixedSize()
             }
-            letterTiles(person.letters, size: stage ? 28 : 21)
+            letterTiles(person.letters, size: stage ? 30 : 20)
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 12)
@@ -913,21 +911,40 @@ struct SpoonsScreen: View {
         Button {
             grab()
         } label: {
-            VStack(spacing: 10) {
-                spoonTray(size: 46)
-                Text(grabLabel)
-                    .font(Theme.rounded(15, .black))
-                    .foregroundStyle(view.grabbed ? Theme.gold : Color.white)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 8) {
+                spoonTray(size: 62)
+                HStack(spacing: 10) {
+                    StickerIcon(name: view.grabbed ? "Icon-spoons-spoon" : "Icon-spoons-grab", size: 50)
+                        .rotationEffect(.degrees(view.grabbed ? 8 : -6))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(L(view.grabbed ? "spoons.grab.gotBig" : "spoons.grab.big"))
+                            .font(Theme.rounded(28, .black))
+                            .foregroundStyle(view.grabbed ? Theme.ink : Color.white)
+                            .shadow(color: view.grabbed ? Color.clear : Theme.ink.opacity(0.5), radius: 0, x: 0, y: 2)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        Text(grabLabel)
+                            .font(Theme.rounded(13, .heavy))
+                            .foregroundStyle(view.grabbed ? Theme.ink.opacity(0.75) : Color.white.opacity(0.9))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(
+                    StickerPlate(
+                        shape: RoundedRectangle(cornerRadius: 20, style: .continuous),
+                        fill: AnyShapeStyle(view.grabbed ? Theme.gold : Theme.danger),
+                        depth: 5,
+                        line: 3
+                    )
+                )
+                .padding(.bottom, 5)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .padding(.horizontal, 10)
-            .sticker(Theme.surface2, radius: 24, depth: 5)
-            .padding(.bottom, 5)
+            .animation(.spring(response: 0.35, dampingFraction: 0.65), value: view.grabbed)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SpoonsPressStyle())
         .modifier(SpoonsShake(travel: shake))
         .disabled(view.grabbed)
         .accessibilityLabel(L("spoons.grab.a11y", ["n": String(view.spoonsLeft)]))
@@ -943,11 +960,15 @@ struct SpoonsScreen: View {
     @ViewBuilder
     private var statusLine: some View {
         if view.canGrab && !view.grabbed {
-            Label(L("spoons.set"), glyph: "hand-raised", size: 18)
-                .font(Theme.rounded(16, .black))
+            HStack(spacing: 8) {
+                StickerIcon(name: "Icon-spoons-spoon", size: 34)
+                Text(L("spoons.set"))
+                    .font(Theme.rounded(16, .black))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
                 .foregroundStyle(Theme.ink)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .sticker(Theme.gold, radius: 16, depth: 3, line: 2.5)
                 .padding(.bottom, 3)
@@ -1046,16 +1067,13 @@ struct SpoonsScreen: View {
 
     @ViewBuilder
     private var tableStage: some View {
-        VStack(spacing: 12) {
-            spoonTray(size: stage ? 74 : 56)
-            Text(L("spoons.table.count", ["n": String(view.spoonsLeft)]))
-                .font(Theme.rounded(stage ? 22 : 17, .black))
-                .contentTransition(.numericText())
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 18)
-        .sticker(Theme.surface2, radius: 26, depth: 6)
-        .padding(.bottom, 6)
+        spoonTray(size: stage ? 116 : 72)
+        Text(L("spoons.table.count", ["n": String(view.spoonsLeft)]))
+            .font(Theme.rounded(stage ? 26 : 18, .black))
+            .hardShadow(2)
+            .contentTransition(.numericText())
+            .animation(.spring(response: 0.4, dampingFraction: 0.7), value: view.spoonsLeft)
+            .frame(maxWidth: .infinity)
         HostLine(text: tableLine)
         if view.phase == .grab && ctx.isHost && !ctx.pass && !onTV {
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
@@ -1103,7 +1121,12 @@ struct SpoonsScreen: View {
             title = L("spoons.result.title", ["name": PartyNames.list(recap.loserNames)])
             detail = L("spoons.result.detail", ["letter": recap.letters.joined(separator: ", ")])
         }
-        return PartyBanner(title: title, detail: detail, color: recap.losers.isEmpty ? accent : Theme.danger, icon: PartyGame.spoons.icon)
+        var icon = "Icon-spoons-spoon"
+        if let loser = recap.losers.first {
+            let asleep = recap.grabs.first(where: { $0.seat == loser })?.ms == nil
+            icon = recap.companion ? "Icon-spoons-gone" : (asleep ? "Icon-spoons-asleep" : "Icon-spoons-slow")
+        }
+        return PartyBanner(title: title, detail: detail, color: recap.losers.isEmpty ? accent : Theme.danger, icon: icon)
             .id("spoons-result-" + String(recap.round) + "-" + String(view.games))
     }
 
@@ -1162,20 +1185,45 @@ struct SpoonsScreen: View {
         .padding(.bottom, 4)
     }
 
+    /// The replay: a dark screen with a blinking REC light, one row per player, fastest first,
+    /// each with a sticker for how they did and a bar for how long they took.
     private func spoonCam(_ recap: SpoonsRules.Recap) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(L("spoons.cam"), glyph: "video", size: 16)
-                .font(Theme.rounded(13, .black))
-                .foregroundStyle(Theme.muted)
-            ForEach(Array(recap.grabs.enumerated()), id: \.element.id) { item in
-                camRow(item.element, place: item.offset + 1, photo: recap.photo)
-                    .partyPop(delay: 0.15 * Double(item.offset))
+        let slowest = recap.grabs.compactMap { $0.ms }.max() ?? 0
+        let fastest = recap.grabs.first(where: { !$0.claimed && $0.spoon })?.seat
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                SpoonsRecLight()
+                Text(L("spoons.cam.replay"))
+                    .font(Theme.rounded(stage ? 17 : 14, .black))
+                    .tracking(1.5)
+                Spacer(minLength: 0)
+                Text(L("spoons.cam"))
+                    .font(Theme.rounded(stage ? 15 : 12, .black))
+                    .tracking(1.2)
+                    .foregroundStyle(Theme.gold)
             }
+            .foregroundStyle(.white)
+            SpoonsFilmStrip()
+            ForEach(Array(recap.grabs.enumerated()), id: \.element.id) { item in
+                camRow(item.element, place: item.offset + 1, photo: recap.photo, fastest: fastest, slowest: slowest)
+                    .partyPop(delay: 0.3 + 0.22 * Double(item.offset))
+            }
+            SpoonsFilmStrip()
         }
+        .padding(12)
+        .background(
+            StickerPlate(
+                shape: RoundedRectangle(cornerRadius: 22, style: .continuous),
+                fill: AnyShapeStyle(Theme.backgroundDeep),
+                depth: 5,
+                line: 3
+            )
+        )
+        .padding(.bottom, 5)
         .accessibilityIdentifier("spoons-cam")
     }
 
-    private func camRow(_ grab: SpoonsRules.Grab, place: Int, photo: Bool) -> some View {
+    private func camRow(_ grab: SpoonsRules.Grab, place: Int, photo: Bool, fastest: Int?, slowest: Int) -> some View {
         let lost = !grab.spoon
         let time: String
         if grab.claimed {
@@ -1185,31 +1233,58 @@ struct SpoonsScreen: View {
         } else {
             time = L("spoons.cam.none")
         }
-        return HStack(spacing: 10) {
+        let badge: String
+        if grab.claimed {
+            badge = "Icon-spoons-grab"
+        } else if lost {
+            badge = grab.ms == nil ? "Icon-spoons-asleep" : "Icon-spoons-slow"
+        } else if grab.seat == fastest {
+            badge = "Icon-spoons-fast"
+        } else {
+            badge = "Icon-spoons-spoon"
+        }
+        var share = 1.0
+        if let ms = grab.ms {
+            share = slowest > 0 ? Double(ms) / Double(slowest) : 0
+        }
+        return HStack(spacing: 8) {
             Text(String(place))
-                .font(Theme.rounded(14, .black))
-                .frame(width: 26, height: 26)
+                .font(Theme.rounded(13, .black))
+                .frame(width: 24, height: 24)
                 .background(Circle().fill(Color.white.opacity(0.15)))
-            Text(grab.name)
-                .font(Theme.rounded(stage ? 19 : 16, .heavy))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            if grab.claimed {
-                tag(L("spoons.cam.first"), Theme.gold)
+            StickerIcon(name: badge, size: stage ? 50 : 40)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 5) {
+                    Text(grab.name)
+                        .font(Theme.rounded(stage ? 19 : 16, .heavy))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    if grab.claimed {
+                        tag(L("spoons.cam.first"), Theme.gold)
+                    }
+                    if lost && photo {
+                        tag(L("spoons.cam.photo"), Theme.paper)
+                    }
+                }
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color.white.opacity(0.15))
+                    Capsule()
+                        .fill(lost ? Color.white : Theme.gold)
+                        .scaleEffect(x: max(0.04, min(1, share)), y: 1, anchor: .leading)
+                }
+                .frame(height: 7)
             }
-            if lost && photo {
-                tag(L("spoons.cam.photo"), Theme.paper)
-            }
-            Spacer(minLength: 0)
             Text(time)
-                .font(Theme.rounded(stage ? 22 : 18, .black))
+                .font(Theme.rounded(stage ? 22 : 17, .black))
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.leading, 8)
+        .padding(.trailing, 12)
+        .padding(.vertical, 6)
         .sticker(lost ? Theme.danger : Theme.surface2, radius: 14, depth: 3, line: 2.5)
         .padding(.bottom, 3)
     }
@@ -1239,10 +1314,7 @@ struct SpoonsScreen: View {
     @ViewBuilder
     private var companionStage: some View {
         PartyHeadline(L("spoons.real.title"), detail: L("spoons.real.detail", ["n": String(view.spoons), "name": view.dealer]))
-        spoonTray(size: 56)
-            .padding(.vertical, 16)
-            .sticker(Theme.surface2, radius: 24, depth: 5)
-            .padding(.bottom, 5)
+        spoonTray(size: 66)
         HostLine(text: HostSays("spoons.real", ["name": view.dealer], salt: String(view.round) + "-" + String(view.games)))
         VStack(alignment: .leading, spacing: 8) {
             ForEach(["spoons.real.tip1", "spoons.real.tip2", "spoons.real.tip3"], id: \.self) { key in
@@ -1288,8 +1360,14 @@ struct SpoonsScreen: View {
 
     private var overBanner: some View {
         VStack(spacing: 12) {
-            StickerIcon(name: PartyGame.spoons.icon, size: stage ? 120 : 100)
-                .partyPop()
+            HStack(spacing: -10) {
+                StickerIcon(name: view.losers.isEmpty ? "Icon-spoons-spoon" : "Icon-spoons-slow", size: stage ? 130 : 104)
+                    .rotationEffect(.degrees(-6))
+                StickerIcon(name: view.losers.isEmpty ? "Icon-spoons-fast" : "Icon-spoons-gone", size: stage ? 96 : 76)
+                    .rotationEffect(.degrees(8))
+                    .offset(y: 12)
+            }
+            .partyPop()
             letterTiles(view.losers.isEmpty ? 0 : view.word.count, size: stage ? 54 : 42)
                 .partyPop(delay: 0.3, slam: true)
             Text(overTitle)
@@ -1337,39 +1415,199 @@ struct SpoonsScreen: View {
     }
 }
 
-/// One spoon on the table, drawn as a sticker. A taken spoon leaves a dashed outline.
-private struct SpoonsSpoon: View {
-    let gone: Bool
-    let color: Color
+/// The spoons in a row on a gingham tablecloth. They bob gently; a taken spoon pops up and away,
+/// leaving a ghost and a puff of dust. Reduce Motion keeps them still and just fades.
+private struct SpoonsTray: View {
+    let total: Int
+    let left: Int
+    /// The biggest a spoon gets.
     let size: CGFloat
+    /// How wide the row may get, so a full table of spoons still fits.
+    let budget: CGFloat
+    let accent: Color
+    let accent2: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var spoon: CGFloat {
+        guard total > 0 else { return size }
+        return min(size, budget / (CGFloat(total) * 0.8))
+    }
 
     var body: some View {
-        let width = size * 0.45
-        let dash = StrokeStyle(lineWidth: 2, dash: [4, 3])
-        VStack(spacing: -size * 0.05) {
-            if gone {
-                Ellipse()
-                    .strokeBorder(Color.white.opacity(0.35), style: dash)
-                    .frame(width: width, height: size * 0.42)
-                Capsule()
-                    .strokeBorder(Color.white.opacity(0.35), style: dash)
-                    .frame(width: width * 0.36, height: size * 0.62)
-            } else {
-                StickerPlate(shape: Ellipse(), fill: AnyShapeStyle(color), depth: 3, line: 2.5)
-                    .frame(width: width, height: size * 0.42)
-                    .overlay(alignment: .topLeading) {
-                        Ellipse()
-                            .fill(Color.white.opacity(0.7))
-                            .frame(width: width * 0.22, height: size * 0.12)
-                            .offset(x: width * 0.2, y: size * 0.07)
-                    }
-                    .zIndex(1)
-                StickerPlate(shape: Capsule(), fill: AnyShapeStyle(color), depth: 3, line: 2.5)
-                    .frame(width: width * 0.36, height: size * 0.62)
+        let each = spoon
+        let calm = reduceMotion || !PartyFX.slow
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        HStack(spacing: -each * 0.2) {
+            ForEach(0..<total, id: \.self) { index in
+                SpoonsSlot(gone: index >= left, size: each, index: index, calm: calm)
             }
         }
-        .frame(width: width, height: size)
-        .scaleEffect(gone ? 0.92 : 1)
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity)
+        .background {
+            ZStack {
+                StickerPlate(shape: shape, fill: AnyShapeStyle(accent), depth: 5, line: 3)
+                SpoonsGingham(color: accent2)
+                    .opacity(0.2)
+                    .clipShape(shape)
+                    .padding(3)
+                    .padding(.bottom, 5)
+                // The table's front edge.
+                VStack {
+                    Spacer(minLength: 0)
+                    Rectangle()
+                        .fill(Theme.ink.opacity(0.25))
+                        .frame(height: 6)
+                        .padding(.horizontal, 3)
+                        .padding(.bottom, 8)
+                }
+            }
+        }
+        .padding(.bottom, 5)
+    }
+}
+
+/// One place at the table: a spoon with its shadow, or the ghost of one.
+private struct SpoonsSlot: View {
+    let gone: Bool
+    let size: CGFloat
+    let index: Int
+    let calm: Bool
+
+    private var leave: AnyTransition {
+        if calm { return AnyTransition.opacity }
+        return AnyTransition.asymmetric(
+            insertion: AnyTransition.scale(scale: 0.5).combined(with: AnyTransition.opacity),
+            removal: AnyTransition.scale(scale: 1.6)
+                .combined(with: AnyTransition.opacity)
+                .combined(with: AnyTransition.offset(x: 0, y: -size * 0.7))
+        )
+    }
+
+    private var arrive: AnyTransition {
+        calm ? AnyTransition.opacity : AnyTransition.scale(scale: 0.3).combined(with: AnyTransition.opacity)
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Ellipse()
+                .fill(Theme.ink.opacity(gone ? 0.12 : 0.32))
+                .frame(width: size * 0.5, height: size * 0.12)
+            if gone {
+                StickerIcon(name: "Icon-spoons-gone", size: size)
+                    .opacity(0.9)
+                    .transition(arrive)
+            } else {
+                StickerIcon(name: "Icon-spoons-spoon", size: size)
+                    .phaseAnimator(calm ? [false] : [false, true]) { content, up in
+                        content
+                            .offset(y: up ? -size * 0.07 : size * 0.01)
+                            .rotationEffect(.degrees(up ? 4 : -3), anchor: .bottom)
+                    } animation: { _ in
+                        .easeInOut(duration: 0.8 + Double(index % 3) * 0.17)
+                    }
+                    .transition(leave)
+            }
+        }
+        .frame(width: size, height: size)
+        .animation(calm ? .easeOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.6), value: gone)
+    }
+}
+
+/// A gingham check for the tablecloth.
+private struct SpoonsGingham: View {
+    let color: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let step: CGFloat = 12
+            var y: CGFloat = 0
+            var row = 0
+            while y < size.height {
+                var x: CGFloat = row % 2 == 0 ? 0 : step
+                while x < size.width {
+                    context.fill(Path(CGRect(x: x, y: y, width: step, height: step)), with: .color(color))
+                    x += step * 2
+                }
+                y += step
+                row += 1
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// One letter of SPOONS: a chunky red sticker once you have it, a dashed spot until then.
+private struct SpoonsLetter: View {
+    let letter: String
+    let on: Bool
+    let size: CGFloat
+    let tilt: Double
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+        Text(letter)
+            .font(Theme.rounded(size * 0.6, .black))
+            .foregroundStyle(on ? Color.white : Color.white.opacity(0.3))
+            .shadow(color: on ? Theme.ink.opacity(0.55) : Color.clear, radius: 0, x: 0, y: max(1, size * 0.05))
+            .frame(width: size, height: size)
+            .background {
+                if on {
+                    StickerPlate(shape: shape, fill: AnyShapeStyle(Theme.danger), depth: max(2, size * 0.1), line: max(2, size * 0.09))
+                } else {
+                    shape.strokeBorder(Color.white.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                }
+            }
+            .rotationEffect(.degrees(on ? tilt : 0))
+    }
+}
+
+/// The red recording light on the Spoon Cam. It blinks, unless Reduce Motion is on.
+private struct SpoonsRecLight: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let calm = reduceMotion || !PartyFX.slow
+        Circle()
+            .fill(Theme.danger)
+            .frame(width: 12, height: 12)
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.8), lineWidth: 2))
+            .phaseAnimator(calm ? [false] : [false, true]) { content, dim in
+                content.opacity(dim ? 0.25 : 1)
+            } animation: { _ in
+                .easeInOut(duration: 0.6)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// The sprocket holes along the edge of the replay, like film.
+private struct SpoonsFilmStrip: View {
+    var body: some View {
+        Canvas { context, size in
+            var x: CGFloat = 2
+            while x < size.width {
+                let hole = CGRect(x: x, y: 0, width: 10, height: size.height)
+                context.fill(Path(roundedRect: hole, cornerRadius: 2), with: .color(Color.white.opacity(0.16)))
+                x += 18
+            }
+        }
+        .frame(height: 6)
+        .frame(maxWidth: .infinity)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The grab button sinks a little when pressed.
+private struct SpoonsPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .offset(y: configuration.isPressed ? 3 : 0)
+            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
     }
 }
 

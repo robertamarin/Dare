@@ -635,6 +635,44 @@ extension NightResult {
 
 // MARK: Screen
 
+extension KingsRules.Kind {
+    /// The card type's own sticker, in the asset catalog.
+    var sticker: String { "Icon-kings-" + rawValue }
+
+    /// The card type's own color, behind its name when it is drawn.
+    var color: Color {
+        switch self {
+        case .drumroll: return Color(hex: "#E11D48")
+        case .you: return Color(hex: "#2563EB")
+        case .me: return Color(hex: "#DB2777")
+        case .floor: return Color(hex: "#EA580C")
+        case .thumb: return Color(hex: "#16A34A")
+        case .never: return Color(hex: "#0F766E")
+        case .heaven: return Color(hex: "#0891B2")
+        case .mate: return Color(hex: "#C026D3")
+        case .rhyme: return Color(hex: "#9333EA")
+        case .categories: return Color(hex: "#FACC15")
+        case .rule: return Color(hex: "#78350F")
+        case .question: return Color(hex: "#4338CA")
+        case .crown: return Color(hex: "#FACC15")
+        }
+    }
+
+    /// Dark lettering on the light colors.
+    var darkText: Bool { self == .crown || self == .categories }
+}
+
+/// The Four Kings stickers that aren't a card type.
+enum KingsArt {
+    static let crown = "Icon-kings-crown"
+    static let crownEmpty = "Icon-kings-crown-empty"
+
+    /// The pot of punishments: empty, then fuller with each punishment in it, up to three.
+    static func pot(_ count: Int) -> String {
+        "Icon-kings-pot" + String(max(0, min(3, count)))
+    }
+}
+
 /// Shows only the face of the card that is turned toward the room while it flips.
 private struct KingsFlipFace: ViewModifier, Animatable {
     var angle: Double
@@ -650,11 +688,15 @@ private struct KingsFlipFace: ViewModifier, Animatable {
     }
 }
 
-/// A playing card that arrives face down and flips over by itself.
+/// A playing card that arrives face down, lifted, flips over by itself and slaps down.
+/// Reduce Motion shows it face up straight away.
 private struct KingsFlipCard: View {
     let card: PlayingCard
     let width: CGFloat
+    var delay: Double = 0.15
     @State private var angle: Double = 0
+    @State private var landed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -665,16 +707,96 @@ private struct KingsFlipCard: View {
                 .modifier(KingsFlipFace(angle: angle, front: false))
         }
         .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+        .scaleEffect(landed ? 1 : 1.12)
+        .rotationEffect(.degrees(landed ? -4 : 3))
         .onAppear {
             guard angle == 0 else { return }
-            if PartyFX.slow {
-                withAnimation(.spring(response: 0.6, dampingFraction: 0.75).delay(0.15)) {
+            if PartyFX.slow && !reduceMotion {
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.7).delay(delay)) {
                     angle = 180
+                }
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.45).delay(delay + 0.4)) {
+                    landed = true
                 }
             } else {
                 angle = 180
+                landed = true
             }
         }
+    }
+}
+
+/// The deck sinks a little under your finger.
+private struct KingsPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .offset(y: configuration.isPressed ? 4 : 0)
+            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+    }
+}
+
+/// A gentle bob that says "tap me". Still under Reduce Motion.
+private struct KingsBob: ViewModifier {
+    let on: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if on && !reduceMotion && PartyFX.slow {
+            content
+                .phaseAnimator([CGFloat(0), -6, 0]) { shown, lift in
+                    shown.offset(y: lift)
+                } animation: { _ in
+                    .easeInOut(duration: 0.7)
+                }
+        } else {
+            content
+        }
+    }
+}
+
+/// A sticker that jumps when `trigger` changes, like a crown lighting up. Still under Reduce Motion.
+private struct KingsJump: ViewModifier {
+    let trigger: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if reduceMotion || !PartyFX.slow {
+            content
+        } else {
+            content
+                .phaseAnimator([CGFloat(1), 1.3, 0.92, 1], trigger: trigger) { shown, scale in
+                    shown
+                        .scaleEffect(scale)
+                        .rotationEffect(.degrees(scale > 1.1 ? -10 : 0))
+                } animation: { _ in
+                    .spring(response: 0.22, dampingFraction: 0.5)
+                }
+        }
+    }
+}
+
+/// Drops in from above and lands with a bounce, like a crown put on a head. Under Reduce Motion it fades in.
+private struct KingsDrop: ViewModifier {
+    let delay: Double
+    @State private var landed = !PartyFX.slow
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: landed || reduceMotion ? 0 : -260)
+            .scaleEffect(landed || reduceMotion ? 1 : 1.5)
+            .opacity(landed ? 1 : 0)
+            .onAppear {
+                guard !landed else { return }
+                if reduceMotion {
+                    withAnimation(.easeIn(duration: 0.3).delay(delay)) { landed = true }
+                } else {
+                    withAnimation(.spring(response: 0.45, dampingFraction: 0.55).delay(delay)) { landed = true }
+                }
+            }
     }
 }
 
@@ -708,6 +830,9 @@ struct KingsScreen: View {
 
     var body: some View {
         PartyPage(game: .kings, kicker: kicker) {
+            if view.phase != .over {
+                tableBar
+            }
             switch view.phase {
             case .draw: drawStage
             case .card: cardStage
@@ -753,7 +878,6 @@ struct KingsScreen: View {
 
     @ViewBuilder
     private var drawStage: some View {
-        crownBar
         deckPile
         if drives {
             Button {
@@ -788,32 +912,26 @@ struct KingsScreen: View {
         return nil
     }
 
-    /// The face-down deck, a little messy, with whose turn it is.
+    /// The face-down deck: a real stack that gets thinner as the game goes, with whose turn it is.
+    /// On the drawer's phone it bobs, and a tap draws the top card.
     private var deckPile: some View {
-        let width: CGFloat = stage ? 170 : 130
-        return VStack(spacing: 14) {
+        let width: CGFloat = stage ? 170 : 132
+        let layers = max(1, min(6, (view.left + 9) / 10))
+        return VStack(spacing: 12) {
             Text(view.myTurn ? L("kings.yourTurn") : L("kings.turn", ["name": view.currentName]))
                 .font(Theme.rounded(stage ? 34 : 28, .black))
                 .hardShadow(3)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
-            ZStack {
-                ForEach(0..<3, id: \.self) { layer in
-                    PlayingCardView(card: nil, faceUp: false, width: width, back: accent, back2: accent2)
-                        .rotationEffect(.degrees(Double(layer - 1) * 5))
-                        .offset(x: CGFloat(layer - 1) * 6, y: CGFloat(2 - layer) * 3)
-                }
+            Button {
+                drawTapped()
+            } label: {
+                deckStack(width: width, layers: layers)
+                    .modifier(KingsBob(on: drives))
             }
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                guard drives else { return }
-                PartyFX.sound("whoosh")
-                PartyFX.tap()
-                send(.draw(turn: view.turn))
-            }
-            .accessibilityElement(children: .ignore)
+            .buttonStyle(KingsPressStyle())
+            .disabled(!drives)
             .accessibilityLabel(L("kings.deck.a11y", ["n": String(view.left)]))
             .accessibilityIdentifier("kings-deck")
             if !view.history.isEmpty {
@@ -823,6 +941,27 @@ struct KingsScreen: View {
         .frame(maxWidth: .infinity)
         .id("deck-\(view.turn)")
         .partyPop()
+    }
+
+    private func drawTapped() {
+        guard drives else { return }
+        PartyFX.sound("whoosh")
+        PartyFX.tap()
+        send(.draw(turn: view.turn))
+    }
+
+    /// Face-down cards piled up: the lower ones peek out underneath, a little crooked.
+    private func deckStack(width: CGFloat, layers: Int) -> some View {
+        ZStack {
+            ForEach(0..<layers, id: \.self) { layer in
+                let depth = layers - 1 - layer
+                PlayingCardView(card: nil, faceUp: false, width: width, back: accent, back2: accent2)
+                    .rotationEffect(.degrees(depth == 0 ? 0 : Double(depth % 3 - 1) * 2.5))
+                    .offset(x: CGFloat(depth) * -1.5, y: CGFloat(depth) * 4)
+            }
+        }
+        .padding(.top, 8)
+        .padding(.bottom, CGFloat(layers) * 4 + 8)
     }
 
     /// The last few cards, small, so the room remembers what just happened.
@@ -845,31 +984,7 @@ struct KingsScreen: View {
     @ViewBuilder
     private var cardStage: some View {
         if let drawn = view.drawn {
-            crownBar
-            HStack(alignment: .center, spacing: 16) {
-                KingsFlipCard(card: drawn.card, width: stage ? 150 : 110)
-                    .id("flip-\(view.turn)")
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L("kings.drew", ["name": view.currentName]))
-                        .font(Theme.rounded(14, .heavy))
-                        .foregroundStyle(Theme.muted)
-                    Text(drawn.title)
-                        .font(Theme.rounded(stage ? 38 : 30, .black))
-                        .hardShadow(3)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.6)
-                    if drawn.kind == .crown {
-                        Text(L("kings.kingOf", ["n": String(drawn.kingNumber), "of": String(KingsRules.kingsToEnd)]))
-                            .font(Theme.rounded(14, .black))
-                            .foregroundStyle(Theme.ink)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .stickerCapsule(accent2, depth: 2, line: 2)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.vertical, 6)
+            cardHero(drawn)
             ruleCard(drawn)
             HostLine(text: cardLine(drawn))
             choice(drawn)
@@ -895,6 +1010,51 @@ struct KingsScreen: View {
         }
     }
 
+    /// The card flips over next to the big sticker for what it does, with its name in the card's own color.
+    private func cardHero(_ drawn: KingsRules.Drawn) -> some View {
+        let cardWidth: CGFloat = stage ? 150 : 104
+        let art: CGFloat = stage ? 170 : 118
+        let kind = drawn.kind
+        return VStack(spacing: 10) {
+            Text(L("kings.drew", ["name": view.currentName]).uppercased())
+                .font(Theme.rounded(stage ? 16 : 13, .black))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            HStack(alignment: .center, spacing: stage ? 28 : 14) {
+                KingsFlipCard(card: drawn.card, width: cardWidth)
+                    .id("flip-\(view.turn)")
+                StickerIcon(name: kind.sticker, size: art)
+                    .modifier(KingsBob(on: kind == .crown))
+                    .partyPop(delay: PartyFX.slow ? 0.55 : 0, slam: true)
+                    .id("art-\(view.turn)")
+            }
+            .frame(maxWidth: .infinity)
+            Text(drawn.title)
+                .font(Theme.rounded(stage ? 40 : 30, .black))
+                .foregroundStyle(kind.darkText ? Theme.ink : Color.white)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+                .stickerCapsule(kind.color, depth: 4, line: 3)
+                .partyPop(delay: PartyFX.slow ? 0.7 : 0)
+                .id("title-\(view.turn)")
+                .accessibilityIdentifier("kings-title")
+            if kind == .crown {
+                Text(L("kings.kingOf", ["n": String(drawn.kingNumber), "of": String(KingsRules.kingsToEnd)]))
+                    .font(Theme.rounded(stage ? 18 : 14, .black))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .stickerCapsule(accent2, depth: 2, line: 2)
+            }
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+    }
+
     private func cardLine(_ drawn: KingsRules.Drawn) -> String? {
         let moment = drawn.kind == .crown ? "kings.king\(drawn.kingNumber)" : "kings.drew." + drawn.kind.rawValue
         return HostSays(moment, ["name": view.currentName], salt: String(view.turn) + view.currentName)
@@ -913,9 +1073,16 @@ struct KingsScreen: View {
     private func ruleCard(_ drawn: KingsRules.Drawn) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Text(L("kings.rule.kicker").uppercased())
-                    .font(Theme.rounded(12, .black))
-                    .opacity(0.6)
+                HStack(spacing: 5) {
+                    StickerIcon(name: drawn.kind.sticker, size: stage ? 28 : 24)
+                    Text(L("kings.rule.kicker").uppercased())
+                }
+                .font(Theme.rounded(stage ? 14 : 12, .black))
+                .foregroundStyle(drawn.kind.darkText ? Theme.ink : Color.white)
+                .padding(.leading, 6)
+                .padding(.trailing, 11)
+                .padding(.vertical, 4)
+                .stickerCapsule(drawn.kind.color, depth: 2, line: 2)
                 Spacer(minLength: 0)
                 if drawn.wild {
                     Label(L("kings.wild"), glyph: "flame", size: 13)
@@ -934,7 +1101,7 @@ struct KingsScreen: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(promptLabel(drawn.kind).uppercased())
                         .font(Theme.rounded(11, .black))
-                        .foregroundStyle(accent)
+                        .foregroundStyle(drawn.kind.darkText ? accent : drawn.kind.color)
                     Text(drawn.prompt)
                         .font(Theme.rounded(stage ? 28 : 22, .black))
                         .fixedSize(horizontal: false, vertical: true)
@@ -1086,43 +1253,61 @@ struct KingsScreen: View {
 
     // MARK: The table
 
-    /// The King counter: four crowns that fill as the Kings come out.
-    private var crownBar: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 4) {
-                ForEach(0..<KingsRules.kingsToEnd, id: \.self) { index in
-                    StickerIcon(name: "IconSmall-crown", size: stage ? 34 : 28)
-                        .saturation(index < view.kings ? 1 : 0)
-                        .opacity(index < view.kings ? 1 : 0.35)
-                        .scaleEffect(index < view.kings ? 1 : 0.85)
-                        .animation(.spring(response: 0.4, dampingFraction: 0.55), value: view.kings)
+    /// Always on top while playing: the King counter made of crowns, and the pot of punishments.
+    /// A crown jumps as it lights up, and the pot jumps when a King lands or a punishment goes in.
+    private var tableBar: some View {
+        let crownSize: CGFloat = stage ? 54 : 40
+        let potSize: CGFloat = stage ? 104 : 76
+        return HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: stage ? 6 : 2) {
+                    ForEach(0..<KingsRules.kingsToEnd, id: \.self) { index in
+                        StickerIcon(name: index < view.kings ? KingsArt.crown : KingsArt.crownEmpty, size: crownSize)
+                            .modifier(KingsJump(trigger: index < view.kings ? 1 : 0))
+                    }
                 }
-            }
-            VStack(alignment: .leading, spacing: 1) {
                 Text(L("kings.count", ["n": String(view.kings), "of": String(KingsRules.kingsToEnd)]))
-                    .font(Theme.rounded(stage ? 19 : 16, .black))
+                    .font(Theme.rounded(stage ? 20 : 16, .black))
                     .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 Text(L("kings.left", ["n": String(view.left)]))
-                    .font(Theme.rounded(12.5, .bold))
+                    .font(Theme.rounded(stage ? 15 : 12.5, .bold))
                     .opacity(0.8)
                     .contentTransition(.numericText())
+                    .lineLimit(1)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("kings-counter")
             Spacer(minLength: 0)
+            ZStack(alignment: .topTrailing) {
+                StickerIcon(name: KingsArt.pot(view.crown.count), size: potSize)
+                    .modifier(KingsJump(trigger: view.kings * 100 + view.crown.count))
+                Text(String(view.crown.count))
+                    .font(Theme.rounded(stage ? 20 : 16, .black))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: stage ? 34 : 27, height: stage ? 34 : 27)
+                    .background(Circle().fill(accent2))
+                    .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 2))
+                    .contentTransition(.numericText())
+                    .offset(x: 4, y: -2)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L("kings.pot.title") + ", " + String(view.crown.count))
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .sticker(Theme.surface2, radius: 18, depth: 4)
+        .padding(.leading, 14)
+        .padding(.trailing, 10)
+        .padding(.vertical, 8)
+        .sticker(Theme.surface2, radius: 20, depth: 4)
         .padding(.bottom, 4)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("kings-counter")
     }
 
     /// The Crown: every punishment waiting for whoever draws the fourth King.
     private var potCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                StickerIcon(name: "IconSmall-crown", size: 26)
+                StickerIcon(name: KingsArt.pot(view.crown.count), size: stage ? 46 : 38)
                 Text(L("kings.pot.title"))
                     .font(Theme.rounded(stage ? 21 : 18, .black))
                 Spacer(minLength: 0)
@@ -1185,19 +1370,22 @@ struct KingsScreen: View {
                     .font(Theme.rounded(12, .black))
                     .opacity(0.7)
                 if let thumb = view.thumbMaster {
-                    powerRow(glyph: "hand-raised", text: L("kings.power.thumb", ["name": thumb]))
+                    powerRow(sticker: KingsRules.Kind.thumb.sticker, text: L("kings.power.thumb", ["name": thumb]))
                 }
                 if let master = view.questionMaster {
-                    powerRow(glyph: "question", text: L("kings.power.question", ["name": master]))
+                    powerRow(sticker: KingsRules.Kind.question.sticker, text: L("kings.power.question", ["name": master]))
                 }
                 if view.mates.count == 2 {
-                    powerRow(glyph: "heart-fill", text: L("kings.power.mates", ["a": view.mates[0], "b": view.mates[1]]))
+                    powerRow(sticker: KingsRules.Kind.mate.sticker, text: L("kings.power.mates", ["a": view.mates[0], "b": view.mates[1]]))
                 }
                 if !view.houseRules.isEmpty {
-                    Text(L("kings.rules.title").uppercased())
-                        .font(Theme.rounded(12, .black))
-                        .opacity(0.7)
-                        .padding(.top, 4)
+                    HStack(spacing: 6) {
+                        StickerIcon(name: KingsRules.Kind.rule.sticker, size: 26)
+                        Text(L("kings.rules.title").uppercased())
+                            .font(Theme.rounded(12, .black))
+                            .opacity(0.7)
+                    }
+                    .padding(.top, 4)
                     ForEach(Array(view.houseRules.enumerated()), id: \.offset) { item in
                         entryRow(number: item.offset + 1, entry: item.element)
                     }
@@ -1213,10 +1401,9 @@ struct KingsScreen: View {
         }
     }
 
-    private func powerRow(glyph: String, text: String) -> some View {
+    private func powerRow(sticker: String, text: String) -> some View {
         HStack(spacing: 10) {
-            Glyph(glyph, size: 18)
-                .foregroundStyle(accent2)
+            StickerIcon(name: sticker, size: stage ? 44 : 34)
             Text(text)
                 .font(Theme.rounded(15, .heavy))
                 .fixedSize(horizontal: false, vertical: true)
@@ -1356,34 +1543,57 @@ struct KingsScreen: View {
         }
     }
 
+    /// The big moment: the fourth King flips, the crown drops onto it, all four crowns light, confetti.
     private var finaleHeader: some View {
-        VStack(spacing: 12) {
-            if !view.endedEarly, let drawn = view.drawn, drawn.kind == .crown {
-                KingsFlipCard(card: drawn.card, width: stage ? 170 : 140)
-                    .id("final-\(view.games)")
-            } else {
-                StickerIcon(name: "Icon-crown", size: 110)
-                    .partyPop()
+        let cardWidth: CGFloat = stage ? 170 : 132
+        let crownSize: CGFloat = stage ? 150 : 112
+        return VStack(spacing: 12) {
+            ZStack(alignment: .top) {
+                if !view.endedEarly, let drawn = view.drawn, drawn.kind == .crown {
+                    KingsFlipCard(card: drawn.card, width: cardWidth, delay: 0.3)
+                        .id("final-\(view.games)")
+                        .padding(.top, crownSize * 0.55)
+                    StickerIcon(name: KingsArt.crown, size: crownSize)
+                        .rotationEffect(.degrees(-8))
+                        .modifier(KingsDrop(delay: 1.0))
+                        .id("final-crown-\(view.games)")
+                } else {
+                    StickerIcon(name: view.crowned.isEmpty ? KingsArt.crownEmpty : KingsArt.crown, size: crownSize)
+                        .partyPop(slam: true)
+                }
             }
+            .frame(maxWidth: .infinity)
+            .background {
+                RadialGradient(colors: [Theme.gold.opacity(0.4), Theme.gold.opacity(0)], center: .center, startRadius: 10, endRadius: stage ? 260 : 190)
+                    .allowsHitTesting(false)
+            }
+            HStack(spacing: stage ? 8 : 4) {
+                ForEach(0..<KingsRules.kingsToEnd, id: \.self) { index in
+                    StickerIcon(name: index < view.kings ? KingsArt.crown : KingsArt.crownEmpty, size: stage ? 50 : 38)
+                        .partyPop(delay: PartyFX.slow ? 1.3 + Double(index) * 0.12 : 0)
+                }
+            }
+            .accessibilityHidden(true)
             Text(L("kings.final.kicker"))
-                .font(Theme.rounded(15, .black))
+                .font(Theme.rounded(stage ? 18 : 15, .black))
                 .foregroundStyle(Theme.gold)
             Text(finaleTitle)
-                .font(Theme.rounded(stage ? 40 : 32, .black))
+                .font(Theme.rounded(stage ? 44 : 34, .black))
                 .hardShadow(3)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .partyPop(delay: PartyFX.slow ? 0.5 : 0, slam: true)
+                .partyPop(delay: PartyFX.slow ? 1.5 : 0, slam: true)
                 .accessibilityIdentifier("kings-crowned")
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 20)
+        .padding(.top, 12)
         .padding(.vertical, 8)
         .overlay(alignment: .top) {
             if !view.crowned.isEmpty && PartyFX.slow {
-                ConfettiBurst(colors: [accent, accent2, Theme.gold, Theme.pink, Color.white], count: 70)
-                    .frame(height: 560)
+                ConfettiBurst(colors: [accent, accent2, Theme.gold, Theme.pink, Color.white], count: stage ? 140 : 90)
+                    .frame(height: 620)
                     .offset(y: -80)
+                    .allowsHitTesting(false)
             }
         }
     }
@@ -1392,8 +1602,8 @@ struct KingsScreen: View {
     @ViewBuilder
     private var finalePot: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                StickerIcon(name: "IconSmall-crown", size: 28)
+            HStack(spacing: 10) {
+                StickerIcon(name: KingsArt.pot(view.crown.count), size: stage ? 64 : 52)
                 Text(view.crowned.isEmpty ? L("kings.pot.title") : L("kings.final.pot", ["name": crownedNames]))
                     .font(Theme.rounded(19, .black))
                     .fixedSize(horizontal: false, vertical: true)

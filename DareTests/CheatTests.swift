@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 @testable import Dare
 
 /// Tests for Cheat: the deal, calls, privacy, a whole game of bots, finishing early and one phone.
@@ -318,6 +319,26 @@ final class CheatTests: XCTestCase {
         room.send(PartyCoder.encode(CheatRules.Action.noCall(turn: second.turn)), seat: PartySeat.table)
         XCTAssertEqual(room.waiting, [2])
         XCTAssertTrue(room.canFinish)
+    }
+
+    func testTheStickersShipAndTheHandFitsAPhone() throws {
+        for name in ["Icon-game-cheat", "Icon-cheat-call", "Icon-cheat-lie", "Icon-cheat-true",
+                     "Icon-cheat-pile", "Icon-cheat-pokerface", "Icon-cheat-pickup"] {
+            XCTAssertNotNil(UIImage(named: name), "\(name) is in the asset catalog")
+        }
+        // A big hand splits into even rows of at most seven, so every card stays thumb-wide.
+        let game = try makeGame()
+        let hand = game.view(for: 0).hand
+        for size in [1, 7, 8, 13, 26, 40] {
+            let cards = Array((0..<size).map { hand[$0 % hand.count] })
+            let rows = CheatScreen.rows(cards, most: 7)
+            XCTAssertEqual(rows.reduce(0) { $0 + $1.count }, size)
+            XCTAssertTrue(rows.allSatisfy { $0.count <= 7 })
+            if let longest = rows.map({ $0.count }).max(), let shortest = rows.map({ $0.count }).min() {
+                XCTAssertLessThanOrEqual(longest - shortest, 1)
+            }
+        }
+        XCTAssertTrue(CheatScreen.rows([], most: 7).isEmpty)
     }
 
     func testOnePhoneGameOfBotsEnds() throws {

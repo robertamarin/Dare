@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 -15 150 150" width="150" height="150">
+  <g transform="rotate(-4 60 60)" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(3 6)" opacity="0.32">
+      <path d="M18 58 L18 94 A42 12 0 0 0 102 94 L102 58 Z" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <ellipse cx="60" cy="58" rx="42" ry="13" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <line x1="26" y1="10" x2="62" y2="56" fill="none" stroke="#24104F" stroke-width="30"/>
+      <line x1="96" y1="12" x2="60" y2="56" fill="none" stroke="#24104F" stroke-width="30"/>
+    </g>
+    <g>
+      <path d="M18 58 L18 94 A42 12 0 0 0 102 94 L102 58 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <ellipse cx="60" cy="58" rx="42" ry="13" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <line x1="26" y1="10" x2="62" y2="56" fill="none" stroke="#FFFFFF" stroke-width="30"/>
+      <line x1="96" y1="12" x2="60" y2="56" fill="none" stroke="#FFFFFF" stroke-width="30"/>
+    </g>
+    <g>
+      <path d="M18 58 L18 94 A42 12 0 0 0 102 94 L102 58 Z" fill="#E11D48" stroke="#24104F" stroke-width="4.5"/>
+<path d="M18 86 A42 12 0 0 0 102 86 L102 94 A42 12 0 0 1 18 94 Z" fill="#FACC15" stroke="#24104F" stroke-width="3.5"/>
+<polyline points="22,68 34,86 46,72 60,92 74,72 86,86 98,68" fill="none" stroke="#FFF8EA" stroke-width="4"/>
+<path d="M24 66 L24 82" stroke="#FFFFFF" stroke-width="4" opacity="0.6"/>
+<ellipse cx="60" cy="58" rx="42" ry="13" fill="#FFF8EA" stroke="#24104F" stroke-width="4.5"/>
+<ellipse cx="60" cy="58" rx="34" ry="8.5" fill="none" stroke="#E7D9C0" stroke-width="2.5"/>
+<line x1="26" y1="10" x2="62" y2="56" stroke="#24104F" stroke-width="11"/>
+<line x1="26" y1="10" x2="62" y2="56" stroke="#FFB86B" stroke-width="5.5"/>
+<line x1="96" y1="12" x2="60" y2="56" stroke="#24104F" stroke-width="11"/>
+<line x1="96" y1="12" x2="60" y2="56" stroke="#FFB86B" stroke-width="5.5"/>
+<circle cx="61" cy="55" r="6.5" fill="#FFF8EA" stroke="#24104F" stroke-width="3.5"/>
+<circle cx="62" cy="57" r="6.5" fill="#FFF8EA" stroke="#24104F" stroke-width="3.5"/>
+    </g>
+  </g>
+</svg>

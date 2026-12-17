@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 -15 150 150" width="150" height="150">
+  <g transform="rotate(-4 60 60)" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(3 6)" opacity="0.32">
+     <g>
+      <path d="M46 44 C30 50 22 70 30 88 C38 106 62 112 80 102 C62 102 46 90 44 72 C43 62 44 52 46 44 Z" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <path d="M58 20 L82 20 L58 44 L82 44" fill="none" stroke="#24104F" stroke-width="27"/>
+      <path d="M90 46 L106 46 L90 62 L106 62" fill="none" stroke="#24104F" stroke-width="25"/>
+      <path d="M96 6 L106 6 L96 16 L106 16" fill="none" stroke="#24104F" stroke-width="23"/>
+     </g>
+    </g>
+    <g>
+     <g>
+      <path d="M46 44 C30 50 22 70 30 88 C38 106 62 112 80 102 C62 102 46 90 44 72 C43 62 44 52 46 44 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <path d="M58 20 L82 20 L58 44 L82 44" fill="none" stroke="#FFFFFF" stroke-width="27"/>
+      <path d="M90 46 L106 46 L90 62 L106 62" fill="none" stroke="#FFFFFF" stroke-width="25"/>
+      <path d="M96 6 L106 6 L96 16 L106 16" fill="none" stroke="#FFFFFF" stroke-width="23"/>
+     </g>
+    </g>
+    <g>
+     <g>
+      <path d="M46 44 C30 50 22 70 30 88 C38 106 62 112 80 102 C62 102 46 90 44 72 C43 62 44 52 46 44 Z" fill="#FFD23F" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M36 62 C36 54 40 50 44 48" fill="none" stroke="#FFFFFF" stroke-width="4" opacity="0.85"/>
+      <path d="M40 82 Q46 86 52 82" fill="none" stroke="#24104F" stroke-width="3"/>
+      <path d="M60 92 Q66 96 72 92" fill="none" stroke="#24104F" stroke-width="3"/>
+      <circle cx="44" cy="94" r="3.6" fill="#F472B6" opacity="0.7"/>
+      <path d="M58 20 L82 20 L58 44 L82 44" fill="none" stroke="#24104F" stroke-width="13"/>
+      <path d="M58 20 L82 20 L58 44 L82 44" fill="none" stroke="#A5E8FF" stroke-width="5.5"/>
+      <path d="M90 46 L106 46 L90 62 L106 62" fill="none" stroke="#24104F" stroke-width="11"/>
+      <path d="M90 46 L106 46 L90 62 L106 62" fill="none" stroke="#A5E8FF" stroke-width="4.5"/>
+      <path d="M96 6 L106 6 L96 16 L106 16" fill="none" stroke="#24104F" stroke-width="9"/>
+      <path d="M96 6 L106 6 L96 16 L106 16" fill="none" stroke="#A5E8FF" stroke-width="3.5"/>
+     </g>
+    </g>
+  </g>
+</svg>

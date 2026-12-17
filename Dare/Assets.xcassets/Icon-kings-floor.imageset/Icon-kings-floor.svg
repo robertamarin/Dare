@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 -15 150 150" width="150" height="150">
+  <g transform="rotate(-3 60 60)" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(3 6)" opacity="0.32">
+      <polygon points="60.0,4.0 71.1,21.8 90.6,13.9 89.1,34.8 109.5,39.9 96.0,56.0 109.5,72.1 89.1,77.2 90.6,98.1 71.1,90.2 60.0,108.0 48.9,90.2 29.4,98.1 30.9,77.2 10.5,72.1 24.0,56.0 10.5,39.9 30.9,34.8 29.4,13.9 48.9,21.8" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <rect x="2" y="92" width="116" height="24" rx="6" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+    </g>
+    <g>
+      <polygon points="60.0,4.0 71.1,21.8 90.6,13.9 89.1,34.8 109.5,39.9 96.0,56.0 109.5,72.1 89.1,77.2 90.6,98.1 71.1,90.2 60.0,108.0 48.9,90.2 29.4,98.1 30.9,77.2 10.5,72.1 24.0,56.0 10.5,39.9 30.9,34.8 29.4,13.9 48.9,21.8" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <rect x="2" y="92" width="116" height="24" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+    </g>
+    <g>
+      <polygon points="60.0,4.0 71.1,21.8 90.6,13.9 89.1,34.8 109.5,39.9 96.0,56.0 109.5,72.1 89.1,77.2 90.6,98.1 71.1,90.2 60.0,108.0 48.9,90.2 29.4,98.1 30.9,77.2 10.5,72.1 24.0,56.0 10.5,39.9 30.9,34.8 29.4,13.9 48.9,21.8" fill="#FACC15" stroke="#24104F" stroke-width="4"/>
+<rect x="2" y="92" width="116" height="24" rx="6" fill="#C26A2E" stroke="#24104F" stroke-width="4.5"/>
+<path d="M30 94 L30 114 M66 94 L66 114 M96 94 L96 114" stroke="#24104F" stroke-width="3" opacity="0.5"/>
+<path d="M8 99 L112 99" stroke="#E08A4A" stroke-width="3"/>
+<rect x="20" y="58" width="30" height="14" rx="7" transform="rotate(-35 35 65)" fill="#FFCFA8" stroke="#24104F" stroke-width="4"/>
+<rect x="38" y="22" width="12" height="40" rx="6" fill="#FFCFA8" stroke="#24104F" stroke-width="4"/>
+<rect x="50" y="16" width="12" height="46" rx="6" fill="#FFCFA8" stroke="#24104F" stroke-width="4"/>
+<rect x="62" y="18" width="12" height="44" rx="6" fill="#FFCFA8" stroke="#24104F" stroke-width="4"/>
+<rect x="74" y="26" width="12" height="36" rx="6" fill="#FFCFA8" stroke="#24104F" stroke-width="4"/>
+<rect x="36" y="48" width="52" height="46" rx="16" fill="#FFCFA8" stroke="#24104F" stroke-width="4.5"/>
+<path d="M44 58 Q44 52 50 52" fill="none" stroke="#FFFFFF" stroke-width="4" opacity="0.7"/>
+<path d="M50 80 Q62 86 74 80" fill="none" stroke="#F2A97E" stroke-width="3"/>
+    </g>
+  </g>
+</svg>

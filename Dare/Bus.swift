@@ -673,9 +673,9 @@ extension NightResult {
 // MARK: Words
 
 private enum BusText {
-    /// A card in a few characters, like "7" and a heart.
+    /// A card's rank for a sentence, like "7" or "K". The suit never matters to these calls.
     static func short(_ card: PlayingCard) -> String {
-        card.rankLabel + card.suit.symbol
+        card.rankLabel
     }
 
     static func strikes(_ count: Int) -> String {
@@ -691,6 +691,16 @@ private enum BusText {
         }
     }
 
+    /// The sticker for each rung, so the route reads at a glance.
+    static func rungIcon(_ index: Int) -> String {
+        switch index {
+        case 0: return "Icon-bus-rung-color"
+        case 1: return "Icon-bus-rung-highlow"
+        case 2: return "Icon-bus-rung-inout"
+        default: return "Icon-bus-rung-suit"
+        }
+    }
+
     static func guess(_ guess: BusRules.Guess) -> String {
         switch guess {
         case .red: return L("bus.guess.red")
@@ -700,8 +710,7 @@ private enum BusText {
         case .inside: return L("bus.guess.inside")
         case .outside: return L("bus.guess.outside")
         case .spades, .hearts, .diamonds, .clubs:
-            guard let suit = guess.suit else { return "" }
-            return suit.symbol + " " + suit.title
+            return guess.suit?.title ?? ""
         }
     }
 
@@ -726,6 +735,7 @@ struct BusScreen: View {
     /// The hand out being put together: strikes per seat.
     @State private var counts: [Int: Int] = [:]
     @Environment(\.partyOnTV) private var onTV
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var accent: Color { PartyGame.bus.accent }
     private var accent2: Color { PartyGame.bus.accent2 }
@@ -787,6 +797,57 @@ struct BusScreen: View {
         view.phase == .busStop ? L("bus.suspense.rider") : L("bus.suspense.suit")
     }
 
+    // MARK: The route
+
+    /// Where the bus stands: 0 is the depot, 1 to 4 the stops. A miss sends it back to the depot.
+    private var busPosition: Int {
+        switch view.phase {
+        case .climb, .give, .bus:
+            return view.ladder.count
+        case .result:
+            return view.missed == nil ? view.ladder.count : 0
+        case .over:
+            return view.escaped == true ? view.ladder.count : 0
+        case .busStop:
+            return 0
+        }
+    }
+
+    /// After the drumroll on the suit the route is built again, so the bus starts at the last stop
+    /// and drives (or rolls back) from there.
+    private var busFrom: Int? {
+        guard view.lastGuess?.rung == .suit, view.lastRight != nil else { return nil }
+        return BusRules.rungCount - 1
+    }
+
+    private var showsRoute: Bool {
+        switch view.phase {
+        case .climb, .give, .result, .bus: return true
+        case .over: return view.rode
+        case .busStop: return false
+        }
+    }
+
+    private var routeCards: [PlayingCard] {
+        if view.phase == .over && view.escaped != true {
+            return view.wreck
+        }
+        return view.ladder
+    }
+
+    private var routeMissed: PlayingCard? {
+        switch view.phase {
+        case .result: return view.missed
+        case .over: return view.escaped == true ? nil : view.missed
+        default: return nil
+        }
+    }
+
+    /// The rider's name rides on the bus at the end.
+    private var plate: String? {
+        view.phase == .bus || view.phase == .over ? view.rider : nil
+    }
+
     var body: some View {
         PartyPage(game: .bus, kicker: kicker) {
             content
@@ -816,15 +877,46 @@ struct BusScreen: View {
         }
     }
 
+    /// The route sits in the same place from one step to the next, so the bus can drive along it
+    /// as the game moves on: the header above it and the rest below change with the phase.
     @ViewBuilder
     private var content: some View {
+        header
+        if showsRoute {
+            BusRoute(
+                cards: routeCards,
+                missed: routeMissed,
+                position: busPosition,
+                from: busFrom,
+                big: onTable,
+                active: view.phase == .climb || view.phase == .bus,
+                plate: plate
+            )
+        }
+        details
+    }
+
+    @ViewBuilder
+    private var header: some View {
         switch view.phase {
-        case .climb: climbStage
-        case .give: giveStage
-        case .result: resultStage
+        case .climb: climbHeader
+        case .give: giveHeader
+        case .result: resultHeader
         case .busStop: busStopStage
-        case .bus: rideStage
-        case .over: overStage
+        case .bus: rideHeader
+        case .over: overHeader
+        }
+    }
+
+    @ViewBuilder
+    private var details: some View {
+        switch view.phase {
+        case .climb: climbDetails
+        case .give: giveDetails
+        case .result: resultDetails
+        case .busStop: EmptyView()
+        case .bus: rideDetails
+        case .over: overDetails
         }
     }
 
@@ -840,17 +932,26 @@ struct BusScreen: View {
     }
 
     @ViewBuilder
-    private var climbStage: some View {
-        PartyHeadline(mine ? L("bus.climb.you") : L("bus.climb.title", ["name": view.climber]), detail: BusText.ask(view.ladder))
-        BusLadderView(cards: view.ladder, big: onTable)
+    private var climbHeader: some View {
+        PartyHeadline(mine ? L("bus.climb.you") : L("bus.climb.title", ["name": view.climber]))
+    }
+
+    @ViewBuilder
+    private var climbDetails: some View {
+        askCard
         potStrip
         HostLine(text: climbLine, delay: 0.3)
         if mine {
             guessButtons
             if view.pot > 0 {
-                Button(L("bus.cashOut", ["strikes": BusText.strikes(view.pot)])) {
+                Button {
                     PartyFX.play(.send)
                     send(.cashOut(step: view.step))
+                } label: {
+                    HStack(spacing: 8) {
+                        StickerIcon(name: "Icon-bus-ticket", size: 32)
+                        Text(L("bus.cashOut", ["strikes": BusText.strikes(view.pot)]))
+                    }
                 }
                 .buttonStyle(locked ? BigButtonStyle.off : BigButtonStyle.white)
                 .disabled(locked)
@@ -865,26 +966,46 @@ struct BusScreen: View {
         }
     }
 
-    /// What is riding on the next card: the pot so far, and what a miss costs.
-    private var potStrip: some View {
-        let risk = BusRules.worth(view.ladder.count)
-        return HStack(spacing: 8) {
-            Text(L("bus.pot", ["strikes": BusText.strikes(view.pot)]))
+    /// The question for the next stop, with its sticker.
+    private var askCard: some View {
+        HStack(spacing: 12) {
+            StickerIcon(name: BusText.rungIcon(view.ladder.count), size: onTable ? 66 : 50)
+            Text(BusText.ask(view.ladder))
+                .font(Theme.rounded(onTable ? 25 : 19, .black))
                 .foregroundStyle(Theme.ink)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .stickerCapsule(view.pot > 0 ? Theme.gold : Theme.paper, depth: 2, line: 2)
-            Text(L("bus.risk", ["strikes": BusText.strikes(risk)]))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .stickerCapsule(Theme.danger, depth: 2, line: 2)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .font(Theme.rounded(onTable ? 17 : 13.5, .black))
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .padding(.bottom, 2)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .sticker(Theme.paper, radius: 18, depth: 4)
+        .padding(.bottom, 4)
+        .id("ask-" + String(view.ladder.count) + "-" + String(view.stop))
+        .partyPop()
+    }
+
+    /// The pot is a stack of tickets: what a right call has earned so far, and what a miss costs.
+    private var potStrip: some View {
+        let risk = BusRules.worth(view.ladder.count)
+        return HStack(spacing: 12) {
+            BusTicketStack(count: view.pot, big: onTable)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(L("bus.pot", ["strikes": BusText.strikes(view.pot)]))
+                    .font(Theme.rounded(onTable ? 21 : 16, .black))
+                    .foregroundStyle(view.pot > 0 ? Theme.gold : Color.white)
+                    .contentTransition(.numericText())
+                Text(L("bus.risk", ["strikes": BusText.strikes(risk)]))
+                    .font(Theme.rounded(onTable ? 16 : 13, .heavy))
+                    .foregroundStyle(Theme.pink)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .sticker(Theme.surface2, radius: 18, depth: 3, line: 2.5)
+        .padding(.bottom, 3)
         .animation(.spring(response: 0.35, dampingFraction: 0.6), value: view.pot)
     }
 
@@ -919,13 +1040,38 @@ struct BusScreen: View {
     }
 
     private func guessButton(_ guess: BusRules.Guess, color: Color) -> some View {
-        Button(BusText.guess(guess)) {
+        Button {
             PartyFX.play(.send)
             send(.guess(guess, step: view.step))
+        } label: {
+            HStack(spacing: 8) {
+                guessMark(guess)
+                Text(BusText.guess(guess))
+            }
         }
         .buttonStyle(locked ? BigButtonStyle.off : BigButtonStyle.color(color))
         .disabled(locked)
         .accessibilityIdentifier("bus-guess-" + guess.rawValue)
+    }
+
+    @ViewBuilder
+    private func guessMark(_ guess: BusRules.Guess) -> some View {
+        switch guess {
+        case .red:
+            SuitMark(suit: .hearts, size: 26, chip: true)
+        case .black:
+            SuitMark(suit: .spades, size: 26, chip: true)
+        case .higher:
+            Glyph("up", size: 20)
+        case .lower:
+            Glyph("down", size: 20)
+        case .inside, .outside:
+            EmptyView()
+        case .spades, .hearts, .diamonds, .clubs:
+            if let suit = guess.suit {
+                SuitMark(suit: suit, size: 26, chip: true)
+            }
+        }
     }
 
     // MARK: Handing out
@@ -935,14 +1081,27 @@ struct BusScreen: View {
     }
 
     @ViewBuilder
-    private var giveStage: some View {
-        BusLadderView(cards: view.ladder, big: onTable)
+    private var giveHeader: some View {
         if mine {
             PartyHeadline(L("bus.give.title", ["strikes": BusText.strikes(view.pot)]), detail: L("bus.give.detail"))
+        } else {
+            PartyHeadline(L("bus.give.watch", ["name": view.climber, "strikes": BusText.strikes(view.pot)]))
+        }
+    }
+
+    @ViewBuilder
+    private var giveDetails: some View {
+        let left = view.pot - handedSoFar
+        HStack {
+            Spacer(minLength: 0)
+            BusTicketStack(count: mine ? left : view.pot, big: onTable)
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 4)
+        if mine {
             ForEach(view.targets) { target in
                 giveRow(target)
             }
-            let left = view.pot - handedSoFar
             Button(left == 0 ? L("bus.give.send") : L("bus.give.left", ["n": String(left)])) {
                 var all = Array(repeating: 0, count: view.count)
                 for (seat, count) in counts where all.indices.contains(seat) {
@@ -955,7 +1114,6 @@ struct BusScreen: View {
             .disabled(left != 0 || locked)
             .accessibilityIdentifier("bus-give-send")
         } else {
-            PartyHeadline(L("bus.give.watch", ["name": view.climber, "strikes": BusText.strikes(view.pot)]))
             HostLine(text: HostSays(view.outcome == .cleared ? "bus.cleared" : "bus.cashout", ["name": view.climber, "n": String(view.pot)], salt: view.climber + String(view.draws)), delay: 0.3)
             PartyWaiting(names: [view.climber], ctx: ctx, skip: skip)
             if onTable {
@@ -1033,6 +1191,15 @@ struct BusScreen: View {
         }
     }
 
+    private var resultIcon: String {
+        switch view.outcome {
+        case .missed?: return "Icon-bus-endline"
+        case .cashed?: return "Icon-bus-ticket"
+        case .cleared?: return "Icon-bus-bus"
+        case nil: return PartyGame.bus.icon
+        }
+    }
+
     private var resultLine: String? {
         let moment: String
         switch view.outcome {
@@ -1046,14 +1213,17 @@ struct BusScreen: View {
     }
 
     @ViewBuilder
-    private var resultStage: some View {
+    private var resultHeader: some View {
         PartyBanner(
             title: resultTitle,
             detail: resultDetail,
             color: view.outcome == .missed ? Theme.danger : (view.outcome == .cleared ? Theme.success : accent2),
-            icon: PartyGame.bus.icon
+            icon: resultIcon
         )
-        BusLadderView(cards: view.ladder, missed: view.missed, big: onTable, active: false)
+    }
+
+    @ViewBuilder
+    private var resultDetails: some View {
         if view.lastTie {
             PartyNote(L("bus.tieRule"))
         }
@@ -1086,9 +1256,8 @@ struct BusScreen: View {
 
     @ViewBuilder
     private var busStopStage: some View {
-        VStack(spacing: 10) {
-            StickerIcon(name: PartyGame.bus.icon, size: onTable ? 150 : 120)
-                .partyPop()
+        BusArrival(rider: view.rider, big: onTable)
+        VStack(spacing: 8) {
             Text(L("bus.rides.kicker"))
                 .font(Theme.rounded(15, .black))
                 .foregroundStyle(Theme.gold)
@@ -1096,7 +1265,7 @@ struct BusScreen: View {
                 .font(Theme.rounded(onTable ? 42 : 34, .black))
                 .hardShadow(3)
                 .multilineTextAlignment(.center)
-                .partyPop(delay: 0.2, slam: true)
+                .partyPop(delay: 0.9, slam: true)
                 .accessibilityIdentifier("bus-rider")
             Text(L("bus.rides.detail", ["strikes": BusText.strikes(riderStrikes)]))
                 .font(Theme.rounded(16, .bold))
@@ -1104,10 +1273,9 @@ struct BusScreen: View {
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 12)
         HostLine(
             text: HostSays(view.tie ? "bus.tie" : "bus.rider", ["name": view.rider, "n": String(riderStrikes)], salt: view.rider + String(view.draws)),
-            delay: 0.8
+            delay: 1.2
         )
         PartyNote(L("bus.rules", ["n": String(view.stops)]))
         if view.cutShort {
@@ -1116,9 +1284,14 @@ struct BusScreen: View {
         PartySection(L("bus.standings"))
         BusStandings(lines: view.board, rider: view.riderSeat)
         if ctx.isHost && !onTV {
-            Button(L("bus.board")) {
+            Button {
                 PartyFX.play(.send)
                 send(.board(step: view.step))
+            } label: {
+                HStack(spacing: 8) {
+                    StickerIcon(name: "Icon-bus-bus", size: 34)
+                    Text(L("bus.board"))
+                }
             }
             .buttonStyle(locked ? BigButtonStyle.off : BigButtonStyle.color(accent))
             .disabled(locked)
@@ -1144,13 +1317,32 @@ struct BusScreen: View {
     }
 
     @ViewBuilder
-    private var rideStage: some View {
-        PartyHeadline(mine ? L("bus.ride.you") : L("bus.ride.title", ["name": view.rider]), detail: BusText.ask(view.ladder))
-        BusStopsMeter(used: view.stop, total: view.stops, big: onTable)
-        BusLadderView(cards: view.ladder, big: onTable)
+    private var rideHeader: some View {
+        PartyHeadline(mine ? L("bus.ride.you") : L("bus.ride.title", ["name": view.rider]))
+        BusLineMap(used: view.stop, total: view.stops, big: onTable)
+    }
+
+    @ViewBuilder
+    private var rideDetails: some View {
+        if view.ladder.count == BusRules.rungCount - 1 {
+            Text(L("bus.ride.lastCard"))
+                .font(Theme.rounded(onTable ? 26 : 19, .black))
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 9)
+                .stickerCapsule(Theme.gold)
+                .phaseAnimator([false, true]) { content, up in
+                    content.scaleEffect(up && !reduceMotion ? 1.07 : 1)
+                } animation: { _ in
+                    .easeInOut(duration: 0.55)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 2)
+        }
+        askCard
         if view.missed != nil {
             PartySection(L("bus.lastTry"))
-            BusLadderView(cards: view.wreck, missed: view.missed, small: true, active: false)
+            BusLadderView(cards: view.wreck, missed: view.missed)
         }
         HostLine(text: rideLine, delay: 0.3)
         if mine {
@@ -1180,9 +1372,9 @@ struct BusScreen: View {
     }
 
     @ViewBuilder
-    private var overStage: some View {
+    private var overHeader: some View {
         let free = view.escaped == true
-        PartyBanner(title: overTitle, detail: overDetail, color: free ? Theme.success : Theme.danger, icon: PartyGame.bus.icon)
+        BusFinale(free: free, big: onTable)
             .overlay(alignment: .top) {
                 if free {
                     ConfettiBurst(colors: [accent, accent2, Theme.gold, Color.white])
@@ -1191,13 +1383,17 @@ struct BusScreen: View {
                         .allowsHitTesting(false)
                 }
             }
-        if view.rode {
-            if free || view.missed == nil {
-                BusLadderView(cards: view.ladder, big: onTable, active: false)
-            } else {
-                BusLadderView(cards: view.wreck, missed: view.missed, big: onTable, active: false)
-            }
-        }
+        PartyBanner(
+            title: overTitle,
+            detail: overDetail,
+            color: free ? Theme.success : Theme.danger,
+            icon: free ? "Icon-bus-escape" : "Icon-bus-endline"
+        )
+    }
+
+    @ViewBuilder
+    private var overDetails: some View {
+        let free = view.escaped == true
         HostLine(
             text: view.stopped ? nil : HostSays(free ? "bus.escaped" : "bus.endOfLine", ["name": view.rider, "n": String(view.stop)], salt: view.rider + String(view.draws)),
             delay: 0.7
@@ -1231,59 +1427,230 @@ struct BusScreen: View {
 
 // MARK: Pieces
 
-/// The four rungs side by side: cards dealt so far face up, the rest face down, the rung being
-/// guessed lit up. A card that missed sits on its rung with a red cross.
-private struct BusLadderView: View {
+/// The ladder as a bus route: the depot, then a stop for each rung with its sticker, the card dealt
+/// there, and what it asks. The bus drives one stop along for every right call, with a little hop
+/// when it pulls in, and rolls all the way back to the depot on a miss.
+private struct BusRoute: View {
     let cards: [PlayingCard]
-    var missed: PlayingCard? = nil
-    var big = false
-    var small = false
-    /// Lights up the rung being guessed.
-    var active = true
+    let missed: PlayingCard?
+    let position: Int
+    let from: Int?
+    let big: Bool
+    let active: Bool
+    let plate: String?
+    @State private var busAt: Int
+    @State private var hop: CGFloat = 0
+    @State private var tilt: Double = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var width: CGFloat {
-        if small { return 46 }
-        return big ? 120 : 68
+    init(cards: [PlayingCard], missed: PlayingCard?, position: Int, from: Int?, big: Bool, active: Bool, plate: String?) {
+        self.cards = cards
+        self.missed = missed
+        self.position = position
+        self.from = from
+        self.big = big
+        self.active = active
+        self.plate = plate
+        _busAt = State(initialValue: from ?? position)
+    }
+
+    private var cardWidth: CGFloat { big ? 104 : 58 }
+    private var depotWidth: CGFloat { big ? 76 : 40 }
+    private var gap: CGFloat { big ? 14 : 6 }
+    private var busSize: CGFloat { big ? 108 : 70 }
+    private var roadHeight: CGFloat { big ? 14 : 10 }
+    private var dot: CGFloat { big ? 18 : 13 }
+    private var plateHeight: CGFloat { plate == nil ? 0 : (big ? 44 : 32) }
+    private var totalWidth: CGFloat { depotWidth + CGFloat(BusRules.rungCount) * (cardWidth + gap) }
+    /// Room for the bus, its name plate, and the hop as it pulls in.
+    private var rowHeight: CGFloat { busSize * 0.8 + plateHeight + (big ? 12 : 8) }
+
+    /// The middle of the depot (0) or of a stop (1 to 4), from the left of the route.
+    private func centerX(_ stop: Int) -> CGFloat {
+        let index = min(max(stop, 0), BusRules.rungCount)
+        if index == 0 { return depotWidth / 2 }
+        return depotWidth + gap + CGFloat(index - 1) * (cardWidth + gap) + cardWidth / 2
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: big ? 14 : 8) {
-            ForEach(0..<BusRules.rungCount, id: \.self) { index in
-                slot(index)
+        VStack(spacing: big ? 10 : 6) {
+            road
+            stops
+        }
+        .frame(width: totalWidth)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 4)
+        .onChange(of: position) { _, now in
+            drive(to: now)
+        }
+        .onAppear {
+            guard busAt != position else { return }
+            let target = position
+            DispatchQueue.main.asyncAfter(deadline: .now() + (PartyFX.slow ? 0.35 : 0)) {
+                drive(to: target)
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
     }
 
-    private func slot(_ index: Int) -> some View {
-        let current = index == cards.count && active && missed == nil
-        return VStack(spacing: 8) {
-            card(index, current: current)
-            if !small {
-                Text(BusText.rung(index))
+    private var road: some View {
+        ZStack(alignment: .bottomLeading) {
+            Capsule()
+                .fill(Theme.ink.opacity(0.6))
+                .frame(width: totalWidth, height: roadHeight)
+            BusDash()
+                .stroke(Theme.gold.opacity(0.85), style: StrokeStyle(lineWidth: big ? 3 : 2, lineCap: .round, dash: [6, 7]))
+                .frame(width: totalWidth - 16, height: roadHeight)
+                .offset(x: 8)
+            ForEach(0...BusRules.rungCount, id: \.self) { stop in
+                Circle()
+                    .fill(stop <= busAt ? Theme.gold : Theme.paper)
+                    .frame(width: dot, height: dot)
+                    .overlay(Circle().stroke(Theme.ink, lineWidth: 2.5))
+                    .offset(x: centerX(stop) - dot / 2, y: (dot - roadHeight) / 2)
+            }
+            VStack(spacing: 2) {
+                if let plate = plate {
+                    Text(plate)
+                        .font(Theme.rounded(big ? 18 : 13, .black))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 3)
+                        .stickerCapsule(Theme.gold, depth: 2, line: 2)
+                        .fixedSize()
+                }
+                StickerIcon(name: "Icon-bus-bus", size: busSize)
+                    .rotationEffect(.degrees(tilt), anchor: .bottomLeading)
+            }
+            .frame(width: busSize)
+            .offset(x: centerX(busAt) - busSize / 2, y: busSize * 0.22 - roadHeight / 2 + hop)
+        }
+        .frame(width: totalWidth, height: rowHeight, alignment: .bottomLeading)
+        .accessibilityHidden(true)
+    }
+
+    private var stops: some View {
+        HStack(alignment: .top, spacing: gap) {
+            VStack(spacing: 4) {
+                StickerIcon(name: "Icon-bus-stop", size: depotWidth)
+                Text(L("bus.route.depot"))
                     .font(Theme.rounded(big ? 14 : 10.5, .black))
-                    .foregroundStyle(current ? Theme.gold : Theme.muted)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-                    .frame(width: width + 8)
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .frame(width: depotWidth)
+            ForEach(0..<BusRules.rungCount, id: \.self) { index in
+                stop(index)
             }
         }
+    }
+
+    private func stop(_ index: Int) -> some View {
+        let current = active && index == cards.count && missed == nil
+        return VStack(spacing: big ? 6 : 4) {
+            StickerIcon(name: BusText.rungIcon(index), size: big ? 50 : 30)
+                .scaleEffect(current && !reduceMotion ? 1.18 : 1)
+                .animation(.spring(response: 0.35, dampingFraction: 0.55), value: current)
+            slot(index, current: current)
+            Text(BusText.rung(index))
+                .font(Theme.rounded(big ? 14 : 10, .black))
+                .foregroundStyle(current ? Theme.gold : Theme.muted)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(width: cardWidth)
     }
 
     @ViewBuilder
-    private func card(_ index: Int, current: Bool) -> some View {
+    private func slot(_ index: Int, current: Bool) -> some View {
         if index < cards.count {
-            BusDealtCard(card: cards[index], width: width, miss: false)
+            BusDealtCard(card: cards[index], width: cardWidth, miss: false)
                 .id("card-" + String(index) + "-" + cards[index].id)
         } else if index == cards.count, let missed = missed {
-            BusDealtCard(card: missed, width: width, miss: true)
+            BusDealtCard(card: missed, width: cardWidth, miss: true)
                 .id("miss-" + String(index) + "-" + missed.id)
         } else {
-            PlayingCardView(card: nil, faceUp: false, width: width, back: PartyGame.bus.accent2, back2: PartyGame.bus.accent, selected: current)
-                .opacity(index > cards.count ? 0.75 : 1)
+            PlayingCardView(card: nil, faceUp: false, width: cardWidth, back: PartyGame.bus.accent2, back2: PartyGame.bus.accent, selected: current)
+                .opacity(index > cards.count ? 0.7 : 1)
         }
+    }
+
+    /// Forward: a spring to the next stop and a hop as it pulls in. Back: a jolt, then a long roll
+    /// home to the depot. Reduce Motion just puts the bus where it belongs.
+    private func drive(to target: Int) {
+        let start = busAt
+        guard target != start else { return }
+        guard PartyFX.slow && !reduceMotion else {
+            busAt = target
+            return
+        }
+        if target > start {
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.72)) {
+                busAt = target
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) {
+                withAnimation(.easeOut(duration: 0.12)) {
+                    hop = big ? -14 : -9
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) {
+                        hop = 0
+                    }
+                }
+            }
+        } else {
+            withAnimation(.easeOut(duration: 0.16)) {
+                tilt = -7
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                withAnimation(.easeInOut(duration: 0.95)) {
+                    busAt = target
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.4)) {
+                        tilt = 0
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The dashed line down the middle of the road.
+private struct BusDash: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
+    }
+}
+
+/// A small row of the cards from a try that failed on the bus, the missed card crossed out.
+private struct BusLadderView: View {
+    let cards: [PlayingCard]
+    var missed: PlayingCard? = nil
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(0..<BusRules.rungCount, id: \.self) { index in
+                if index < cards.count {
+                    BusDealtCard(card: cards[index], width: 44, miss: false)
+                        .id("wreck-" + String(index) + "-" + cards[index].id)
+                } else if index == cards.count, let missed = missed {
+                    BusDealtCard(card: missed, width: 44, miss: true)
+                        .id("wreck-miss-" + missed.id)
+                } else {
+                    PlayingCardView(card: nil, faceUp: false, width: 44, back: PartyGame.bus.accent2, back2: PartyGame.bus.accent)
+                        .opacity(0.4)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 4)
     }
 }
 
@@ -1317,35 +1684,181 @@ private struct BusDealtCard: View {
     }
 }
 
-/// The stops on the bus: a dot for every miss allowed, red once used.
-private struct BusStopsMeter: View {
+/// The pot: one ticket for every strike in it, fanned out. A new ticket springs onto the stack.
+private struct BusTicketStack: View {
+    let count: Int
+    var big = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var size: CGFloat { big ? 56 : 38 }
+    private var spread: CGFloat { big ? 14 : 9 }
+
+    var body: some View {
+        let shown = min(max(count, 0), 10)
+        ZStack(alignment: .leading) {
+            if shown == 0 {
+                StickerIcon(name: "Icon-bus-ticket", size: size)
+                    .saturation(0)
+                    .opacity(0.35)
+            }
+            ForEach(0..<shown, id: \.self) { index in
+                StickerIcon(name: "Icon-bus-ticket", size: size)
+                    .rotationEffect(.degrees(Double(index % 3 - 1) * 7))
+                    .offset(x: CGFloat(index) * spread)
+                    .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 0.3).combined(with: .opacity))
+            }
+        }
+        .frame(width: size + CGFloat(max(shown - 1, 0)) * spread, height: size, alignment: .leading)
+        .animation(.spring(response: 0.4, dampingFraction: 0.55), value: shown)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The ride as a line map: a stop sign for every miss allowed, crossed out once used, and the
+/// end of the line waiting at the far end.
+private struct BusLineMap: View {
     let used: Int
     let total: Int
     var big = false
 
+    private var icon: CGFloat { big ? 52 : 34 }
+
     var body: some View {
-        HStack(spacing: 8) {
-            Text(L("bus.stops"))
-                .font(Theme.rounded(big ? 18 : 14, .black))
-            ForEach(0..<max(total, 0), id: \.self) { index in
-                Circle()
-                    .fill(index < used ? Theme.danger : Theme.paper)
-                    .frame(width: big ? 26 : 18, height: big ? 26 : 18)
-                    .overlay(Circle().stroke(Theme.ink, lineWidth: 2.5))
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(L("bus.stops"))
+                    .font(Theme.rounded(big ? 18 : 14, .black))
+                Spacer(minLength: 0)
+                Text(L("bus.stops.left", ["n": String(max(0, total - used))]))
+                    .font(Theme.rounded(big ? 18 : 14, .heavy))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
-            Spacer(minLength: 0)
-            Text(L("bus.stops.left", ["n": String(max(0, total - used))]))
-                .font(Theme.rounded(big ? 18 : 14, .heavy))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            HStack(spacing: 0) {
+                ForEach(0..<max(total, 0), id: \.self) { index in
+                    stopMark(index)
+                    Capsule()
+                        .fill(index < used ? Theme.danger : Theme.paper.opacity(0.5))
+                        .frame(height: big ? 6 : 4)
+                        .frame(maxWidth: .infinity)
+                }
+                StickerIcon(name: "Icon-bus-endline", size: icon * 1.2)
+            }
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .sticker(Theme.surface2, radius: 16, depth: 3, line: 2.5)
+        .sticker(Theme.surface2, radius: 18, depth: 3, line: 2.5)
         .padding(.bottom, 3)
         .animation(.spring(response: 0.4, dampingFraction: 0.6), value: used)
         .accessibilityElement(children: .combine)
+    }
+
+    private func stopMark(_ index: Int) -> some View {
+        let gone = index < used
+        return StickerIcon(name: "Icon-bus-stop", size: icon)
+            .opacity(gone ? 0.45 : 1)
+            .overlay {
+                if gone {
+                    Glyph("close", size: icon * 0.32)
+                        .foregroundStyle(.white)
+                        .padding(4)
+                        .background(Circle().fill(Theme.danger))
+                        .overlay(Circle().stroke(Theme.ink, lineWidth: 2))
+                        .partyPop(slam: true)
+                }
+            }
+    }
+}
+
+/// The bus pulls in at the stop to pick up its rider.
+private struct BusArrival: View {
+    let rider: String
+    var big = false
+    @State private var arrived = !PartyFX.slow
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: big ? 0 : -6) {
+            VStack(spacing: 2) {
+                Text(rider)
+                    .font(Theme.rounded(big ? 20 : 15, .black))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .stickerCapsule(Theme.gold, depth: 2, line: 2)
+                    .fixedSize()
+                StickerIcon(name: "Icon-bus-bus", size: big ? 200 : 150)
+            }
+            .offset(x: arrived || reduceMotion ? 0 : -480)
+            StickerIcon(name: "Icon-bus-stop", size: big ? 130 : 92)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
+        .onAppear {
+            guard !arrived else { return }
+            withAnimation(.spring(response: 0.9, dampingFraction: 0.78).delay(0.15)) {
+                arrived = true
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) {
+                PartyFX.sound("whoosh")
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The finale. Off the bus: the rider leaps free. End of the line: the bus drives into the barrier
+/// and judders to a stop.
+private struct BusFinale: View {
+    let free: Bool
+    var big = false
+    @State private var arrived = !PartyFX.slow
+    @State private var jolt = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Group {
+            if free {
+                StickerIcon(name: "Icon-bus-escape", size: big ? 210 : 160)
+                    .phaseAnimator([false, true]) { content, up in
+                        content
+                            .offset(y: reduceMotion ? 0 : (up ? -14 : 0))
+                            .rotationEffect(.degrees(reduceMotion ? 0 : (up ? -6 : 4)))
+                    } animation: { _ in
+                        .easeInOut(duration: 0.55)
+                    }
+                    .partyPop(slam: true)
+            } else {
+                HStack(alignment: .bottom, spacing: big ? -14 : -10) {
+                    StickerIcon(name: "Icon-bus-bus", size: big ? 180 : 130)
+                        .rotationEffect(.degrees(jolt && !reduceMotion ? -6 : 0), anchor: .bottomTrailing)
+                        .offset(x: arrived || reduceMotion ? 0 : -440)
+                    StickerIcon(name: "Icon-bus-endline", size: big ? 150 : 108)
+                        .offset(x: jolt && !reduceMotion ? 5 : 0)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
+        .onAppear {
+            guard !free, !arrived else { return }
+            withAnimation(.easeIn(duration: 0.7)) {
+                arrived = true
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                withAnimation(.spring(response: 0.18, dampingFraction: 0.3)) {
+                    jolt = true
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.5)) {
+                        jolt = false
+                    }
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

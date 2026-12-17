@@ -660,6 +660,20 @@ private enum DerbyLook {
     static func ace(_ suit: PlayingCard.Suit) -> PlayingCard {
         PlayingCard(rank: 1, suit: suit)
     }
+
+    /// The racehorse sticker for a suit. The small one has a thinner outline, for the lanes.
+    static func horse(_ suit: PlayingCard.Suit, small: Bool = false) -> String {
+        (small ? "IconSmall-derby-horse-" : "Icon-derby-horse-") + suit.rawValue
+    }
+
+    static let flag = "Icon-derby-flag"
+    static let rosette = "Icon-derby-rosette"
+    static let setback = "Icon-derby-setback"
+
+    /// The turf, two shades for the mowing stripes, and the dirt at the starting gate.
+    static let turf = Color(hex: "#2FA84F")
+    static let turf2 = Color(hex: "#3DBB5C")
+    static let dirt = Color(hex: "#B97A44")
 }
 
 struct DerbyScreen: View {
@@ -840,8 +854,16 @@ struct DerbyScreen: View {
                     PartyFX.play(.pick)
                     pickSuit = suit
                 } label: {
-                    VStack(spacing: 8) {
-                        PlayingCardView(card: DerbyLook.ace(suit), width: 56, selected: picked)
+                    VStack(spacing: 4) {
+                        // The horse, with its ace tucked in the corner: the aces are the horses.
+                        StickerIcon(name: DerbyLook.horse(suit), size: 96)
+                            .overlay(alignment: .bottomLeading) {
+                                PlayingCardView(card: DerbyLook.ace(suit), width: 26)
+                                    .rotationEffect(.degrees(-10))
+                                    .offset(x: -4, y: 4)
+                            }
+                            .scaleEffect(picked ? 1.06 : 1)
+                            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: picked)
                         Text(suit.title)
                             .font(Theme.rounded(17, .black))
                     }
@@ -923,20 +945,30 @@ struct DerbyScreen: View {
     }
 
     /// One horse with its backers. `label` is its place at the end, like "1st".
-    private func horseRow(_ suit: PlayingCard.Suit, label: String?, highlight: Color? = nil) -> some View {
+    /// The winner wears the rosette instead.
+    private func horseRow(_ suit: PlayingCard.Suit, label: String?, highlight: Color? = nil, rosette: Bool = false) -> some View {
         let horse = view.horses.first { $0.suit == suit }
         let backers = horse?.backers ?? []
         let names = backers.map { L("derby.backer", ["name": $0.name, "n": String($0.strikes)]) }
         let total = backers.map { $0.strikes }.reduce(0, +)
         let fill = highlight ?? Theme.surface2
         let dark = highlight == Theme.gold
-        return HStack(spacing: 12) {
-            if let label = label {
+        return HStack(spacing: 10) {
+            if rosette {
+                StickerIcon(name: DerbyLook.rosette, size: 40)
+                    .frame(width: 40)
+                    .partyPop(delay: 0.3, slam: true)
+            } else if let label = label {
                 Text(label)
                     .font(Theme.rounded(17, .black))
                     .frame(width: 40)
             }
-            PlayingCardView(card: DerbyLook.ace(suit), width: 34)
+            StickerIcon(name: DerbyLook.horse(suit, small: true), size: 56)
+                .overlay(alignment: .bottomLeading) {
+                    PlayingCardView(card: DerbyLook.ace(suit), width: 20)
+                        .rotationEffect(.degrees(-10))
+                        .offset(x: -4, y: 2)
+                }
             VStack(alignment: .leading, spacing: 2) {
                 Text(suit.title)
                     .font(Theme.rounded(17, .black))
@@ -1038,6 +1070,10 @@ struct DerbyScreen: View {
             if let setback = view.lastSetback {
                 PlayingCardView(card: setback, width: onTable ? 56 : 42)
                     .rotationEffect(.degrees(8))
+                    .overlay(alignment: .topLeading) {
+                        StickerIcon(name: DerbyLook.setback, size: onTable ? 50 : 40)
+                            .offset(x: onTable ? -30 : -24, y: onTable ? -18 : -14)
+                    }
                     .partyPop(slam: true)
                     .id("setback" + String(view.flips))
             }
@@ -1052,7 +1088,7 @@ struct DerbyScreen: View {
 
     private var dealerTitle: String {
         guard let card = view.lastCard else { return L("derby.card.none") }
-        return L("derby.card.move", ["card": card.rankLabel + card.suit.symbol, "suit": card.suit.title])
+        return L("derby.card.moves", ["suit": card.suit.title])
     }
 
     /// The Host calls the big moments: the start, a new leader, a comeback, a setback,
@@ -1119,12 +1155,29 @@ struct DerbyScreen: View {
         .accessibilityIdentifier("derby-cheer")
     }
 
-    /// The winner at the finish line: the ace, slammed in, with confetti.
+    /// The winner at the finish line: the horse under the checkered flag, the rosette
+    /// slammed on, its ace beside it, and confetti.
     private func winnerHero(_ suit: PlayingCard.Suit) -> some View {
-        VStack(spacing: 10) {
-            PlayingCardView(card: DerbyLook.ace(suit), width: stage ? 120 : 84)
-                .rotationEffect(.degrees(-6))
-                .partyPop(slam: true)
+        let horse: CGFloat = stage ? 200 : 150
+        return VStack(spacing: 6) {
+            ZStack {
+                StickerIcon(name: DerbyLook.flag, size: horse * 0.62)
+                    .rotationEffect(.degrees(-12))
+                    .offset(x: horse * 0.62, y: -horse * 0.2)
+                    .partyPop(delay: 0.1)
+                StickerIcon(name: DerbyLook.horse(suit), size: horse)
+                    .partyPop(slam: true)
+                PlayingCardView(card: DerbyLook.ace(suit), width: horse * 0.26)
+                    .rotationEffect(.degrees(-12))
+                    .offset(x: -horse * 0.58, y: horse * 0.18)
+                    .partyPop(delay: 0.25)
+                StickerIcon(name: DerbyLook.rosette, size: horse * 0.42)
+                    .rotationEffect(.degrees(10))
+                    .offset(x: horse * 0.42, y: horse * 0.26)
+                    .partyPop(delay: 0.45, slam: true)
+            }
+            .frame(height: horse * 1.05)
+            .accessibilityHidden(true)
             Text(L("derby.won", ["suit": suit.title]))
                 .font(Theme.rounded(stage ? 44 : 32, .black))
                 .foregroundStyle(.white)
@@ -1149,7 +1202,7 @@ struct DerbyScreen: View {
     @ViewBuilder
     private var payoutStage: some View {
         if let winner = view.winner {
-            horseRow(winner, label: placeName(1), highlight: Theme.gold)
+            horseRow(winner, label: placeName(1), highlight: Theme.gold, rosette: true)
         }
         if ctx.seat >= 0 && view.myLeft > 0 {
             PartyHeadline(
@@ -1263,7 +1316,7 @@ struct DerbyScreen: View {
         HostLine(text: resultLine, delay: 0.7)
         PartySection(L("derby.standings"))
         ForEach(Array(view.standings.enumerated()), id: \.element) { item in
-            horseRow(item.element, label: placeName(item.offset + 1), highlight: rowColor(item.offset))
+            horseRow(item.element, label: placeName(item.offset + 1), highlight: rowColor(item.offset), rosette: item.offset == 0)
         }
         HostLine(text: takesLine, delay: 1.1)
         PartySection(L("derby.taken"))
@@ -1323,23 +1376,26 @@ struct DerbyScreen: View {
 
 // MARK: Track
 
-/// The race: the row of track cards on top, then a lane for each ace, start on the left,
-/// a checkered finish on the right. Horses gallop along with a hop each step and shake
-/// when a track card sends them back.
+/// The racecourse: the track cards on top with the checkered flag over the finish, then four
+/// turf lanes between white rails, a starting gate with each lane's number and suit, mowing
+/// stripes and a checkered finish line. The horses gallop along it.
 private struct DerbyTrack: View {
     let view: DerbyRules.View
     let laneHeight: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var columns: Int { view.finish + 1 }
+    private var big: Bool { laneHeight > 90 }
+    /// The starting gate on the left of every lane, where the lane is marked.
+    private var gate: CGFloat { big ? 44 : 24 }
     private var stripHeight: CGFloat { laneHeight * 0.85 }
+    /// The race is on, so the horses gallop on the spot.
+    private var running: Bool { view.phase == .race && view.winner == nil }
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: big ? 10 : 6) {
             rowStrip
-            ForEach(view.horses) { horse in
-                lane(horse)
-            }
+            course
         }
         .padding(.bottom, 4)
         .accessibilityElement(children: .ignore)
@@ -1354,20 +1410,24 @@ private struct DerbyTrack: View {
         }.joined(separator: ", ")
     }
 
+    /// The track cards, one per row, face down until the whole field passes them,
+    /// and the flag over the finish. It waves once a horse is home.
     private var rowStrip: some View {
         let total = columns
         let height = stripHeight
-        let big = laneHeight > 90
+        let start = gate
+        let large = big
+        let waving: Double = view.winner != nil && !reduceMotion ? 1 : 0
         return GeometryReader { box in
-            let col = box.size.width / CGFloat(max(1, total))
+            let col = (box.size.width - start) / CGFloat(max(1, total))
             let card = max(10, min(col * 0.8, (height - 8) / 1.4))
             HStack(spacing: 0) {
                 Text(L("derby.track.start"))
-                    .font(Theme.rounded(big ? 15 : 9, .black))
+                    .font(Theme.rounded(large ? 14 : 9, .black))
                     .foregroundStyle(Theme.gold)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                    .frame(width: col)
+                    .frame(width: start + col)
                 ForEach(view.rows) { row in
                     ZStack {
                         if let face = row.card {
@@ -1379,125 +1439,303 @@ private struct DerbyTrack: View {
                     }
                     .frame(width: col, height: height)
                 }
-                StickerIcon(name: "IconSmall-trophy", size: max(10, min(col * 0.8, height * 0.6)))
-                    .frame(width: col)
+                StickerIcon(name: DerbyLook.flag, size: max(12, min(col * 1.35, height)))
+                    .phaseAnimator([0.0, 1.0]) { content, wave in
+                        content.rotationEffect(.degrees((wave * 14 - 7) * waving), anchor: .bottom)
+                    } animation: { _ in
+                        Animation.easeInOut(duration: 0.3)
+                    }
+                    .frame(width: col, height: height)
             }
-            .frame(width: box.size.width, height: height)
+            .frame(width: box.size.width, height: height, alignment: .leading)
             .animation(.spring(response: 0.4, dampingFraction: 0.6), value: view.rows)
         }
         .frame(height: height)
     }
 
+    /// The turf between two rails, with a lane for every horse on top.
+    private var course: some View {
+        let shape = RoundedRectangle(cornerRadius: big ? 20 : 14, style: .continuous)
+        let lanes = max(1, view.horses.count)
+        let rail: CGFloat = big ? 7 : 5
+        return ZStack(alignment: .top) {
+            DerbyTurf(columns: columns, gate: gate, finish: view.finish, lanes: lanes)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(Theme.ink, lineWidth: big ? 4 : 3))
+                .background(shape.fill(Theme.ink).offset(y: big ? 7 : 5))
+            VStack(spacing: 0) {
+                DerbyRail(big: big)
+                Spacer(minLength: 0)
+                DerbyRail(big: big)
+            }
+            .padding(.vertical, -rail)
+            VStack(spacing: 0) {
+                ForEach(view.horses) { horse in
+                    lane(horse)
+                }
+            }
+        }
+        .frame(height: laneHeight * CGFloat(lanes))
+        .padding(.vertical, rail + 2)
+    }
+
     private func lane(_ horse: DerbyRules.Horse) -> some View {
         let leads = view.leader == horse.suit
-        let color = DerbyLook.color(horse.suit)
+        let won = view.winner == horse.suit
         let finish = view.finish
         let total = columns
         let height = laneHeight
-        let big = laneHeight > 90
-        let spring: Animation = reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.55, dampingFraction: 0.62)
+        let start = gate
+        let large = big
+        let galloping = running
+        let calm = reduceMotion
+        let spring: Animation = calm ? .easeOut(duration: 0.25) : .spring(response: 0.5, dampingFraction: 0.58)
         let names = horse.backers.map { $0.name }.joined(separator: ", ")
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let number = (PlayingCard.Suit.allCases.firstIndex(of: horse.suit) ?? 0) + 1
         return GeometryReader { box in
-            let col = box.size.width / CGFloat(max(1, total))
-            let card = max(10, min(col * 0.86, (height - 14) / 1.4))
+            let col = (box.size.width - start) / CGFloat(max(1, total))
+            let size = max(16, min(col * 1.7, height * 1.08))
+            let spot = min(max(horse.position, 0), finish)
             ZStack(alignment: .leading) {
-                ZStack(alignment: .leading) {
-                    shape.fill(color.opacity(0.3))
-                    ForEach(Array(1..<max(2, total)), id: \.self) { index in
-                        Rectangle()
-                            .fill(Color.white.opacity(0.08))
-                            .frame(width: 1.5)
-                            .offset(x: col * CGFloat(index))
-                    }
-                    DerbyChecker()
-                        .frame(width: col)
-                        .offset(x: col * CGFloat(finish))
+                if leads {
+                    Rectangle()
+                        .fill(Theme.gold.opacity(0.18))
+                        .frame(width: box.size.width, height: height)
                 }
-                .clipShape(shape)
+                // The gate: the lane's number and its suit.
+                VStack(spacing: 1) {
+                    Text(String(number))
+                        .font(Theme.rounded(large ? 14 : 9, .black))
+                        .foregroundStyle(.white)
+                        .hardShadow(1)
+                    SuitMark(suit: horse.suit, size: large ? 28 : 17, chip: true)
+                }
+                .frame(width: start)
                 if !names.isEmpty {
                     Text(names)
-                        .font(Theme.rounded(big ? 16 : 10.5, .heavy))
-                        .foregroundStyle(Color.white.opacity(0.55))
+                        .font(Theme.rounded(large ? 15 : 9.5, .heavy))
+                        .foregroundStyle(Color.white.opacity(0.85))
+                        .hardShadow(1)
                         .lineLimit(1)
                         .frame(width: max(0, col * CGFloat(finish - 2)), alignment: .trailing)
-                        .offset(x: col * 1.5)
+                        .offset(x: start + col * 1.5, y: height * 0.3)
                 }
                 if horse.cheers > 0 {
                     HStack(spacing: 2) {
-                        Glyph("flame", size: big ? 16 : 11)
+                        Glyph("flame", size: large ? 16 : 11)
                         Text(String(horse.cheers))
-                            .font(Theme.rounded(big ? 15 : 10, .black))
+                            .font(Theme.rounded(large ? 15 : 10, .black))
                             .monospacedDigit()
                     }
                     .foregroundStyle(Theme.gold)
+                    .hardShadow(1)
                     .phaseAnimator([1.0, 1.3, 1.0], trigger: horse.cheers) { content, scale in
                         content.scaleEffect(scale)
                     } animation: { _ in
-                        .easeOut(duration: 0.12)
+                        Animation.easeOut(duration: 0.12)
                     }
-                    .frame(width: col * CGFloat(finish), alignment: .trailing)
-                    .offset(y: -height * 0.32)
+                    .frame(width: start + col * CGFloat(finish), alignment: .trailing)
+                    .offset(y: -height * 0.3)
                 }
-                DerbyHorseCard(horse: horse, width: card, leads: leads)
-                    .offset(x: col * CGFloat(min(horse.position, finish)) + (col - card) / 2, y: -2)
+                DerbyRunner(horse: horse, size: size, leads: leads, won: won, running: galloping, calm: calm)
+                    // At the start the horse stands just past the gate, so its lane mark stays in view.
+                    .offset(x: max(start - size * 0.05, start + col * (CGFloat(spot) + 0.5) - size / 2), y: -height * 0.06)
                     .animation(spring, value: horse.position)
             }
             .frame(width: box.size.width, height: box.size.height, alignment: .leading)
         }
         .frame(height: height)
-        .overlay(shape.strokeBorder(leads ? Theme.gold : Theme.ink, lineWidth: leads ? 3 : 2))
     }
 }
 
-/// One ace on the track.
-private struct DerbyHorseCard: View {
+/// One horse on the track. It gallops on the spot while the race is on, leaps forward with a
+/// puff of dust on every step, gets yanked back with a jolt and a flying horseshoe when a track
+/// card turns against it, wears a crown while it leads, and the rosette once it wins.
+private struct DerbyRunner: View {
     let horse: DerbyRules.Horse
-    let width: CGFloat
+    let size: CGFloat
     let leads: Bool
+    let won: Bool
+    let running: Bool
+    /// Reduce Motion: no gallop, no leaps, no shakes.
+    let calm: Bool
 
     var body: some View {
-        PlayingCardView(card: DerbyLook.ace(horse.suit), width: width)
-            .overlay(alignment: .topTrailing) {
-                if leads {
-                    StickerIcon(name: "IconSmall-crown", size: max(14, width * 0.55))
-                        .offset(x: width * 0.25, y: -width * 0.3)
-                        .transition(AnyTransition.scale.combined(with: AnyTransition.opacity))
+        let amp: Double = calm ? 0 : 1
+        let gallop: Double = running && !calm ? 1 : 0
+        ZStack {
+            if !calm {
+                DerbyDust(size: size)
+                    .phaseAnimator([0, 1, 2], trigger: horse.moves) { content, step in
+                        content
+                            .opacity(step == 1 ? 1 : 0)
+                            .scaleEffect(step == 0 ? 0.4 : (step == 1 ? 0.9 : 1.3))
+                            .offset(x: step == 2 ? -size * 0.25 : 0)
+                    } animation: { step in
+                        step == 1 ? Animation.easeOut(duration: 0.08) : Animation.easeOut(duration: 0.55)
+                    }
+                    .offset(x: -size * 0.42, y: size * 0.16)
+            }
+            StickerIcon(name: DerbyLook.horse(horse.suit, small: true), size: size)
+                .shadow(color: leads ? Theme.gold.opacity(0.95) : Color.clear, radius: leads ? size * 0.12 : 0)
+                // Galloping on the spot.
+                .phaseAnimator([0.0, 1.0]) { content, t in
+                    content
+                        .offset(y: -CGFloat(t * gallop) * size * 0.05)
+                        .rotationEffect(.degrees(t * gallop * -4))
+                } animation: { _ in
+                    Animation.easeInOut(duration: 0.22)
+                }
+                // A leap on each step forward.
+                .phaseAnimator([0.0, 1.0, 0.0], trigger: horse.moves) { content, hop in
+                    content
+                        .offset(y: -CGFloat(hop * amp) * size * 0.16)
+                        .rotationEffect(.degrees(hop * amp * -9))
+                } animation: { _ in
+                    Animation.easeOut(duration: 0.15)
+                }
+                // Yanked back: a jolt and a shake.
+                .phaseAnimator([0.0, -1.0, 1.0, -1.0, 0.0], trigger: horse.knocks) { content, shake in
+                    content
+                        .rotationEffect(.degrees(shake * amp * 14))
+                        .offset(x: CGFloat(abs(shake) * amp) * size * -0.08)
+                } animation: { _ in
+                    Animation.easeInOut(duration: 0.08)
+                }
+            if leads && !won {
+                StickerIcon(name: "IconSmall-crown", size: size * 0.34)
+                    .rotationEffect(.degrees(12))
+                    .offset(x: size * 0.18, y: -size * 0.42)
+                    .transition(AnyTransition.scale.combined(with: AnyTransition.opacity))
+            }
+            if won {
+                StickerIcon(name: DerbyLook.rosette, size: size * 0.5)
+                    .offset(x: size * 0.36, y: -size * 0.3)
+                    .partyPop(slam: true)
+            }
+            // The flying horseshoe, popped over the horse when a track card sends it back.
+            StickerIcon(name: DerbyLook.setback, size: size * 0.6)
+                .phaseAnimator([0, 1, 2, 3], trigger: horse.knocks) { content, step in
+                    content
+                        .opacity(step == 1 || step == 2 ? 1 : 0)
+                        .scaleEffect(step == 1 ? 1.15 : (step == 2 ? 1 : 0.4))
+                } animation: { step in
+                    if step == 1 {
+                        return Animation.spring(response: 0.25, dampingFraction: 0.5)
+                    }
+                    if step == 2 {
+                        return Animation.easeOut(duration: 0.2)
+                    }
+                    return Animation.easeIn(duration: 0.3).delay(0.9)
+                }
+                .offset(x: -size * 0.1, y: -size * 0.5)
+                .allowsHitTesting(false)
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+/// A puff of dust and a few speed lines, left behind on every step.
+private struct DerbyDust: View {
+    let size: CGFloat
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<3, id: \.self) { index in
+                let puff = size * (0.16 + 0.05 * CGFloat(index))
+                Circle()
+                    .fill(Color(hex: "#F3E3C3"))
+                    .overlay(Circle().strokeBorder(Theme.ink.opacity(0.45), lineWidth: 1.5))
+                    .frame(width: puff, height: puff)
+                    .offset(x: -size * 0.12 * CGFloat(index), y: size * 0.05 * CGFloat(index % 2))
+            }
+            ForEach(0..<3, id: \.self) { index in
+                Capsule()
+                    .fill(Color.white.opacity(0.85))
+                    .frame(width: size * 0.28, height: max(2, size * 0.04))
+                    .offset(x: -size * 0.2, y: -size * (0.32 - 0.12 * CGFloat(index)))
+            }
+        }
+        .frame(width: size * 0.5, height: size * 0.5)
+        .allowsHitTesting(false)
+    }
+}
+
+/// The white rail along the edge of the course, with its posts.
+private struct DerbyRail: View {
+    let big: Bool
+
+    var body: some View {
+        let bar: CGFloat = big ? 10 : 7
+        Capsule()
+            .fill(Color.white)
+            .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: big ? 3 : 2))
+            .overlay {
+                GeometryReader { box in
+                    let step: CGFloat = big ? 60 : 34
+                    let count = max(1, Int(box.size.width / step))
+                    ForEach(0..<count, id: \.self) { index in
+                        Capsule()
+                            .fill(Theme.ink.opacity(0.35))
+                            .frame(width: big ? 3 : 2, height: bar * 0.5)
+                            .offset(x: step * (CGFloat(index) + 0.5), y: bar * 0.25)
+                    }
                 }
             }
-            .phaseAnimator([0.0, 1.0, 0.0], trigger: horse.moves) { content, hop in
-                content
-                    .offset(y: CGFloat(-hop) * width * 0.3)
-                    .rotationEffect(.degrees(hop * 10))
-            } animation: { _ in
-                .easeOut(duration: 0.16)
-            }
-            .phaseAnimator([0.0, -1.0, 1.0, 0.0], trigger: horse.knocks) { content, shake in
-                content.rotationEffect(.degrees(shake * 16))
-            } animation: { _ in
-                .easeInOut(duration: 0.09)
-            }
+            .frame(height: bar)
     }
 }
 
-/// The checkered finish line.
-private struct DerbyChecker: View {
+/// The turf: dirt at the starting gate, a white start line, mowing stripes, a checkered
+/// finish line and dashed chalk between the lanes.
+private struct DerbyTurf: View {
+    let columns: Int
+    let gate: CGFloat
+    let finish: Int
+    let lanes: Int
+
     var body: some View {
         Canvas { context, size in
-            let cell = max(4, size.width / 4)
+            let col = (size.width - gate) / CGFloat(max(1, columns))
+            let laneHeight = size.height / CGFloat(max(1, lanes))
+            context.fill(Path(CGRect(x: 0, y: 0, width: gate, height: size.height)), with: .color(DerbyLook.dirt))
+            for index in 0..<max(1, columns) {
+                let rect = CGRect(x: gate + col * CGFloat(index), y: 0, width: col, height: size.height)
+                context.fill(Path(rect), with: .color(index % 2 == 0 ? DerbyLook.turf : DerbyLook.turf2))
+            }
+            // The checkered finish.
+            let left = gate + col * CGFloat(finish)
+            let right = min(size.width, left + col)
+            context.fill(Path(CGRect(x: left, y: 0, width: max(0, right - left), height: size.height)), with: .color(Theme.ink))
+            let cell = max(4, col / 4)
             var y: CGFloat = 0
             var row = 0
             while y < size.height {
-                var x: CGFloat = row % 2 == 0 ? 0 : cell
-                while x < size.width {
-                    context.fill(Path(CGRect(x: x, y: y, width: cell, height: cell)), with: .color(Color.white.opacity(0.85)))
+                var x = left + (row % 2 == 0 ? 0 : cell)
+                while x < right - 0.5 {
+                    let rect = CGRect(x: x, y: y, width: min(cell, right - x), height: min(cell, size.height - y))
+                    context.fill(Path(rect), with: .color(Color.white))
                     x += cell * 2
                 }
                 y += cell
                 row += 1
             }
+            // The start line.
+            context.fill(Path(CGRect(x: gate - 1.5, y: 0, width: 3, height: size.height)), with: .color(Color.white))
+            // Chalk between the lanes.
+            for index in stride(from: 1, to: max(1, lanes), by: 1) {
+                var line = Path()
+                let lineY = laneHeight * CGFloat(index)
+                line.move(to: CGPoint(x: gate, y: lineY))
+                line.addLine(to: CGPoint(x: left, y: lineY))
+                context.stroke(line, with: .color(Color.white.opacity(0.75)), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
+            }
+            // The gate stalls.
+            for index in stride(from: 1, to: max(1, lanes), by: 1) {
+                let lineY = laneHeight * CGFloat(index)
+                context.fill(Path(CGRect(x: 0, y: lineY - 1.5, width: gate, height: 3)), with: .color(Theme.ink.opacity(0.6)))
+            }
         }
-        .background(Theme.ink.opacity(0.7))
         .allowsHitTesting(false)
     }
 }

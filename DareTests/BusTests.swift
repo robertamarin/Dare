@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 @testable import Dare
 
 /// Ride the Bus: the four guesses, the ladder resetting on a miss, handing out strikes,
@@ -39,6 +40,16 @@ final class BusTests: XCTestCase {
         XCTAssertEqual(BusRules.rounds(for: 2), 3)
         XCTAssertEqual(BusRules.rounds(for: 5), 2)
         XCTAssertEqual(BusRules.rounds(for: 9), 1)
+    }
+
+    func testTheBusArtShips() {
+        let names = [
+            "Icon-game-bus", "Icon-bus-bus", "Icon-bus-stop", "Icon-bus-ticket", "Icon-bus-endline", "Icon-bus-escape",
+            "Icon-bus-rung-color", "Icon-bus-rung-highlow", "Icon-bus-rung-inout", "Icon-bus-rung-suit",
+        ]
+        for name in names {
+            XCTAssertNotNil(UIImage(named: name), name)
+        }
     }
 
     // MARK: Judging

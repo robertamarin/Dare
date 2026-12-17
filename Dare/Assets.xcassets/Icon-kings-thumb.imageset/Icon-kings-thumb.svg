@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 -15 150 150" width="150" height="150">
+  <g transform="rotate(5 60 60)" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(3 6)" opacity="0.32">
+      <rect x="40" y="6" width="24" height="56" rx="12" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <rect x="30" y="46" width="58" height="56" rx="16" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <rect x="32" y="94" width="54" height="22" rx="5" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+    </g>
+    <g>
+      <rect x="40" y="6" width="24" height="56" rx="12" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <rect x="30" y="46" width="58" height="56" rx="16" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <rect x="32" y="94" width="54" height="22" rx="5" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+    </g>
+    <g>
+      <rect x="32" y="94" width="54" height="22" rx="5" fill="#35C46B" stroke="#24104F" stroke-width="4.5"/>
+<rect x="28" y="90" width="62" height="9" rx="4" fill="#FFFFFF" stroke="#24104F" stroke-width="3.5"/>
+<rect x="30" y="46" width="58" height="50" rx="16" fill="#FFCFA8" stroke="#24104F" stroke-width="4.5"/>
+<rect x="40" y="6" width="24" height="56" rx="12" fill="#FFCFA8" stroke="#24104F" stroke-width="4.5"/>
+<rect x="45" y="11" width="14" height="13" rx="5" fill="#FFE6D5" stroke="#24104F" stroke-width="2.5"/>
+<rect x="62" y="50" width="30" height="13" rx="6.5" fill="#FFCFA8" stroke="#24104F" stroke-width="3.5"/>
+<rect x="62" y="62" width="30" height="13" rx="6.5" fill="#FFCFA8" stroke="#24104F" stroke-width="3.5"/>
+<rect x="62" y="74" width="28" height="13" rx="6.5" fill="#FFCFA8" stroke="#24104F" stroke-width="3.5"/>
+<path d="M45 30 L45 50" stroke="#FFFFFF" stroke-width="4" opacity="0.7"/>
+<path d="M18 22 L21 30 L29 33 L21 36 L18 44 L15 36 L7 33 L15 30 Z" fill="#FACC15" stroke="#24104F" stroke-width="2.5"/>
+<path d="M100 18 L102 23 L107 25 L102 27 L100 32 L98 27 L93 25 L98 23 Z" fill="#FFFFFF" stroke="#24104F" stroke-width="2"/>
+    </g>
+  </g>
+</svg>

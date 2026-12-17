@@ -720,63 +720,49 @@ struct CheatScreen: View {
 
     // MARK: The table
 
-    /// The pile in the middle, face down, with how many cards it holds.
-    private var pileView: some View {
-        let width: CGFloat = stage ? 110 : 72
-        let shown = min(view.pile, 5)
-        return ZStack {
-            if shown == 0 {
-                RoundedRectangle(cornerRadius: width * 0.14, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.4), style: StrokeStyle(lineWidth: 2.5, dash: [7, 5]))
-                    .frame(width: width, height: width * 1.4)
-            } else {
-                ForEach(0..<shown, id: \.self) { index in
-                    PlayingCardView(card: nil, faceUp: false, width: width, back: accent, back2: accent2)
-                        .rotationEffect(.degrees(Double((index * 7 + view.pile * 3) % 17) - 8))
-                        .offset(x: CGFloat(index) * 2, y: CGFloat(-index) * 2)
-                }
+    /// The heap in the middle with a count on it. It grows card by card as plays land.
+    private func pileHeap(width: CGFloat) -> some View {
+        CheatPileHeap(count: view.pile, width: width)
+            .overlay(alignment: .bottomTrailing) {
+                Text(String(view.pile))
+                    .font(Theme.rounded(stage ? 24 : 17, .black))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 3)
+                    .stickerCapsule(Theme.gold, depth: 2, line: 2)
+                    .contentTransition(.numericText())
+                    .animation(.spring(response: 0.4, dampingFraction: 0.7), value: view.pile)
             }
-        }
-        .frame(width: width + 20, height: width * 1.4 + 20)
-        .overlay(alignment: .bottomTrailing) {
-            Text(String(view.pile))
-                .font(Theme.rounded(stage ? 22 : 16, .black))
-                .monospacedDigit()
-                .foregroundStyle(Theme.ink)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 3)
-                .stickerCapsule(Theme.gold, depth: 2, line: 2)
-                .contentTransition(.numericText())
-                .animation(.spring(response: 0.4, dampingFraction: 0.7), value: view.pile)
-        }
-        .animation(.spring(response: 0.35, dampingFraction: 0.7), value: view.pile)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L("cheat.pile.a11y", ["n": String(view.pile)]))
-        .accessibilityIdentifier("cheat-pile")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L("cheat.pile.a11y", ["n": String(view.pile)]))
+            .accessibilityIdentifier("cheat-pile")
     }
 
-    /// The pile, whose turn it is and the rank they have to claim.
+    /// Between plays: the heap, who is up and the rank they have to claim.
     private var boardCard: some View {
-        HStack(spacing: 14) {
-            pileView
+        HStack(spacing: 12) {
+            pileHeap(width: stage ? 96 : 58)
             VStack(alignment: .leading, spacing: 6) {
                 Text(L("cheat.pile", ["n": String(view.pile)]).uppercased())
                     .font(Theme.rounded(stage ? 14 : 12, .black))
                     .opacity(0.75)
-                Text(boardTitle)
-                    .font(Theme.rounded(stage ? 30 : 22, .black))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(boardDetail)
-                    .font(Theme.rounded(stage ? 18 : 14, .bold))
-                    .opacity(0.85)
+                HStack(spacing: 6) {
+                    StickerIcon(name: "Icon-cheat-pokerface", size: stage ? 44 : 30)
+                    Text(L("cheat.board.turn", ["name": view.currentName]))
+                        .font(Theme.rounded(stage ? 30 : 21, .black))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                }
+                Text(L("cheat.board.needs", ["rank": CheatRules.rankName(view.rank)]))
+                    .font(Theme.rounded(stage ? 20 : 15, .heavy))
+                    .foregroundStyle(Theme.gold)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white)
-        .padding(14)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .sticker(accent, radius: 24, depth: 5)
         .padding(.bottom, 5)
@@ -784,29 +770,60 @@ struct CheatScreen: View {
         .accessibilityIdentifier("cheat-board")
     }
 
-    private var boardTitle: String {
-        switch view.phase {
-        case .turn:
-            return L("cheat.board.turn", ["name": view.currentName])
-        case .call, .reveal:
-            if let play = view.lastPlay {
-                return L("cheat.board.says", ["name": play.name, "claim": CheatRules.claim(count: play.count, rank: play.rank)])
+    /// The heap on its own, under the call buttons.
+    private var pileRow: some View {
+        HStack(spacing: 12) {
+            pileHeap(width: stage ? 80 : 48)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("cheat.pile", ["n": String(view.pile)]))
+                    .font(Theme.rounded(stage ? 24 : 18, .black))
+                Text(L("cheat.board.call"))
+                    .font(Theme.rounded(stage ? 17 : 13.5, .bold))
+                    .opacity(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            return ""
-        case .over:
-            return ""
+            Spacer(minLength: 0)
         }
+        .foregroundStyle(.white)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sticker(Theme.surface2, radius: 22, depth: 4)
+        .padding(.bottom, 4)
     }
 
-    private var boardDetail: String {
-        switch view.phase {
-        case .turn:
-            return L("cheat.board.needs", ["rank": CheatRules.rankName(view.rank)])
-        case .call:
-            return L("cheat.board.call")
-        case .reveal, .over:
-            return ""
+    /// What the player just said, as big as it gets: "3 Sevens", with their poker face in the corner.
+    private func claimCard(_ play: CheatRules.Play) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L("cheat.says", ["name": play.name]).uppercased())
+                .font(Theme.rounded(stage ? 17 : 13, .black))
+                .opacity(0.8)
+                .lineLimit(1)
+                .padding(.trailing, stage ? 80 : 56)
+            HStack(spacing: stage ? 18 : 10) {
+                CheatMiniFan(count: play.count, width: stage ? 46 : 30)
+                Text(CheatRules.claim(count: play.count, rank: play.rank))
+                    .font(Theme.rounded(stage ? 66 : 42, .black))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .hardShadow(3)
+                Spacer(minLength: 0)
+            }
         }
+        .foregroundStyle(.white)
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sticker(accent, radius: 26, depth: 6)
+        .overlay(alignment: .topTrailing) {
+            StickerIcon(name: "Icon-cheat-pokerface", size: stage ? 96 : 66)
+                .rotationEffect(.degrees(10))
+                .offset(x: 6, y: -18)
+        }
+        .padding(.top, 14)
+        .padding(.bottom, 6)
+        .partyPop(slam: true)
+        .id("claim-\(play.turn)")
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("cheat-claim")
     }
 
     /// Everyone's name and how many cards they hold. The player up now is gold.
@@ -864,17 +881,21 @@ struct CheatScreen: View {
 
     @ViewBuilder
     private var myTurnStage: some View {
-        PartyHeadline(
-            L("cheat.mine.title", ["rank": CheatRules.rankName(view.rank)]),
-            detail: L("cheat.mine.detail", ["n": String(CheatRules.maxPlay)])
-        )
+        HStack(alignment: .center, spacing: 10) {
+            StickerIcon(name: "Icon-cheat-pokerface", size: 72)
+                .rotationEffect(.degrees(-6))
+            PartyHeadline(
+                L("cheat.mine.title", ["rank": CheatRules.rankName(view.rank)]),
+                detail: L("cheat.mine.detail", ["n": String(CheatRules.maxPlay)])
+            )
+        }
         lastCallRecap
         if let play = view.lastPlay, view.reveal == nil {
             PartyNote(L("cheat.mine.last", ["name": play.name, "claim": CheatRules.claim(count: play.count, rank: play.rank)]))
         }
         HStack(spacing: 8) {
             PartyPill(text: L("cheat.pile", ["n": String(view.pile)]), color: accent)
-            PartyPill(text: L("cheat.picked", ["n": String(picked.count), "of": String(CheatRules.maxPlay)]), color: Theme.surface2)
+            PartyPill(text: L("cheat.picked", ["n": String(picked.count), "of": String(CheatRules.maxPlay)]), color: picked.isEmpty ? Theme.surface2 : Theme.danger)
         }
         handView(pickable: true)
         let ready = !picked.isEmpty
@@ -889,51 +910,37 @@ struct CheatScreen: View {
         PartyNote(L("cheat.mine.secret"))
     }
 
-    /// The cards in this phone's hand, grouped by rank. Picked cards lift.
+    /// This phone's hand as fanned rows of cards, Ace to King. Picked cards lift.
+    /// Rows hold at most seven cards when picking, so every card shows a thumb-wide strip.
     private func handView(pickable: Bool) -> some View {
-        let groups = handGroups
-        let width: CGFloat = pickable ? 58 : 44
-        return FlowLayout(spacing: pickable ? 10 : 6) {
-            ForEach(groups, id: \.rank) { group in
-                HStack(spacing: -width * 0.55) {
-                    ForEach(group.cards) { item in
-                        cardButton(item, width: width, pickable: pickable)
-                    }
+        let width: CGFloat = pickable ? 64 : 42
+        let step: CGFloat = pickable ? 44 : 27
+        let rows = CheatScreen.rows(view.hand, most: pickable ? 7 : 10)
+        return VStack(spacing: pickable ? 2 : -6) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { row in
+                CheatFanRow(cards: row.element, width: width, step: step, picked: picked, pickable: pickable) { id in
+                    toggle(id)
                 }
-                .padding(.top, pickable ? width * 0.14 : 0)
             }
         }
+        .frame(maxWidth: .infinity)
         .accessibilityIdentifier("cheat-hand")
     }
 
-    private struct CheatRankGroup {
-        let rank: Int
-        let cards: [CheatRules.Card]
-    }
-
-    private var handGroups: [CheatRankGroup] {
-        var groups: [CheatRankGroup] = []
-        for card in view.hand {
-            if let last = groups.last, last.rank == card.card.rank {
-                groups[groups.count - 1] = CheatRankGroup(rank: last.rank, cards: last.cards + [card])
-            } else {
-                groups.append(CheatRankGroup(rank: card.card.rank, cards: [card]))
-            }
+    /// Splits a hand into even rows of at most `most` cards.
+    static func rows(_ cards: [CheatRules.Card], most: Int) -> [[CheatRules.Card]] {
+        guard !cards.isEmpty, most > 0 else { return [] }
+        let count = (cards.count + most - 1) / most
+        let base = cards.count / count
+        let extra = cards.count % count
+        var result: [[CheatRules.Card]] = []
+        var start = 0
+        for row in 0..<count {
+            let size = base + (row < extra ? 1 : 0)
+            result.append(Array(cards[start..<(start + size)]))
+            start += size
         }
-        return groups
-    }
-
-    private func cardButton(_ item: CheatRules.Card, width: CGFloat, pickable: Bool) -> some View {
-        let chosen = picked.contains(item.id)
-        return Button {
-            guard pickable else { return }
-            toggle(item.id)
-        } label: {
-            PlayingCardView(card: item.card, width: width, back: accent, back2: accent2, selected: chosen)
-        }
-        .buttonStyle(.plain)
-        .allowsHitTesting(pickable)
-        .accessibilityIdentifier("cheat-card-\(item.id)")
+        return result
     }
 
     private func toggle(_ id: Int) {
@@ -953,7 +960,7 @@ struct CheatScreen: View {
     private var lastCallRecap: some View {
         if let reveal = view.reveal {
             HStack(spacing: 10) {
-                Glyph(reveal.lied ? "masks" : "check", size: 18)
+                StickerIcon(name: reveal.lied ? "Icon-cheat-lie" : "Icon-cheat-true", size: 34)
                 Text(recapText(reveal))
                     .font(Theme.rounded(14, .heavy))
                     .fixedSize(horizontal: false, vertical: true)
@@ -961,8 +968,8 @@ struct CheatScreen: View {
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .sticker(reveal.lied ? Theme.danger : Theme.success, radius: 16, depth: 3, line: 2.5)
+            .padding(.vertical, 8)
+            .sticker(Theme.surface2, radius: 16, depth: 3, line: 2.5)
             .padding(.bottom, 3)
         }
     }
@@ -988,7 +995,9 @@ struct CheatScreen: View {
 
     @ViewBuilder
     private var callStage: some View {
-        boardCard
+        if let play = view.lastPlay {
+            claimCard(play)
+        }
         clockBar
         if onTable {
             HostLine(text: callLine, delay: 0.3)
@@ -996,19 +1005,29 @@ struct CheatScreen: View {
         if ctx.pass && onTable {
             passCall
         } else if view.canCall && !view.passed {
-            callButtons
+            CheatCallButton {
+                PartyFX.play(.strike)
+                send(.call(turn: view.turn))
+            }
+            Button(L("cheat.call.pass")) {
+                PartyFX.tap()
+                send(.pass(turn: view.turn))
+            }
+            .buttonStyle(BigButtonStyle.plainCompact)
+            .accessibilityIdentifier("cheat-pass")
         } else {
             if view.lastPlay?.seat == view.seat {
                 PartyPill(text: L("cheat.call.straightFace"), color: Theme.surface2)
             } else if view.passed {
                 PartyPill(text: L("cheat.call.passed"), color: Theme.surface2)
             }
-            seatsStrip
             if stage {
                 cue(L("cheat.cue.call"), glyph: "hand-raised")
             }
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
         }
+        pileRow
+        seatsStrip
     }
 
     private var callLine: String? {
@@ -1016,29 +1035,14 @@ struct CheatScreen: View {
         return HostSays("cheat.calling", ["name": play.name, "claim": CheatRules.claim(count: play.count, rank: play.rank)], salt: play.name + String(play.turn))
     }
 
-    @ViewBuilder
-    private var callButtons: some View {
-        Button {
-            PartyFX.play(.strike)
-            send(.call(turn: view.turn))
-        } label: {
-            Label(L("cheat.call"), glyph: "hand-raised", size: 24)
-        }
-        .buttonStyle(BigButtonStyle.danger)
-        .accessibilityIdentifier("cheat-call")
-        Button(L("cheat.call.pass")) {
-            PartyFX.tap()
-            send(.pass(turn: view.turn))
-        }
-        .buttonStyle(BigButtonStyle.plain)
-        .accessibilityIdentifier("cheat-pass")
-        seatsStrip
-    }
-
     /// One phone: the phone in the middle asks the table, and whoever calls taps their name.
     @ViewBuilder
     private var passCall: some View {
-        PartyHeadline(L("cheat.ask.title"), detail: L("cheat.ask.detail"))
+        HStack(spacing: 10) {
+            StickerIcon(name: "Icon-cheat-call", size: 70)
+                .rotationEffect(.degrees(-8))
+            PartyHeadline(L("cheat.ask.title"), detail: L("cheat.ask.detail"))
+        }
         PartyPicker(
             choices: view.callers,
             accent: Theme.danger,
@@ -1057,16 +1061,30 @@ struct CheatScreen: View {
 
     // MARK: The reveal
 
+    /// When the first card turns over, and the gap to each next one.
+    private var flipStart: Double { PartyFX.slow ? 0.7 : 0 }
+    private var flipGap: Double { PartyFX.slow ? 0.45 : 0 }
+
+    /// When the verdict stamp comes down: once every card is face up.
+    private func verdictAt(_ reveal: CheatRules.Reveal) -> Double {
+        PartyFX.slow ? flipStart + Double(reveal.cards.count) * flipGap + 0.35 : 0
+    }
+
     @ViewBuilder
     private var revealStage: some View {
         if let reveal = view.reveal {
             CheatCallBanner(caller: reveal.caller, player: reveal.player)
+            Text(L("cheat.says", ["name": reveal.player]) + " " + CheatRules.claim(count: reveal.cards.count, rank: reveal.rank))
+                .font(Theme.rounded(stage ? 26 : 19, .black))
+                .foregroundStyle(Theme.gold)
+                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
             revealCards(reveal)
-            verdict(reveal)
+            pickupCard(reveal)
             if reveal.lied && !reveal.dare.isEmpty {
                 dareCard(reveal)
             }
-            HostLine(text: revealLine(reveal), delay: 0.9)
+            HostLine(text: revealLine(reveal), delay: verdictAt(reveal) + 0.9)
             seatsStrip
             if ctx.isHost {
                 let wins = view.seats.first(where: { $0.seat == reveal.playerSeat })?.cards == 0
@@ -1082,40 +1100,67 @@ struct CheatScreen: View {
         }
     }
 
-    /// The played cards, face up. Every card that isn't the claimed rank gets stamped.
+    /// The played cards turn over one at a time, then the verdict stamp slams down on top of them.
     private func revealCards(_ reveal: CheatRules.Reveal) -> some View {
-        let width: CGFloat = stage ? 120 : 74
+        let width: CGFloat = stage ? 120 : (reveal.cards.count > 3 ? 66 : 76)
+        let stampAt = verdictAt(reveal)
         return HStack(spacing: stage ? 16 : 10) {
             ForEach(Array(reveal.cards.enumerated()), id: \.element.id) { item in
-                let wrong = item.element.card.rank != reveal.rank
-                PlayingCardView(card: item.element.card, width: width, back: accent, back2: accent2)
-                    .overlay(alignment: .top) {
-                        Text(L(wrong ? "cheat.stamp.lie" : "cheat.stamp.true"))
-                            .font(Theme.rounded(stage ? 16 : 12, .black))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .stickerCapsule(wrong ? Theme.danger : Theme.success, depth: 2, line: 2)
-                            .rotationEffect(.degrees(wrong ? -10 : 0))
-                            .offset(y: -10)
-                    }
-                    .partyPop(delay: PartyFX.slow ? 0.2 + Double(item.offset) * 0.25 : 0, slam: wrong)
+                CheatFlipCard(
+                    card: item.element,
+                    width: width,
+                    delay: flipStart + Double(item.offset) * flipGap,
+                    wrong: item.element.card.rank != reveal.rank,
+                    markAt: stampAt
+                )
             }
         }
+        .padding(.top, 16)
+        .padding(.bottom, stage ? 116 : 80)
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
+        .overlay(alignment: .bottom) {
+            CheatVerdictStamp(lied: reveal.lied, size: stage ? 150 : 104, delay: stampAt)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("cheat-revealed")
     }
 
-    private func verdict(_ reveal: CheatRules.Reveal) -> some View {
-        PartyBanner(
-            title: L(reveal.lied ? "cheat.busted" : "cheat.honest", ["name": reveal.player]),
-            detail: L("cheat.takes", ["name": reveal.taker, "n": String(reveal.pile)]),
-            color: reveal.lied ? Theme.danger : Theme.success,
-            icon: PartyGame.cheat.icon
-        )
-        .partyPop(delay: PartyFX.slow ? 0.8 : 0, slam: true)
+    /// Who got buried: the pickup sticker, the verdict and how many cards they took.
+    private func pickupCard(_ reveal: CheatRules.Reveal) -> some View {
+        HStack(spacing: 12) {
+            StickerIcon(name: "Icon-cheat-pickup", size: stage ? 110 : 76)
+                .rotationEffect(.degrees(-4))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L(reveal.lied ? "cheat.busted" : "cheat.honest", ["name": reveal.player]))
+                    .font(Theme.rounded(stage ? 28 : 21, .black))
+                    .hardShadow(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(L("cheat.takes", ["name": reveal.taker, "n": String(reveal.pile)]))
+                    .font(Theme.rounded(stage ? 19 : 14.5, .bold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.white)
+        .padding(14)
+        .padding(.trailing, 22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sticker(reveal.lied ? Theme.danger : Theme.success, radius: 24, depth: 5)
+        .overlay(alignment: .topTrailing) {
+            Text("+" + String(reveal.pile))
+                .font(Theme.rounded(stage ? 24 : 18, .black))
+                .monospacedDigit()
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .stickerCapsule(Theme.gold, depth: 2, line: 2)
+                .rotationEffect(.degrees(8))
+                .offset(x: 6, y: -12)
+        }
+        .padding(.bottom, 5)
+        .partyPop(delay: verdictAt(reveal) + (PartyFX.slow ? 0.45 : 0))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("cheat-pickup")
     }
 
     private func dareCard(_ reveal: CheatRules.Reveal) -> some View {
@@ -1137,7 +1182,7 @@ struct CheatScreen: View {
         .padding(16)
         .sticker(Theme.paper, radius: 22, depth: 5)
         .padding(.bottom, 5)
-        .partyPop(delay: PartyFX.slow ? 1.1 : 0)
+        .partyPop(delay: verdictAt(reveal) + (PartyFX.slow ? 0.7 : 0))
     }
 
     /// The host's take on the call: a busted liar, a bold truth, or a huge pile changing hands.
@@ -1230,6 +1275,18 @@ struct CheatScreen: View {
             .partyPop(delay: PartyFX.slow ? Double(min(item.offset, 10)) * 0.12 : 0)
         }
         if !losers.isEmpty {
+            HStack(spacing: 12) {
+                StickerIcon(name: "Icon-cheat-pickup", size: 70)
+                Text(L("cheat.over.buried", ["names": PartyNames.list(losers)]))
+                    .font(Theme.rounded(18, .black))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .sticker(Theme.surface2, radius: 22, depth: 4)
+            .padding(.bottom, 4)
+            .partyPop(delay: PartyFX.slow ? 0.8 : 0)
             PunishmentCard(
                 loser: losers.joined(separator: " & "),
                 stakes: ctx.stakes,
@@ -1265,27 +1322,269 @@ struct CheatScreen: View {
     }
 }
 
-/// "CHEAT!" slammed onto the screen when someone calls it.
+// MARK: Pieces
+
+/// The pile in the middle: card backs dropped at odd angles, one per card up to a handful.
+/// A bigger pile sits on the heap sticker, so it keeps looking bigger as it grows.
+private struct CheatPileHeap: View {
+    let count: Int
+    let width: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The most card backs drawn one by one.
+    static let shownMax = 8
+
+    private static let angles: [Double] = [-8, 14, -22, 6, 26, -14, 18, -4, 30, -28, 10]
+    private static let xs: [CGFloat] = [0, 0.24, -0.26, 0.1, 0.34, -0.36, -0.08, 0.3, -0.18, 0.18, -0.02]
+    private static let ys: [CGFloat] = [0.04, -0.02, 0.08, -0.08, 0.1, 0.0, -0.12, 0.12, -0.04, 0.06, -0.1]
+
+    var body: some View {
+        let height = width * 1.4
+        let shown = min(count, CheatPileHeap.shownMax)
+        let first = count - shown
+        ZStack {
+            if count == 0 {
+                RoundedRectangle(cornerRadius: width * 0.14, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.4), style: StrokeStyle(lineWidth: 2.5, dash: [7, 5]))
+                    .frame(width: width, height: height)
+            }
+            if count > CheatPileHeap.shownMax {
+                StickerIcon(name: "Icon-cheat-pile", size: width * 2.2)
+                    .offset(y: height * 0.12)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+            // Each card keeps its own angle as newer ones land on top.
+            ForEach(Array(first..<count), id: \.self) { number in
+                PlayingCardView(card: nil, faceUp: false, width: width, back: PartyGame.cheat.accent, back2: PartyGame.cheat.accent2)
+                    .rotationEffect(.degrees(CheatPileHeap.angles[number % CheatPileHeap.angles.count]))
+                    .offset(
+                        x: CheatPileHeap.xs[number % CheatPileHeap.xs.count] * width,
+                        y: CheatPileHeap.ys[number % CheatPileHeap.ys.count] * width
+                    )
+                    .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.offset(y: -height).combined(with: .opacity))
+            }
+        }
+        .frame(width: width * 2.2, height: height * 1.5)
+        .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.62), value: count)
+    }
+}
+
+/// A small fan of face-down cards, one per card claimed.
+private struct CheatMiniFan: View {
+    let count: Int
+    let width: CGFloat
+
+    var body: some View {
+        let shown = max(1, min(count, CheatRules.maxPlay))
+        ZStack {
+            ForEach(0..<shown, id: \.self) { index in
+                let spread = shown > 1 ? Double(index) / Double(shown - 1) - 0.5 : 0
+                PlayingCardView(card: nil, faceUp: false, width: width, back: PartyGame.cheat.accent, back2: PartyGame.cheat.accent2)
+                    .rotationEffect(.degrees(spread * 40), anchor: .bottom)
+                    .offset(x: CGFloat(spread) * width * 0.9)
+            }
+        }
+        .frame(width: width * 2.1, height: width * 1.6)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One row of the hand, fanned on a gentle arc. Every card is its own button.
+private struct CheatFanRow: View {
+    let cards: [CheatRules.Card]
+    let width: CGFloat
+    let step: CGFloat
+    let picked: [Int]
+    let pickable: Bool
+    let onTap: (Int) -> Void
+
+    static func spread(_ index: Int, _ count: Int) -> Double {
+        count > 1 ? Double(index) / Double(count - 1) - 0.5 : 0
+    }
+
+    var body: some View {
+        let count = cards.count
+        let height = width * 1.4
+        let lift = width * 0.16
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(cards.enumerated()), id: \.element.id) { item in
+                let spread = CheatFanRow.spread(item.offset, count)
+                let chosen = picked.contains(item.element.id)
+                Button {
+                    onTap(item.element.id)
+                } label: {
+                    PlayingCardView(card: item.element.card, width: width, back: PartyGame.cheat.accent, back2: PartyGame.cheat.accent2, selected: chosen)
+                }
+                .buttonStyle(.plain)
+                .allowsHitTesting(pickable)
+                .rotationEffect(.degrees(spread * 14), anchor: .bottom)
+                .offset(x: CGFloat(item.offset) * step, y: lift + CGFloat(abs(spread)) * width * 0.18)
+                .accessibilityIdentifier("cheat-card-\(item.element.id)")
+                .accessibilityAddTraits(chosen ? .isSelected : [])
+            }
+        }
+        .frame(width: width + CGFloat(max(0, count - 1)) * step, height: height + lift + width * 0.16, alignment: .topLeading)
+    }
+}
+
+/// The big red button for calling Cheat, with the accusing hand wagging on it.
+private struct CheatCallButton: View {
+    let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                StickerIcon(name: "Icon-cheat-call", size: 76)
+                    .phaseAnimator([false, true]) { content, up in
+                        content
+                            .rotationEffect(.degrees(reduceMotion ? 0 : (up ? 8 : -6)))
+                            .scaleEffect(reduceMotion ? 1 : (up ? 1.08 : 0.96))
+                    } animation: { _ in
+                        .easeInOut(duration: 0.45)
+                    }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("cheat.call"))
+                        .font(Theme.rounded(40, .black))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(L("cheat.call.detail"))
+                        .font(Theme.rounded(14, .heavy))
+                        .opacity(0.9)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.white)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 100)
+        }
+        .buttonStyle(BigButtonStyle.danger)
+        .padding(.bottom, 2)
+        .accessibilityIdentifier("cheat-call")
+    }
+}
+
+/// One played card: face down, then it turns over. A card that isn't the claimed rank gets the liar sticker.
+private struct CheatFlipCard: View {
+    let card: CheatRules.Card
+    let width: CGFloat
+    /// When it turns over, and when its mark lands.
+    let delay: Double
+    let wrong: Bool
+    let markAt: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.partyOnTV) private var onTV
+    @State private var faceUp = !PartyFX.slow
+    @State private var squash = false
+    @State private var marked = !PartyFX.slow
+
+    var body: some View {
+        PlayingCardView(card: card.card, faceUp: faceUp, width: width, back: PartyGame.cheat.accent, back2: PartyGame.cheat.accent2)
+            .scaleEffect(x: squash ? 0.05 : 1, y: 1)
+            .overlay(alignment: .topTrailing) {
+                if marked && wrong {
+                    StickerIcon(name: "Icon-cheat-lie", size: width * 0.55)
+                        .rotationEffect(.degrees(12))
+                        .offset(x: width * 0.2, y: -width * 0.22)
+                        .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 1.8).combined(with: .opacity))
+                }
+            }
+            .onAppear {
+                turnOver()
+            }
+    }
+
+    private func turnOver() {
+        guard PartyFX.slow else { return }
+        let calm = reduceMotion
+        let quiet = onTV
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            if calm {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    faceUp = true
+                }
+            } else {
+                withAnimation(.easeIn(duration: 0.14)) {
+                    squash = true
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                    faceUp = true
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        squash = false
+                    }
+                }
+            }
+            if !quiet {
+                PartyFX.sound("flip")
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + markAt) {
+            withAnimation(calm ? .easeOut(duration: 0.2) : .spring(response: 0.3, dampingFraction: 0.5)) {
+                marked = true
+            }
+        }
+    }
+}
+
+/// The verdict, slammed down on the turned-over cards: the liar stamp or the truth seal, with the word under it.
+private struct CheatVerdictStamp: View {
+    let lied: Bool
+    let size: CGFloat
+    let delay: Double
+    @Environment(\.partyOnTV) private var onTV
+
+    var body: some View {
+        VStack(spacing: -size * 0.12) {
+            StickerIcon(name: lied ? "Icon-cheat-lie" : "Icon-cheat-true", size: size)
+            Text(L(lied ? "cheat.stamp.lie" : "cheat.stamp.true"))
+                .font(Theme.rounded(size * 0.2, .black))
+                .tracking(2)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 3)
+                .stickerCapsule(lied ? Theme.danger : Theme.success, depth: 3, line: 2.5)
+        }
+        .rotationEffect(.degrees(lied ? -10 : 6))
+        .partyPop(delay: delay, slam: true)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("cheat-verdict")
+        .onAppear {
+            guard !onTV else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay + (PartyFX.slow ? 0.1 : 0)) {
+                PartyFX.play(lied ? .strike : .reveal)
+            }
+        }
+    }
+}
+
+/// "CHEAT!" slammed onto the screen when someone calls it, with the accusing hand.
 private struct CheatCallBanner: View {
     let caller: String
     let player: String
     @Environment(\.partyOnTV) private var onTV
 
     var body: some View {
-        VStack(spacing: 4) {
-            Text(L("cheat.called"))
-                .font(Theme.rounded(onTV ? 76 : 52, .black))
-                .foregroundStyle(Theme.danger)
-                .hardShadow(4)
-                .rotationEffect(.degrees(-4))
-            Text(L("cheat.called.by", ["caller": caller, "name": player]))
-                .font(Theme.rounded(onTV ? 22 : 16, .heavy))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 10) {
+            StickerIcon(name: "Icon-cheat-call", size: onTV ? 130 : 92)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L("cheat.called"))
+                    .font(Theme.rounded(onTV ? 72 : 46, .black))
+                    .foregroundStyle(Theme.danger)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .hardShadow(4)
+                Text(L("cheat.called.by", ["caller": caller, "name": player]))
+                    .font(Theme.rounded(onTV ? 22 : 15, .heavy))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
         }
+        .rotationEffect(.degrees(-3))
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
+        .padding(.vertical, 6)
         .partyPop(slam: true)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("cheat-called")

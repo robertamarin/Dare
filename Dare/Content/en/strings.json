@@ -1578,5 +1578,14 @@
   "spoons.over.early.detail": "The game ended early. Most letters takes the punishment.",
   "spoons.over.clean": "Nobody has a letter",
   "spoons.over.clean.detail": "The game ended before anyone was slow. Everyone walks away clean.",
-  "spoons.final.letters": "Letters"
+  "spoons.final.letters": "Letters",
+  "spoons.grab.big": "GRAB!",
+  "spoons.grab.gotBig": "GOT ONE!",
+  "spoons.cam.replay": "REPLAY",
+  "cheat.says": "{name} says",
+  "cheat.call.detail": "Think it's a lie? Call it before anyone else.",
+  "cheat.over.buried": "Buried in cards: {names}",
+  "derby.card.moves": "{suit} gallop a step!",
+  "bus.route.depot": "Start",
+  "bus.ride.lastCard": "One card from freedom"
 }

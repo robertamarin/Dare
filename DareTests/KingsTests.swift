@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 @testable import Dare
 
 /// Tests for Four Kings: the rule deck where the fourth King does every punishment in the Crown.
@@ -332,6 +333,22 @@ final class KingsTests: XCTestCase {
             }
         }
         XCTAssertGreaterThan(wildCards, 0)
+    }
+
+    func testEveryCardHasItsOwnStickerAndColor() {
+        let kinds = KingsRules.Kind.allCases
+        XCTAssertEqual(kinds.count, 13)
+        XCTAssertEqual(Set(kinds.map { $0.sticker }).count, kinds.count, "every card type has its own sticker")
+        for kind in kinds {
+            XCTAssertNotNil(UIImage(named: kind.sticker), "\(kind.sticker) is in the asset catalog")
+        }
+        var art = [KingsArt.crown, KingsArt.crownEmpty, "Icon-game-kings"]
+        art += (0...3).map { KingsArt.pot($0) }
+        for name in art {
+            XCTAssertNotNil(UIImage(named: name), "\(name) is in the asset catalog")
+        }
+        XCTAssertEqual(KingsArt.pot(-1), "Icon-kings-pot0")
+        XCTAssertEqual(KingsArt.pot(9), "Icon-kings-pot3", "a full pot stays full")
     }
 
     func testContentHasNoDrinkingAndNoDashes() throws {

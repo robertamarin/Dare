@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 -15 150 150" width="150" height="150">
+  <g transform="rotate(-4 60 60)" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(3 6)" opacity="0.32">
+     <g>
+      <path d="M73 36 L80 42 L40 94 L32 88 Z" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <ellipse cx="86" cy="26" rx="16" ry="20" transform="rotate(32 86 26)" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <path d="M26 62 C26 52 36 48 46 50 L62 54 C72 56 76 64 74 74 L70 92 C68 102 58 106 48 104 L34 100 C24 97 20 88 22 80 Z" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <path d="M4 58 L16 60" fill="none" stroke="#24104F" stroke-width="22"/>
+      <path d="M2 76 L14 76" fill="none" stroke="#24104F" stroke-width="22"/>
+      <path d="M4 94 L16 92" fill="none" stroke="#24104F" stroke-width="22"/>
+     </g>
+    </g>
+    <g>
+     <g>
+      <path d="M73 36 L80 42 L40 94 L32 88 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <ellipse cx="86" cy="26" rx="16" ry="20" transform="rotate(32 86 26)" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <path d="M26 62 C26 52 36 48 46 50 L62 54 C72 56 76 64 74 74 L70 92 C68 102 58 106 48 104 L34 100 C24 97 20 88 22 80 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <path d="M4 58 L16 60" fill="none" stroke="#FFFFFF" stroke-width="22"/>
+      <path d="M2 76 L14 76" fill="none" stroke="#FFFFFF" stroke-width="22"/>
+      <path d="M4 94 L16 92" fill="none" stroke="#FFFFFF" stroke-width="22"/>
+     </g>
+    </g>
+    <g>
+     <g>
+      <path d="M73 36 L80 42 L40 94 L32 88 Z" fill="#D6E2FF" stroke="#24104F" stroke-width="4.5"/>
+      <ellipse cx="86" cy="26" rx="16" ry="20" transform="rotate(32 86 26)" fill="#D6E2FF" stroke="#24104F" stroke-width="4.5"/>
+      <ellipse cx="87" cy="27" rx="10" ry="13" transform="rotate(32 87 27)" fill="#A9C0F7"/>
+      <path d="M76 20 C78 12 84 8 90 8" fill="none" stroke="#FFFFFF" stroke-width="4" transform="rotate(10 86 26)"/>
+      <path d="M26 62 C26 52 36 48 46 50 L62 54 C72 56 76 64 74 74 L70 92 C68 102 58 106 48 104 L34 100 C24 97 20 88 22 80 Z" fill="#F9A8D4" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M30 70 C40 72 52 74 64 72" fill="none" stroke="#24104F" stroke-width="3.2"/>
+      <path d="M28 82 C38 85 52 87 64 85" fill="none" stroke="#24104F" stroke-width="3.2"/>
+      <path d="M30 93 C40 96 50 97 60 96" fill="none" stroke="#24104F" stroke-width="3.2"/>
+      <path d="M70 66 C74 67 75 72 72 74 M68 80 C72 81 73 86 70 88" fill="none" stroke="#24104F" stroke-width="3"/>
+      <path d="M44 56 C52 44 66 44 70 52 C72 58 66 62 58 62 L48 63 Z" fill="#F9A8D4" stroke="#24104F" stroke-width="4"/>
+      <path d="M30 60 C32 55 37 53 42 54" fill="none" stroke="#FFFFFF" stroke-width="3.5" opacity="0.9"/>
+      <path d="M4 58 L16 60" fill="none" stroke="#24104F" stroke-width="9"/>
+      <path d="M4 58 L16 60" fill="none" stroke="#FFD23F" stroke-width="4.5"/>
+      <path d="M2 76 L14 76" fill="none" stroke="#24104F" stroke-width="9"/>
+      <path d="M2 76 L14 76" fill="none" stroke="#FFD23F" stroke-width="4.5"/>
+      <path d="M4 94 L16 92" fill="none" stroke="#24104F" stroke-width="9"/>
+      <path d="M4 94 L16 92" fill="none" stroke="#FFD23F" stroke-width="4.5"/>
+     </g>
+    </g>
+  </g>
+</svg>
