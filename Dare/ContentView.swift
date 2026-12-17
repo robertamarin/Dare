@@ -3,6 +3,7 @@ import SwiftUI
 /// The root of the app: home, a game in progress, or the game-over screen.
 struct ContentView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private enum Screen: Equatable {
         case home, game, over, guess, party
@@ -29,11 +30,17 @@ struct ContentView: View {
         }
     }
 
+    /// A full screen iPad: each screen is laid out on a canvas and scaled up to fill it (see PadLayout).
+    private var big: Bool {
+        PadCanvas.isPad && sizeClass == .regular
+    }
+
     @ViewBuilder
     private var content: some View {
         if let party = model.party {
+            // The room scales itself on an iPad, so its backdrop still fills the display.
             PartyRootView(room: party)
-                .frame(maxWidth: 700)
+                .frame(maxWidth: big ? nil : 700)
                 .transition(.opacity)
         } else if let guess = model.guess {
             // No Peeking fills the whole screen while a word is up, so it sets its own width.
@@ -41,18 +48,22 @@ struct ContentView: View {
                 .transition(.opacity)
         } else if let game = model.game {
             // On an iPad the game sits in a phone-width column instead of stretching edge to edge.
+            // The dare game itself uses the whole iPad, with a side column when it is on its side.
             Group {
                 if game.isOver {
                     GameOverView(game: game)
+                        .frame(maxWidth: 700)
                 } else {
                     GameView(game: game)
+                        .frame(maxWidth: big ? nil : 700)
                 }
             }
-            .frame(maxWidth: 700)
+            .padCanvas()
             .transition(.opacity)
         } else {
             // The home screen's shelves use the whole width on an iPad.
             HomeView()
+                .padCanvas()
                 .transition(.opacity)
         }
     }

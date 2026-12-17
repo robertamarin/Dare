@@ -2426,4 +2426,139 @@ final class DareTests: XCTestCase {
             }
         }
     }
+
+    // MARK: Be the screen
+
+    /// Sends a frame the way the leader does and reads it back the way a screen does.
+    private func roundTrip(_ frame: ScreenFrame) throws -> ScreenFrame {
+        let data = try JSONEncoder().encode(frame)
+        return try JSONDecoder().decode(ScreenFrame.self, from: data)
+    }
+
+    func testTheBigScreenIsIdleWithoutAGame() throws {
+        let model = try freshModel()
+        let frame = ScreenFrame.current(model: model)
+        XCTAssertEqual(frame, .idle)
+        XCTAssertEqual(try roundTrip(frame), .idle)
+    }
+
+    func testADareGameGoesToTheScreen() throws {
+        let model = try freshModel()
+        for name in ["Ann", "Bo", "Cy"] {
+            _ = model.addPlayer(name)
+        }
+        let deck = try XCTUnwrap(model.content.manifest.decks.first { $0.mode == .strikes && !$0.adult && !$0.premium })
+        _ = model.toggle(deck)
+        model.startGame()
+        let game = try XCTUnwrap(model.game)
+        let frame = ScreenFrame.current(model: model)
+        guard case .dare(let screen) = frame else {
+            return XCTFail("expected a dare frame")
+        }
+        XCTAssertEqual(screen.seats.map(\.name), ["Ann", "Bo", "Cy"])
+        XCTAssertEqual(screen.card, game.current.card)
+        XCTAssertEqual(screen.segments.map(\.text).joined(), game.currentText)
+        XCTAssertEqual(screen.player, game.currentPlayer.name)
+        XCTAssertEqual(screen.strikeLimit, game.settings.strikeLimit)
+        XCTAssertFalse(screen.isOver)
+        XCTAssertEqual(try roundTrip(frame), frame)
+
+        // A move changes the picture, and the new one travels just as well.
+        game.skip()
+        let next = ScreenFrame.current(model: model)
+        XCTAssertNotEqual(next, frame)
+        XCTAssertEqual(try roundTrip(next), next)
+        guard case .dare(let after) = next else {
+            return XCTFail("expected a dare frame")
+        }
+        XCTAssertEqual(after.seats.map(\.strikes), game.players.map(\.strikes))
+        model.endGame()
+    }
+
+    func testFourHeadGoesToTheScreen() throws {
+        let model = try freshModel()
+        _ = model.addPlayer("Ann")
+        _ = model.addPlayer("Bo")
+        let deck = try XCTUnwrap(model.content.manifest.decks.first { $0.mode == .guess && !$0.adult && !$0.premium })
+        _ = model.toggle(deck)
+        model.startGame()
+        let game = try XCTUnwrap(model.guess)
+        game.startTurn()
+        game.mark(correct: true)
+        let frame = ScreenFrame.current(model: model)
+        guard case .guess(let screen) = frame else {
+            return XCTFail("expected a 4Head frame")
+        }
+        XCTAssertEqual(screen.phase, .playing)
+        XCTAssertEqual(screen.player, "Ann")
+        XCTAssertEqual(screen.turnScore, 1)
+        XCTAssertEqual(screen.ranking.map(\.name), ["Ann", "Bo"])
+        XCTAssertEqual(try roundTrip(frame), frame)
+        model.endGame()
+    }
+
+    func testTheScreenNeverGetsTheSecretWord() throws {
+        let secret = deck("s", mode: .guess, cards: (1...12).map {
+            card("s-\($0)", level: nil, kind: .word, text: "Moonquake\($0)")
+        })
+        let game = try XCTUnwrap(GuessGame(playerNames: ["Ann", "Bo"], deck: secret))
+        var shown: [String] = []
+
+        func check() throws {
+            let frame = ScreenFrame.guess(GuessScreen(game: game))
+            let json = try XCTUnwrap(String(data: try JSONEncoder().encode(frame), encoding: .utf8))
+            XCTAssertFalse(json.contains("Moonquake"), "a word reached the screen in phase \(game.phase)")
+            for word in shown {
+                XCTAssertFalse(json.contains(word), word)
+            }
+            XCTAssertEqual(try roundTrip(frame), frame)
+        }
+
+        try check()
+        game.startTurn()
+        for index in 0..<6 {
+            XCTAssertFalse(game.word.isEmpty)
+            shown.append(game.word)
+            try check()
+            game.mark(correct: index % 2 == 0)
+        }
+        shown.append(game.word)
+        game.endTurn()
+        XCTAssertEqual(game.phase, .summary)
+        try check()
+        game.next()
+        try check()
+    }
+
+    func testAPartyRoomGoesToTheScreen() throws {
+        // The lobby of a room on this phone: who is in and the room number.
+        let room = PartyRoom(host: "Host", device: "host", game: .blend, network: false)
+        room.addBot(BotLink(name: "Ava", delay: 0))
+        let lobby = RoomScreen(room: room)
+        XCTAssertTrue(lobby.lobby)
+        XCTAssertNil(lobby.table)
+        XCTAssertEqual(lobby.players, ["Host", "Ava"])
+        XCTAssertEqual(lobby.joinName, "Host")
+        XCTAssertEqual(lobby.code.count, 4)
+        XCTAssertEqual(try roundTrip(.room(lobby)), .room(lobby))
+
+        // One phone passed around: the shared table view goes to the screen, and no secret with it.
+        let model = try freshModel()
+        for name in ["Ann", "Bo", "Cy"] {
+            _ = model.addPlayer(name)
+        }
+        model.startParty(.blend, phones: false)
+        let party = try XCTUnwrap(model.party)
+        let frame = ScreenFrame.current(model: model)
+        guard case .room(let screen) = frame else {
+            return XCTFail("expected a room frame")
+        }
+        XCTAssertFalse(screen.lobby)
+        XCTAssertEqual(screen.game, .blend)
+        XCTAssertEqual(screen.table, party.views[PartySeat.table])
+        let table = try XCTUnwrap(PartyCoder.decode(BlendRules.View.self, try XCTUnwrap(screen.table)))
+        XCTAssertNil(table.word)
+        XCTAssertEqual(try roundTrip(frame), frame)
+        model.endParty()
+    }
 }

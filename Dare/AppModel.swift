@@ -76,6 +76,9 @@ final class AppModel {
     private(set) var guess: GuessGame?
     /// A party room: one phone passed around, a room on this phone, or someone else's room.
     private(set) var party: PartyRoom?
+    /// Sends this phone's big screen to iPads and spare phones nearby that tapped Be the screen.
+    /// Nil until someone taps Connect a screen.
+    private(set) var caster: ScreenCaster?
     /// The id this phone gives a room so it gets its seat back after a drop. The phone's own vendor id,
     /// which a backup never copies to another phone; the saved id only if there is none.
     private var partyDeviceID: String {
@@ -417,6 +420,22 @@ final class AppModel {
     func endParty() {
         party?.close()
         party = nil
+    }
+
+    // MARK: Screens nearby
+
+    /// Starts showing this phone's game on iPads and phones nearby that tap Be the screen.
+    func startScreens() {
+        guard caster == nil else { return }
+        let started = ScreenCaster(model: self, network: !AppModel.isUITest)
+        caster = started
+        started.start()
+    }
+
+    /// Stops sending the game to screens nearby. They show it went away and wait for it to come back.
+    func stopScreens() {
+        caster?.stop()
+        caster = nil
     }
 
     func forgetPlayedCards() {

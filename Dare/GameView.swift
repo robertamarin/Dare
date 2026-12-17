@@ -35,6 +35,7 @@ struct GameView: View {
     /// read the move that is sending it away.
     @State private var lastMove = CardMoveBox()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.padCanvas) private var pad
 
     /// How long the buttons rest after a new card, and after the bomb goes off.
     /// Short in the UI tests, which tap quickly.
@@ -95,34 +96,27 @@ struct GameView: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    topBar
-                    header
-                    ZStack {
-                        CardView(card: card, segments: game.segments, deck: cardDeck, deckTitle: cardDeckTitle, pile: false)
-                            .id(game.turnCount)
-                            // The card leaving stays on top while the next one comes off the pile under it.
-                            .zIndex(-Double(game.turnCount))
-                            .transition(cardTransition)
+        Group {
+            if pad?.wide == true {
+                sideBySide
+            } else {
+                GeometryReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            topBar
+                            header
+                            cardStack
+                                .padding(.vertical, 16)
+                            actions
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.top, 8)
+                        .padding(.bottom, 12)
+                        .frame(minHeight: proxy.size.height)
                     }
-                    // The pile stays put while cards fly off it and are dealt from it.
-                    .background(CardPile(deck: cardDeck))
-                    // The banner sits on the card, so the next player's name stays readable.
-                    .overlay(alignment: .top) {
-                        toastView
-                            .offset(y: -22)
-                    }
-                    .padding(.vertical, 16)
-                    actions
+                    .scrollBounceBehavior(.basedOnSize)
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 8)
-                .padding(.bottom, 12)
-                .frame(minHeight: proxy.size.height)
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
         .sheet(item: $sheet) { item in
             sheetContent(item)
@@ -139,6 +133,96 @@ struct GameView: View {
             bombTask?.cancel()
             bomb = .idle
             lockedUntil = Date().addingTimeInterval(turnLock)
+        }
+    }
+
+    /// The card in play on its pile, with the banner that drops onto it.
+    private var cardStack: some View {
+        ZStack {
+            CardView(card: card, segments: game.segments, deck: cardDeck, deckTitle: cardDeckTitle, pile: false, big: pad != nil)
+                .id(game.turnCount)
+                // The card leaving stays on top while the next one comes off the pile under it.
+                .zIndex(-Double(game.turnCount))
+                .transition(cardTransition)
+        }
+        // The pile stays put while cards fly off it and are dealt from it.
+        .background(CardPile(deck: cardDeck))
+        // The banner sits on the card, so the next player's name stays readable.
+        .overlay(alignment: .top) {
+            toastView
+                .offset(y: -22)
+        }
+    }
+
+    /// An iPad on its side: the card fills the left, and whose turn it is, the buttons and
+    /// everyone's standing sit in a column on the right, within reach.
+    private var sideBySide: some View {
+        VStack(spacing: 0) {
+            topBar
+            HStack(alignment: .top, spacing: 26) {
+                cardStack
+                    .padding(.top, 10)
+                    .padding(.bottom, 18)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                GeometryReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            header
+                            standings
+                                .padding(.top, 18)
+                            // The buttons sit at the bottom, where a hand reaches them.
+                            Spacer(minLength: 18)
+                            actions
+                        }
+                        .padding(.bottom, 12)
+                        .frame(minHeight: proxy.size.height)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                }
+                .frame(width: 330)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+    }
+
+    /// Everyone's strikes or fingers at a glance, the player on turn first. iPad only.
+    @ViewBuilder
+    private var standings: some View {
+        if game.mode == .strikes || game.mode == .fingers {
+            let limit = game.settings.strikeLimit
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("game.scoreboard").uppercased())
+                    .font(Theme.rounded(12, .black))
+                    .foregroundStyle(Theme.muted)
+                ForEach(game.players) { player in
+                    let up = player.id == game.currentPlayer.id && !isEveryoneCard
+                    HStack(spacing: 8) {
+                        Text(player.name)
+                            .font(Theme.rounded(14, .heavy))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Spacer(minLength: 4)
+                        if game.mode == .strikes {
+                            Text(L("game.strikes", ["n": String(player.strikes), "limit": String(limit)]))
+                                .font(Theme.rounded(12, .bold))
+                                .monospacedDigit()
+                                .opacity(0.8)
+                        } else {
+                            Text(L("never.fingers", ["n": String(max(player.fingers, 0))]))
+                                .font(Theme.rounded(12, .bold))
+                                .opacity(0.8)
+                        }
+                    }
+                    .foregroundStyle(up ? Theme.ink : .white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .sticker(up ? Theme.gold : Theme.surface2, radius: 14, depth: 3, line: 2.5)
+                    .padding(.bottom, 2)
+                }
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -897,6 +981,9 @@ struct CardView: View {
     /// so the pile stays put while cards are dealt off it.
     var pile = true
 
+    /// The iPad's dare game: the card is much bigger than a phone's, so its words grow with it.
+    var big = false
+
     @Environment(AppModel.self) private var model
     @State private var remaining: Int? = nil
     @State private var timerTask: Task<Void, Never>? = nil
@@ -918,10 +1005,17 @@ struct CardView: View {
     /// Big enough to read across a table. Longer cards step down so they still fit.
     private var textSize: CGFloat {
         let length = segments.reduce(0) { $0 + $1.text.count }
-        if length > 150 { return 27 }
-        if length > 110 { return 29 }
-        if length > 70 { return 31 }
-        return 34
+        let size: CGFloat
+        if length > 150 {
+            size = 27
+        } else if length > 110 {
+            size = 29
+        } else if length > 70 {
+            size = 31
+        } else {
+            size = 34
+        }
+        return big ? (size * 1.3).rounded() : size
     }
 
     private var showsKind: Bool {

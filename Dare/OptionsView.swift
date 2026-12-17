@@ -109,6 +109,8 @@ struct OptionsView: View {
                 }
             }
         }
+        // On an iPad: a page-sized sheet with bigger type.
+        .padSystemSheet()
         .preferredColorScheme(.dark)
         .alert(L("age.title"), isPresented: $askAge) {
             Button(L("age.confirm")) {

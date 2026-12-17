@@ -96,6 +96,7 @@ struct StakesSheet: View {
             .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
+        .padSheet()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)

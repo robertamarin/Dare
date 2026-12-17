@@ -298,6 +298,8 @@ struct SheetScaffold<Content: View>: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
+        // On an iPad: a page-sized sheet with the type scaled like the screen behind it.
+        .padSheet()
         // On an iPad a half-height sheet is a small floating box that hides the lower buttons.
         .presentationDetents(tall || UIDevice.current.userInterfaceIdiom == .pad ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)

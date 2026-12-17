@@ -121,10 +121,15 @@ struct PartyRootView: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
+                .padColumn(PartyPageWidth.wide)
             content
+                .padColumn(PartyPageWidth.wide)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .transition(.opacity)
         }
+        // On an iPad the room is laid out at phone size and scaled up; the backdrop stays outside
+        // so it still fills the display.
+        .padCanvas()
         .background {
             PartyBackdrop(game: room.game)
                 .animation(.easeInOut(duration: 0.6), value: room.game)
@@ -610,6 +615,7 @@ struct PartyHandBack: View {
 
 struct PartyLobby: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.padCanvas) private var pad
     let room: PartyRoom
     @State private var askAge = false
 
@@ -636,16 +642,22 @@ struct PartyLobby: View {
                 }
                 if room.isHost {
                     PartySection(L("party.pickGame"))
-                    ForEach(PartyGame.allCases) { game in
-                        gameRow(game)
-                        if game == .blend && room.game == .blend {
-                            UndercoverSwitch(on: Binding(
-                                get: { room.settings.undercover },
-                                set: { value in
-                                    room.settings.undercover = value
-                                    model.prefs.undercover = value
-                                }
-                            ))
+                    if pad != nil {
+                        // On an iPad the games sit two to a row, the switch under them.
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 6) {
+                            ForEach(PartyGame.allCases) { game in
+                                gameRow(game, even: true)
+                            }
+                        }
+                        if room.game == .blend {
+                            undercoverSwitch
+                        }
+                    } else {
+                        ForEach(PartyGame.allCases) { game in
+                            gameRow(game)
+                            if game == .blend && room.game == .blend {
+                                undercoverSwitch
+                            }
                         }
                     }
                     PartySection(L("home.heat"))
@@ -750,7 +762,18 @@ struct PartyLobby: View {
         .padding(.bottom, 6)
     }
 
-    private func gameRow(_ game: PartyGame) -> some View {
+    private var undercoverSwitch: some View {
+        UndercoverSwitch(on: Binding(
+            get: { room.settings.undercover },
+            set: { value in
+                room.settings.undercover = value
+                model.prefs.undercover = value
+            }
+        ))
+    }
+
+    /// `even` gives every row the same height, for the iPad's grid of games.
+    private func gameRow(_ game: PartyGame, even: Bool = false) -> some View {
         let picked = room.game == game
         return Button {
             guard room.isHost else { return }
@@ -776,6 +799,7 @@ struct PartyLobby: View {
                     Glyph("check", size: 27)
                 }
             }
+            .frame(minHeight: even ? 74 : nil)
             .foregroundStyle(.white)
             .padding(12)
             .sticker(picked ? game.accent : Theme.surface2, radius: 20, depth: picked ? 2 : 4)
@@ -825,6 +849,7 @@ struct PartyPeopleSheet: View {
             .padding(.top, 28)
             .padding(.bottom, 24)
         }
+        .padSheet()
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)
@@ -1064,6 +1089,7 @@ struct PartyPage<Content: View>: View {
     /// The id of a view in the content to scroll to whenever it changes, like the newest step of a replay.
     var scrollTarget: Int? = nil
     let content: Content
+    @Environment(\.padCanvas) private var pad
 
     init(game: PartyGame, kicker: String, dark: Bool = false, scrolls: Bool = true, scrollTarget: Int? = nil, @ViewBuilder content: () -> Content) {
         self.game = game
@@ -1078,29 +1104,44 @@ struct PartyPage<Content: View>: View {
         Group {
             if scrolls {
                 ScrollViewReader { proxy in
-                    ScrollView {
-                        page
-                    }
-                    .scrollDismissesKeyboard(.interactively)
-                    .onChange(of: scrollTarget) { _, target in
-                        guard let target = target else { return }
-                        // A moment later, once the new view is laid out.
-                        DispatchQueue.main.async {
-                            withAnimation(.easeInOut(duration: 0.4)) {
-                                proxy.scrollTo(target, anchor: .bottom)
+                    scroller
+                        .scrollDismissesKeyboard(.interactively)
+                        .onChange(of: scrollTarget) { _, target in
+                            guard let target = target else { return }
+                            // A moment later, once the new view is laid out.
+                            DispatchQueue.main.async {
+                                withAnimation(.easeInOut(duration: 0.4)) {
+                                    proxy.scrollTo(target, anchor: .bottom)
+                                }
                             }
                         }
-                    }
                 }
             } else {
                 page
-                    .frame(maxHeight: .infinity, alignment: .top)
+                    .frame(maxHeight: .infinity, alignment: pad != nil ? .center : .top)
             }
         }
         .background {
             if dark {
                 Color.black.opacity(0.35)
                     .ignoresSafeArea()
+            }
+        }
+    }
+
+    /// On an iPad a short page sits in the middle of the screen instead of hugging the top.
+    @ViewBuilder
+    private var scroller: some View {
+        if pad != nil {
+            GeometryReader { box in
+                ScrollView {
+                    page
+                        .frame(minHeight: box.size.height, alignment: .center)
+                }
+            }
+        } else {
+            ScrollView {
+                page
             }
         }
     }
@@ -1125,10 +1166,16 @@ struct PartyPage<Content: View>: View {
             .padding(.horizontal, 20)
             .padding(.top, 4)
             .padding(.bottom, scrolls ? 30 : 12)
-            // On an iPad the page stays a comfortable width in the middle.
-            .frame(maxWidth: 640)
+            // On an iPad the page stays a comfortable width in the middle, a little wider on its side.
+            .frame(maxWidth: pad?.wide == true ? PartyPageWidth.wide : PartyPageWidth.narrow)
             .frame(maxWidth: .infinity)
     }
+}
+
+/// How wide a party page gets on an iPad, in canvas points.
+enum PartyPageWidth {
+    static let narrow: CGFloat = 640
+    static let wide: CGFloat = 800
 }
 
 /// A text box for the games where everyone types.
@@ -1349,10 +1396,16 @@ struct PartyPicker: View {
     var confirmKey = "party.confirm"
     let onPick: (Int) -> Void
     @State private var selected: Int?
+    @Environment(\.padCanvas) private var pad
+
+    /// Two names to a row; three on an iPad when there are plenty of them.
+    private var columnCount: Int {
+        pad != nil && choices.count > 4 ? 3 : 2
+    }
 
     var body: some View {
         VStack(spacing: 12) {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columnCount), spacing: 12) {
                 ForEach(choices) { choice in
                     Button {
                         PartyFX.play(.pick)

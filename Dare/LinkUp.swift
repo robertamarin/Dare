@@ -422,6 +422,8 @@ struct LinksScreen: View {
     let view: LinksRules.View
     let ctx: PartyContext
     @Environment(\.partyOnTV) private var onTV
+    /// On an iPad the board spreads out: five words to a row, bigger tiles and type.
+    @Environment(\.padCanvas) private var pad
     @State private var clue = ""
     @State private var number = 2
     @State private var armed: Int?
@@ -684,7 +686,7 @@ struct LinksScreen: View {
     }
 
     private var grid: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 4), spacing: 9) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: pad != nil ? 10 : 7), count: pad != nil ? 5 : 4), spacing: pad != nil ? 12 : 9) {
             ForEach(view.cards) { card in
                 tile(card)
             }
@@ -714,14 +716,14 @@ struct LinksScreen: View {
                         .opacity(0.85)
                 }
                 Text(card.word)
-                    .font(Theme.rounded(card.word.count > 8 ? 12 : 13.5, .heavy))
+                    .font(Theme.rounded(wordSize(card.word), .heavy))
                     .lineLimit(2)
                     .minimumScaleFactor(0.6)
                     .multilineTextAlignment(.center)
                     .strikethrough(card.flipped && card.tile == .plain)
             }
             .foregroundStyle(card.flipped ? Color.white : Theme.ink)
-            .frame(maxWidth: .infinity, minHeight: 58)
+            .frame(maxWidth: .infinity, minHeight: pad != nil ? 76 : 58)
             .padding(.horizontal, 4)
             .background(
                 StickerPlate(
@@ -753,6 +755,14 @@ struct LinksScreen: View {
 
     private func model_tap() {
         PartyFX.tap()
+    }
+
+    /// Long words a little smaller, so they still fit their tile.
+    private func wordSize(_ word: String) -> CGFloat {
+        if pad != nil {
+            return word.count > 8 ? 15 : 17
+        }
+        return word.count > 8 ? 12 : 13.5
     }
 
     private func tileColor(_ tile: LinksRules.Tile?) -> Color {

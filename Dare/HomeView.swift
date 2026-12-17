@@ -93,69 +93,128 @@ struct HomeView: View {
     @State private var hero = 0
     /// The carousel holds still for a while after someone swipes it.
     @State private var heroPausedUntil = Date.distantPast
+    /// This device is being the big screen for a game on another phone.
+    @State private var screenMode = false
     @FocusState private var nameFocused: Bool
+    /// The iPad canvas: the shelves become grids of big tiles (see PadLayout).
+    @Environment(\.padCanvas) private var pad
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    topBar
-                    heroCarousel(proxy)
-                    playersSection
-                        .id("players")
-                    heatSection
-                        .padding(.horizontal, 20)
-                        .padding(.top, 18)
-                    stakesRow
-                        .padding(.horizontal, 20)
-                        .padding(.top, 12)
-                    lineupShelf(proxy)
-                    phonesShelf
-                    deckShelf(
-                        id: "shelf-dares",
-                        title: L("home.shelf.dares"),
-                        hint: L("home.mixHint"),
-                        decks: decks { $0.mode == .strikes },
-                        house: true
-                    )
-                    houseRow
-                        .padding(.horizontal, 20)
-                        .padding(.top, 14)
-                    deckShelf(
-                        id: "shelf-never",
-                        title: L("home.shelf.never"),
-                        hint: L("home.shelf.never.hint"),
-                        decks: decks { $0.mode == .fingers || $0.mode == .chat },
-                        house: false
-                    )
-                    deckShelf(
-                        id: "shelf-peek",
-                        title: L("home.shelf.peek"),
-                        hint: L("guess.homeHint"),
-                        decks: decks { $0.mode == .guess },
-                        house: false
-                    )
+            pages(proxy)
+                .scrollDismissesKeyboard(.interactively)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if !model.activeSelection.isEmpty {
+                        bottomBar(proxy)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
                 }
-                .padding(.top, 6)
-                .padding(.bottom, 28)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !model.activeSelection.isEmpty {
-                    bottomBar(proxy)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: model.activeSelection.isEmpty)
         .sheet(item: $sheet) { item in
             sheetContent(item)
                 .environment(model)
         }
+        .fullScreenCover(isPresented: $screenMode) {
+            ScreenModeView()
+                .environment(model)
+                // Being the screen draws its own big layout, never the iPad canvas's.
+                .environment(\.padCanvas, nil)
+        }
     }
 
     private func decks(_ include: (DeckInfo) -> Bool) -> [DeckInfo] {
         model.content.manifest.decks.filter(include)
+    }
+
+    // MARK: Layout
+
+    /// One long page. On an iPad on its side, tonight's setup gets its own column on the left
+    /// and the games scroll on the right.
+    @ViewBuilder
+    private func pages(_ proxy: ScrollViewProxy) -> some View {
+        if pad?.wide == true {
+            sideBySide(proxy)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    topBar
+                    heroCarousel(proxy)
+                    tonightSections
+                    gameSections(proxy)
+                }
+                .padding(.top, 6)
+                .padding(.bottom, 28)
+            }
+        }
+    }
+
+    private func sideBySide(_ proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            topBar
+            HStack(alignment: .top, spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        tonightSections
+                    }
+                    .padding(.bottom, 28)
+                }
+                .frame(width: 370)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        heroCarousel(proxy)
+                        gameSections(proxy)
+                    }
+                    .padding(.bottom, 28)
+                }
+            }
+        }
+        .padding(.top, 6)
+    }
+
+    /// Who's playing, how wild, and what the loser does.
+    @ViewBuilder
+    private var tonightSections: some View {
+        playersSection
+            .id("players")
+        heatSection
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+        stakesRow
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+    }
+
+    /// Every game and deck, shelf by shelf.
+    @ViewBuilder
+    private func gameSections(_ proxy: ScrollViewProxy) -> some View {
+        lineupShelf(proxy)
+        phonesShelf
+        deckShelf(
+            id: "shelf-dares",
+            title: L("home.shelf.dares"),
+            hint: L("home.mixHint"),
+            decks: decks { $0.mode == .strikes },
+            house: true
+        )
+        houseRow
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+        deckShelf(
+            id: "shelf-never",
+            title: L("home.shelf.never"),
+            hint: L("home.shelf.never.hint"),
+            decks: decks { $0.mode == .fingers || $0.mode == .chat },
+            house: false
+        )
+        deckShelf(
+            id: "shelf-peek",
+            title: L("home.shelf.peek"),
+            hint: L("guess.homeHint"),
+            decks: decks { $0.mode == .guess },
+            house: false
+        )
+        bigScreenSection
     }
 
     // MARK: Top
@@ -217,12 +276,18 @@ struct HomeView: View {
             .frame(width: 44, height: 44)
     }
 
+    /// The carousel is a poster on an iPad: taller, with a bigger sticker and title.
+    private var heroHeight: CGFloat {
+        guard let pad = pad else { return 290 }
+        return pad.wide ? 340 : 380
+    }
+
     private func heroCarousel(_ proxy: ScrollViewProxy) -> some View {
         let games = HomeGame.featured
         return VStack(spacing: 10) {
             TabView(selection: $hero) {
                 ForEach(Array(games.enumerated()), id: \.offset) { item in
-                    HeroCard(game: item.element) {
+                    HeroCard(game: item.element, big: pad != nil) {
                         open(item.element, proxy)
                     }
                     .padding(.horizontal, 20)
@@ -232,7 +297,7 @@ struct HomeView: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: 290)
+            .frame(height: heroHeight)
             .simultaneousGesture(DragGesture().onChanged { _ in
                 heroPausedUntil = Date().addingTimeInterval(15)
             })
@@ -357,7 +422,39 @@ struct HomeView: View {
         .padding(.horizontal, 20)
     }
 
+    /// On an iPad a shelf is a grid of big tiles instead of a strip that scrolls sideways.
+    private func shelfGrid<Tiles: View>(minimum: CGFloat, @ViewBuilder tiles: () -> Tiles) -> some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: minimum), spacing: 14, alignment: .top)],
+            alignment: .leading,
+            spacing: 14
+        ) {
+            tiles()
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
     private func lineupShelf(_ proxy: ScrollViewProxy) -> some View {
+        if pad != nil {
+            VStack(alignment: .leading, spacing: 12) {
+                shelfHeader(L("home.shelf.lineup"), hint: L("home.shelf.lineup.hint"))
+                shelfGrid(minimum: 120) {
+                    ForEach(HomeGame.allCases) { game in
+                        PosterCard(game: game, fill: true) {
+                            open(game, proxy)
+                        }
+                    }
+                }
+            }
+            .padding(.top, 28)
+        } else {
+            phoneLineupShelf(proxy)
+        }
+    }
+
+    private func phoneLineupShelf(_ proxy: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             shelfHeader(L("home.shelf.lineup"), hint: L("home.shelf.lineup.hint"))
             ScrollView(.horizontal, showsIndicators: false) {
@@ -377,7 +474,27 @@ struct HomeView: View {
         .padding(.top, 28)
     }
 
+    @ViewBuilder
     private var phonesShelf: some View {
+        if pad != nil {
+            VStack(alignment: .leading, spacing: 12) {
+                shelfHeader(L("home.shelf.phones"), hint: L("home.shelf.phones.hint"))
+                shelfGrid(minimum: 260) {
+                    ForEach(PartyGame.allCases) { game in
+                        WideGameCard(game: game, fill: true) {
+                            model.tap()
+                            sheet = .game(game)
+                        }
+                    }
+                }
+            }
+            .padding(.top, 28)
+        } else {
+            phonePhonesShelf
+        }
+    }
+
+    private var phonePhonesShelf: some View {
         VStack(alignment: .leading, spacing: 12) {
             shelfHeader(L("home.shelf.phones"), hint: L("home.shelf.phones.hint"))
             ScrollView(.horizontal, showsIndicators: false) {
@@ -398,7 +515,47 @@ struct HomeView: View {
         .padding(.top, 28)
     }
 
+    @ViewBuilder
     private func deckShelf(id: String, title: String, hint: String, decks: [DeckInfo], house: Bool) -> some View {
+        if pad != nil {
+            VStack(alignment: .leading, spacing: 12) {
+                shelfHeader(title, hint: hint)
+                shelfGrid(minimum: 160) {
+                    ForEach(decks) { deck in
+                        gridDeck(deck, locked: model.isLocked(deck))
+                            .accessibilityIdentifier("deck-" + deck.id)
+                    }
+                    if house && !model.prefs.house.isEmpty {
+                        gridDeck(ContentStore.houseInfo, locked: false)
+                            .accessibilityIdentifier("deck-house")
+                    }
+                }
+            }
+            .padding(.top, 28)
+            .id(id)
+        } else {
+            phoneDeckShelf(id: id, title: title, hint: hint, decks: decks, house: house)
+        }
+    }
+
+    /// One deck in an iPad shelf's grid.
+    private func gridDeck(_ deck: DeckInfo, locked: Bool) -> some View {
+        Button {
+            tapped(deck)
+        } label: {
+            DeckTile(
+                deck: deck,
+                file: model.content.deck(deck.id),
+                selected: model.isSelected(deck),
+                locked: locked,
+                tall: true
+            )
+        }
+        .buttonStyle(.plain)
+        .frame(height: 224)
+    }
+
+    private func phoneDeckShelf(id: String, title: String, hint: String, decks: [DeckInfo], house: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             shelfHeader(title, hint: hint)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -445,6 +602,52 @@ struct HomeView: View {
         }
         .padding(.top, 28)
         .id(id)
+    }
+
+    /// A TV, an iPad or a spare phone as the big screen: this device can be the screen,
+    /// or this phone can send its game to one.
+    private var bigScreenSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            shelfHeader(L("home.shelf.screen"), hint: L("home.shelf.screen.hint"))
+            VStack(spacing: 12) {
+                screenModeRow
+                TVButton()
+            }
+            .padding(.horizontal, 20)
+        }
+        .padding(.top, 28)
+    }
+
+    /// Opens Be the screen on this device.
+    private var screenModeRow: some View {
+        Button {
+            screenMode = true
+        } label: {
+            HStack(spacing: 10) {
+                StickerIcon(name: "Icon-radar", size: 54)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("screen.entry"))
+                        .font(Theme.rounded(17, .heavy))
+                    Text(L("screen.entry.detail"))
+                        .font(Theme.rounded(13, .semibold))
+                        .foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Glyph("chevron", size: 17)
+                    .foregroundStyle(Theme.muted)
+            }
+            .foregroundStyle(.white)
+            .padding(.leading, 8)
+            .padding(.trailing, 14)
+            .padding(.vertical, 8)
+            .sticker(Theme.surface2, radius: 22, depth: 5)
+            .padding(.bottom, 5)
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("screen-mode")
     }
 
     /// The way into the House Deck editor.
@@ -707,6 +910,8 @@ extension View {
 /// The big card in the carousel at the top of the home screen.
 struct HeroCard: View {
     let game: HomeGame
+    /// The iPad's taller carousel: a bigger sticker, title and blobs.
+    var big = false
     let onPlay: () -> Void
 
     private let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
@@ -718,20 +923,20 @@ struct HeroCard: View {
                     .overlay(alignment: .topTrailing) {
                         Circle()
                             .fill(game.accent2)
-                            .frame(width: 270, height: 270)
-                            .offset(x: 80, y: -110)
+                            .frame(width: big ? 380 : 270, height: big ? 380 : 270)
+                            .offset(x: big ? 110 : 80, y: big ? -150 : -110)
                     }
                     .overlay(alignment: .bottomLeading) {
                         Circle()
                             .fill(game.accent2.opacity(0.35))
-                            .frame(width: 150, height: 150)
-                            .offset(x: -50, y: 70)
+                            .frame(width: big ? 210 : 150, height: big ? 210 : 150)
+                            .offset(x: big ? -70 : -50, y: big ? 96 : 70)
                     }
                     .overlay(alignment: .topTrailing) {
-                        StickerIcon(name: game.icon, size: 140)
+                        StickerIcon(name: game.icon, size: big ? 200 : 140)
                             .bob()
-                            .padding(.top, 14)
-                            .padding(.trailing, 16)
+                            .padding(.top, big ? 22 : 14)
+                            .padding(.trailing, big ? 26 : 16)
                     }
                     .clipShape(shape)
                 VStack(alignment: .leading, spacing: 6) {
@@ -750,15 +955,15 @@ struct HeroCard: View {
                             .background(Theme.ink.opacity(0.35), in: Capsule())
                     }
                     Text(game.title)
-                        .font(Theme.rounded(36, .black))
+                        .font(Theme.rounded(big ? 46 : 36, .black))
                         .hardShadow(3)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                     Text(game.tagline)
-                        .font(Theme.rounded(15, .bold))
+                        .font(Theme.rounded(big ? 17 : 15, .bold))
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.trailing, 40)
+                        .padding(.trailing, big ? 120 : 40)
                     HStack(spacing: 6) {
                         Glyph("play", size: 15)
                         Text(L("home.hero.play"))
@@ -770,7 +975,7 @@ struct HeroCard: View {
                     .stickerCapsule(Color.white)
                     .padding(.top, 6)
                 }
-                .padding(20)
+                .padding(big ? 26 : 20)
             }
             .foregroundStyle(.white)
             .background(shape.fill(Theme.ink).offset(y: 7))
@@ -786,6 +991,8 @@ struct HeroCard: View {
 /// A tall poster for one game, in the lineup shelf.
 struct PosterCard: View {
     let game: HomeGame
+    /// Fills its column in the iPad's grid instead of a fixed width.
+    var fill = false
     let onOpen: () -> Void
 
     private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -807,7 +1014,7 @@ struct PosterCard: View {
                     .lineLimit(2)
             }
             .foregroundStyle(.white)
-            .frame(width: 128, height: 178, alignment: .topLeading)
+            .modifier(TileFrame(fill: fill, width: 128, height: 178))
             .padding(14)
             .background(
                 ZStack {
@@ -844,6 +1051,8 @@ struct PosterCard: View {
 /// A wide card for a game played on everyone's phone.
 struct WideGameCard: View {
     let game: PartyGame
+    /// Fills its column in the iPad's grid instead of a fixed width.
+    var fill = false
     let onOpen: () -> Void
 
     var body: some View {
@@ -866,7 +1075,7 @@ struct WideGameCard: View {
                 Spacer(minLength: 0)
             }
             .foregroundStyle(.white)
-            .frame(width: 250, height: 118, alignment: .topLeading)
+            .modifier(TileFrame(fill: fill, width: 250, height: 118))
             .padding(14)
             .sticker(LinearGradient(colors: [game.accent, game.accent2], startPoint: .topLeading, endPoint: .bottomTrailing), radius: 24, depth: 6)
             .padding(.bottom, 6)
@@ -877,11 +1086,38 @@ struct WideGameCard: View {
     }
 }
 
+/// A home tile's size: fixed on a shelf, or as wide as its column in the iPad's grid.
+private struct TileFrame: ViewModifier {
+    let fill: Bool
+    let width: CGFloat
+    let height: CGFloat
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if fill {
+            content.frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
+        } else {
+            content.frame(width: width, height: height, alignment: .topLeading)
+        }
+    }
+}
+
 /// The page for one party game: what it is, how it plays, and the two ways to start it.
 struct PartyGameSheet: View {
     @Environment(AppModel.self) private var model
     let game: PartyGame
     let onStart: (Bool) -> Void
+    @State private var newName = ""
+    @FocusState private var typing: Bool
+
+    private func addName() {
+        if model.addPlayer(newName) {
+            newName = ""
+            PartyFX.play(.pick)
+        }
+        // Keep the keyboard up while names are still missing.
+        typing = model.prefs.names.count < game.minPlayers
+    }
 
     var body: some View {
         let missing = max(0, game.minPlayers - model.prefs.names.count)
@@ -957,16 +1193,55 @@ struct PartyGameSheet: View {
                 .buttonStyle(missing == 0 ? BigButtonStyle.white : BigButtonStyle.off)
                 .disabled(missing > 0)
                 .accessibilityIdentifier("play-pass")
-                Text(missing > 0 ? L("party.mode.pass.need", ["n": String(missing)]) : L(game.bestOnPhones ? "party.mode.pass.typing" : "party.mode.pass.detail"))
-                    .font(Theme.rounded(13, .semibold))
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
+                if missing > 0 {
+                    // Add the missing names right here instead of sending people back to the home screen.
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(L("party.mode.pass.add", ["n": String(missing), "game": game.title]))
+                            .font(Theme.rounded(15, .heavy))
+                            .foregroundStyle(Theme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !model.prefs.names.isEmpty {
+                            Text(model.prefs.names.joined(separator: ", "))
+                                .font(Theme.rounded(13, .bold))
+                                .foregroundStyle(Theme.ink.opacity(0.7))
+                        }
+                        HStack(spacing: 8) {
+                            TextField(L("home.addPlayer"), text: $newName)
+                                .font(Theme.rounded(17, .bold))
+                                .foregroundStyle(Theme.ink)
+                                .textInputAutocapitalization(.words)
+                                .autocorrectionDisabled()
+                                .submitLabel(.done)
+                                .focused($typing)
+                                .onSubmit(addName)
+                                .padding(.horizontal, 14)
+                                .frame(height: 48)
+                                .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .accessibilityIdentifier("sheet-add-name")
+                            Button(action: addName) {
+                                Glyph("plus", size: 20)
+                                    .foregroundStyle(Theme.ink)
+                                    .frame(width: 48, height: 48)
+                                    .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
+                            .accessibilityLabel(L("home.addPlayer"))
+                        }
+                    }
+                    .padding(14)
+                    .sticker(Theme.gold, radius: 20, depth: 4)
+                } else {
+                    Text(L(game.bestOnPhones ? "party.mode.pass.typing" : "party.mode.pass.detail"))
+                        .font(Theme.rounded(13, .semibold))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 20)
             .padding(.top, 28)
             .padding(.bottom, 24)
         }
+        .padSheet()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)

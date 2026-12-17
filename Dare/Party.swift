@@ -797,7 +797,7 @@ final class PartyRoom {
     }
 
     /// Works out every view again and sends the ones that changed.
-    /// A TV was hooked up: fill in the shared screen for it.
+    /// A TV was hooked up, or an iPad became the screen: fill in the shared screen for it.
     func refreshTV() {
         refresh()
     }
@@ -818,7 +818,7 @@ final class PartyRoom {
             if views[0] != mine {
                 views = [0: mine]
             }
-            if TVScreen.connected {
+            if TVScreen.connected || ScreenNet.casting {
                 let table = rules.viewData(for: PartySeat.table)
                 if tableView != table {
                     tableView = table

@@ -128,6 +128,7 @@ struct HallOfShameView: View {
             .padding(.top, 24)
             .padding(.bottom, 24)
         }
+        .padSheet()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)

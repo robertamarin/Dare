@@ -82,8 +82,11 @@ struct GuessView: View {
     var body: some View {
         ZStack {
             if stage == .upright {
+                // On an iPad the upright screens are scaled up to fill it (see PadLayout).
+                // The sideways board already fills the display, so it stays as it is.
                 uprightScreen
                     .frame(maxWidth: 700)
+                    .padCanvas()
                     .transition(.opacity)
             } else {
                 sidewaysScreen

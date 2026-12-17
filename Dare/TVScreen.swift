@@ -56,19 +56,205 @@ extension EnvironmentValues {
     }
 }
 
+/// The big screen on a TV. It draws the same frame an iPad or a spare phone gets over Wi-Fi
+/// (ScreenLink.swift), so the two always look the same.
 struct TVView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        ScreenFrameView(frame: ScreenFrame.current(model: model))
+    }
+}
+
+// MARK: What the big screen shows
+
+/// Everything the big screen shows at one moment, as plain values. A TV draws it straight
+/// from the game on this phone; a screen over Wi-Fi gets it sent as JSON.
+enum ScreenFrame: Codable, Equatable {
+    /// No game yet: the logo and how to start.
+    case idle
+    case dare(DareScreen)
+    case guess(GuessScreen)
+    case room(RoomScreen)
+
+    /// What this phone's big screen shows right now. A party room comes first, then a dare game, then 4Head.
+    static func current(model: AppModel) -> ScreenFrame {
+        if let room = model.party {
+            return .room(RoomScreen(room: room))
+        } else if let game = model.game {
+            return .dare(DareScreen(game: game, content: model.content))
+        } else if let guess = model.guess {
+            return .guess(GuessScreen(game: guess))
+        }
+        return .idle
+    }
+}
+
+/// A dare game on the big screen: whose turn, the card, and how close everyone is to losing.
+struct DareScreen: Codable, Equatable {
+    struct Seat: Codable, Equatable {
+        var name: String
+        var strikes: Int
+        var fingers: Int
+    }
+
+    /// A piece of the card text. Names are drawn in the deck's color.
+    struct Piece: Codable, Equatable {
+        var text: String
+        var isName: Bool
+    }
+
+    var mode: GameMode
+    /// The player whose turn it is.
+    var player: String
+    /// Votes, Time Bombs and group rules are for the whole table.
+    var everyone: Bool
+    var card: Card
+    var pieces: [Piece]
+    var deck: DeckInfo?
+    var deckTitle: String
+    var turnCount: Int
+    var turn: Int
+    var strikeLimit: Int
+    var seats: [Seat]
+    var isOver: Bool
+    var loserCount: Int
+    var loserNames: String
+
+    init(game: GameEngine, content: ContentStore) {
+        let deck = content.info(game.current.deckID) ?? content.info(game.deckIDs.first ?? "")
+        self.mode = game.mode
+        self.player = game.currentPlayer.name
+        self.everyone = game.isEveryoneCard
+        self.card = game.current.card
+        self.pieces = game.segments.map { Piece(text: $0.text, isName: $0.isName) }
+        self.deck = deck
+        if let deck = deck {
+            self.deckTitle = content.deck(deck.id)?.title ?? ""
+        } else {
+            self.deckTitle = ""
+        }
+        self.turnCount = game.turnCount
+        self.turn = game.turn
+        self.strikeLimit = game.settings.strikeLimit
+        self.seats = game.players.map { Seat(name: $0.name, strikes: $0.strikes, fingers: $0.fingers) }
+        self.isOver = game.isOver
+        self.loserCount = game.losers.count
+        self.loserNames = game.loserNames
+    }
+
+    /// The card text the way CardView takes it.
+    var segments: [TextSegment] {
+        pieces.enumerated().map { TextSegment(id: $0.offset, text: $0.element.text, isName: $0.element.isName) }
+    }
+}
+
+/// 4Head on the big screen. Never the word: the guesser is facing the screen.
+struct GuessScreen: Codable, Equatable {
+    enum Phase: String, Codable {
+        case ready, playing, summary, over
+    }
+
+    struct Row: Codable, Equatable {
+        var id: Int
+        var name: String
+        var score: Int
+    }
+
+    var deckID: String
+    var title: String
+    var phase: Phase
+    /// The player with the phone on their forehead.
+    var player: String
+    var playerID: Int
+    /// Who gets the phone next, or the current player while it is being handed over.
+    var upNext: String
+    var turnScore: Int
+    var lap: Int
+    var ranking: [Row]
+    var isOver: Bool
+
+    init(game: GuessGame) {
+        self.deckID = game.deck.id
+        self.title = game.title
+        switch game.phase {
+        case .ready: self.phase = .ready
+        case .playing: self.phase = .playing
+        case .summary: self.phase = .summary
+        case .over: self.phase = .over
+        }
+        self.player = game.currentPlayer.name
+        self.playerID = game.currentPlayer.id
+        if game.phase == .summary, let next = game.nextPlayer {
+            self.upNext = next.name
+        } else {
+            self.upNext = game.currentPlayer.name
+        }
+        self.turnScore = game.turnScore
+        self.lap = game.lap
+        self.ranking = game.ranking.map { Row(id: $0.id, name: $0.name, score: $0.score) }
+        self.isOver = game.isOver
+    }
+}
+
+/// A party room on the big screen: the lobby, or the shared table view of the game.
+struct RoomScreen: Codable, Equatable {
+    var game: PartyGame
+    /// Still in the lobby (or a guest still looking for a room).
+    var lobby: Bool
+    /// The shared table view of the game, encoded the way the rules made it. Nil in the lobby.
+    var table: Data?
+    /// The name the game screens use for whoever runs the game.
+    var hostName: String
+    /// The room's owner, for "pick Sam's room".
+    var joinName: String
+    /// The four digit room number, or empty.
+    var code: String
+    var players: [String]
+    var stakes: String
+    var forfeit: String
+
+    init(room: PartyRoom) {
+        let lobby = room.stage == .lobby || room.stage == .finding
+        self.game = room.game
+        self.lobby = lobby
+        if lobby {
+            self.table = nil
+        } else {
+            self.table = room.mode == .pass ? room.views[PartySeat.table] : room.tableView
+        }
+        self.hostName = room.mode == .pass ? L("party.group") : room.name(0)
+        self.joinName = room.name(0)
+        if room.roomName.contains(" #"), let code = room.roomName.components(separatedBy: " #").last {
+            self.code = code
+        } else {
+            self.code = ""
+        }
+        self.players = room.players.map { $0.name }
+        self.stakes = room.stakes
+        self.forfeit = room.forfeit
+    }
+}
+
+/// Draws one frame of the big screen, on a TV or on an iPad or phone acting as the screen.
+struct ScreenFrameView: View {
+    let frame: ScreenFrame
+
+    var body: some View {
         ZStack {
             ScreenBackground()
-            if let room = model.party {
+            switch frame {
+            case .room(let room):
                 TVRoomView(room: room)
-            } else if let game = model.game {
-                TVScaled { TVDareView(game: game) }
-            } else if let guess = model.guess {
-                TVScaled { TVGuessView(game: guess) }
-            } else {
+            case .dare(let dare):
+                TVScaled { portrait in
+                    TVDareView(screen: dare, portrait: portrait)
+                }
+            case .guess(let guess):
+                TVScaled { portrait in
+                    TVGuessView(screen: guess, portrait: portrait)
+                }
+            case .idle:
                 TVIdle()
             }
         }
@@ -94,11 +280,7 @@ private struct TVIdle: View {
 }
 
 private struct TVRoomView: View {
-    let room: PartyRoom
-
-    private var data: Data? {
-        room.mode == .pass ? room.views[PartySeat.table] : room.tableView
-    }
+    let room: RoomScreen
 
     var body: some View {
         ZStack {
@@ -106,9 +288,9 @@ private struct TVRoomView: View {
             GeometryReader { box in
                 let scale = max(1, min(box.size.height / 720, 2.2))
                 Group {
-                    if room.stage == .lobby || room.stage == .finding {
+                    if room.lobby {
                         TVLobby(room: room)
-                    } else if let data = data {
+                    } else if let data = room.table {
                         PartyGameView(
                             game: room.game,
                             data: data,
@@ -116,7 +298,7 @@ private struct TVRoomView: View {
                                 seat: PartySeat.table,
                                 isHost: false,
                                 pass: false,
-                                hostName: room.mode == .pass ? L("party.group") : room.name(0),
+                                hostName: room.hostName,
                                 stakes: room.stakes,
                                 forfeit: room.forfeit,
                                 send: { _ in }
@@ -135,46 +317,88 @@ private struct TVRoomView: View {
     }
 }
 
-/// "Put it on the TV": a card that opens a short how-to. Apps can't start screen mirroring
-/// themselves, so the sheet walks people through Control Center.
+/// "Put it on a big screen": a card that opens a short how-to. An iPad or a spare phone can be
+/// the screen over Wi-Fi (ScreenLink.swift). Apps can't start screen mirroring themselves,
+/// so for a TV the sheet walks people through Control Center.
 struct TVButton: View {
+    @Environment(AppModel.self) private var model
     @State private var open = false
 
     var body: some View {
-        Button {
-            open = true
-        } label: {
-            HStack(spacing: 14) {
-                StickerIcon(name: "Icon-tv", size: 54)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L(TVScreen.connected ? "tv.button.on" : "tv.button"))
-                        .font(Theme.rounded(18, .black))
-                    Text(L("tv.button.detail"))
-                        .font(Theme.rounded(13, .bold))
-                        .opacity(0.75)
-                        .fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 8) {
+            Button {
+                open = true
+            } label: {
+                HStack(spacing: 14) {
+                    StickerIcon(name: "Icon-tv", size: 54)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L(TVScreen.connected ? "tv.button.on" : "tv.button"))
+                            .font(Theme.rounded(18, .black))
+                        Text(L("tv.button.detail"))
+                            .font(Theme.rounded(13, .bold))
+                            .opacity(0.75)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
+                .foregroundStyle(.white)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .sticker(Theme.surface2, radius: 20, depth: 4, line: 2.5)
             }
-            .foregroundStyle(.white)
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .sticker(Theme.surface2, radius: 20, depth: 4, line: 2.5)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("tv-button")
+            if let caster = model.caster {
+                ScreenCastBar(caster: caster) {
+                    model.tap()
+                    model.stopScreens()
+                }
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("tv-button")
         .sheet(isPresented: $open) {
             TVGuide()
+                .environment(model)
         }
     }
 }
 
 private struct TVGuide: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         SheetScaffold(title: L("tv.guide.title")) {
             StickerIcon(name: "Icon-tv", size: 110)
                 .frame(maxWidth: .infinity)
                 .partyPop()
+            // An iPad or a spare phone on the same Wi-Fi.
+            Text(L("tv.guide.device.title"))
+                .font(Theme.rounded(20, .black))
+                .hardShadow(2)
+                .padding(.top, 4)
+            Text(L("tv.guide.device.detail"))
+                .font(Theme.rounded(16, .bold))
+                .fixedSize(horizontal: false, vertical: true)
+            if let caster = model.caster {
+                ScreenCastBar(caster: caster) {
+                    model.tap()
+                    model.stopScreens()
+                }
+            } else {
+                Button {
+                    model.tap()
+                    model.startScreens()
+                } label: {
+                    Label(L("tv.guide.device.go"), glyph: "antenna")
+                }
+                .buttonStyle(BigButtonStyle(background: AnyShapeStyle(Theme.gold), foreground: Theme.ink))
+                .accessibilityIdentifier("screen-connect")
+                .padding(.top, 2)
+            }
+            // A TV, by AirPlay.
+            Text(L("tv.guide.tv.title"))
+                .font(Theme.rounded(20, .black))
+                .hardShadow(2)
+                .padding(.top, 14)
             ForEach(1...4, id: \.self) { step in
                 HStack(alignment: .top, spacing: 12) {
                     Text(String(step))
@@ -198,15 +422,20 @@ private struct TVGuide: View {
     }
 }
 
-/// Lays out a 1280 x 720 screen and scales it to fill whatever TV is connected.
+/// Lays out a 1280 x 720 screen and scales it to fill whatever TV is connected. A screen that
+/// stands upright (an iPad in portrait, a phone) gets an 800 x 1280 layout instead, so it fills
+/// the glass rather than sitting in a thin strip.
 private struct TVScaled<Content: View>: View {
-    @ViewBuilder let content: () -> Content
+    @ViewBuilder let content: (Bool) -> Content
 
     var body: some View {
         GeometryReader { box in
-            let scale = min(box.size.width / 1280, box.size.height / 720)
-            content()
-                .frame(width: 1280, height: 720)
+            let portrait = box.size.height > box.size.width
+            let width: CGFloat = portrait ? 800 : 1280
+            let height: CGFloat = portrait ? 1280 : 720
+            let scale = min(box.size.width / width, box.size.height / height)
+            content(portrait)
+                .frame(width: width, height: height)
                 .scaleEffect(scale)
                 .frame(width: box.size.width, height: box.size.height)
         }
@@ -215,56 +444,63 @@ private struct TVScaled<Content: View>: View {
 
 /// A dare game on the big screen: whose turn, the card, and how close everyone is to losing.
 private struct TVDareView: View {
-    @Environment(AppModel.self) private var model
-    let game: GameEngine
-
-    private var card: Card { game.current.card }
-
-    private var deck: DeckInfo? {
-        model.content.info(game.current.deckID) ?? model.content.info(game.deckIDs.first ?? "")
-    }
-
-    private var deckTitle: String {
-        guard let deck = deck else { return "" }
-        return model.content.deck(deck.id)?.title ?? ""
-    }
-
-    private var isEveryoneCard: Bool {
-        game.mode == .strikes && (card.kind == .vote || card.kind == .bomb || game.isGroupRule)
-    }
+    let screen: DareScreen
+    /// An upright screen: the card on top, the standings under it.
+    var portrait = false
 
     var body: some View {
-        HStack(alignment: .center, spacing: 48) {
-            VStack(alignment: .leading, spacing: 18) {
-                if game.isOver {
-                    Text(game.losers.count > 1
-                         ? L("tv.loses", ["names": game.loserNames])
-                         : L("tv.loses.one", ["name": game.loserNames]))
-                        .font(Theme.rounded(56, .black))
-                        .hardShadow(4)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.5)
-                        .partyPop()
-                    StickerIcon(name: "Icon-skull", size: 200)
-                        .partyPop(delay: 0.2)
-                        .frame(maxWidth: .infinity)
-                } else {
-                    Text(isEveryoneCard ? L("game.everyone") : game.currentPlayer.name)
-                        .font(Theme.rounded(54, .black))
-                        .hardShadow(4)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                    CardView(card: card, segments: game.segments, deck: deck, deckTitle: deckTitle)
-                        .id(game.turnCount)
-                        .transition(.asymmetric(insertion: .scale(scale: 0.9).combined(with: .opacity), removal: .opacity))
+        Group {
+            if portrait {
+                VStack(spacing: 36) {
+                    main
+                        .frame(width: 704)
+                        .frame(maxHeight: .infinity)
+                    standings
+                        .frame(width: 704)
+                }
+            } else {
+                HStack(alignment: .center, spacing: 48) {
+                    main
+                        .frame(width: 700)
+                    standings
+                        .frame(width: 400)
                 }
             }
-            .frame(width: 700)
-            .animation(.spring(response: 0.4, dampingFraction: 0.8), value: game.turnCount)
-            standings
-                .frame(width: 400)
         }
         .padding(48)
+    }
+
+    private var main: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if screen.isOver {
+                Text(screen.loserCount > 1
+                     ? L("tv.loses", ["names": screen.loserNames])
+                     : L("tv.loses.one", ["name": screen.loserNames]))
+                    .font(Theme.rounded(56, .black))
+                    .hardShadow(4)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.5)
+                    .partyPop()
+                StickerIcon(name: "Icon-skull", size: 200)
+                    .partyPop(delay: 0.2)
+                    .frame(maxWidth: .infinity)
+            } else {
+                Text(screen.everyone ? L("game.everyone") : screen.player)
+                    .font(Theme.rounded(54, .black))
+                    .hardShadow(4)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                CardView(card: screen.card, segments: screen.segments, deck: screen.deck, deckTitle: screen.deckTitle)
+                    .id(screen.turnCount)
+                    .transition(.asymmetric(insertion: .scale(scale: 0.9).combined(with: .opacity), removal: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: screen.turnCount)
+    }
+
+    /// Two columns on an upright screen with a big table, so twelve names still fit.
+    private var twoColumns: Bool {
+        portrait && screen.seats.count > 5
     }
 
     private var standings: some View {
@@ -272,36 +508,46 @@ private struct TVDareView: View {
             Text(L("tv.standings"))
                 .font(Theme.rounded(22, .black))
                 .foregroundStyle(Theme.gold)
-            ForEach(Array(game.players.enumerated()), id: \.offset) { index, player in
-                HStack(spacing: 12) {
-                    Text(player.name)
-                        .font(Theme.rounded(24, .heavy))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    Spacer(minLength: 8)
-                    marks(player)
+            if twoColumns {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    rows
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .sticker(index == game.turn && !game.isOver ? Theme.surface2 : Theme.surface, radius: 16, depth: 3, line: index == game.turn && !game.isOver ? 3 : 2)
+            } else {
+                rows
             }
         }
     }
 
+    private var rows: some View {
+        ForEach(Array(screen.seats.enumerated()), id: \.offset) { index, seat in
+            HStack(spacing: 12) {
+                Text(seat.name)
+                    .font(Theme.rounded(24, .heavy))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Spacer(minLength: 8)
+                marks(seat)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .sticker(index == screen.turn && !screen.isOver ? Theme.surface2 : Theme.surface, radius: 16, depth: 3, line: index == screen.turn && !screen.isOver ? 3 : 2)
+        }
+    }
+
     @ViewBuilder
-    private func marks(_ player: PlayerState) -> some View {
-        switch game.mode {
+    private func marks(_ seat: DareScreen.Seat) -> some View {
+        switch screen.mode {
         case .strikes:
-            let limit = game.settings.strikeLimit
+            let limit = screen.strikeLimit
             HStack(spacing: 3) {
                 ForEach(0..<limit, id: \.self) { index in
-                    StrikeMark(filled: index < player.strikes, size: limit > 10 ? 12 : 16)
+                    StrikeMark(filled: index < seat.strikes, size: limit > 10 || twoColumns ? 12 : 16)
                 }
             }
         case .fingers:
-            Text(String(player.fingers))
+            Text(String(seat.fingers))
                 .font(Theme.rounded(26, .black))
-                .foregroundStyle(player.fingers <= 1 ? Theme.danger : Theme.gold)
+                .foregroundStyle(seat.fingers <= 1 ? Theme.danger : Theme.gold)
         case .chat, .guess:
             EmptyView()
         }
@@ -310,83 +556,113 @@ private struct TVDareView: View {
 
 /// 4Head on the big screen. Never the word: the guesser is facing the TV.
 private struct TVGuessView: View {
-    let game: GuessGame
-
-    private var upNext: String {
-        if game.phase == .summary, let next = game.nextPlayer {
-            return next.name
-        }
-        return game.currentPlayer.name
-    }
+    let screen: GuessScreen
+    /// An upright screen: the turn on top, the scores under it.
+    var portrait = false
 
     var body: some View {
-        HStack(alignment: .center, spacing: 48) {
-            VStack(spacing: 22) {
-                StickerIcon(name: "Icon-" + game.deck.id, size: 170)
-                    .partyPop()
-                Text(game.title)
-                    .font(Theme.rounded(28, .black))
-                    .foregroundStyle(Theme.gold)
-                switch game.phase {
-                case .playing:
-                    Text(L("tv.guess.up", ["name": game.currentPlayer.name]))
-                        .font(Theme.rounded(54, .black))
-                        .hardShadow(4)
-                        .multilineTextAlignment(.center)
-                    Text(L("tv.guess.noPeek"))
-                        .font(Theme.rounded(26, .heavy))
-                        .multilineTextAlignment(.center)
-                        .opacity(0.9)
-                    Text(L("tv.guess.got", ["n": String(game.turnScore)]))
-                        .font(Theme.rounded(40, .black))
-                        .foregroundStyle(Theme.ink)
-                        .padding(.horizontal, 28)
-                        .padding(.vertical, 12)
-                        .stickerCapsule(Theme.gold, depth: 4, line: 3)
-                        .contentTransition(.numericText())
-                        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: game.turnScore)
-                case .over:
-                    Text(L("tv.guess.final"))
-                        .font(Theme.rounded(54, .black))
-                        .hardShadow(4)
-                case .ready, .summary:
-                    Text(L("tv.guess.ready", ["name": upNext]))
-                        .font(Theme.rounded(50, .black))
-                        .hardShadow(4)
-                        .multilineTextAlignment(.center)
+        Group {
+            if portrait {
+                VStack(spacing: 40) {
+                    main
+                        .frame(width: 704)
+                        .frame(maxHeight: .infinity)
+                    scores
+                        .frame(width: 704)
+                }
+            } else {
+                HStack(alignment: .center, spacing: 48) {
+                    main
+                        .frame(width: 680)
+                    scores
+                        .frame(width: 420)
                 }
             }
-            .frame(width: 680)
-            VStack(alignment: .leading, spacing: 12) {
-                Text(L("tv.guess.lap", ["n": String(game.lap)]))
-                    .font(Theme.rounded(22, .black))
-                    .foregroundStyle(Theme.gold)
-                ForEach(game.ranking, id: \.id) { player in
-                    HStack {
-                        Text(player.name)
-                            .font(Theme.rounded(26, .heavy))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                        Spacer(minLength: 8)
-                        Text(String(player.score))
-                            .font(Theme.rounded(30, .black))
-                            .foregroundStyle(Theme.gold)
-                            .contentTransition(.numericText())
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 10)
-                    .sticker(player.id == game.currentPlayer.id && !game.isOver ? Theme.surface2 : Theme.surface, radius: 16, depth: 3, line: 2)
-                }
-            }
-            .frame(width: 420)
-            .animation(.spring(response: 0.4, dampingFraction: 0.8), value: game.ranking.map(\.id))
         }
         .padding(48)
+    }
+
+    private var main: some View {
+        VStack(spacing: 22) {
+            StickerIcon(name: "Icon-" + screen.deckID, size: 170)
+                .partyPop()
+            Text(screen.title)
+                .font(Theme.rounded(28, .black))
+                .foregroundStyle(Theme.gold)
+            switch screen.phase {
+            case .playing:
+                Text(L("tv.guess.up", ["name": screen.player]))
+                    .font(Theme.rounded(54, .black))
+                    .hardShadow(4)
+                    .multilineTextAlignment(.center)
+                Text(L("tv.guess.noPeek"))
+                    .font(Theme.rounded(26, .heavy))
+                    .multilineTextAlignment(.center)
+                    .opacity(0.9)
+                Text(L("tv.guess.got", ["n": String(screen.turnScore)]))
+                    .font(Theme.rounded(40, .black))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 28)
+                    .padding(.vertical, 12)
+                    .stickerCapsule(Theme.gold, depth: 4, line: 3)
+                    .contentTransition(.numericText())
+                    .animation(.spring(response: 0.3, dampingFraction: 0.6), value: screen.turnScore)
+            case .over:
+                Text(L("tv.guess.final"))
+                    .font(Theme.rounded(54, .black))
+                    .hardShadow(4)
+            case .ready, .summary:
+                Text(L("tv.guess.ready", ["name": screen.upNext]))
+                    .font(Theme.rounded(50, .black))
+                    .hardShadow(4)
+                    .multilineTextAlignment(.center)
+            }
+        }
+    }
+
+    /// Two columns on an upright screen with a big group.
+    private var twoColumns: Bool {
+        portrait && screen.ranking.count > 5
+    }
+
+    private var scores: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L("tv.guess.lap", ["n": String(screen.lap)]))
+                .font(Theme.rounded(22, .black))
+                .foregroundStyle(Theme.gold)
+            if twoColumns {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    rows
+                }
+            } else {
+                rows
+            }
+        }
+        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: screen.ranking.map(\.id))
+    }
+
+    private var rows: some View {
+        ForEach(screen.ranking, id: \.id) { player in
+            HStack {
+                Text(player.name)
+                    .font(Theme.rounded(26, .heavy))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Spacer(minLength: 8)
+                Text(String(player.score))
+                    .font(Theme.rounded(30, .black))
+                    .foregroundStyle(Theme.gold)
+                    .contentTransition(.numericText())
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .sticker(player.id == screen.playerID && !screen.isOver ? Theme.surface2 : Theme.surface, radius: 16, depth: 3, line: 2)
+        }
     }
 }
 
 private struct TVLobby: View {
-    let room: PartyRoom
+    let room: RoomScreen
 
     var body: some View {
         VStack(spacing: 18) {
@@ -396,12 +672,12 @@ private struct TVLobby: View {
             Text(room.game.title)
                 .font(Theme.rounded(44, .black))
                 .hardShadow(4)
-            Text(L("tv.join", ["name": room.name(0)]))
+            Text(L("tv.join", ["name": room.joinName]))
                 .font(Theme.rounded(20, .heavy))
                 .multilineTextAlignment(.center)
                 .opacity(0.9)
-            if let code = room.roomName.components(separatedBy: " #").last, room.roomName.contains(" #") {
-                Text(L("party.code", ["code": code]))
+            if !room.code.isEmpty {
+                Text(L("party.code", ["code": room.code]))
                     .font(Theme.rounded(26, .black))
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 22)
@@ -409,8 +685,8 @@ private struct TVLobby: View {
                     .stickerCapsule(Theme.gold, depth: 4, line: 3)
             }
             FlowLayout(spacing: 10) {
-                ForEach(room.players) { player in
-                    Text(player.name)
+                ForEach(Array(room.players.enumerated()), id: \.offset) { item in
+                    Text(item.element)
                         .font(Theme.rounded(20, .heavy))
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, 16)
