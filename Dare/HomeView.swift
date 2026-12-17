@@ -117,16 +117,23 @@ struct HomeView: View {
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: model.activeSelection.isEmpty)
         .onChange(of: spicyHidden) { _, hidden in
-            // Tucked-away decks leave tonight's mix too, so nothing 18+ plays by surprise.
-            guard hidden else { return }
-            let adult = Set(model.content.manifest.decks.filter(\.adult).map(\.id))
-            if model.prefs.selected.contains(where: { adult.contains($0) }) {
-                model.prefs.selected.removeAll { adult.contains($0) }
-            }
+            if hidden { dropHiddenDecks() }
+        }
+        .onAppear {
+            // A group that saved 18+ picks and opens the app already at Chill or Classic loses them too.
+            if spicyHidden { dropHiddenDecks() }
         }
         .sheet(item: $sheet) { item in
             sheetContent(item)
                 .environment(model)
+        }
+    }
+
+    /// Tucked-away decks leave tonight's mix too, so nothing 18+ plays by surprise.
+    private func dropHiddenDecks() {
+        let adult = Set(model.content.manifest.decks.filter(\.adult).map(\.id))
+        if model.prefs.selected.contains(where: { adult.contains($0) }) {
+            model.prefs.selected.removeAll { adult.contains($0) }
         }
     }
 

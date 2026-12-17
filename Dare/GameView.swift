@@ -131,6 +131,15 @@ struct GameView: View {
                 }
             }
         }
+        .overlay {
+            HostEntrance(
+                moment: "intro." + entranceKey,
+                title: L("home.game." + (entranceKey == "never" ? "never" : "dares")),
+                icon: entranceKey == "never" ? "Icon-never" : "Icon-daredevil",
+                accent: entranceKey == "never" ? Color(hex: "#F59E0B") : Color(hex: "#FF2D6F"),
+                values: ["name": game.players.indices.contains(game.turn) ? game.players[game.turn].name : ""]
+            )
+        }
         .sheet(item: $sheet) { item in
             sheetContent(item)
         }
@@ -201,12 +210,21 @@ struct GameView: View {
         return HostNote(text: text, mood: mood)
     }
 
+    /// Which opening the Host gives: Dares, Never Have I Ever, or questions.
+    private var entranceKey: String {
+        switch game.mode {
+        case .fingers: return "never"
+        case .chat: return "chat"
+        default: return "dares"
+        }
+    }
+
     /// The Host's note under the player's name: his face and one line.
     @ViewBuilder
     private var hostNoteView: some View {
         if let shown = hostNote {
             HStack(alignment: .center, spacing: 8) {
-                HostFace(mood: shown.mood, size: 34)
+                HostFace(mood: shown.mood, size: 48)
                 Text(shown.text)
                     .font(Theme.rounded(13.5, .heavy))
                     .foregroundStyle(.white)
@@ -434,7 +452,7 @@ struct GameView: View {
                 if let roast = toast.roast {
                     HStack(alignment: .center, spacing: 8) {
                         // The Host delivers the roast: he laughs at strikes and has opinions about the rest.
-                        HostFace(mood: toast.marks != nil ? .cackle : HostMood.face(for: roast), size: 40)
+                        HostFace(mood: toast.marks != nil ? .cackle : HostMood.face(for: roast), size: 60)
                             .accessibilityHidden(true)
                         Text(roast)
                             .font(Theme.rounded(14, .bold))

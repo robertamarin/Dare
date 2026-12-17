@@ -97,6 +97,10 @@
   "Everyone fills the bowl with words. Round one, describe it. Round two, one word only. Round three, act it out. Same words every round, so pay attention.",
   "Two teams, one bowl, three rounds that get harder. By round three you'll be miming a word nobody can say out loud."
  ],
+ "intro.dares": ["Good evening. I'm your host, and I'll be keeping score. {name}, you're up first. No pressure. Some pressure.", "Here's how this works. Do the card or take a strike. Too many strikes and the punishment is yours. {name}, go.", "I've read every card in this deck. Some of you are not ready. {name}, let's find out if you are."],
+ "intro.chat": ["Questions only tonight. Nobody loses, but everybody talks. {name}, you're first.", "Easy rules. Answer honestly, or at least entertainingly. {name}, start us off."],
+ "intro.never": ["Everyone holds up ten fingers. Done it? Put one down. Run out first and the punishment is yours.", "Never Have I Ever. Be honest. I'll know if you're not. I won't, but act like I will."],
+ "intro.peek": ["Phone on your forehead, screen facing out. Everyone else gives clues. Tip it down if you get it, up to pass.", "You can't see the word. Everyone else can. Make them work for it. Tip it down when you get it, up to pass."],
  "lobby.welcome": [
   "Good evening. I'm your host. {name} invited me, so blame {name}.",
   "Welcome to {name}'s room. I'll be judging all of you. Quietly. Then loudly.",

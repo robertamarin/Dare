@@ -106,6 +106,9 @@ struct GuessView: View {
                 uprightScreen
                     .frame(maxWidth: 700)
                     .padCanvas()
+                    .overlay {
+                        HostEntrance(moment: "intro.peek", title: L("home.game.peek"), icon: "Icon-peek-mix", accent: Color(hex: "#F97316"))
+                    }
                     .transition(.opacity)
             } else {
                 sidewaysScreen

@@ -1224,7 +1224,7 @@ final class DareTests: XCTestCase {
         act(rules, spoke, from: first)
         XCTAssertEqual(rules.speaking, second)
         // Someone else can't end a turn, but the clock can, and so can the host.
-        let bystander = try XCTUnwrap([1, 2, 3].first(where: { $0 != rules.speaking }))
+        let bystander: Int = try XCTUnwrap(([1, 2, 3] as [Int]).first(where: { $0 != rules.speaking }))
         act(rules, BlendRules.Action.spoke(clock: rules.clock), from: bystander)
         XCTAssertEqual(rules.speaking, second)
         let turn = rules.view(for: PartySeat.table)

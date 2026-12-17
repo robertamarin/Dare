@@ -377,6 +377,81 @@ enum HostMood: String {
     }
 }
 
+/// The Host walks on when a pass-the-phone game starts (Dares, Never Have I Ever, questions, 4Head):
+/// the game's sticker, its name and his opening line. Once per game per launch, tap to close,
+/// and he leaves by himself after a few seconds.
+struct HostEntrance: View {
+    /// The host.json moment, like "intro.dares".
+    let moment: String
+    let title: String
+    let icon: String
+    let accent: Color
+    var values: [String: String] = [:]
+    private static var introduced: Set<String> = []
+    @State private var showing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if showing {
+                Color.black.opacity(0.55)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+                VStack(spacing: 14) {
+                    StickerIcon(name: icon, size: 88)
+                        .bob()
+                    Text(L("party.intro.kicker"))
+                        .font(Theme.rounded(13, .black))
+                        .tracking(1.2)
+                        .foregroundStyle(Theme.gold)
+                    Text(title)
+                        .font(Theme.rounded(36, .black))
+                        .foregroundStyle(.white)
+                        .hardShadow(3)
+                        .multilineTextAlignment(.center)
+                    HostLine(text: HostSays(moment, values, salt: moment + String(Int.random(in: 0...9))), delay: 0.25)
+                    Button(L("party.intro.go")) {
+                        close()
+                    }
+                    .buttonStyle(BigButtonStyle.color(accent))
+                    .accessibilityIdentifier("host-entrance-go")
+                }
+                .padding(22)
+                .frame(maxWidth: 460)
+                .background(
+                    RoundedRectangle(cornerRadius: 30, style: .continuous)
+                        .fill(LinearGradient(colors: [Theme.surface, Theme.ink], startPoint: .top, endPoint: .bottom))
+                )
+                .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(accent, lineWidth: 3))
+                .padding(24)
+                .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 0.85).combined(with: .opacity))
+            }
+        }
+        .contentShape(Rectangle())
+        .allowsHitTesting(showing)
+        .onTapGesture {
+            close()
+        }
+        .onAppear {
+            guard !AppModel.isUITest, !HostEntrance.introduced.contains(moment) else { return }
+            HostEntrance.introduced.insert(moment)
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                showing = true
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 9) {
+                close()
+            }
+        }
+    }
+
+    private func close() {
+        guard showing else { return }
+        withAnimation(.easeOut(duration: 0.2)) {
+            showing = false
+        }
+    }
+}
+
 /// The Host, pulling a face. Talks (a little squash and stretch) when it appears.
 struct HostFace: View {
     var mood = HostMood.smug
