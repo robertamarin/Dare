@@ -425,7 +425,10 @@ struct PosterView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            DareWordmark(size: 30)
+            Image("DareDaddy")
+                .resizable()
+                .scaledToFit()
+                .frame(height: 54)
             Text(L("poster.tag"))
                 .font(Theme.rounded(12, .heavy))
                 .foregroundStyle(Theme.ink)
@@ -710,7 +713,10 @@ struct NightAwardsCard: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            DareWordmark(size: compact ? 24 : 30)
+            Image("DareDaddy")
+                .resizable()
+                .scaledToFit()
+                .frame(height: compact ? 34 : 40)
             Text(L("awards.title"))
                 .font(Theme.rounded(compact ? 28 : 31, .black))
                 .hardShadow(3)
