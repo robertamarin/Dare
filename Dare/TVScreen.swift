@@ -266,10 +266,7 @@ struct ScreenFrameView: View {
 private struct TVIdle: View {
     var body: some View {
         VStack(spacing: 24) {
-            Image("DareDaddy")
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: 520)
+            DareWordmark(size: 84)
             Text(L("tv.idle"))
                 .font(Theme.rounded(34, .black))
                 .hardShadow(3)

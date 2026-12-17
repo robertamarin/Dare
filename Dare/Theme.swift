@@ -97,6 +97,29 @@ extension View {
     }
 }
 
+/// The app's name as live lettering: sharp at any size, readable on any background.
+/// "Dare" in white, "Daddy!" in gold, a solid ink shadow and a little tilt, like a sticker.
+struct DareWordmark: View {
+    var size: CGFloat = 30
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: size * 0.22) {
+            Text("Dare")
+                .foregroundStyle(.white)
+            Text("Daddy!")
+                .foregroundStyle(Theme.gold)
+        }
+        .font(Theme.rounded(size, .black))
+        .lineLimit(1)
+        .fixedSize()
+        .shadow(color: Theme.ink, radius: 0, x: 0, y: max(2, size * 0.09))
+        .rotationEffect(.degrees(-3))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Dare Daddy")
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// One of the custom icons from the asset catalog.
 struct StickerIcon: View {
     let name: String

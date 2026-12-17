@@ -223,11 +223,7 @@ struct HomeView: View {
     private var topBar: some View {
         // One line, nothing wraps: a smaller logo, a short Join pill and two equal round buttons.
         HStack(spacing: 8) {
-            Image("DareDaddy")
-                .resizable()
-                .scaledToFit()
-                .frame(height: 38)
-                .accessibilityLabel("Dare")
+            DareWordmark(size: pad == nil ? 30 : 34)
             Spacer(minLength: 8)
             Button {
                 model.tap()
