@@ -281,14 +281,26 @@ struct HomeView: View {
     // MARK: Top
 
     private var topBar: some View {
-        // One line, nothing wraps: a smaller logo, a short Join pill and two equal round buttons.
-        HStack(spacing: 8) {
+        // The buttons get a slim row of their own, so the logo can be big and centered under them.
+        VStack(spacing: 2) {
+            topButtons
             Image("DareDaddy")
                 .resizable()
                 .scaledToFit()
-                .frame(height: 38)
+                .frame(height: pad == nil ? 64 : 76)
+                .shadow(color: Theme.ink, radius: 0, x: 0, y: 3)
+                .frame(maxWidth: .infinity)
                 .accessibilityLabel("Dare")
-            Spacer(minLength: 8)
+                .accessibilityAddTraits(.isHeader)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 4)
+        .padding(.bottom, 6)
+    }
+
+    /// Join on the left, the Hall of Shame and settings on the right.
+    private var topButtons: some View {
+        HStack(spacing: 8) {
             Button {
                 model.tap()
                 model.joinParty()
@@ -309,6 +321,7 @@ struct HomeView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(L("home.join"))
             .accessibilityIdentifier("home-join")
+            Spacer(minLength: 8)
             Button {
                 model.tap()
                 sheet = .shame
@@ -326,9 +339,6 @@ struct HomeView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(L("options.title"))
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 4)
-        .padding(.bottom, 6)
     }
 
     /// One of our stickers as a top bar button.
