@@ -12,6 +12,8 @@ struct BlendTopic: Codable {
 
 struct BlendFile: Codable {
     let topics: [BlendTopic]
+    /// Grown-up topics, mixed in on a wild night.
+    var wild: [BlendTopic]? = nil
 }
 
 final class BlendRules: PartyRules {

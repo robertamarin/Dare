@@ -18,6 +18,7 @@
     { "id": "questions", "mode": "chat",    "emoji": "💬", "colors": ["#0D9488", "#3B82F6"], "adult": false, "premium": false },
     { "id": "public",    "mode": "strikes", "emoji": "🕵️", "colors": ["#475569", "#0EA5E9"], "adult": false, "premium": false},
     { "id": "peek-mix",    "mode": "guess", "emoji": "", "colors": ["#F97316", "#FACC15"], "adult": false, "premium": false },
+    { "id": "peek-dirty",  "mode": "guess", "emoji": "", "colors": ["#BE185D", "#FB7185"], "adult": true,  "premium": false },
     { "id": "peek-act",    "mode": "guess", "emoji": "", "colors": ["#0891B2", "#A3E635"], "adult": false, "premium": false },
     { "id": "peek-zoo",    "mode": "guess", "emoji": "", "colors": ["#15803D", "#FBBF24"], "adult": false, "premium": false },
     { "id": "peek-food",   "mode": "guess", "emoji": "", "colors": ["#DC2626", "#FB923C"], "adult": false, "premium": false },

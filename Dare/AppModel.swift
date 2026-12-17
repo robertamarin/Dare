@@ -211,6 +211,7 @@ final class AppModel {
 
     func confirmAdult() {
         prefs.adultConfirmed = true
+        party?.settings.wild = wildShare
     }
 
     func isBlocked(_ tag: String) -> Bool {
@@ -323,7 +324,27 @@ final class AppModel {
     }
 
     var partySettings: PartySettings {
-        PartySettings(undercover: prefs.undercover)
+        PartySettings(undercover: prefs.undercover, wild: wildShare)
+    }
+
+    /// How much grown-up content the party games mix in at this heat. None until
+    /// someone has confirmed they are 18 or older.
+    var wildShare: Double {
+        guard prefs.adultConfirmed else { return 0 }
+        switch prefs.heat {
+        case .chill: return 0
+        case .classic: return 0.3
+        case .rising: return 0.45
+        case .wild: return 0.8
+        }
+    }
+
+    /// Wild heat is for adults: it asks for the 18+ check first.
+    func setHeat(_ heat: Heat) -> DeckTapResult {
+        if heat == .wild && !prefs.adultConfirmed { return .needsAgeCheck }
+        prefs.heat = heat
+        party?.settings.wild = wildShare
+        return .changed
     }
 
     /// Looks for a friend's room nearby.

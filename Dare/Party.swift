@@ -54,33 +54,35 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
     }
 
     func makeRules(players: [String], content: ContentStore, settings: PartySettings = PartySettings()) -> PartyRules? {
+        let share = settings.wild
         switch self {
         case .blend:
             let file = content.partyFile("blend", as: BlendFile.self)
-            return BlendRules(players: players, topics: file?.topics ?? [], undercover: settings.undercover)
+            return BlendRules(players: players, topics: WildMix.mix(file?.topics ?? [], file?.wild, share: share), undercover: settings.undercover)
         case .night:
             return NightRules(players: players)
         case .links:
             let file = content.partyFile("links", as: WordList.self)
-            return LinksRules(players: players, words: file?.words ?? [])
+            // A board needs plenty of words, so wild words join the regular ones rather than replace them.
+            return LinksRules(players: players, words: WildMix.mix(file?.words ?? [], file?.wild, share: min(share, 0.5)))
         case .punch:
             let file = content.partyFile("punch", as: PromptList.self)
-            return PunchRules(players: players, prompts: file?.prompts ?? [])
+            return PunchRules(players: players, prompts: WildMix.mix(file?.prompts ?? [], file?.wild, share: share))
         case .whosaid:
             let file = content.partyFile("whosaid", as: PromptList.self)
-            return WhoSaidRules(players: players, questions: file?.prompts ?? [])
+            return WhoSaidRules(players: players, questions: WildMix.mix(file?.prompts ?? [], file?.wild, share: share))
         case .doodle:
             let file = content.partyFile("doodle", as: PromptList.self)
-            return DoodleRules(players: players, prompts: file?.prompts ?? [])
+            return DoodleRules(players: players, prompts: WildMix.mix(file?.prompts ?? [], file?.wild, share: share))
         case .vibe:
             let file = content.partyFile("vibe", as: VibeFile.self)
-            return VibeRules(players: players, scales: file?.scales ?? [])
+            return VibeRules(players: players, scales: WildMix.mix(file?.scales ?? [], file?.wild, share: share))
         case .buzz:
             let file = content.partyFile("buzz", as: TriviaFile.self)
-            return BuzzRules(players: players, questions: file?.questions ?? [], timed: !settings.onePhone)
+            return BuzzRules(players: players, questions: WildMix.mix(file?.questions ?? [], file?.wild, share: share), timed: !settings.onePhone)
         case .fib:
             let file = content.partyFile("fib", as: PromptList.self)
-            return FibRules(players: players, ideas: file?.prompts ?? [])
+            return FibRules(players: players, ideas: WildMix.mix(file?.prompts ?? [], file?.wild, share: share))
         }
     }
 
@@ -124,16 +126,55 @@ struct PartySettings: Codable, Equatable {
     var undercover = false
     /// One phone passed around, so nothing is timed.
     var onePhone = false
+    /// How much of the grown-up ("wild") content to mix in: 0 for none, 1 for nothing else.
+    var wild = 0.0
+
+    init(undercover: Bool = false, onePhone: Bool = false, wild: Double = 0) {
+        self.undercover = undercover
+        self.onePhone = onePhone
+        self.wild = wild
+    }
+
+    // Field by field, so a phone on an older version can still read the room.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        undercover = (try? values.decodeIfPresent(Bool.self, forKey: .undercover)) ?? false
+        onePhone = (try? values.decodeIfPresent(Bool.self, forKey: .onePhone)) ?? false
+        wild = (try? values.decodeIfPresent(Double.self, forKey: .wild)) ?? 0
+    }
+}
+
+/// Mixes a game's grown-up content in with the regular content, so that about
+/// `share` of what comes up is wild. Rules pick at random from the list they get.
+enum WildMix {
+    static func mix<T>(_ normal: [T], _ wild: [T]?, share: Double) -> [T] {
+        guard let wild = wild, !wild.isEmpty, share > 0 else { return normal }
+        if normal.isEmpty || share >= 1 { return wild.shuffled() }
+        let regular = Double(normal.count)
+        let grown = Double(wild.count)
+        if grown / (grown + regular) >= share {
+            // More wild content than needed: keep all of the regular, take part of the wild.
+            let take = max(1, Int((regular * share / (1 - share)).rounded()))
+            return (normal + wild.shuffled().prefix(take)).shuffled()
+        }
+        // Not enough wild content: keep all of it, take part of the regular.
+        let take = max(1, Int((grown * (1 - share) / share).rounded()))
+        return (wild + normal.shuffled().prefix(take)).shuffled()
+    }
 }
 
 /// A list of words, for the files in Content/<language>/party.
 struct WordList: Codable {
     let words: [String]
+    /// Grown-up words, mixed in on a wild night.
+    var wild: [String]? = nil
 }
 
 /// A list of prompts or questions.
 struct PromptList: Codable {
     let prompts: [String]
+    /// Grown-up prompts, mixed in on a wild night.
+    var wild: [String]? = nil
 }
 
 /// Seat numbers. Players are 0, 1, 2 and so on. The host is always seat 0.

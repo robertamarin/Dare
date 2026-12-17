@@ -2167,5 +2167,557 @@
    "c": 0,
    "cat": "Weird but true"
   }
+ ],
+ "wild": [
+  {
+   "q": "What is the real medical term for 'blue balls'?",
+   "a": [
+    "Epididymal hypertension",
+    "Smurf syndrome",
+    "Testicular frostbite",
+    "Scrotal fatigue"
+   ],
+   "c": 0,
+   "cat": "Sex ed"
+  },
+  {
+   "q": "The word vagina comes from a Latin word meaning what?",
+   "a": [
+    "Flower",
+    "Sheath",
+    "Cave",
+    "Gate"
+   ],
+   "c": 1,
+   "cat": "Dirty words"
+  },
+  {
+   "q": "The flower name orchid comes from the Greek word for what?",
+   "a": [
+    "Purple",
+    "Seduction",
+    "Petal",
+    "Testicle"
+   ],
+   "c": 3,
+   "cat": "Dirty words"
+  },
+  {
+   "q": "Which hormone, nicknamed the cuddle hormone, surges during hugs and orgasms?",
+   "a": [
+    "Insulin",
+    "Adrenaline",
+    "Oxytocin",
+    "Tequila"
+   ],
+   "c": 2,
+   "cat": "Sex ed"
+  },
+  {
+   "q": "The G in G-spot comes from what?",
+   "a": [
+    "A German doctor's last name",
+    "Gold",
+    "Groove",
+    "Gotcha"
+   ],
+   "c": 0,
+   "cat": "Sex ed"
+  },
+  {
+   "q": "A male duck's penis is shaped like what?",
+   "a": [
+    "A heart",
+    "A corkscrew",
+    "A letter Y",
+    "A tiny umbrella"
+   ],
+   "c": 1,
+   "cat": "Animals after dark"
+  },
+  {
+   "q": "Which animal has the biggest penis compared to its body size?",
+   "a": [
+    "The horse",
+    "The blue whale",
+    "The barnacle",
+    "Your ex, he swears"
+   ],
+   "c": 2,
+   "cat": "Animals after dark"
+  },
+  {
+   "q": "How many penises does a male snake have?",
+   "a": [
+    "One",
+    "None",
+    "Depends on the snake's mood",
+    "Two"
+   ],
+   "c": 3,
+   "cat": "Animals after dark"
+  },
+  {
+   "q": "Bonobos are famous for using what to settle arguments?",
+   "a": [
+    "Sex",
+    "Screaming contests",
+    "Passive aggressive notes",
+    "Arm wrestling"
+   ],
+   "c": 0,
+   "cat": "Animals after dark"
+  },
+  {
+   "q": "What is gymnophobia the fear of?",
+   "a": [
+    "Being naked",
+    "Gymnasts",
+    "Going to the gym",
+    "Personal trainers"
+   ],
+   "c": 0,
+   "cat": "Dirty words"
+  },
+  {
+   "q": "Philematology is the scientific study of what?",
+   "a": [
+    "Pillow talk",
+    "Flirting",
+    "Kissing",
+    "Stamp collecting"
+   ],
+   "c": 2,
+   "cat": "Dirty words"
+  },
+  {
+   "q": "A healthy man usually gets how many erections a night in his sleep?",
+   "a": [
+    "None",
+    "Exactly 1",
+    "47, dream bigger",
+    "3 to 5"
+   ],
+   "c": 3,
+   "cat": "Sex ed"
+  },
+  {
+   "q": "After sex, sperm can survive inside the body for up to about how long?",
+   "a": [
+    "5 days",
+    "5 minutes",
+    "5 hours",
+    "5 weeks"
+   ],
+   "c": 0,
+   "cat": "Sex ed"
+  },
+  {
+   "q": "The word pornography comes from Greek words meaning what?",
+   "a": [
+    "Writing about prostitutes",
+    "Late night scrolling",
+    "Forbidden pictures",
+    "Lusty poems"
+   ],
+   "c": 0,
+   "cat": "Dirty words"
+  },
+  {
+   "q": "The word fornicate comes from the Latin for what, where Roman sex workers waited?",
+   "a": [
+    "Bathhouses",
+    "Gardens",
+    "Arches",
+    "Chariots"
+   ],
+   "c": 2,
+   "cat": "Dirty words"
+  },
+  {
+   "q": "The word lingerie comes from the French word for what?",
+   "a": [
+    "Lace",
+    "Lover",
+    "Lingering",
+    "Linen"
+   ],
+   "c": 3,
+   "cat": "Underwear history"
+  },
+  {
+   "q": "The bikini was named after what?",
+   "a": [
+    "A nuclear test site",
+    "A French beach",
+    "A swimsuit model",
+    "The inventor's cat"
+   ],
+   "c": 0,
+   "cat": "Underwear history"
+  },
+  {
+   "q": "Ancient Egyptian medical scrolls list what as a contraceptive?",
+   "a": [
+    "Crocodile dung",
+    "A strongly worded scroll",
+    "Gold dust",
+    "Hippo teeth"
+   ],
+   "c": 0,
+   "cat": "History after dark"
+  },
+  {
+   "q": "Before rubber, condoms were often made from what?",
+   "a": [
+    "Tree bark",
+    "Animal intestines",
+    "Very thin cheese",
+    "Tin foil"
+   ],
+   "c": 1,
+   "cat": "History after dark"
+  },
+  {
+   "q": "The jockstrap was invented in 1874 for men doing what?",
+   "a": [
+    "Horse racing",
+    "Ballet",
+    "Boxing",
+    "Riding bicycles"
+   ],
+   "c": 3,
+   "cat": "Underwear history"
+  },
+  {
+   "q": "Why does drinking alcohol make you pee so much?",
+   "a": [
+    "It blocks a hormone that holds water",
+    "It shrinks your bladder",
+    "Ice cubes",
+    "It's all in your head"
+   ],
+   "c": 0,
+   "cat": "Bar science"
+  },
+  {
+   "q": "Which compounds, found more in dark liquors, are blamed for worse hangovers?",
+   "a": [
+    "Electrolytes",
+    "Congeners",
+    "Sulfur crystals",
+    "Regret molecules"
+   ],
+   "c": 1,
+   "cat": "Bar science"
+  },
+  {
+   "q": "The phrase 'hair of the dog' comes from an old cure for what?",
+   "a": [
+    "Baldness",
+    "Fleas",
+    "A dog bite",
+    "A broken heart"
+   ],
+   "c": 2,
+   "cat": "Bar science"
+  },
+  {
+   "q": "The pressure inside a champagne bottle is about how many times a car tire's?",
+   "a": [
+    "About 3 times",
+    "About half",
+    "About 100 times",
+    "About the same"
+   ],
+   "c": 0,
+   "cat": "Bar science"
+  },
+  {
+   "q": "What is the fancy medical term for a hangover?",
+   "a": [
+    "Veisalgia",
+    "Cranial regret",
+    "Booziosis",
+    "Mondayitis"
+   ],
+   "c": 0,
+   "cat": "Bar science"
+  },
+  {
+   "q": "Tequila is made from which plant?",
+   "a": [
+    "Sugar cane",
+    "A cactus",
+    "Corn",
+    "Blue agave"
+   ],
+   "c": 3,
+   "cat": "Bar science"
+  },
+  {
+   "q": "The 'worm' in some bottles of mezcal is actually what?",
+   "a": [
+    "An earthworm",
+    "A baby eel",
+    "A caterpillar",
+    "Your last bad decision"
+   ],
+   "c": 2,
+   "cat": "Bar science"
+  },
+  {
+   "q": "Which country drinks the most beer per person?",
+   "a": [
+    "Germany",
+    "Ireland",
+    "Australia",
+    "Czech Republic"
+   ],
+   "c": 3,
+   "cat": "Bar science"
+  },
+  {
+   "q": "Does 'beer before liquor, never been sicker' hold up in studies?",
+   "a": [
+    "No, total amount is what counts",
+    "Yes, always",
+    "Only with wine",
+    "Only on birthdays"
+   ],
+   "c": 0,
+   "cat": "Bar science"
+  },
+  {
+   "q": "In dating slang, what is breadcrumbing?",
+   "a": [
+    "Flirty texts with zero follow through",
+    "Leaving clothes at their place",
+    "Paying for dinner",
+    "Dating a baker"
+   ],
+   "c": 0,
+   "cat": "Dating"
+  },
+  {
+   "q": "In dating slang, what is zombieing?",
+   "a": [
+    "When a ghoster comes back",
+    "Dating someone who never sleeps",
+    "Dating after midnight",
+    "A really bad first kiss"
+   ],
+   "c": 0,
+   "cat": "Dating"
+  },
+  {
+   "q": "When kissing, which way do about two thirds of people tilt their head?",
+   "a": [
+    "Up, like a bird",
+    "To the left",
+    "Straight on, nose bump",
+    "To the right"
+   ],
+   "c": 3,
+   "cat": "Dating"
+  },
+  {
+   "q": "During US Prohibition, doctors could legally prescribe what?",
+   "a": [
+    "Whiskey",
+    "Moonshine",
+    "Nothing stronger than milk",
+    "Absinthe"
+   ],
+   "c": 0,
+   "cat": "History after dark"
+  },
+  {
+   "q": "The word aphrodisiac comes from whose name?",
+   "a": [
+    "Cupid",
+    "Aphrodite",
+    "Eros",
+    "Zeus"
+   ],
+   "c": 1,
+   "cat": "Aphrodisiacs"
+  },
+  {
+   "q": "The old 'aphrodisiac' Spanish fly is actually made from what?",
+   "a": [
+    "Spanish flowers",
+    "Crushed beetles",
+    "Fly fishing lures",
+    "Dried peppers"
+   ],
+   "c": 1,
+   "cat": "Aphrodisiacs"
+  },
+  {
+   "q": "Which root's Chinese name roughly means 'man root'?",
+   "a": [
+    "Ginger",
+    "Turmeric",
+    "Licorice",
+    "Ginseng"
+   ],
+   "c": 3,
+   "cat": "Aphrodisiacs"
+  },
+  {
+   "q": "Which drink did the Aztecs prize as an energizer and aphrodisiac?",
+   "a": [
+    "Tequila",
+    "Coffee",
+    "A pina colada",
+    "Chocolate"
+   ],
+   "c": 3,
+   "cat": "Aphrodisiacs"
+  },
+  {
+   "q": "Ancient Roman women wore a strophium. What was it?",
+   "a": [
+    "A thong",
+    "A band to support the breasts",
+    "A hair net",
+    "A love potion"
+   ],
+   "c": 1,
+   "cat": "Underwear history"
+  },
+  {
+   "q": "A 1914 patent for an early modern bra used two of what?",
+   "a": [
+    "Seashells",
+    "Handkerchiefs",
+    "Oven mitts",
+    "Coffee filters"
+   ],
+   "c": 1,
+   "cat": "Underwear history"
+  },
+  {
+   "q": "In the 1500s, what did a fashionable man's codpiece cover?",
+   "a": [
+    "A fish fillet",
+    "His crotch",
+    "His wig",
+    "His elbows"
+   ],
+   "c": 1,
+   "cat": "Underwear history"
+  },
+  {
+   "q": "A big 2015 study found the average erect penis is about how long?",
+   "a": [
+    "About 5.2 inches",
+    "About 3 inches",
+    "About 7 inches",
+    "Whatever he claimed"
+   ],
+   "c": 0,
+   "cat": "Sex ed"
+  },
+  {
+   "q": "Kegel exercises strengthen which muscles?",
+   "a": [
+    "The jaw",
+    "The pelvic floor",
+    "The glutes",
+    "The ones you use to swipe"
+   ],
+   "c": 1,
+   "cat": "Sex ed"
+  },
+  {
+   "q": "In most men, which testicle hangs lower?",
+   "a": [
+    "The right",
+    "They're always level",
+    "The left",
+    "Whichever one is shyer"
+   ],
+   "c": 2,
+   "cat": "Sex ed"
+  },
+  {
+   "q": "A 10 second kiss passes about how many bacteria?",
+   "a": [
+    "About 80",
+    "About 8,000",
+    "None if you're cute",
+    "About 80 million"
+   ],
+   "c": 3,
+   "cat": "Dating"
+  },
+  {
+   "q": "What does sapiosexual mean?",
+   "a": [
+    "Only dates on Saturdays",
+    "Attracted to intelligence",
+    "Attracted to soap",
+    "Attracted to trees"
+   ],
+   "c": 1,
+   "cat": "Dating"
+  },
+  {
+   "q": "Why do men have nipples?",
+   "a": [
+    "For balance",
+    "Embryos form them before sex is set",
+    "To hold up suspenders",
+    "Leftover from the cavemen"
+   ],
+   "c": 1,
+   "cat": "Sex ed"
+  },
+  {
+   "q": "A study where couples used stopwatches found the average sex lasts about how long?",
+   "a": [
+    "About 30 minutes",
+    "About an hour",
+    "About 5 minutes",
+    "One song, no chorus"
+   ],
+   "c": 2,
+   "cat": "After dark"
+  },
+  {
+   "q": "The Kama Sutra is mostly about what?",
+   "a": [
+    "Only sex positions",
+    "Yoga for beginners",
+    "Cooking with spices",
+    "Love and living well, not just positions"
+   ],
+   "c": 3,
+   "cat": "After dark"
+  },
+  {
+   "q": "How much tea is in a Long Island Iced Tea?",
+   "a": [
+    "None",
+    "One tea bag",
+    "Exactly one sip",
+    "Half the glass"
+   ],
+   "c": 0,
+   "cat": "Bar science"
+  },
+  {
+   "q": "Sex on the Beach is a cocktail made with which liqueur?",
+   "a": [
+    "Coffee liqueur",
+    "Peach schnapps",
+    "Blue curacao",
+    "Sand"
+   ],
+   "c": 1,
+   "cat": "Bar science"
+  }
  ]
 }

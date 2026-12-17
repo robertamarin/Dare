@@ -13,6 +13,8 @@ struct VibeScale: Codable, Equatable {
 
 struct VibeFile: Codable {
     let scales: [VibeScale]
+    /// Grown-up scales, mixed in on a wild night.
+    var wild: [VibeScale]? = nil
 }
 
 final class VibeRules: PartyRules {

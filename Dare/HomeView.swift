@@ -100,6 +100,9 @@ struct HomeView: View {
                     topBar
                     heroCarousel(proxy)
                     playersSection
+                    heatSection
+                        .padding(.horizontal, 20)
+                        .padding(.top, 18)
                     stakesRow
                         .padding(.horizontal, 20)
                         .padding(.top, 12)
@@ -476,6 +479,29 @@ struct HomeView: View {
         .accessibilityIdentifier("house-row")
     }
 
+    /// How wild tonight gets. One setting for every game in the app.
+    private var heatSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("home.heat"))
+                .font(Theme.rounded(22, .black))
+                .hardShadow(2)
+            HeatPicker(heat: model.prefs.heat) { heat in
+                switch model.setHeat(heat) {
+                case .changed:
+                    model.tap()
+                case .needsAgeCheck:
+                    sheet = .age(HomeView.wildHeatID)
+                case .needsPurchase:
+                    break
+                }
+            }
+        }
+        .accessibilityIdentifier("heat-section")
+    }
+
+    /// Stands in for a deck id when the age check is for Wild heat.
+    static let wildHeatID = "heat.wild"
+
     /// Tonight's stakes, for every game: tap to set what the loser has to do.
     private var stakesRow: some View {
         Button {
@@ -625,7 +651,9 @@ struct HomeView: View {
                 onConfirm: {
                     model.confirmAdult()
                     sheet = nil
-                    if let deck = model.content.info(deckID) {
+                    if deckID == HomeView.wildHeatID {
+                        _ = model.setHeat(.wild)
+                    } else if let deck = model.content.info(deckID) {
                         _ = model.toggle(deck)
                     }
                 },

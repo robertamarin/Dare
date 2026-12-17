@@ -15,6 +15,8 @@ struct TriviaQuestion: Codable, Equatable {
 
 struct TriviaFile: Codable {
     let questions: [TriviaQuestion]
+    /// Grown-up questions, mixed in on a wild night.
+    var wild: [TriviaQuestion]? = nil
 }
 
 final class BuzzRules: PartyRules {

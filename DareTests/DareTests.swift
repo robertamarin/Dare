@@ -586,6 +586,26 @@ final class DareTests: XCTestCase {
         XCTAssertTrue(doodles.prompts.allSatisfy { $0.count <= DoodleRules.maxText })
         let ideas = try XCTUnwrap(content.partyFile("fib", as: PromptList.self))
         XCTAssertGreaterThanOrEqual(ideas.prompts.count, 30)
+
+        // The grown-up content for Wild heat.
+        XCTAssertGreaterThanOrEqual(blend.wild?.count ?? 0, 8)
+        XCTAssertTrue((blend.wild ?? []).allSatisfy { $0.words.count >= 10 && Set($0.words).count == $0.words.count })
+        XCTAssertGreaterThanOrEqual(links.wild?.count ?? 0, 60)
+        XCTAssertTrue((links.wild ?? []).allSatisfy { !$0.contains(" ") && !links.words.contains($0) })
+        XCTAssertGreaterThanOrEqual(punch.wild?.count ?? 0, 60)
+        XCTAssertTrue((punch.wild ?? []).allSatisfy { $0.contains("____") })
+        XCTAssertGreaterThanOrEqual(questions.wild?.count ?? 0, 40)
+        XCTAssertGreaterThanOrEqual(trivia.wild?.count ?? 0, 30)
+        XCTAssertTrue((trivia.wild ?? []).allSatisfy { Set($0.a).count == 4 && (0..<4).contains($0.c) })
+        XCTAssertGreaterThanOrEqual(scales.wild?.count ?? 0, 30)
+        XCTAssertGreaterThanOrEqual(doodles.wild?.count ?? 0, 40)
+        XCTAssertTrue((doodles.wild ?? []).allSatisfy { $0.count <= DoodleRules.maxText })
+        XCTAssertGreaterThanOrEqual(ideas.wild?.count ?? 0, 25)
+        let wild = PartySettings(wild: 0.8)
+        for game in PartyGame.allCases {
+            let names = (0..<game.minPlayers).map { "P\($0)" }
+            XCTAssertNotNil(game.makeRules(players: names, content: content, settings: wild), game.rawValue)
+        }
         for game in PartyGame.allCases {
             let names = (0..<game.minPlayers).map { "P\($0)" }
             XCTAssertNotNil(game.makeRules(players: names, content: content), game.rawValue)
@@ -594,6 +614,37 @@ final class DareTests: XCTestCase {
                 XCTAssertNotEqual(L("party.\(game.rawValue).\(key)"), "party.\(game.rawValue).\(key)")
             }
         }
+    }
+
+    func testHeatSetsHowWildThePartyGamesGet() throws {
+        let normal = (0..<100).map { "n\($0)" }
+        let wild = (0..<40).map { "w\($0)" }
+        XCTAssertEqual(WildMix.mix(normal, wild, share: 0), normal)
+        XCTAssertEqual(WildMix.mix(normal, nil, share: 0.8), normal)
+        let some = WildMix.mix(normal, wild, share: 0.3)
+        let share = Double(some.filter { $0.hasPrefix("w") }.count) / Double(some.count)
+        XCTAssertEqual(share, 0.3, accuracy: 0.03)
+        let most = WildMix.mix(normal, wild, share: 0.8)
+        XCTAssertEqual(most.filter { $0.hasPrefix("w") }.count, 40)
+        XCTAssertEqual(Double(most.filter { $0.hasPrefix("w") }.count) / Double(most.count), 0.8, accuracy: 0.03)
+
+        // No wild content until someone confirms they're 18, and Wild heat asks first.
+        let model = try freshModel()
+        model.prefs.heat = .wild
+        XCTAssertEqual(model.wildShare, 0)
+        model.prefs.heat = .classic
+        XCTAssertEqual(model.setHeat(.wild), .needsAgeCheck)
+        XCTAssertEqual(model.prefs.heat, .classic)
+        model.confirmAdult()
+        XCTAssertEqual(model.setHeat(.wild), .changed)
+        XCTAssertGreaterThan(model.partySettings.wild, 0.5)
+        XCTAssertEqual(model.setHeat(.chill), .changed)
+        XCTAssertEqual(model.partySettings.wild, 0)
+
+        // A room from an older phone, with no heat in it, still reads.
+        let old = try JSONDecoder().decode(PartySettings.self, from: Data(#"{"undercover":true}"#.utf8))
+        XCTAssertTrue(old.undercover)
+        XCTAssertEqual(old.wild, 0)
     }
 
     func testBlendInCatchesTheFaker() throws {

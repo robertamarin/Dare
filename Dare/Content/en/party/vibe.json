@@ -435,5 +435,257 @@
    "low": "Always something new",
    "high": "Tenth time, same show"
   }
+ ],
+ "wild": [
+  {
+   "q": "How loud are you in bed?",
+   "low": "Library rules",
+   "high": "Neighbors called the cops"
+  },
+  {
+   "q": "How high is your body count, honestly?",
+   "low": "Fingers on one hand",
+   "high": "Needs a spreadsheet"
+  },
+  {
+   "q": "How fast do you text your ex after two drinks?",
+   "low": "Ex? Never heard of them",
+   "high": "Before the ice melts"
+  },
+  {
+   "q": "How deep do you stalk a date before meeting them?",
+   "low": "Just their first name",
+   "high": "Know their blood type"
+  },
+  {
+   "q": "How freaky are you, really?",
+   "low": "Missionary, lights off",
+   "high": "Needs a safe word"
+  },
+  {
+   "q": "How long can you go without sex before it shows?",
+   "low": "Monk mode, I'm fine",
+   "high": "Flirting with the mailman"
+  },
+  {
+   "q": "How likely are you to hook up at a wedding?",
+   "low": "Here for the cake",
+   "high": "Eyeing a groomsman already"
+  },
+  {
+   "q": "How messy are you at last call?",
+   "low": "Water and an Uber",
+   "high": "Making out with the DJ"
+  },
+  {
+   "q": "How practiced is your walk of shame?",
+   "low": "Never walked it",
+   "high": "Bus driver knows my name"
+  },
+  {
+   "q": "How many dating apps are on your phone?",
+   "low": "Zero, I meet people",
+   "high": "A whole folder"
+  },
+  {
+   "q": "How much do you lie on your dating profile?",
+   "low": "Every word is true",
+   "high": "Six foot, in spirit"
+  },
+  {
+   "q": "How likely are you to sleep with an ex?",
+   "low": "Burned that bridge",
+   "high": "Tuesday, probably"
+  },
+  {
+   "q": "How spicy is your camera roll?",
+   "low": "Dogs and sunsets",
+   "high": "Hidden album, two locks"
+  },
+  {
+   "q": "How good are you at dirty talk?",
+   "low": "Thanks, great job",
+   "high": "Neighbors took notes"
+  },
+  {
+   "q": "How handsy do you get after tequila?",
+   "low": "Hands in my pockets",
+   "high": "Full octopus mode"
+  },
+  {
+   "q": "How often do you clear your browser history?",
+   "low": "Got nothing to hide",
+   "high": "Every five minutes"
+  },
+  {
+   "q": "How likely are you to hook up with a coworker?",
+   "low": "HR would be proud",
+   "high": "HR has a whole file"
+  },
+  {
+   "q": "How long can you keep a hookup a secret?",
+   "low": "Taking it to the grave",
+   "high": "Group chat knew by noon"
+  },
+  {
+   "q": "How good are you at faking it in bed?",
+   "low": "Brutally honest",
+   "high": "Daytime Emmy winner"
+  },
+  {
+   "q": "How many people in this room have you pictured naked?",
+   "low": "Pure thoughts only",
+   "high": "All of you, sorry"
+  },
+  {
+   "q": "How rough is your hangover face?",
+   "low": "Dewy and glowing",
+   "high": "Crime scene photo"
+  },
+  {
+   "q": "How likely are you to do something regrettable in Vegas?",
+   "low": "Buffet and bed by ten",
+   "high": "Woke up married"
+  },
+  {
+   "q": "How fast do you fall in lust?",
+   "low": "Takes a few months",
+   "high": "One eye contact"
+  },
+  {
+   "q": "How good are you at sexting?",
+   "low": "I send a thumbs up",
+   "high": "Published author"
+  },
+  {
+   "q": "How much do you overshare about your sex life?",
+   "low": "Locked vault",
+   "high": "Brunch play-by-play"
+  },
+  {
+   "q": "How obvious are you when you check someone out?",
+   "low": "Ninja eyes",
+   "high": "Jaw on the floor"
+  },
+  {
+   "q": "How likely are you to hook up on vacation?",
+   "low": "Here for the museums",
+   "high": "Woke up in another hotel"
+  },
+  {
+   "q": "How likely are you to send a 'u up' text tonight?",
+   "low": "In bed by ten, alone",
+   "high": "Already typed it"
+  },
+  {
+   "q": "How flexible are you, honestly?",
+   "low": "Can't touch my toes",
+   "high": "Should join a circus"
+  },
+  {
+   "q": "How wild is the stuff in your nightstand?",
+   "low": "Lip balm and a book",
+   "high": "Needs a warning label"
+  },
+  {
+   "q": "How far would you go to escape a bad date?",
+   "low": "Sit through dessert",
+   "high": "Fake my own death"
+  },
+  {
+   "q": "How much do you flirt for free drinks?",
+   "low": "I pay my own way",
+   "high": "Haven't paid since 2016"
+  },
+  {
+   "q": "How much action has the backseat of your car seen?",
+   "low": "Just groceries",
+   "high": "Needs holy water"
+  },
+  {
+   "q": "How bad are your drunk texts?",
+   "low": "Full sentences",
+   "high": "Just vowels and hearts"
+  },
+  {
+   "q": "How many dates before you get naked?",
+   "low": "Three month rule",
+   "high": "What's a date?"
+  },
+  {
+   "q": "How likely are you to go skinny dipping?",
+   "low": "Swimsuit plus a shirt",
+   "high": "Clothes are a suggestion"
+  },
+  {
+   "q": "How likely are you to slide into a celebrity's DMs?",
+   "low": "Never, have some pride",
+   "high": "Left on read by dozens"
+  },
+  {
+   "q": "How fast do you judge someone's bedroom?",
+   "low": "Didn't even notice",
+   "high": "Mattress on floor, I'm out"
+  },
+  {
+   "q": "How many friends with benefits could you juggle?",
+   "low": "Friends are just friends",
+   "high": "Running a rotation"
+  },
+  {
+   "q": "How smooth are you the morning after?",
+   "low": "Making them pancakes",
+   "high": "Fake work emergency"
+  },
+  {
+   "q": "How likely is it you've done it somewhere public?",
+   "low": "Bedroom only",
+   "high": "Park rangers know me"
+  },
+  {
+   "q": "How high is your sex drive?",
+   "low": "Nun on sabbatical",
+   "high": "Rabbit on espresso"
+  },
+  {
+   "q": "How much would you pay to delete your texts to exes?",
+   "low": "Not a penny",
+   "high": "My entire savings"
+  },
+  {
+   "q": "How fast do you fall for the bartender?",
+   "low": "I just want the drink",
+   "high": "Married them in my head"
+  },
+  {
+   "q": "How likely are you to have a sex dream about someone here?",
+   "low": "Never, gross",
+   "high": "Had one last night"
+  },
+  {
+   "q": "How well do you remember your hookups' names?",
+   "low": "Every single one",
+   "high": "Saved as 'Tall Guy Bar'"
+  },
+  {
+   "q": "How sloppy a kisser are you?",
+   "low": "Neat and polite",
+   "high": "Golden retriever energy"
+  },
+  {
+   "q": "How much do you clean before someone comes over?",
+   "low": "Fresh sheets, candles lit",
+   "high": "Laundry under the bed"
+  },
+  {
+   "q": "How confident are you naked?",
+   "low": "Lights off, sheets up",
+   "high": "Answer the door nude"
+  },
+  {
+   "q": "How bad is your type?",
+   "low": "Kind and stable",
+   "high": "Red flags only, please"
+  }
  ]
 }

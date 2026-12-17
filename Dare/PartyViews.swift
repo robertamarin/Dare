@@ -390,6 +390,7 @@ struct PartyHandBack: View {
 struct PartyLobby: View {
     @Environment(AppModel.self) private var model
     let room: PartyRoom
+    @State private var askAge = false
 
     var body: some View {
         ScrollView {
@@ -431,6 +432,14 @@ struct PartyLobby: View {
                             ))
                         }
                     }
+                    PartySection(L("home.heat"))
+                    HeatPicker(heat: model.prefs.heat) { heat in
+                        if model.setHeat(heat) == .needsAgeCheck {
+                            askAge = true
+                        } else {
+                            model.tap()
+                        }
+                    }
                     StakesCard(text: Binding(
                         get: { model.stakes },
                         set: { model.stakes = $0 }
@@ -454,6 +463,15 @@ struct PartyLobby: View {
             if room.isHost {
                 startBar
             }
+        }
+        .alert(L("age.title"), isPresented: $askAge) {
+            Button(L("age.confirm")) {
+                model.confirmAdult()
+                _ = model.setHeat(.wild)
+            }
+            Button(L("age.cancel"), role: .cancel) {}
+        } message: {
+            Text(L("age.body.heat"))
         }
     }
 

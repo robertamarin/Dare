@@ -4,6 +4,7 @@ import SwiftUI
 struct OptionsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var askAge = false
 
     var body: some View {
         @Bindable var model = model
@@ -11,7 +12,14 @@ struct OptionsView: View {
             Form {
                 Group {
                 Section {
-                    Picker(L("options.heat"), selection: $model.prefs.heat) {
+                    Picker(L("options.heat"), selection: Binding(
+                        get: { model.prefs.heat },
+                        set: { value in
+                            if model.setHeat(value) == .needsAgeCheck {
+                                askAge = true
+                            }
+                        }
+                    )) {
                         ForEach(Heat.allCases) { heat in
                             Text(L("heat." + heat.rawValue)).tag(heat)
                         }
@@ -102,6 +110,15 @@ struct OptionsView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .alert(L("age.title"), isPresented: $askAge) {
+            Button(L("age.confirm")) {
+                model.confirmAdult()
+                _ = model.setHeat(.wild)
+            }
+            Button(L("age.cancel"), role: .cancel) {}
+        } message: {
+            Text(L("age.body.heat"))
+        }
     }
 
     private func label(_ title: String, detail: String) -> some View {
@@ -190,6 +207,74 @@ struct PaywallView: View {
             if unlocked {
                 dismiss()
             }
+        }
+    }
+}
+
+/// The one heat setting for the whole app: dares, party games and everything in between.
+struct HeatPicker: View {
+    let heat: Heat
+    let onPick: (Heat) -> Void
+
+    private static let order: [Heat] = [.chill, .classic, .rising, .wild]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                ForEach(Self.order) { option in
+                    chip(option)
+                }
+            }
+            Text(L("heat." + heat.rawValue + ".detail"))
+                .font(Theme.rounded(13, .semibold))
+                .foregroundStyle(.white.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
+                .animation(nil, value: heat)
+        }
+    }
+
+    private func chip(_ option: Heat) -> some View {
+        let on = option == heat
+        return Button {
+            onPick(option)
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: Self.symbol(option))
+                    .font(.system(size: 17, weight: .black))
+                Text(L("heat." + option.rawValue))
+                    .font(Theme.rounded(13, .black))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(on ? .white : .white.opacity(0.75))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 9)
+            .sticker(on ? Self.color(option) : Theme.surface2, radius: 16, depth: on ? 4 : 3, line: 2.5)
+            .padding(.bottom, 4)
+            .scaleEffect(on ? 1.04 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: on)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("heat." + option.rawValue))
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("heat-" + option.rawValue)
+    }
+
+    static func symbol(_ heat: Heat) -> String {
+        switch heat {
+        case .chill: return "snowflake"
+        case .classic: return "dice.fill"
+        case .rising: return "thermometer.medium"
+        case .wild: return "flame.fill"
+        }
+    }
+
+    static func color(_ heat: Heat) -> Color {
+        switch heat {
+        case .chill: return Color(hex: "#0EA5E9")
+        case .classic: return Color(hex: "#8B5CF6")
+        case .rising: return Color(hex: "#F97316")
+        case .wild: return Theme.danger
         }
     }
 }
