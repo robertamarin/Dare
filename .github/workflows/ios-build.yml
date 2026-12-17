@@ -72,6 +72,7 @@ jobs:
           xcrun simctl bootstatus "$DEVICE" -b
 
       - name: Run the unit tests
+        id: unit
         shell: bash -eo pipefail {0}
         run: |
           echo "Simulator: $DEVICE_NAME"
@@ -116,7 +117,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Walk through the app on an iPad
-        if: always() && env.IPAD != ''
+        if: always() && env.IPAD != '' && steps.unit.outcome == 'success'
         timeout-minutes: 20
         shell: bash -eo pipefail {0}
         run: |

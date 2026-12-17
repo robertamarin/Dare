@@ -108,7 +108,11 @@ final class DareUITests: XCTestCase {
     }
 
     private func scrollHomeToTop() {
-        for _ in 0..<6 {
+        // Stop as soon as the top bar is on screen: a swipe on a page that is already at the top
+        // can land on the carousel card and open its game.
+        let top = app.buttons["home-shame"]
+        for _ in 0..<8 {
+            if top.exists && top.isHittable { break }
             app.swipeDown()
         }
         pause(0.5)
