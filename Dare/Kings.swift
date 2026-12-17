@@ -382,7 +382,7 @@ final class KingsRules: PartyRules {
     }
 
     static func clean(_ raw: String) -> String {
-        let text = raw.split(whereSeparator: \.isNewline).joined(separator: " ")
+        let text = raw.split(whereSeparator: \.isWhitespace).joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return String(text.prefix(maxText))
     }
