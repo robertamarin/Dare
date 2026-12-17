@@ -583,6 +583,8 @@ struct ScreenModeView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var watcher = ScreenWatcher()
     @State private var wasAwake = false
+    /// Joined the only game nearby by itself once. After Find another, the list stays up.
+    @State private var autoJoined = false
 
     var body: some View {
         ZStack {
@@ -616,6 +618,12 @@ struct ScreenModeView: View {
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = wasAwake
             watcher.stop()
+        }
+        .onChange(of: watcher.leaders.count) {
+            // One game nearby: no need to make anyone tap it.
+            guard !autoJoined, watcher.stage == .finding, watcher.leaders.count == 1, let only = watcher.leaders.first else { return }
+            autoJoined = true
+            watcher.connect(only)
         }
     }
 

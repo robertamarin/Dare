@@ -364,12 +364,18 @@ struct TVButton: View {
 
 private struct TVGuide: View {
     @Environment(AppModel.self) private var model
+    @State private var beScreen = false
+    /// An iPad is usually the screen, so it offers that first.
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     var body: some View {
         SheetScaffold(title: L("tv.guide.title")) {
             StickerIcon(name: "Icon-tv", size: 110)
                 .frame(maxWidth: .infinity)
                 .partyPop()
+            if isPad && model.caster == nil {
+                beScreenCard
+            }
             // An iPad or a spare phone on the same Wi-Fi.
             Text(L("tv.guide.device.title"))
                 .font(Theme.rounded(20, .black))
@@ -393,6 +399,10 @@ private struct TVGuide: View {
                 .buttonStyle(BigButtonStyle(background: AnyShapeStyle(Theme.gold), foreground: Theme.ink))
                 .accessibilityIdentifier("screen-connect")
                 .padding(.top, 2)
+            }
+            if !isPad && model.caster == nil {
+                beScreenCard
+                    .padding(.top, 10)
             }
             // A TV, by AirPlay.
             Text(L("tv.guide.tv.title"))
@@ -418,6 +428,33 @@ private struct TVGuide: View {
                 .opacity(0.7)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
+        }
+    }
+
+    /// This device shows the game instead: the other phone runs it.
+    private var beScreenCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L(isPad ? "tv.guide.here.title.pad" : "tv.guide.here.title"))
+                .font(Theme.rounded(20, .black))
+                .hardShadow(2)
+            Text(L("tv.guide.here.detail"))
+                .font(Theme.rounded(16, .bold))
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                model.tap()
+                beScreen = true
+            } label: {
+                Label(L("screen.entry"), glyph: "antenna")
+            }
+            .buttonStyle(BigButtonStyle(background: AnyShapeStyle(Theme.gold), foreground: Theme.ink))
+            .accessibilityIdentifier("guide-be-screen")
+            .padding(.top, 2)
+        }
+        .padding(.bottom, 8)
+        .fullScreenCover(isPresented: $beScreen) {
+            ScreenModeView()
+                .environment(model)
+                .environment(\.padCanvas, nil)
         }
     }
 }
