@@ -22,9 +22,16 @@ SIM="$(find "$XCODE/Contents" -maxdepth 5 -name 'Simulator.app' -not -path '*/Pl
 echo "Xcode: $XCODE" > "$OUT/setup.txt"
 echo "Simulator app: ${SIM:-not found}" >> "$OUT/setup.txt"
 if [ -z "$SIM" ]; then
-  find "$XCODE/Contents" -maxdepth 5 -name '*.app' -not -path '*/Platforms/*' >> "$OUT/setup.txt" 2>&1
-  SIM="Simulator"
-  open -a Simulator --args -CurrentDeviceUDID "$DEVICE" >> "$OUT/setup.txt" 2>&1
+  # Not inside Xcode: ask the Mac where the app with the Simulator's id lives, then look in the usual places.
+  SIM="$(mdfind "kMDItemCFBundleIdentifier == 'com.apple.iphonesimulator'" 2>/dev/null | head -1)"
+  if [ -z "$SIM" ]; then
+    SIM="$(find /Applications /Library/Developer /System/Library/CoreServices /System/Applications -maxdepth 7 -iname '*simulator*.app' -not -path '*/Runtimes/*' -not -path '*/Platforms/*' 2>/dev/null | head -1)"
+  fi
+  echo "Simulator app, second look: ${SIM:-not found}" >> "$OUT/setup.txt"
+  find /Applications /Library/Developer /System/Library/CoreServices /System/Applications -maxdepth 7 -iname '*simulator*.app' -not -path '*/Runtimes/*' 2>/dev/null | head -20 >> "$OUT/setup.txt"
+fi
+if [ -z "$SIM" ]; then
+  open -b com.apple.iphonesimulator --args -CurrentDeviceUDID "$DEVICE" >> "$OUT/setup.txt" 2>&1
 else
   open "$SIM" --args -CurrentDeviceUDID "$DEVICE" >> "$OUT/setup.txt" 2>&1
 fi
