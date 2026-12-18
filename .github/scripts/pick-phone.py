@@ -13,13 +13,14 @@ def version(key):
 
 
 runtimes = json.load(open(sys.argv[1]))["devices"]
-for key in sorted((k for k in runtimes if "iOS" in k), key=version, reverse=True):
-    phones = [d for d in runtimes[key] if d["name"].startswith("iPhone")]
-    if not phones:
-        continue
-    big = [d for d in phones if "Pro Max" in d["name"]]
-    chosen = (big or phones)[0]
-    print("DEVICE=" + chosen["udid"])
-    print("DEVICE_NAME=" + chosen["name"])
-    print("DEVICE_OS=iOS " + ".".join(str(n) for n in version(key)))
-    break
+newest = sorted((k for k in runtimes if "iOS" in k), key=version, reverse=True)
+# A Pro Max on the newest iOS that has one; failing that, any iPhone.
+for wanted in ("Pro Max", "iPhone"):
+    found = [(key, d) for key in newest for d in runtimes[key]
+             if d["name"].startswith("iPhone") and wanted in d["name"]]
+    if found:
+        key, chosen = found[0]
+        print("DEVICE=" + chosen["udid"])
+        print("DEVICE_NAME=" + chosen["name"])
+        print("DEVICE_OS=iOS " + ".".join(str(n) for n in version(key)))
+        break

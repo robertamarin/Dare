@@ -11,10 +11,10 @@ import os
 //   From iOS 27 the app has to ask first (TVScreen.register), or the TV only gets a copy of the phone.
 
 enum TVScreen {
-    /// How many TVs are showing the shared screen.
-    private(set) static var screens = 0
+    /// The app's window on each TV that is showing the shared screen.
+    private static var windows: [ObjectIdentifier: UIWindow] = [:]
     /// True while a TV is showing the shared screen.
-    static var connected: Bool { screens > 0 }
+    static var connected: Bool { !windows.isEmpty }
     /// What happened when the app asked for the TV, for the line at the bottom of the guide.
     private(set) static var asked = Asked.notYet
     /// Keeps the request alive. Dropping it would give the TV back.
@@ -31,14 +31,83 @@ enum TVScreen {
         case failed
     }
 
-    static func tvCame() {
-        screens += 1
-        AppModel.current?.tvOn = true
+    /// Watches for a TV from the moment the app starts. However the phone hands the TV over
+    /// (by itself, or because the app asked), the TV shows up here as a new scene.
+    @MainActor
+    static func watch() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIScene.willConnectNotification, object: nil, queue: .main) { note in
+            MainActor.assumeIsolated {
+                sceneCame(note.object as? UIScene)
+            }
+        }
+        center.addObserver(forName: UIScene.didDisconnectNotification, object: nil, queue: .main) { note in
+            MainActor.assumeIsolated {
+                if let scene = note.object as? UIScene {
+                    hide(scene)
+                }
+            }
+        }
+        if AppModel.isUITest {
+            // The simulator check reads this line to see what the phone gave the app.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                MainActor.assumeIsolated {
+                    report()
+                }
+            }
+        }
     }
 
-    static func tvLeft() {
-        screens = max(0, screens - 1)
+    @MainActor
+    private static func sceneCame(_ scene: UIScene?) {
+        guard let scene else { return }
+        let role = scene.session.role.rawValue
+        let owner = scene.delegate.map { String(describing: type(of: $0)) } ?? "nobody"
+        log.notice("TV: a screen connected, role \(role, privacy: .public), run by \(owner, privacy: .public)")
+        if scene.session.role == .windowExternalDisplayNonInteractive, let tv = scene as? UIWindowScene {
+            show(on: tv)
+        }
+    }
+
+    /// Puts the big screen on a TV. Safe to call twice for the same TV.
+    @MainActor
+    static func show(on scene: UIWindowScene) {
+        let key = ObjectIdentifier(scene)
+        guard windows[key] == nil else { return }
+        guard let model = AppModel.current else {
+            log.error("TV: a TV connected but the app was not ready for it")
+            return
+        }
+        let window = UIWindow(windowScene: scene)
+        let screen = TVView()
+            .environment(model)
+            .environment(\.partyOnTV, true)
+        window.rootViewController = UIHostingController(rootView: screen)
+        window.isHidden = false
+        windows[key] = window
+        model.tvOn = true
+        model.party?.refreshTV()
+        let wide = Int(scene.screen.bounds.width)
+        let tall = Int(scene.screen.bounds.height)
+        log.notice("TV: the big screen is up, \(wide, privacy: .public) x \(tall, privacy: .public)")
+    }
+
+    @MainActor
+    static func hide(_ scene: UIScene) {
+        guard windows.removeValue(forKey: ObjectIdentifier(scene)) != nil else { return }
         AppModel.current?.tvOn = connected
+        log.notice("TV: the big screen is gone")
+    }
+
+    /// One line on what the phone has given the app, for the simulator check.
+    @MainActor
+    private static func report() {
+        let open = UIApplication.shared.openSessions.map { $0.role.rawValue }.joined(separator: ", ")
+        let live = UIApplication.shared.connectedScenes.map { $0.session.role.rawValue }.joined(separator: ", ")
+        let answer = asked.rawValue
+        let version = UIDevice.current.systemVersion
+        let count = windows.count
+        log.notice("TV: report, iOS \(version, privacy: .public), asked \(answer, privacy: .public), sessions [\(open, privacy: .public)], scenes [\(live, privacy: .public)], big screens \(count, privacy: .public)")
     }
 
     /// Asks the phone for the TV. iOS 27 stopped offering one by itself: the app registers a
@@ -86,10 +155,16 @@ enum TVScreen {
 
 /// Lets the app give a TV its own screen instead of a copy of the phone.
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        TVScreen.watch()
+        return true
+    }
+
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let role = session.role.rawValue
-        TVScreen.log.notice("TV: a screen is connecting, role \(role, privacy: .public)")
+        TVScreen.log.notice("TV: the phone offers a screen, role \(role, privacy: .public)")
         let config = UISceneConfiguration(name: nil, sessionRole: session.role)
         if session.role == .windowExternalDisplayNonInteractive {
             config.delegateClass = TVSceneDelegate.self
@@ -98,31 +173,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
+/// The TV's own scene. TVScreen keeps the window, so a TV that arrives some other way works too.
 final class TVSceneDelegate: NSObject, UIWindowSceneDelegate {
-    var window: UIWindow?
-
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-        guard let scene = scene as? UIWindowScene, let model = AppModel.current else {
-            TVScreen.log.error("TV: a TV connected but the app was not ready for it")
-            return
+        if let tv = scene as? UIWindowScene {
+            TVScreen.show(on: tv)
         }
-        let window = UIWindow(windowScene: scene)
-        let screen = TVView()
-            .environment(model)
-            .environment(\.partyOnTV, true)
-        window.rootViewController = UIHostingController(rootView: screen)
-        window.isHidden = false
-        self.window = window
-        TVScreen.tvCame()
-        model.party?.refreshTV()
-        TVScreen.log.notice("TV: the big screen is up")
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {
-        guard window != nil else { return }
-        window = nil
-        TVScreen.tvLeft()
-        TVScreen.log.notice("TV: the big screen is gone")
+        TVScreen.hide(scene)
     }
 }
 

@@ -16,8 +16,18 @@ xcrun simctl boot "$DEVICE" 2>/dev/null || true
 xcrun simctl bootstatus "$DEVICE" -b
 
 # The TV is a menu item in the Simulator app, so the app has to be open with this phone in it.
-open "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$DEVICE"
+ls "$(xcode-select -p)/Applications" > "$OUT/setup.txt" 2>&1
+open "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$DEVICE" >> "$OUT/setup.txt" 2>&1 \
+  || open -a Simulator --args -CurrentDeviceUDID "$DEVICE" >> "$OUT/setup.txt" 2>&1
+# A cold Mac can take a minute to bring the Simulator app up.
+for try in $(seq 1 30); do
+  if pgrep -x Simulator > /dev/null; then break; fi
+  sleep 5
+done
 sleep 25
+pgrep -lf Simulator >> "$OUT/setup.txt" 2>&1
+osascript -e 'tell application "System Events" to get name of every process whose background only is false' >> "$OUT/setup.txt" 2>&1
+cat "$OUT/setup.txt"
 
 # Picks an entry of I/O > External Displays by a piece of its name.
 display() {
@@ -59,8 +69,8 @@ EOF
 cat "$OUT/menus.txt"
 
 shoot() {
-  xcrun simctl io "$DEVICE" screenshot "$OUT/$1-phone.png" > /dev/null 2>&1 || echo "$1: no phone picture"
-  xcrun simctl io "$DEVICE" screenshot --display=external "$OUT/$1-tv.png" > /dev/null 2>&1 || echo "$1: no TV picture"
+  xcrun simctl io "$DEVICE" screenshot "$OUT/$1-phone.png" >> "$OUT/pictures.txt" 2>&1 || echo "$1: no phone picture"
+  xcrun simctl io "$DEVICE" screenshot --display=external "$OUT/$1-tv.png" >> "$OUT/pictures.txt" 2>&1 || echo "$1: no TV picture"
 }
 
 open_app() {
