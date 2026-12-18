@@ -55,6 +55,28 @@ enum TVScreen {
                     report()
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-tv-request") {
+                // The simulator check only: does asking for a TV scene outright get one?
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                    MainActor.assumeIsolated {
+                        requestOutright()
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor
+    private static func requestOutright() {
+        guard !connected else {
+            log.notice("TV: no need to request outright, the big screen is up")
+            return
+        }
+        log.notice("TV: requesting a TV scene outright")
+        let request = UISceneSessionActivationRequest(role: .windowExternalDisplayNonInteractive)
+        UIApplication.shared.activateSceneSession(for: request) { error in
+            let why = error.localizedDescription
+            log.error("TV: the outright request failed, \(why, privacy: .public)")
         }
     }
 
@@ -107,7 +129,8 @@ enum TVScreen {
         let answer = asked.rawValue
         let version = UIDevice.current.systemVersion
         let count = windows.count
-        log.notice("TV: report, iOS \(version, privacy: .public), asked \(answer, privacy: .public), sessions [\(open, privacy: .public)], scenes [\(live, privacy: .public)], big screens \(count, privacy: .public)")
+        let plugged = UIScreen.screens.count
+        log.notice("TV: report, iOS \(version, privacy: .public), asked \(answer, privacy: .public), sessions [\(open, privacy: .public)], scenes [\(live, privacy: .public)], big screens \(count, privacy: .public), displays \(plugged, privacy: .public)")
     }
 
     /// Asks the phone for the TV. iOS 27 stopped offering one by itself: the app registers a

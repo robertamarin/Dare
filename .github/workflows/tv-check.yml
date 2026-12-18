@@ -142,6 +142,16 @@ jobs:
           xcrun simctl uninstall "$DEVICE" pretty-decent-Q.DareYou1 || true
           bash .github/scripts/tv-check.sh "$DEVICE" build/derived/Build/Products/Debug-iphonesimulator/Dare.app tv/built-27-on-ios-27
 
+      - name: Keep the Xcode 27 app for the iOS 26 check
+        if: steps.build27.outcome == 'success'
+        run: ditto -c -k --keepParent build/derived/Build/Products/Debug-iphonesimulator/Dare.app Dare-app-27.zip
+
+      - uses: actions/upload-artifact@v4
+        if: steps.build27.outcome == 'success'
+        with:
+          name: tv-app-27
+          path: Dare-app-27.zip
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -149,4 +159,41 @@ jobs:
           path: |
             tv/built-27-on-ios-27
             build27.log
+          if-no-files-found: warn
+
+  # If the app ever ships built with Xcode 27, does the TV still work on an iPhone that stayed on iOS 26?
+  built27on26:
+    name: Built with Xcode 27, on iOS 26
+    needs: ios27
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          newest=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          sudo xcode-select -s "$newest"
+          xcodebuild -version
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tv-app-27
+
+      - name: Pick a simulator
+        run: |
+          ditto -x -k Dare-app-27.zip built-27
+          xcrun simctl list devices available -j > devices.json
+          python3 .github/scripts/pick-phone.py devices.json >> "$GITHUB_ENV"
+
+      - name: Mirror to a TV and take pictures
+        run: |
+          echo "Simulator: $DEVICE_NAME, $DEVICE_OS"
+          bash .github/scripts/tv-check.sh "$DEVICE" built-27/Dare.app tv/built-27-on-ios-26
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tv-pictures-27-on-26
+          path: tv
           if-no-files-found: warn

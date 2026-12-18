@@ -11,6 +11,7 @@ APP="$2"
 OUT="$3"
 BUNDLE="pretty-decent-Q.DareYou1"
 mkdir -p "$OUT"
+START="$(date '+%Y-%m-%d %H:%M:%S')"
 
 xcrun simctl boot "$DEVICE" 2>/dev/null || true
 xcrun simctl bootstatus "$DEVICE" -b
@@ -138,7 +139,15 @@ echo "TV on again: $(display 1080 2>&1)" | tee -a "$OUT/display.txt"
 sleep 12
 shoot 4-tv-back
 
-xcrun simctl spawn "$DEVICE" log show --last 10m --info --predicate 'subsystem == "dare.tv"' > "$OUT/log.txt" 2>&1 || true
+# 5. The app is closed and opened again with the TV still on (mirroring started before the app).
+open_app
+shoot 5-opened-again
+
+# 6. The same, and the app asks for a TV scene outright (an experiment, not how the app ships).
+open_app -tv-request
+shoot 6-requests
+
+xcrun simctl spawn "$DEVICE" log show --start "$START" --info --predicate 'subsystem == "dare.tv"' > "$OUT/log.txt" 2>&1 || true
 grep "TV:" "$OUT/log.txt" || echo "the app logged nothing about a TV"
 xcrun simctl terminate "$DEVICE" "$BUNDLE" > /dev/null 2>&1 || true
 ls -la "$OUT"
