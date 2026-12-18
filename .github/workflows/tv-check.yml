@@ -1,0 +1,136 @@
+name: TV screen check
+
+# Mirrors a simulator to a pretend TV and photographs what the TV shows, on the iOS the app is
+# built for (26) and on iOS 27, where the phone only hands a TV to an app that asked for it.
+# Nothing here signs or uploads anything to Apple.
+
+on:
+  push:
+    branches: [revamp]
+    paths:
+      - '.github/workflows/tv-check.yml'
+      - '.github/scripts/tv-check.sh'
+      - 'Dare/TVScreen.swift'
+  workflow_dispatch:
+
+concurrency:
+  group: tv-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios26:
+    name: Built for iOS 26, on iOS 26
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          # The same Xcode the TestFlight build uses.
+          newest=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          sudo xcode-select -s "$newest"
+          xcodebuild -version
+
+      - name: Build the app for the simulator
+        run: |
+          xcodebuild build \
+            -project Dare.xcodeproj \
+            -scheme Dare \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/derived \
+            CODE_SIGNING_ALLOWED=NO \
+            -quiet
+          ditto -c -k --keepParent build/derived/Build/Products/Debug-iphonesimulator/Dare.app Dare-app.zip
+
+      # The iOS 27 job below opens this very app, so it tests what TestFlight would ship.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-app
+          path: Dare-app.zip
+
+      - name: Pick a simulator
+        run: |
+          xcrun simctl list devices available -j > devices.json
+          python3 .github/scripts/pick-phone.py devices.json >> "$GITHUB_ENV"
+
+      - name: Mirror to a TV and take pictures
+        run: |
+          echo "Simulator: $DEVICE_NAME, $DEVICE_OS"
+          bash .github/scripts/tv-check.sh "$DEVICE" build/derived/Build/Products/Debug-iphonesimulator/Dare.app tv/built-26-on-ios-26
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tv-pictures-ios26
+          path: tv
+          if-no-files-found: warn
+
+  ios27:
+    name: On iOS 27
+    needs: ios26
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          newest=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -v Candidate | sort -V | tail -1)
+          if [ -n "$newest" ]; then sudo xcode-select -s "$newest"; fi
+          xcodebuild -version
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tv-app
+
+      - name: Pick a simulator
+        run: |
+          ditto -x -k Dare-app.zip built-26
+          xcrun simctl list devices available -j > devices.json
+          python3 .github/scripts/pick-phone.py devices.json >> "$GITHUB_ENV"
+
+      - name: Mirror to a TV and take pictures (the app as TestFlight ships it)
+        run: |
+          echo "Simulator: $DEVICE_NAME, $DEVICE_OS"
+          bash .github/scripts/tv-check.sh "$DEVICE" built-26/Dare.app tv/built-26-on-ios-27
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tv-pictures-ios27
+          path: tv
+          if-no-files-found: warn
+
+      # For the day the App Store asks for Xcode 27: does the app build with it, and does the TV still work?
+      - name: Build the app with Xcode 27
+        id: build27
+        continue-on-error: true
+        shell: bash -eo pipefail {0}
+        run: |
+          xcodebuild build \
+            -project Dare.xcodeproj \
+            -scheme Dare \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/derived \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee build27.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/derived/Build/Products/Debug-iphonesimulator/Dare.app
+
+      - name: Mirror to a TV and take pictures (built with Xcode 27)
+        if: steps.build27.outcome == 'success'
+        continue-on-error: true
+        run: |
+          xcrun simctl uninstall "$DEVICE" pretty-decent-Q.DareYou1 || true
+          bash .github/scripts/tv-check.sh "$DEVICE" build/derived/Build/Products/Debug-iphonesimulator/Dare.app tv/built-27-on-ios-27
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tv-pictures-xcode27
+          path: |
+            tv/built-27-on-ios-27
+            build27.log
+          if-no-files-found: warn

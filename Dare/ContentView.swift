@@ -4,6 +4,7 @@ import SwiftUI
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var phase
 
     private enum Screen: Equatable {
         case home, game, over, guess, party
@@ -27,6 +28,15 @@ struct ContentView: View {
         .animation(.easeInOut(duration: 0.25), value: screen)
         .onChange(of: model.prefs) { _, _ in
             model.save()
+        }
+        // iOS 27 only gives the app a TV once it has asked, and asking needs the main screen up.
+        .onAppear {
+            TVScreen.register()
+        }
+        .onChange(of: phase) { _, now in
+            if now == .active {
+                TVScreen.register()
+            }
         }
     }
 

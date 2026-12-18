@@ -79,6 +79,8 @@ final class AppModel {
     /// Sends this phone's big screen to iPads and spare phones nearby that tapped Be the screen.
     /// Nil until someone taps Connect a screen.
     private(set) var caster: ScreenCaster?
+    /// True while a TV is showing the big screen (TVScreen.swift keeps it up to date).
+    var tvOn = false
     /// The id this phone gives a room so it gets its seat back after a drop. The phone's own vendor id,
     /// which a backup never copies to another phone; the saved id only if there is none.
     private var partyDeviceID: String {

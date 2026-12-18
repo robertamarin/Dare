@@ -1,19 +1,95 @@
 import SwiftUI
 import UIKit
+import os
 
 // A TV or monitor hooked up to the phone, by AirPlay or a cable. While a party room is open
 // it shows the shared screen big (the board, the votes, the scores) and everyone plays on
 // their own phone. Without a room it shows the logo and how to start.
+//
+// There are two ways the phone hands a TV to the app, and the app uses both:
+//   Before iOS 27 the phone offers the TV by itself and AppDelegate below answers.
+//   From iOS 27 the app has to ask first (TVScreen.register), or the TV only gets a copy of the phone.
 
 enum TVScreen {
+    /// How many TVs are showing the shared screen.
+    private(set) static var screens = 0
     /// True while a TV is showing the shared screen.
-    static var connected = false
+    static var connected: Bool { screens > 0 }
+    /// What happened when the app asked for the TV, for the line at the bottom of the guide.
+    private(set) static var asked = Asked.notYet
+    /// Keeps the request alive. Dropping it would give the TV back.
+    private static var registration: AnyObject?
+    static let log = Logger(subsystem: "dare.tv", category: "tv")
+
+    enum Asked: String {
+        /// The app has not tried yet.
+        case notYet
+        /// An older iPhone: it hands the TV over without being asked.
+        case notNeeded
+        case yes
+        /// The phone has the new way but would not take the request.
+        case failed
+    }
+
+    static func tvCame() {
+        screens += 1
+        AppModel.current?.tvOn = true
+    }
+
+    static func tvLeft() {
+        screens = max(0, screens - 1)
+        AppModel.current?.tvOn = connected
+    }
+
+    /// Asks the phone for the TV. iOS 27 stopped offering one by itself: the app registers a
+    /// "scene accessory" on its main screen and the phone then gives it any TV that is mirrored to.
+    /// The app is still built with the iOS 26 tools, which do not know these names, so they are
+    /// looked up while the app runs. On an older iPhone they are not there and nothing happens.
+    @MainActor
+    static func register() {
+        guard registration == nil, asked != .failed else { return }
+        // The simulator check uses this to see what a TV gets without the request.
+        if ProcessInfo.processInfo.arguments.contains("-tv-old-way") { return }
+        guard let accessoryType = NSClassFromString("UISceneAccessory") else {
+            asked = .notNeeded
+            return
+        }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let main = scenes.first(where: { $0.session.role == .windowApplication }),
+              let root = (main.keyWindow ?? main.windows.first)?.rootViewController else {
+            // No main screen yet. ContentView asks again when the app becomes active.
+            return
+        }
+        let make = NSSelectorFromString("externalNonInteractiveSceneAccessoryWithConfiguration:")
+        let add = NSSelectorFromString("registerSceneAccessory:")
+        let maker = accessoryType as AnyObject
+        guard maker.responds(to: make), root.responds(to: add) else {
+            asked = .failed
+            log.error("TV: this iOS has scene accessories but not under the names the app knows")
+            return
+        }
+        let config = UISceneConfiguration(name: nil, sessionRole: .windowExternalDisplayNonInteractive)
+        config.delegateClass = TVSceneDelegate.self
+        let made: Unmanaged<AnyObject>? = maker.perform(make, with: config)
+        guard let accessory = made?.takeUnretainedValue() else {
+            asked = .failed
+            log.error("TV: the phone did not make a scene accessory")
+            return
+        }
+        let kept: Unmanaged<AnyObject>? = root.perform(add, with: accessory)
+        registration = kept?.takeUnretainedValue()
+        asked = registration == nil ? .failed : .yes
+        let answer = asked.rawValue
+        log.notice("TV: asked the phone for the TV, answer \(answer, privacy: .public)")
+    }
 }
 
 /// Lets the app give a TV its own screen instead of a copy of the phone.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let role = session.role.rawValue
+        TVScreen.log.notice("TV: a screen is connecting, role \(role, privacy: .public)")
         let config = UISceneConfiguration(name: nil, sessionRole: session.role)
         if session.role == .windowExternalDisplayNonInteractive {
             config.delegateClass = TVSceneDelegate.self
@@ -26,7 +102,10 @@ final class TVSceneDelegate: NSObject, UIWindowSceneDelegate {
     var window: UIWindow?
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-        guard let scene = scene as? UIWindowScene, let model = AppModel.current else { return }
+        guard let scene = scene as? UIWindowScene, let model = AppModel.current else {
+            TVScreen.log.error("TV: a TV connected but the app was not ready for it")
+            return
+        }
         let window = UIWindow(windowScene: scene)
         let screen = TVView()
             .environment(model)
@@ -34,13 +113,16 @@ final class TVSceneDelegate: NSObject, UIWindowSceneDelegate {
         window.rootViewController = UIHostingController(rootView: screen)
         window.isHidden = false
         self.window = window
-        TVScreen.connected = true
+        TVScreen.tvCame()
         model.party?.refreshTV()
+        TVScreen.log.notice("TV: the big screen is up")
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {
+        guard window != nil else { return }
         window = nil
-        TVScreen.connected = false
+        TVScreen.tvLeft()
+        TVScreen.log.notice("TV: the big screen is gone")
     }
 }
 
@@ -366,7 +448,7 @@ struct TVButton: View {
             HStack(spacing: 14) {
                 StickerIcon(name: "Icon-tv", size: 54)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(L(TVScreen.connected ? "tv.button.on" : "tv.button"))
+                    Text(L(model.tvOn ? "tv.button.on" : "tv.button"))
                         .font(Theme.rounded(18, .black))
                     Text(L("tv.button.detail"))
                         .font(Theme.rounded(13, .bold))
@@ -389,7 +471,7 @@ struct TVButton: View {
             if caster.screens > 1 { return L("home.pill.screens", ["n": String(caster.screens)]) }
             return L("home.pill.on")
         }
-        return L(TVScreen.connected ? "home.pill.on" : "home.pill.off")
+        return L(model.tvOn ? "home.pill.on" : "home.pill.off")
     }
 }
 
@@ -459,7 +541,29 @@ private struct TVGuide: View {
                 .opacity(0.7)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
+            // Small print for when a TV only shows a copy of the phone: what this phone did about it.
+            Text(tvCheck)
+                .font(Theme.rounded(12, .semibold))
+                .opacity(0.5)
+                .padding(.top, 2)
+                .accessibilityIdentifier("tv-check")
         }
+    }
+
+    /// "TV check: iOS 27.2, asked for the TV, TV is on."
+    private var tvCheck: String {
+        let asked: String
+        switch TVScreen.asked {
+        case .notYet: asked = L("tv.check.notYet")
+        case .notNeeded: asked = L("tv.check.notNeeded")
+        case .yes: asked = L("tv.check.yes")
+        case .failed: asked = L("tv.check.failed")
+        }
+        return L("tv.check", [
+            "ios": UIDevice.current.systemVersion,
+            "asked": asked,
+            "tv": L(model.tvOn ? "tv.check.on" : "tv.check.off")
+        ])
     }
 
     /// This device shows the game instead: the other phone runs it.
