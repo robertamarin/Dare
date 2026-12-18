@@ -77,8 +77,13 @@ jobs:
 
       - name: Toolchain
         run: |
-          newest=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -v Candidate | sort -V | tail -1)
-          if [ -n "$newest" ]; then sudo xcode-select -s "$newest"; fi
+          # The newest finished Xcode 27. A release candidate also answers to a plain x.y.0 name, so check where each one points.
+          for app in $(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V -r); do
+            real=$(python3 -c "import os,sys; print(os.path.realpath(sys.argv[1]))" "$app")
+            case "$real" in *Candidate*|*beta*|*Beta*) continue;; esac
+            sudo xcode-select -s "$real"
+            break
+          done
           xcodebuild -version
 
       - uses: actions/download-artifact@v4

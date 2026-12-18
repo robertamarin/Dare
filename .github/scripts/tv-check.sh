@@ -16,16 +16,25 @@ xcrun simctl boot "$DEVICE" 2>/dev/null || true
 xcrun simctl bootstatus "$DEVICE" -b
 
 # The TV is a menu item in the Simulator app, so the app has to be open with this phone in it.
-ls "$(xcode-select -p)/Applications" > "$OUT/setup.txt" 2>&1
-open "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$DEVICE" >> "$OUT/setup.txt" 2>&1 \
-  || open -a Simulator --args -CurrentDeviceUDID "$DEVICE" >> "$OUT/setup.txt" 2>&1
+# Xcode 27 moved the Simulator app, so look for it inside the Xcode that is in use.
+XCODE="$(dirname "$(dirname "$(xcode-select -p)")")"
+SIM="$(find "$XCODE/Contents" -maxdepth 5 -name 'Simulator.app' -not -path '*/Platforms/*' 2>/dev/null | head -1)"
+echo "Xcode: $XCODE" > "$OUT/setup.txt"
+echo "Simulator app: ${SIM:-not found}" >> "$OUT/setup.txt"
+if [ -z "$SIM" ]; then
+  find "$XCODE/Contents" -maxdepth 5 -name '*.app' -not -path '*/Platforms/*' >> "$OUT/setup.txt" 2>&1
+  SIM="Simulator"
+  open -a Simulator --args -CurrentDeviceUDID "$DEVICE" >> "$OUT/setup.txt" 2>&1
+else
+  open "$SIM" --args -CurrentDeviceUDID "$DEVICE" >> "$OUT/setup.txt" 2>&1
+fi
 # A cold Mac can take a minute to bring the Simulator app up.
 for try in $(seq 1 30); do
   if pgrep -x Simulator > /dev/null; then break; fi
   sleep 5
 done
 sleep 25
-pgrep -lf Simulator >> "$OUT/setup.txt" 2>&1
+pgrep -lx Simulator >> "$OUT/setup.txt" 2>&1
 osascript -e 'tell application "System Events" to get name of every process whose background only is false' >> "$OUT/setup.txt" 2>&1
 cat "$OUT/setup.txt"
 
