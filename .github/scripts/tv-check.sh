@@ -118,6 +118,14 @@ open_app() {
 
 echo "TV on: $(display 1080 2>&1)" | tee "$OUT/display.txt"
 sleep 10
+if [ -z "$SIM" ]; then
+  # From the command line the first switch-on does not reach the phone (it still counts one
+  # display), so unplug the TV and plug it back in before the app opens.
+  echo "TV off, first time: $(display Disabled 2>&1)" | tee -a "$OUT/display.txt"
+  sleep 8
+  echo "TV on, for real: $(display 1080 2>&1)" | tee -a "$OUT/display.txt"
+  sleep 10
+fi
 xcrun simctl io "$DEVICE" enumerate > "$OUT/screens.txt" 2>&1 || true
 grep -i -E "screen|display|power|external" "$OUT/screens.txt" | head -40
 
