@@ -18,45 +18,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Xcode 27 does not keep the Simulator app where Xcode 26 did. This only looks around and prints what it finds.
-  look27:
-    name: Where is the Simulator on Xcode 27
-    runs-on: xcode-27
-    timeout-minutes: 20
-    steps:
-      - name: Look around
-        run: |
-          set +e
-          for app in $(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V -r); do
-            real=$(python3 -c "import os,sys; print(os.path.realpath(sys.argv[1]))" "$app")
-            case "$real" in *Candidate*|*beta*|*Beta*) continue;; esac
-            sudo xcode-select -s "$real"
-            break
-          done
-          XCODE="$(dirname "$(dirname "$(xcode-select -p)")")"
-          echo "== Xcode: $XCODE"; xcodebuild -version; sw_vers
-          echo "== /Applications"; ls /Applications
-          echo "== apps inside Xcode"
-          find "$XCODE/Contents" -maxdepth 7 -name '*.app' -not -path '*/Platforms/*' -not -path '*/Toolchains/*' 2>/dev/null | head -80
-          echo "== Developer/Applications"; ls -la "$XCODE/Contents/Developer/Applications" 2>&1
-          echo "== Contents/Applications"; ls -la "$XCODE/Contents/Applications" 2>&1
-          echo "== anything named simulator inside Xcode (not platforms)"
-          find "$XCODE/Contents" -maxdepth 6 -iname '*simulator*' -not -path '*/Platforms/*' -not -path '*/Toolchains/*' 2>/dev/null | head -60
-          echo "== the Mac's own list, by id"
-          mdfind "kMDItemCFBundleIdentifier == 'com.apple.iphonesimulator'" 2>&1 | head
-          LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-          "$LSREG" -dump 2>/dev/null | grep -i -E "^path:.*[Ss]imulator.*\.app|iphonesimulator" | sort -u | head -40
-          echo "== anywhere on the disk"
-          sudo find / -maxdepth 10 -iname 'Simulator*.app' -not -path '/System/Volumes/*' -not -path '*/Runtimes/*' 2>/dev/null | head -40
-          echo "== simctl"; xcrun simctl help 2>&1 | head -80
-          echo "== simctl io"; xcrun simctl io 2>&1 | head -60
-          echo "== open by id"
-          open -b com.apple.iphonesimulator; echo "open by id says $?"
-          open -a Simulator; echo "open by name says $?"
-          sleep 30
-          osascript -e 'tell application "System Events" to get name of every process whose background only is false'
-          ps -axo pid,comm | grep -i -E "simul|xcode" | grep -v grep | head -40
-
   ios26:
     name: Built for iOS 26, on iOS 26
     runs-on: macos-15

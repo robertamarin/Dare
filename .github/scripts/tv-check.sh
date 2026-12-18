@@ -15,39 +15,31 @@ mkdir -p "$OUT"
 xcrun simctl boot "$DEVICE" 2>/dev/null || true
 xcrun simctl bootstatus "$DEVICE" -b
 
-# The TV is a menu item in the Simulator app, so the app has to be open with this phone in it.
-# Xcode 27 moved the Simulator app, so look for it inside the Xcode that is in use.
+# On Xcode 26 the TV is a menu item in the Simulator app, so the app has to be open with this phone in it.
+# Xcode 27 has no Simulator app (Device Hub replaced it, without the TV menu), so there the TV is
+# switched on from the command line instead.
 XCODE="$(dirname "$(dirname "$(xcode-select -p)")")"
 SIM="$(find "$XCODE/Contents" -maxdepth 5 -name 'Simulator.app' -not -path '*/Platforms/*' 2>/dev/null | head -1)"
 echo "Xcode: $XCODE" > "$OUT/setup.txt"
-echo "Simulator app: ${SIM:-not found}" >> "$OUT/setup.txt"
-if [ -z "$SIM" ]; then
-  # Not inside Xcode: ask the Mac where the app with the Simulator's id lives, then look in the usual places.
-  SIM="$(mdfind "kMDItemCFBundleIdentifier == 'com.apple.iphonesimulator'" 2>/dev/null | head -1)"
-  if [ -z "$SIM" ]; then
-    SIM="$(find /Applications /Library/Developer /System/Library/CoreServices /System/Applications -maxdepth 7 -iname '*simulator*.app' -not -path '*/Runtimes/*' -not -path '*/Platforms/*' 2>/dev/null | head -1)"
-  fi
-  echo "Simulator app, second look: ${SIM:-not found}" >> "$OUT/setup.txt"
-  find /Applications /Library/Developer /System/Library/CoreServices /System/Applications -maxdepth 7 -iname '*simulator*.app' -not -path '*/Runtimes/*' 2>/dev/null | head -20 >> "$OUT/setup.txt"
-fi
-if [ -z "$SIM" ]; then
-  open -b com.apple.iphonesimulator --args -CurrentDeviceUDID "$DEVICE" >> "$OUT/setup.txt" 2>&1
-else
+echo "Simulator app: ${SIM:-none, using the command line}" >> "$OUT/setup.txt"
+if [ -n "$SIM" ]; then
   open "$SIM" --args -CurrentDeviceUDID "$DEVICE" >> "$OUT/setup.txt" 2>&1
+  # A cold Mac can take a minute to bring the Simulator app up.
+  for try in $(seq 1 30); do
+    if pgrep -x Simulator > /dev/null; then break; fi
+    sleep 5
+  done
+  sleep 25
+  pgrep -lx Simulator >> "$OUT/setup.txt" 2>&1
+  osascript -e 'tell application "System Events" to get name of every process whose background only is false' >> "$OUT/setup.txt" 2>&1
+else
+  xcrun simctl io "$DEVICE" screenConfig >> "$OUT/setup.txt" 2>&1
 fi
-# A cold Mac can take a minute to bring the Simulator app up.
-for try in $(seq 1 30); do
-  if pgrep -x Simulator > /dev/null; then break; fi
-  sleep 5
-done
-sleep 25
-pgrep -lx Simulator >> "$OUT/setup.txt" 2>&1
-osascript -e 'tell application "System Events" to get name of every process whose background only is false' >> "$OUT/setup.txt" 2>&1
 cat "$OUT/setup.txt"
 
 # Picks an entry of I/O > External Displays by a piece of its name.
-display() {
-  osascript - "$1" <<'EOF'
+menu_display() {
+  osascript - "$1" <<'EOF2'
 on run argv
   set want to item 1 of argv
   tell application "System Events"
@@ -68,11 +60,35 @@ on run argv
     end tell
   end tell
 end run
-EOF
+EOF2
+}
+
+# Turns the pretend TV on ("1080") or off ("Disabled").
+display() {
+  if [ -n "$SIM" ]; then
+    menu_display "$1"
+  elif [ "$1" = "Disabled" ]; then
+    tv_set power off
+  else
+    tv_set power on
+    tv_set geometry 1920x1080
+  fi
+}
+
+# The command line TV: by its "external" name first, by its number if that name is not known.
+tv_set() {
+  for which in external 2; do
+    if xcrun simctl io "$DEVICE" screenConfig --display="$which" "$@" 2>&1; then
+      echo "command line, $* on display $which"
+      return 0
+    fi
+  done
+  echo "command line, could not $*"
 }
 
 # What the menus are called on this Xcode, in case the pick above finds nothing.
-osascript > "$OUT/menus.txt" 2>&1 <<'EOF'
+if [ -n "$SIM" ]; then
+osascript > "$OUT/menus.txt" 2>&1 <<'EOF2'
 tell application "System Events"
   tell process "Simulator"
     set bar to name of every menu bar item of menu bar 1
@@ -81,12 +97,15 @@ tell application "System Events"
     return {bar, io, tv}
   end tell
 end tell
-EOF
+EOF2
 cat "$OUT/menus.txt"
+fi
 
 shoot() {
   xcrun simctl io "$DEVICE" screenshot "$OUT/$1-phone.png" >> "$OUT/pictures.txt" 2>&1 || echo "$1: no phone picture"
-  xcrun simctl io "$DEVICE" screenshot --display=external "$OUT/$1-tv.png" >> "$OUT/pictures.txt" 2>&1 || echo "$1: no TV picture"
+  xcrun simctl io "$DEVICE" screenshot --display=external "$OUT/$1-tv.png" >> "$OUT/pictures.txt" 2>&1 \
+    || xcrun simctl io "$DEVICE" screenshot --display=2 "$OUT/$1-tv.png" >> "$OUT/pictures.txt" 2>&1 \
+    || echo "$1: no TV picture"
 }
 
 open_app() {
@@ -99,6 +118,7 @@ open_app() {
 echo "TV on: $(display 1080 2>&1)" | tee "$OUT/display.txt"
 sleep 10
 xcrun simctl io "$DEVICE" enumerate > "$OUT/screens.txt" 2>&1 || true
+grep -i -E "screen|display|power|external" "$OUT/screens.txt" | head -40
 
 xcrun simctl install "$DEVICE" "$APP"
 
