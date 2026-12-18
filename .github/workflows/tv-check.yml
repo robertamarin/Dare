@@ -60,6 +60,17 @@ jobs:
           echo "Simulator: $DEVICE_NAME, $DEVICE_OS"
           bash .github/scripts/tv-check.sh "$DEVICE" build/derived/Build/Products/Debug-iphonesimulator/Dare.app tv/built-26-on-ios-26
 
+      # An iPad mirrors to a TV the same way, so it gets the same check.
+      - name: Mirror an iPad to a TV and take pictures
+        if: env.IPAD != ''
+        continue-on-error: true
+        run: |
+          xcrun simctl shutdown all || true
+          killall Simulator 2>/dev/null || true
+          sleep 5
+          echo "Simulator: $IPAD_NAME"
+          bash .github/scripts/tv-check.sh "$IPAD" build/derived/Build/Products/Debug-iphonesimulator/Dare.app tv/ipad-built-26-on-ios-26
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

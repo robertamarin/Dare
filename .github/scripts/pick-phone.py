@@ -1,4 +1,4 @@
-"""Picks the biggest iPhone on the newest iOS this Mac can run and prints it for GITHUB_ENV.
+"""Picks the biggest iPhone and iPad on the newest iOS this Mac can run and prints them for GITHUB_ENV.
 
     python3 pick-phone.py devices.json     (from: xcrun simctl list devices available -j)
 """
@@ -23,4 +23,13 @@ for wanted in ("Pro Max", "iPhone"):
         print("DEVICE=" + chosen["udid"])
         print("DEVICE_NAME=" + chosen["name"])
         print("DEVICE_OS=iOS " + ".".join(str(n) for n in version(key)))
+        break
+
+# The same for an iPad: a 13 inch Pro, failing that any iPad.
+for wanted in ("Pro 13-inch", "iPad"):
+    found = [d for key in newest for d in runtimes[key]
+             if d["name"].startswith("iPad") and wanted in d["name"]]
+    if found:
+        print("IPAD=" + found[0]["udid"])
+        print("IPAD_NAME=" + found[0]["name"])
         break
