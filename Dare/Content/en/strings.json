@@ -1705,5 +1705,22 @@
   "guess.pause.turn": "Stop this turn",
   "party.pass.away.title": "Play this game without {name}?",
   "party.pass.away.yes": "Yes, skip {name}",
-  "party.pass.away.no": "No, {name} is here"
+  "party.pass.away.no": "No, {name} is here",
+  "home.game.showdown": "Showdown",
+  "home.game.showdown.tagline": "Seven cards each, seven prizes. Hold a card, switch at the last second, and the highest card takes it.",
+  "showdown.how1": "Put the phone flat between you. You each hold the same seven cards, face up.",
+  "showdown.how2": "A prize lands in the middle and a count runs down. Hold a finger on the card you want to play. Slide to another one any time before zero.",
+  "showdown.how3": "The higher card takes the prize's points. A tie rolls the points into the next round. Most points after seven prizes wins, and the loser takes the punishment.",
+  "showdown.start.detail": "Sit facing each other with the phone between you.",
+  "showdown.how": "Hold a card while the count runs down. The higher card takes the prize. You can both see the fingers, so switch late.",
+  "showdown.points": "{n} points",
+  "showdown.worth": "Worth {n}",
+  "showdown.worth.rolled": "Worth {n} with the tie",
+  "showdown.take": "+{n}",
+  "showdown.tie": "Tie! {n} roll over",
+  "showdown.miss": "Outplayed",
+  "showdown.over.title": "{name} wins Showdown!",
+  "showdown.over.score": "{a} points to {b}. Hard luck, {name}.",
+  "showdown.over.draw": "Dead even!",
+  "showdown.over.draw.detail": "{n} points each. Nobody pays this time."
 }

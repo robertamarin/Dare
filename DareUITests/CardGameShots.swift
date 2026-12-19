@@ -261,6 +261,24 @@ final class CardGameShots: XCTestCase {
         shot("snap-over")
     }
 
+    /// Showdown in the walkthrough plays itself: the bottom player always puts down their best card.
+    func testShowdown() {
+        shotCount = 1000
+        guard startDuo("showdown") else { return }
+        let ready = app.buttons["showdown-ready"]
+        guard ready.waitForExistence(timeout: 8) else { return }
+        pause(0.5)
+        shot("showdown-intro")
+        ready.tap()
+        pause(0.5)
+        shot("showdown-bid")
+        pause(1.3)
+        shot("showdown-flip")
+        guard there("duo-over", 40) else { return }
+        pause(1.2)
+        shot("showdown-over")
+    }
+
     /// Four in a Row: pink stacks one column while blue plays either side of it.
     func testFourRow() {
         shotCount = 900

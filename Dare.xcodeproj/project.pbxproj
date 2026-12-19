@@ -45,6 +45,7 @@
 		DA7E00730000000000000000 /* InSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00720000000000000000 /* InSync.swift */; };
 		DA7E00770000000000000000 /* SnapRace.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00760000000000000000 /* SnapRace.swift */; };
 		DA7E00790000000000000000 /* FourRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00780000000000000000 /* FourRow.swift */; };
+		DA7E007D0000000000000000 /* Showdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E007C0000000000000000 /* Showdown.swift */; };
 		DA7E00610000000000000000 /* KingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00600000000000000000 /* KingsTests.swift */; };
 		DA7E00630000000000000000 /* SpoonsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00620000000000000000 /* SpoonsTests.swift */; };
 		DA7E00650000000000000000 /* DerbyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00640000000000000000 /* DerbyTests.swift */; };
@@ -126,6 +127,7 @@
 		DA7E00720000000000000000 /* InSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InSync.swift; sourceTree = "<group>"; };
 		DA7E00760000000000000000 /* SnapRace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapRace.swift; sourceTree = "<group>"; };
 		DA7E00780000000000000000 /* FourRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FourRow.swift; sourceTree = "<group>"; };
+		DA7E007C0000000000000000 /* Showdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Showdown.swift; sourceTree = "<group>"; };
 		DA7E00600000000000000000 /* KingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KingsTests.swift; sourceTree = "<group>"; };
 		DA7E00620000000000000000 /* SpoonsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpoonsTests.swift; sourceTree = "<group>"; };
 		DA7E00640000000000000000 /* DerbyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DerbyTests.swift; sourceTree = "<group>"; };
@@ -238,6 +240,7 @@
 				DA7E00720000000000000000 /* InSync.swift */,
 				DA7E00760000000000000000 /* SnapRace.swift */,
 				DA7E00780000000000000000 /* FourRow.swift */,
+				DA7E007C0000000000000000 /* Showdown.swift */,
 				DA7E00580000000000000000 /* Bus.swift */,
 				DA7E00560000000000000000 /* Derby.swift */,
 				DA7E00540000000000000000 /* Spoons.swift */,
@@ -458,6 +461,7 @@
 				DA7E00730000000000000000 /* InSync.swift in Sources */,
 				DA7E00770000000000000000 /* SnapRace.swift in Sources */,
 				DA7E00790000000000000000 /* FourRow.swift in Sources */,
+				DA7E007D0000000000000000 /* Showdown.swift in Sources */,
 				DA7E00590000000000000000 /* Bus.swift in Sources */,
 				DA7E00570000000000000000 /* Derby.swift in Sources */,
 				DA7E00550000000000000000 /* Spoons.swift in Sources */,

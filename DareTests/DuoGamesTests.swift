@@ -301,10 +301,123 @@ final class DuoGamesTests: XCTestCase {
         game.stop()
     }
 
+    // MARK: Showdown
+
+    func testTheHigherCardTakesThePrize() {
+        var game = Showdown(prizes: [5, 2, 3, 4, 6, 7, 8])
+        XCTAssertEqual(game.prize, 5)
+        XCTAssertEqual(game.worth, 5)
+        let round = game.play(3, 8)
+        XCTAssertEqual(round?.winner, 1)
+        XCTAssertEqual(round?.worth, 5)
+        XCTAssertEqual(game.scores, [0, 5])
+        XCTAssertFalse(game.holds(0, 3))
+        XCTAssertFalse(game.holds(1, 8))
+        XCTAssertTrue(game.holds(0, 8))
+        XCTAssertEqual(game.round, 1)
+        XCTAssertEqual(game.prize, 2)
+        XCTAssertEqual(game.last, round)
+    }
+
+    func testATieRollsThePointsIntoTheNextRound() {
+        var game = Showdown(prizes: [5, 2, 3, 4, 6, 7, 8])
+        let tie = game.play(4, 4)
+        XCTAssertNil(tie?.winner)
+        XCTAssertEqual(game.scores, [0, 0])
+        XCTAssertEqual(game.carried, 5)
+        XCTAssertEqual(game.worth, 7, "the next prize and the five left on the table")
+        let next = game.play(8, 2)
+        XCTAssertEqual(next?.winner, 0)
+        XCTAssertEqual(next?.worth, 7)
+        XCTAssertEqual(game.scores, [7, 0])
+        XCTAssertEqual(game.carried, 0)
+    }
+
+    func testACardThatIsGoneCannotBePlayedTwice() {
+        var game = Showdown(prizes: [5, 2, 3, 4, 6, 7, 8])
+        game.play(8, 2)
+        let before = game
+        XCTAssertNil(game.play(8, 3), "the eight is already spent")
+        XCTAssertNil(game.play(3, 2), "so is the other two")
+        XCTAssertNil(game.play(9, 3), "and nobody holds a nine")
+        XCTAssertEqual(game, before)
+        XCTAssertEqual(game.lowest(0), 2)
+        XCTAssertEqual(game.lowest(1), 3)
+    }
+
+    func testSevenRoundsEndTheGameAndEveryPointIsCounted() {
+        for _ in 0..<40 {
+            var game = Showdown()
+            XCTAssertEqual(Set(game.prizes), Set(Showdown.ranks))
+            let bottom = Showdown.ranks.shuffled()
+            let top = Showdown.ranks.shuffled()
+            for round in 0..<7 {
+                XCTAssertFalse(game.isOver)
+                XCTAssertNil(game.winner, "nobody has won before the last prize")
+                XCTAssertNotNil(game.play(bottom[round], top[round]))
+            }
+            XCTAssertTrue(game.isOver)
+            XCTAssertNil(game.prize)
+            XCTAssertEqual(game.scores[0] + game.scores[1] + game.carried, Showdown.ranks.reduce(0, +))
+            if game.scores[0] == game.scores[1] {
+                XCTAssertNil(game.winner)
+            } else {
+                XCTAssertEqual(game.winner, game.scores[0] > game.scores[1] ? 0 : 1)
+            }
+            XCTAssertNil(game.play(2, 2))
+        }
+    }
+
+    func testAFingerLandsOnTheShowdownCardUnderIt() {
+        for size in [CGSize(width: 393, height: 760), CGSize(width: 320, height: 520), CGSize(width: 1024, height: 1300)] {
+            let layout = ShowLayout(size: size)
+            for side in 0..<2 {
+                for rank in Showdown.ranks {
+                    let frame = layout.frame(side: side, rank: rank)
+                    XCTAssertGreaterThanOrEqual(frame.minX, 0)
+                    XCTAssertLessThanOrEqual(frame.maxX, size.width)
+                    let hit = layout.card(at: CGPoint(x: frame.midX, y: frame.midY))
+                    XCTAssertEqual(hit?.side, side)
+                    XCTAssertEqual(hit?.rank, rank)
+                }
+            }
+            XCTAssertNil(layout.card(at: layout.center), "the prize is nobody's card")
+            // Each player reads their own hand low to high from their own left.
+            XCTAssertLessThan(layout.frame(side: 0, rank: 2).midX, layout.frame(side: 0, rank: 8).midX)
+            XCTAssertGreaterThan(layout.frame(side: 1, rank: 2).midX, layout.frame(side: 1, rank: 8).midX)
+        }
+    }
+
+    func testAShowdownPickFollowsTheFingerAndStaysWhenItLifts() {
+        let game = ShowdownGame(names: ["Ann", "Bo"], quick: false)
+        let size = CGSize(width: 393, height: 760)
+        let layout = ShowLayout(size: size)
+        func touch(_ kind: DuelTouch.Kind, side: Int, rank: Int, finger: Int) {
+            let frame = layout.frame(side: side, rank: rank)
+            game.touch(DuelTouch(kind: kind, finger: finger, point: CGPoint(x: frame.midX, y: frame.midY), size: size))
+        }
+        // Nothing to pick before the first prize is down.
+        touch(.down, side: 0, rank: 5, finger: 1)
+        XCTAssertEqual(game.aim, [nil, nil])
+        game.ready()
+        XCTAssertTrue(game.isBidding)
+        touch(.down, side: 0, rank: 5, finger: 1)
+        touch(.down, side: 1, rank: 7, finger: 2)
+        XCTAssertEqual(game.aim, [5, 7])
+        // A slide to another card changes the pick, and lifting the finger keeps it.
+        touch(.move, side: 0, rank: 6, finger: 1)
+        touch(.up, side: 0, rank: 2, finger: 1)
+        XCTAssertEqual(game.aim, [6, 7])
+        game.rematch()
+        XCTAssertEqual(game.phase, .intro)
+        XCTAssertEqual(game.aim, [nil, nil])
+        game.stop()
+    }
+
     // MARK: On Home
 
     func testTheGamesForTwoAreOnHomeWithTheirWords() {
-        for game in [HomeGame.faceoff, .snap, .four] {
+        for game in [HomeGame.faceoff, .snap, .four, .showdown] {
             XCTAssertTrue(game.isDuo)
             XCTAssertNil(game.party)
             XCTAssertTrue(HomeGame.forTwo.contains(game))

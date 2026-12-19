@@ -54,6 +54,9 @@ struct ContentView: View {
         } else if let four = model.four {
             FourRowView(game: four)
                 .transition(.opacity)
+        } else if let showdown = model.showdown {
+            ShowdownView(game: showdown)
+                .transition(.opacity)
         } else if let faceoff = model.faceoff {
             // Face Off uses the whole screen: a player sits at each end of it.
             FaceOffView(game: faceoff)

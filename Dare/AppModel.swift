@@ -80,6 +80,7 @@ final class AppModel {
     private(set) var faceoff: FaceOffGame?
     private(set) var snap: SnapGame?
     private(set) var four: FourGame?
+    private(set) var showdown: ShowdownGame?
     /// Sends this phone's big screen to iPads and spare phones nearby that tapped Be the screen.
     /// Nil until someone taps Connect a screen.
     private(set) var caster: ScreenCaster?
@@ -377,7 +378,7 @@ final class AppModel {
 
     /// A game for two on this phone is on screen.
     var duoActive: Bool {
-        faceoff != nil || snap != nil || four != nil
+        faceoff != nil || snap != nil || four != nil || showdown != nil
     }
 
     /// Starts one of the one-phone games for two.
@@ -396,6 +397,7 @@ final class AppModel {
         switch which {
         case .snap: snap = SnapGame(names: names)
         case .four: four = FourGame(names: names)
+        case .showdown: showdown = ShowdownGame(names: names)
         default: return
         }
         playSound("Start")
@@ -407,6 +409,8 @@ final class AppModel {
         snap = nil
         four?.stop()
         four = nil
+        showdown?.stop()
+        showdown = nil
     }
 
     // MARK: Party games

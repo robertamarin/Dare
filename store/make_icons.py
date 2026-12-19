@@ -370,6 +370,14 @@ ICONS = {
         detail('<circle cx="92" cy="80" r="6"/>', INK),
         fill('<path d="M70 12 L44 62 L60 62 L50 108 L88 50 L71 50 L82 12 Z"/>', YELLOW),
     ]),
+    # Showdown: a pink card and a blue card squaring up under the prize
+    "game-showdown": (-4, [
+        fill('<rect x="8" y="44" width="48" height="66" rx="9" transform="rotate(-10 32 77)"/>', PINK),
+        fill('<rect x="64" y="44" width="48" height="66" rx="9" transform="rotate(10 88 77)"/>', BLUE),
+        detail('<path d="M32 62 L43 77 L32 92 L21 77 Z" transform="rotate(-10 32 77)"/>', WHITE),
+        detail('<path d="M88 62 L99 77 L88 92 L77 77 Z" transform="rotate(10 88 77)"/>', WHITE),
+        fill('<path d="M60.0 6.0 L66.2 21.5 L82.8 22.6 L70.0 33.2 L74.1 49.4 L60.0 40.5 L45.9 49.4 L50.0 33.2 L37.2 22.6 L53.8 21.5 Z"/>', YELLOW),
+    ]),
     # Four in a Row: a board with a winning slant of four
     "game-four": (-4, [
         fill('<rect x="8" y="8" width="104" height="104" rx="18"/>', BLUE),
