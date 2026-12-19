@@ -816,7 +816,8 @@ struct GuessView: View {
     /// The way out in the middle of a turn: carry on, stop this turn, or end the whole game.
     private var pauseBoard: some View {
         ZStack {
-            Theme.ink.opacity(0.88)
+            // Solid, so the word is hidden: whoever takes the phone down to pause must not read it.
+            Theme.ink
             VStack(spacing: 14) {
                 Text(L("guess.pause.title"))
                     .font(Theme.rounded(46, .black))
