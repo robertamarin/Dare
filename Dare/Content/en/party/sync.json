@@ -1,0 +1,531 @@
+{
+ "questions": [
+  {
+   "q": "Would {name} rather",
+   "a": "Give up their phone for a week",
+   "b": "Give up sweets for a year"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Be an hour early",
+   "b": "Be ten minutes late"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Live by the beach",
+   "b": "Live in the mountains"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Read minds for a day",
+   "b": "Be invisible for a day"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Sing in front of a crowd",
+   "b": "Dance in front of a crowd"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Cook dinner",
+   "b": "Wash every dish"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Win a small prize today",
+   "b": "Have a tiny chance at a huge one"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Have a personal chef",
+   "b": "Have a personal driver"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Never wear socks again",
+   "b": "Wear wet socks once a week"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Know how the movie ends",
+   "b": "Go in knowing nothing"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Have breakfast for dinner",
+   "b": "Have dinner for breakfast"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Lose their keys",
+   "b": "Lose their wallet"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Be the funniest in the room",
+   "b": "Be the smartest in the room"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Travel back in time",
+   "b": "Travel to the future"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Sleep in a haunted house",
+   "b": "Camp alone in the woods"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Get a text",
+   "b": "Get a phone call"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Have a pool",
+   "b": "Have a home cinema"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Be famous for a day",
+   "b": "Be rich for a day"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Eat only pizza for a month",
+   "b": "Eat only tacos for a month"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Be stuck in an elevator",
+   "b": "Be stuck in traffic"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Road trip with no map",
+   "b": "Fly with no window seat"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Always be a little too hot",
+   "b": "Always be a little too cold"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Host the party",
+   "b": "Be a guest at the party"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Talk to animals",
+   "b": "Speak every language"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Relive their best day",
+   "b": "Skip their worst day"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Night owl",
+   "b": "Up with the sun"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Plans every hour",
+   "b": "Makes it up as they go"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Sweet",
+   "b": "Salty"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Window seat",
+   "b": "Aisle seat"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Texts back in seconds",
+   "b": "Texts back next week"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Cries at movies",
+   "b": "Laughs at funerals"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Packs a week early",
+   "b": "Packs in the taxi"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Reads the instructions",
+   "b": "Wings it and has spare screws"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Dog person",
+   "b": "Cat person"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Big party",
+   "b": "Quiet night in"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Saves the best bite for last",
+   "b": "Eats the best bite first"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Talks to strangers",
+   "b": "Pretends to be on the phone"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Sings in the shower",
+   "b": "Thinks in the shower"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Always early",
+   "b": "Fashionably late"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Tidy desk",
+   "b": "Organized chaos"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Snooze five times",
+   "b": "Up on the first alarm"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Tells the long version",
+   "b": "Skips to the end"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Head",
+   "b": "Heart"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Spender",
+   "b": "Saver"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Loud laugh",
+   "b": "Silent shaking laugh"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Remembers every birthday",
+   "b": "Needs a reminder for their own"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Finishes every series",
+   "b": "Has nine shows half watched"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Follows the recipe",
+   "b": "Adds whatever is in the fridge"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Screenshots everything",
+   "b": "Has four photos total"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Good cop",
+   "b": "Bad cop"
+  },
+  {
+   "q": "What would {name} pick?",
+   "a": "The last slice of pizza",
+   "b": "The last bite of dessert"
+  },
+  {
+   "q": "What would {name} pick?",
+   "a": "A lazy Sunday at home",
+   "b": "A full day out"
+  },
+  {
+   "q": "What would {name} pick?",
+   "a": "A surprise party",
+   "b": "A planned dinner"
+  },
+  {
+   "q": "What would {name} pick?",
+   "a": "Scary movie",
+   "b": "Romantic comedy"
+  },
+  {
+   "q": "What would {name} pick?",
+   "a": "Coffee",
+   "b": "Tea"
+  },
+  {
+   "q": "What would {name} pick?",
+   "a": "Sunrise",
+   "b": "Sunset"
+  },
+  {
+   "q": "What would {name} pick?",
+   "a": "A big dog",
+   "b": "A tiny dog"
+  },
+  {
+   "q": "What would {name} pick?",
+   "a": "The stairs",
+   "b": "The elevator"
+  },
+  {
+   "q": "What would {name} pick?",
+   "a": "Board games",
+   "b": "Video games"
+  },
+  {
+   "q": "What would {name} pick?",
+   "a": "Fancy restaurant",
+   "b": "Street food"
+  },
+  {
+   "q": "What would {name} pick?",
+   "a": "Summer forever",
+   "b": "Winter forever"
+  },
+  {
+   "q": "What would {name} pick?",
+   "a": "Front row at a concert",
+   "b": "Back row with room to dance"
+  },
+  {
+   "q": "What would {name} pick?",
+   "a": "Roller coaster",
+   "b": "Ferris wheel"
+  },
+  {
+   "q": "What would {name} pick?",
+   "a": "A hundred small gifts",
+   "b": "One big gift"
+  },
+  {
+   "q": "What would {name} pick?",
+   "a": "Karaoke",
+   "b": "Trivia night"
+  },
+  {
+   "q": "In a zombie movie, {name} is",
+   "a": "The hero with the plan",
+   "b": "The first one to trip"
+  },
+  {
+   "q": "At a wedding, {name} is",
+   "a": "First on the dance floor",
+   "b": "Guarding the dessert table"
+  },
+  {
+   "q": "On a group trip, {name} is",
+   "a": "The one with the schedule",
+   "b": "The one who lost the tickets"
+  },
+  {
+   "q": "In a heist movie, {name} is",
+   "a": "The mastermind",
+   "b": "The getaway driver who got lost"
+  },
+  {
+   "q": "In a group photo, {name} is",
+   "a": "Front and center",
+   "b": "Blinking"
+  },
+  {
+   "q": "When the bill comes, {name}",
+   "a": "Splits it to the cent",
+   "b": "Says let's just split it evenly"
+  },
+  {
+   "q": "Lost in a new city, {name}",
+   "a": "Asks a stranger",
+   "b": "Walks confidently the wrong way"
+  },
+  {
+   "q": "With a free afternoon, {name}",
+   "a": "Starts a new hobby",
+   "b": "Takes a three hour nap"
+  },
+  {
+   "q": "In an argument, {name}",
+   "a": "Has to win",
+   "b": "Says fine and stays mad"
+  },
+  {
+   "q": "With a spider in the room, {name}",
+   "a": "Carries it outside",
+   "b": "Moves out"
+  }
+ ],
+ "wild": [
+  {
+   "q": "Would {name} rather",
+   "a": "Have their search history read out",
+   "b": "Have their camera roll shown on the TV"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Text their ex by accident",
+   "b": "Like a three year old photo by accident"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Kiss on the first date",
+   "b": "Wait until the third"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Know everyone's secret crush",
+   "b": "Have nobody know theirs"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Go on a blind date",
+   "b": "Go on a date their mom picked"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Share a bed with a blanket thief",
+   "b": "Share a bed with a snorer"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Be caught singing in the car",
+   "b": "Be caught talking to themselves"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Read their old diary out loud",
+   "b": "Show their oldest selfie"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Get a love letter",
+   "b": "Get a spicy text"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Date someone who never texts back",
+   "b": "Date someone who texts every minute"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Skinny dip",
+   "b": "Streak across the yard"
+  },
+  {
+   "q": "Would {name} rather",
+   "a": "Have a wild night out",
+   "b": "Have a wild night in"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Flirts on purpose",
+   "b": "Flirts by accident"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Makes the first move",
+   "b": "Waits to be asked"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Big spoon",
+   "b": "Little spoon"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Falls fast",
+   "b": "Plays it cool"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Jealous type",
+   "b": "Could not care less"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Kisses and tells",
+   "b": "Takes it to the grave"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Stalks the ex online",
+   "b": "Blocked and moved on"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Lights on",
+   "b": "Lights off"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Sends the risky text",
+   "b": "Types it and deletes it"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Loud",
+   "b": "Quiet"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Romantic",
+   "b": "Realistic"
+  },
+  {
+   "q": "Which is more {name}?",
+   "a": "Hopeless at flirting",
+   "b": "Dangerously good at it"
+  },
+  {
+   "q": "On a first date, {name}",
+   "a": "Talks the whole time",
+   "b": "Asks all the questions"
+  },
+  {
+   "q": "After a great date, {name}",
+   "a": "Texts right away",
+   "b": "Waits three days"
+  },
+  {
+   "q": "{name}'s worst habit in bed is",
+   "a": "Stealing the covers",
+   "b": "Scrolling until 2 am"
+  },
+  {
+   "q": "Caught staring, {name}",
+   "a": "Winks",
+   "b": "Looks at the ceiling"
+  },
+  {
+   "q": "{name}'s love language is",
+   "a": "Touch",
+   "b": "Snacks"
+  },
+  {
+   "q": "If {name} had a secret, they would",
+   "a": "Tell one person",
+   "b": "Tell the whole group chat"
+  }
+ ]
+}

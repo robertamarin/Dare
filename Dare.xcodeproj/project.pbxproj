@@ -42,12 +42,14 @@
 		DA7E00590000000000000000 /* Bus.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00580000000000000000 /* Bus.swift */; };
 		DA7E005B0000000000000000 /* Cheat.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E005A0000000000000000 /* Cheat.swift */; };
 		DA7E006B0000000000000000 /* FaceOff.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E006A0000000000000000 /* FaceOff.swift */; };
+		DA7E00730000000000000000 /* InSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00720000000000000000 /* InSync.swift */; };
 		DA7E00610000000000000000 /* KingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00600000000000000000 /* KingsTests.swift */; };
 		DA7E00630000000000000000 /* SpoonsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00620000000000000000 /* SpoonsTests.swift */; };
 		DA7E00650000000000000000 /* DerbyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00640000000000000000 /* DerbyTests.swift */; };
 		DA7E00670000000000000000 /* BusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00660000000000000000 /* BusTests.swift */; };
 		DA7E00690000000000000000 /* CheatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00680000000000000000 /* CheatTests.swift */; };
 		DA7E006D0000000000000000 /* FaceOffTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E006C0000000000000000 /* FaceOffTests.swift */; };
+		DA7E00750000000000000000 /* InSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00740000000000000000 /* InSyncTests.swift */; };
 		DA7E003C0000000000000000 /* Fishbowl.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E003B0000000000000000 /* Fishbowl.swift */; };
 		DA7E003E0000000000000000 /* Icons.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E003D0000000000000000 /* Icons.swift */; };
 		DA7E00420000000000000000 /* ScreenLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00410000000000000000 /* ScreenLink.swift */; };
@@ -118,12 +120,14 @@
 		DA7E00580000000000000000 /* Bus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bus.swift; sourceTree = "<group>"; };
 		DA7E005A0000000000000000 /* Cheat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cheat.swift; sourceTree = "<group>"; };
 		DA7E006A0000000000000000 /* FaceOff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceOff.swift; sourceTree = "<group>"; };
+		DA7E00720000000000000000 /* InSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InSync.swift; sourceTree = "<group>"; };
 		DA7E00600000000000000000 /* KingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KingsTests.swift; sourceTree = "<group>"; };
 		DA7E00620000000000000000 /* SpoonsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpoonsTests.swift; sourceTree = "<group>"; };
 		DA7E00640000000000000000 /* DerbyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DerbyTests.swift; sourceTree = "<group>"; };
 		DA7E00660000000000000000 /* BusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BusTests.swift; sourceTree = "<group>"; };
 		DA7E00680000000000000000 /* CheatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheatTests.swift; sourceTree = "<group>"; };
 		DA7E006C0000000000000000 /* FaceOffTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceOffTests.swift; sourceTree = "<group>"; };
+		DA7E00740000000000000000 /* InSyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InSyncTests.swift; sourceTree = "<group>"; };
 		DA7E003B0000000000000000 /* Fishbowl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fishbowl.swift; sourceTree = "<group>"; };
 		DA7E003D0000000000000000 /* Icons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Icons.swift; sourceTree = "<group>"; };
 		DA7E00410000000000000000 /* ScreenLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenLink.swift; sourceTree = "<group>"; };
@@ -225,6 +229,7 @@
 				DA7E003B0000000000000000 /* Fishbowl.swift */,
 				DA7E005A0000000000000000 /* Cheat.swift */,
 				DA7E006A0000000000000000 /* FaceOff.swift */,
+				DA7E00720000000000000000 /* InSync.swift */,
 				DA7E00580000000000000000 /* Bus.swift */,
 				DA7E00560000000000000000 /* Derby.swift */,
 				DA7E00540000000000000000 /* Spoons.swift */,
@@ -256,6 +261,7 @@
 				055A4A052D6D9EB300542E98 /* DareTests.swift */,
 				DA7E00680000000000000000 /* CheatTests.swift */,
 				DA7E006C0000000000000000 /* FaceOffTests.swift */,
+				DA7E00740000000000000000 /* InSyncTests.swift */,
 				DA7E00660000000000000000 /* BusTests.swift */,
 				DA7E00640000000000000000 /* DerbyTests.swift */,
 				DA7E00620000000000000000 /* SpoonsTests.swift */,
@@ -440,6 +446,7 @@
 				DA7E003C0000000000000000 /* Fishbowl.swift in Sources */,
 				DA7E005B0000000000000000 /* Cheat.swift in Sources */,
 				DA7E006B0000000000000000 /* FaceOff.swift in Sources */,
+				DA7E00730000000000000000 /* InSync.swift in Sources */,
 				DA7E00590000000000000000 /* Bus.swift in Sources */,
 				DA7E00570000000000000000 /* Derby.swift in Sources */,
 				DA7E00550000000000000000 /* Spoons.swift in Sources */,
@@ -458,6 +465,7 @@
 				055A4A062D6D9EB300542E98 /* DareTests.swift in Sources */,
 				DA7E00690000000000000000 /* CheatTests.swift in Sources */,
 				DA7E006D0000000000000000 /* FaceOffTests.swift in Sources */,
+				DA7E00750000000000000000 /* InSyncTests.swift in Sources */,
 				DA7E00670000000000000000 /* BusTests.swift in Sources */,
 				DA7E00650000000000000000 /* DerbyTests.swift in Sources */,
 				DA7E00630000000000000000 /* SpoonsTests.swift in Sources */,

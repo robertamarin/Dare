@@ -40,6 +40,8 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
     case bus
     /// Play cards face down and claim what they are. Anyone can call Cheat.
     case cheat
+    /// One player answers a this-or-that about themselves, everyone else guesses what they picked.
+    case sync
 
     var id: String { rawValue }
     var title: String { L("party.\(rawValue).title") }
@@ -48,7 +50,7 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
 
     var minPlayers: Int {
         switch self {
-        case .buzz, .kings, .derby, .bus: return 2
+        case .buzz, .kings, .derby, .bus, .sync: return 2
         case .spoons, .cheat: return 3
         case .blend, .punch, .whosaid, .doodle, .vibe, .fib: return 3
         case .links, .fishbowl: return 4
@@ -123,6 +125,9 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
             return BusRules(players: players, content: content, settings: settings)
         case .cheat:
             return CheatRules(players: players, content: content, settings: settings)
+        case .sync:
+            let file = content.partyFile("sync", as: SyncFile.self)
+            return SyncRules(players: players, questions: WildMix.mix(file?.questions ?? [], file?.wild, share: share))
         }
     }
 
@@ -173,6 +178,9 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
             return PartyCoder.encode(action)
         case .cheat:
             guard let decoded = PartyCoder.decode(CheatRules.View.self, view), let action = CheatRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .sync:
+            guard let decoded = PartyCoder.decode(SyncRules.View.self, view), let action = SyncRules.bot(decoded) else { return nil }
             return PartyCoder.encode(action)
         }
     }

@@ -198,6 +198,51 @@ final class CardGameShots: XCTestCase {
         playFaceOff()
     }
 
+    /// In Sync sits on the Just the two of us row. Opened in a room with the pretend friends.
+    func testInSync() {
+        shotCount = 700
+        ensurePlayers()
+        let poster = app.buttons["duo-sync"]
+        reveal(poster)
+        guard poster.waitForExistence(timeout: 4), poster.isHittable else { return }
+        poster.tap()
+        guard app.buttons["play-phones"].waitForExistence(timeout: 5) else { return }
+        pause()
+        shot("sync-page")
+        guard tapIf("play-phones") else { return }
+        let go = app.buttons["party-start"]
+        guard go.waitForExistence(timeout: 6) else { return }
+        for _ in 0..<20 where !go.isEnabled {
+            pause(0.5)
+        }
+        guard go.isEnabled else { return }
+        go.tap()
+        pause(1.2)
+        playSync()
+    }
+
+    // Sam hosts, so Sam is in the hot seat first and guesses about a friend in round two.
+    func playSync() {
+        tapIf("party-intro-go", 4)
+        for round in 1...12 {
+            guard there("sync-pick-0", 12) else { break }
+            pause(0.6)
+            if round == 1 { shot("sync-hot-seat") }
+            if round == 2 { shot("sync-guess") }
+            tapIf("sync-pick-\(round % 2)")
+            guard there("sync-next", 15) else { break }
+            pause(1.5)
+            if round == 1 { shot("sync-reveal") }
+            if round == 2 { shot("sync-reveal-guess") }
+            tapIf("sync-next")
+            if there("party-winner", 1) { break }
+        }
+        if there("party-winner", 10) {
+            pause(2.5)
+            shot("sync-over")
+        }
+    }
+
     // Face Off in the walkthrough plays its five duels in a fixed order with short goals:
     // Quick Draw, Tap Race, Memory Flip, Puck Shot, Tug of War. Sam sits at the bottom.
     func playFaceOff() {

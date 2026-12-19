@@ -957,7 +957,7 @@ private struct TugBoard: View {
         ZStack {
             Capsule()
                 .fill(Theme.paper)
-                .frame(width: 12, height: size.height * 0.86)
+                .frame(width: 12, height: size.height * 0.66)
                 .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: 2.5))
             line.offset(y: -travel)
             line.offset(y: travel)

@@ -28,7 +28,7 @@ enum HomeSheet: Identifiable {
 
 /// A game on the home screen. The deck games open their shelf of decks; the party games open a page.
 enum HomeGame: String, CaseIterable, Identifiable {
-    case blend, night, doodle, dares, buzz, peek, links, fishbowl, punch, vibe, whosaid, fib, never, kings, spoons, derby, bus, cheat, faceoff
+    case blend, night, doodle, dares, buzz, peek, links, fishbowl, punch, vibe, whosaid, fib, never, sync, kings, spoons, derby, bus, cheat, faceoff
 
     var id: String { rawValue }
     var party: PartyGame? { PartyGame(rawValue: rawValue) }
@@ -37,7 +37,7 @@ enum HomeGame: String, CaseIterable, Identifiable {
     static let featured: [HomeGame] = [.blend, .faceoff, .night, .doodle, .buzz, .peek, .links, .dares]
 
     /// Every game two people can play, the one made for two first.
-    static let forTwo: [HomeGame] = [.faceoff] + allCases.filter { $0 != .faceoff && ($0.party?.minPlayers ?? 2) <= 2 }
+    static let forTwo: [HomeGame] = [.faceoff, .sync] + allCases.filter { $0 != .faceoff && $0 != .sync && ($0.party?.minPlayers ?? 2) <= 2 }
 
     var title: String { party?.title ?? L("home.game.\(rawValue)") }
     var tagline: String { party?.tagline ?? L("home.game.\(rawValue).tagline") }

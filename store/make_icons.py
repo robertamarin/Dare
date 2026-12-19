@@ -362,6 +362,13 @@ ICONS = {
         line('<path d="M86 50 L86 62 M98 50 L98 62"/>', 4),
         fill('<path d="M60 22 L64 48 L78 40 L68 60 L82 68 L64 70 L60 98 L56 70 L38 68 L52 60 L42 40 L56 48 Z"/>', YELLOW),
     ]),
+    # In Sync: two hearts that overlap
+    "game-sync": (-6, [
+        fill('<path d="M44 96 C22 78 6 64 6 44 C6 30 16 20 28 20 C36 20 41 24 44 30 C47 24 52 20 60 20 C72 20 82 30 82 44 C82 64 66 78 44 96 Z"/>', PINK),
+        fill('<path d="M78 106 C58 90 44 78 44 60 C44 48 52 40 62 40 C69 40 75 44 78 49 C81 44 87 40 94 40 C104 40 112 48 112 60 C112 78 98 90 78 106 Z"/>', PURPLE),
+        detail('<path d="M18 40 C19 33 23 29 29 28" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.7),
+        detail('<path d="M55 58 C56 53 59 50 63 49" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.6),
+    ]),
     # Buzz In: a big buzzer with a spark
     "game-buzz": (-4, [
         fill('<rect x="12" y="76" width="96" height="28" rx="10"/>', PURPLE),

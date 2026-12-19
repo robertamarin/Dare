@@ -581,7 +581,7 @@ enum NightStat: String, CaseIterable {
         case "punch": return .laughs
         case "fib", "blend": return .lies
         case "buzz": return .brains
-        case "vibe", "whosaid": return .reads
+        case "vibe", "whosaid", "sync": return .reads
         case "doodle": return .art
         default: return nil
         }
