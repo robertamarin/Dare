@@ -512,7 +512,6 @@ struct YesNoView: View {
             } else {
                 Text(String(game.round.left))
                     .font(Theme.rounded(92, .black))
-                    .monospacedDigit()
                     .hardShadow(5)
                     .contentTransition(.numericText())
                     .accessibilityIdentifier("yesno-left")

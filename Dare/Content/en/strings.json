@@ -1725,7 +1725,7 @@
   "showdown.over.draw.detail": "{n} points each. Nobody pays this time.",
   "home.game.yesno": "Yes or No",
   "home.game.yesno.tagline": "Twenty questions. One of you knows the secret, the other gets yes or no and nothing else.",
-  "yesno.how1": "One of you takes the phone and gets a secret: an animal, a food, a place, a job or something random.",
+  "yesno.how1": "One of you takes the phone and gets a secret: an animal, a food, a place, a job, or anything you make up yourself.",
   "yesno.how2": "The other one asks questions out loud. The answer is only ever yes, no or sort of. Twenty questions, then one last guess.",
   "yesno.how3": "Then you swap. Whoever needed fewer questions wins, and the loser takes the punishment.",
   "yesno.start.detail": "Sit so only one of you can see the screen.",

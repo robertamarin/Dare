@@ -252,7 +252,7 @@ struct FourRowView: View {
             }
         }
         .foregroundStyle(active ? Theme.ink : .white)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, minHeight: 26)
         .padding(.vertical, 10)
         .padding(.horizontal, 10)
         .sticker(active ? Theme.gold : Theme.surface2, radius: 16, depth: active ? 4 : 2, line: 2.5)
