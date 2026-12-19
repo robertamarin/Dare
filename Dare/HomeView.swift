@@ -28,7 +28,7 @@ enum HomeSheet: Identifiable {
 
 /// A game on the home screen. The deck games open their shelf of decks; the party games open a page.
 enum HomeGame: String, CaseIterable, Identifiable {
-    case blend, night, doodle, dares, buzz, peek, links, fishbowl, punch, vibe, whosaid, fib, never, sync, kings, spoons, derby, bus, cheat, faceoff, snap, four, showdown, yesno
+    case blend, night, doodle, dares, buzz, peek, links, fishbowl, punch, vibe, whosaid, fib, never, sync, kings, spoons, derby, bus, cheat, faceoff, snap, four, showdown, yesno, pairs
 
     var id: String { rawValue }
     var party: PartyGame? { PartyGame(rawValue: rawValue) }
@@ -37,11 +37,11 @@ enum HomeGame: String, CaseIterable, Identifiable {
     static let featured: [HomeGame] = [.blend, .faceoff, .night, .doodle, .buzz, .peek, .links, .dares]
 
     /// Every game two people can play, the one made for two first.
-    static let forTwo: [HomeGame] = [.faceoff, .showdown, .snap, .yesno, .four, .sync] + allCases.filter { !$0.isDuo && $0 != .sync && ($0.party?.minPlayers ?? 2) <= 2 }
+    static let forTwo: [HomeGame] = [.faceoff, .showdown, .snap, .yesno, .pairs, .four, .sync] + allCases.filter { !$0.isDuo && $0 != .sync && ($0.party?.minPlayers ?? 2) <= 2 }
 
     /// Played by two on this one phone, with no room to open.
     var isDuo: Bool {
-        self == .faceoff || self == .snap || self == .four || self == .showdown || self == .yesno
+        self == .faceoff || self == .snap || self == .four || self == .showdown || self == .yesno || self == .pairs
     }
 
     var title: String { party?.title ?? L("home.game.\(rawValue)") }
@@ -51,7 +51,7 @@ enum HomeGame: String, CaseIterable, Identifiable {
         switch self {
         case .dares, .never: return L("home.kicker.pass")
         case .peek: return L("home.kicker.forehead")
-        case .faceoff, .snap, .four, .showdown, .yesno: return L("home.kicker.two")
+        case .faceoff, .snap, .four, .showdown, .yesno, .pairs: return L("home.kicker.two")
         default: return party?.bestOnPhones == true ? L("home.kicker.phones") : L("home.kicker.both")
         }
     }
@@ -73,7 +73,7 @@ enum HomeGame: String, CaseIterable, Identifiable {
         case .dares: return "Icon-daredevil"
         case .peek: return "Icon-peek-mix"
         case .never: return "Icon-never"
-        case .faceoff, .snap, .four, .showdown, .yesno: return "Icon-game-" + rawValue
+        case .faceoff, .snap, .four, .showdown, .yesno, .pairs: return "Icon-game-" + rawValue
         default: return party?.icon ?? ""
         }
     }
@@ -88,6 +88,7 @@ enum HomeGame: String, CaseIterable, Identifiable {
         case .four: return Color(hex: "#2563EB")
         case .showdown: return Color(hex: "#BE185D")
         case .yesno: return Color(hex: "#15803D")
+        case .pairs: return Color(hex: "#A21CAF")
         default: return party?.accent ?? Theme.surface2
         }
     }
@@ -102,6 +103,7 @@ enum HomeGame: String, CaseIterable, Identifiable {
         case .four: return Color(hex: "#06B6D4")
         case .showdown: return Color(hex: "#F59E0B")
         case .yesno: return Color(hex: "#84CC16")
+        case .pairs: return Color(hex: "#F472B6")
         default: return party?.accent2 ?? Theme.surface
         }
     }

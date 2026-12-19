@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 -15 150 150" width="150" height="150">
+  <g transform="rotate(-5 60 60)" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(3 6)" opacity="0.32">
+      <rect x="8" y="8" width="48" height="48" rx="11" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <rect x="64" y="8" width="48" height="48" rx="11" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <rect x="8" y="64" width="48" height="48" rx="11" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <rect x="64" y="64" width="48" height="48" rx="11" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <path d="M32 45 C14 32 22 19 32 29 C42 19 50 32 32 45 Z" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <path d="M88 101 C70 88 78 75 88 85 C98 75 106 88 88 101 Z" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+    </g>
+    <g>
+      <rect x="8" y="8" width="48" height="48" rx="11" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <rect x="64" y="8" width="48" height="48" rx="11" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <rect x="8" y="64" width="48" height="48" rx="11" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <rect x="64" y="64" width="48" height="48" rx="11" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <path d="M32 45 C14 32 22 19 32 29 C42 19 50 32 32 45 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <path d="M88 101 C70 88 78 75 88 85 C98 75 106 88 88 101 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+    </g>
+    <g>
+      <rect x="50" y="50" width="20" height="20" fill="#FFFFFF"/>
+      <rect x="8" y="8" width="48" height="48" rx="11" fill="#FFF6E6" stroke="#24104F" stroke-width="4.5"/>
+      <rect x="64" y="8" width="48" height="48" rx="11" fill="#7A3CFF" stroke="#24104F" stroke-width="4.5"/>
+      <rect x="8" y="64" width="48" height="48" rx="11" fill="#7A3CFF" stroke="#24104F" stroke-width="4.5"/>
+      <rect x="64" y="64" width="48" height="48" rx="11" fill="#FFF6E6" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M32 45 C14 32 22 19 32 29 C42 19 50 32 32 45 Z" fill="#FF6FB5" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M88 101 C70 88 78 75 88 85 C98 75 106 88 88 101 Z" fill="#FF6FB5" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M88 22 L98 32 L88 42 L78 32 Z" fill="#FFFFFF" opacity="0.45"/>
+      <path d="M32 78 L42 88 L32 98 L22 88 Z" fill="#FFFFFF" opacity="0.45"/>
+    </g>
+  </g>
+</svg>

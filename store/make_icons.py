@@ -378,6 +378,18 @@ ICONS = {
         detail('<path d="M88 62 L99 77 L88 92 L77 77 Z" transform="rotate(10 88 77)"/>', WHITE),
         fill('<path d="M60.0 6.0 L66.2 21.5 L82.8 22.6 L70.0 33.2 L74.1 49.4 L60.0 40.5 L45.9 49.4 L50.0 33.2 L37.2 22.6 L53.8 21.5 Z"/>', YELLOW),
     ]),
+    # Pair Up: four cards, two of them turned over and matching
+    "game-pairs": (-5, [
+        detail('<rect x="50" y="50" width="20" height="20"/>', WHITE),
+        fill('<rect x="8" y="8" width="48" height="48" rx="11"/>', CREAM),
+        fill('<rect x="64" y="8" width="48" height="48" rx="11"/>', PURPLE),
+        fill('<rect x="8" y="64" width="48" height="48" rx="11"/>', PURPLE),
+        fill('<rect x="64" y="64" width="48" height="48" rx="11"/>', CREAM),
+        fill('<path d="M32 45 C14 32 22 19 32 29 C42 19 50 32 32 45 Z"/>', PINK),
+        fill('<path d="M88 101 C70 88 78 75 88 85 C98 75 106 88 88 101 Z"/>', PINK),
+        detail('<path d="M88 22 L98 32 L88 42 L78 32 Z"/>', WHITE, 0.45),
+        detail('<path d="M32 78 L42 88 L32 98 L22 88 Z"/>', WHITE, 0.45),
+    ]),
     # Yes or No: a green yes bubble and a red no bubble
     "game-yesno": (-5, [
         fill('<path d="M20 12 H66 a12 12 0 0 1 12 12 V48 a12 12 0 0 1 -12 12 H40 L24 76 V60 H20 a12 12 0 0 1 -12 -12 V24 a12 12 0 0 1 12 -12 Z"/>', GREEN),

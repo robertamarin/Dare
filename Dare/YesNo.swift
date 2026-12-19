@@ -52,6 +52,10 @@ struct YesNoRound: Equatable {
     /// True once they guessed it, false once they missed or gave up, nil while it is going.
     private(set) var solved: Bool?
 
+    init(secret: String) {
+        self.secret = secret
+    }
+
     var left: Int { YesNoRound.questions - answers.count }
     var isOver: Bool { solved != nil }
     /// Out of questions: one guess left, right or wrong.

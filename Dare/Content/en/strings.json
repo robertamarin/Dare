@@ -1777,5 +1777,21 @@
   "yesno.over.detail": "{name} needed {a}. {loser} needed {b}.",
   "yesno.over.detail.missed": "{name} needed {a}. {loser} never got there.",
   "yesno.over.draw": "Dead even!",
-  "yesno.over.draw.detail": "Nobody was quicker. Nobody pays this time."
+  "yesno.over.draw.detail": "Nobody was quicker. Nobody pays this time.",
+  "home.game.pairs": "Pair Up",
+  "home.game.pairs.tagline": "Eighteen cards face down. Flip two, find a pair, go again. Best memory wins.",
+  "pairs.how1": "Eighteen cards lie face down. On your turn, flip any two.",
+  "pairs.how2": "Two the same? The pair is yours and you go again. If not, they go back face down, so remember where they were.",
+  "pairs.how3": "Nine pairs, so somebody always wins. The loser takes the punishment.",
+  "pairs.start.detail": "Put the phone where you can both see it.",
+  "pairs.turn": "{name}, flip two",
+  "pairs.second": "{name}, find its twin",
+  "pairs.match": "A pair! {name} goes again",
+  "pairs.miss": "No match",
+  "pairs.win": "{name} wins!",
+  "pairs.card.down": "Face down card",
+  "pairs.over.title": "{name} wins Pair Up!",
+  "pairs.over.detail": "{name} found {a} pairs. {loser} found {b}.",
+  "pairs.over.draw": "Dead even!",
+  "pairs.over.draw.detail": "Same number of pairs each. Nobody pays this time."
 }

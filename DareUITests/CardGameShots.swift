@@ -311,6 +311,35 @@ final class CardGameShots: XCTestCase {
         shot("yesno-over")
     }
 
+    /// Pair Up: pink misses once, then blue turns over every pair. The walkthrough deals the pairs side by side.
+    func testPairUp() {
+        shotCount = 1200
+        guard startDuo("pairs") else { return }
+        guard app.buttons["pairs-card-0"].waitForExistence(timeout: 8) else { return }
+        pause(0.5)
+        shot("pairs-start")
+        app.buttons["pairs-card-0"].tap()
+        pause(0.4)
+        app.buttons["pairs-card-2"].tap()
+        pause(0.4)
+        shot("pairs-miss")
+        pause(1.2)
+        for index in 0..<8 {
+            app.buttons["pairs-card-\(index)"].tap()
+            pause(0.35)
+        }
+        app.buttons["pairs-card-8"].tap()
+        pause(0.5)
+        shot("pairs-play")
+        for index in 9..<18 {
+            app.buttons["pairs-card-\(index)"].tap()
+            pause(0.3)
+        }
+        guard there("duo-over", 8) else { return }
+        pause(1.2)
+        shot("pairs-over")
+    }
+
     /// Four in a Row: pink stacks one column while blue plays either side of it.
     func testFourRow() {
         shotCount = 900

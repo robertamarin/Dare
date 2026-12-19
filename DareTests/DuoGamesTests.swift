@@ -572,10 +572,121 @@ final class DuoGamesTests: XCTestCase {
         XCTAssertTrue(YesNoGame.tally(7).contains("7"))
     }
 
+    // MARK: Pair Up
+
+    func testAPairIsKeptAndEarnsAnotherTurn() {
+        var board = PairBoard(first: 0, faces: [0, 1, 0, 1, 2, 2])
+        XCTAssertEqual(board.turn, 0)
+        XCTAssertFalse(board.isUp(0))
+        XCTAssertEqual(board.flip(0), .first)
+        XCTAssertTrue(board.isUp(0))
+        XCTAssertNil(board.flip(0), "the same card cannot be turned twice")
+        XCTAssertNil(board.flip(9), "there is no such card")
+        XCTAssertEqual(board.flip(2), .match)
+        XCTAssertEqual(board.scores, [1, 0])
+        XCTAssertEqual(board.cards[0].owner, 0)
+        XCTAssertEqual(board.cards[2].owner, 0)
+        XCTAssertEqual(board.turn, 0, "a pair earns another go")
+        XCTAssertFalse(board.waiting)
+        XCTAssertEqual(board.tries, 1)
+        XCTAssertNil(board.flip(0), "a found card stays found")
+        XCTAssertFalse(board.isOver)
+        XCTAssertNil(board.winner)
+    }
+
+    func testAMissGoesBackFaceDownAndPassesTheTurn() {
+        var board = PairBoard(first: 1, faces: [0, 1, 0, 1, 2, 2])
+        XCTAssertEqual(board.flip(0), .first)
+        XCTAssertEqual(board.flip(1), .miss)
+        XCTAssertTrue(board.waiting)
+        XCTAssertTrue(board.isUp(0))
+        XCTAssertTrue(board.isUp(1))
+        XCTAssertEqual(board.turn, 1, "the turn passes only when the cards go back")
+        XCTAssertNil(board.flip(4), "nothing turns over while a miss is on show")
+        board.settle()
+        XCTAssertFalse(board.waiting)
+        XCTAssertFalse(board.isUp(0))
+        XCTAssertFalse(board.isUp(1))
+        XCTAssertEqual(board.turn, 0)
+        XCTAssertEqual(board.scores, [0, 0])
+        XCTAssertEqual(board.tries, 1)
+        // Putting back with nothing on show changes nothing.
+        board.settle()
+        XCTAssertEqual(board.turn, 0)
+        // The other player clears the board.
+        XCTAssertEqual(board.flip(0), .first)
+        XCTAssertEqual(board.flip(2), .match)
+        XCTAssertEqual(board.flip(1), .first)
+        XCTAssertEqual(board.flip(3), .match)
+        XCTAssertEqual(board.flip(4), .first)
+        XCTAssertEqual(board.flip(5), .match)
+        XCTAssertTrue(board.isOver)
+        XCTAssertEqual(board.scores, [3, 0])
+        XCTAssertEqual(board.winner, 0)
+    }
+
+    func testAShuffledBoardHasNinePairs() {
+        let board = PairBoard(first: 0)
+        XCTAssertEqual(board.cards.count, PairBoard.pairs * 2)
+        XCTAssertEqual(board.cards.count % PairBoard.columns, 0, "the cards fill every row")
+        var counts: [Int: Int] = [:]
+        for card in board.cards {
+            counts[card.face, default: 0] += 1
+            XCTAssertTrue(PairBoard.art.indices.contains(card.face))
+            XCTAssertNil(card.owner)
+        }
+        XCTAssertEqual(counts.count, PairBoard.pairs)
+        XCTAssertTrue(counts.values.allSatisfy { $0 == 2 })
+        XCTAssertEqual(PairBoard.pairs % 2, 1, "an odd number of pairs cannot end level")
+        XCTAssertEqual(Set(PairBoard.art).count, PairBoard.art.count, "no sticker is in the pool twice")
+        XCTAssertGreaterThanOrEqual(PairBoard.art.count, PairBoard.pairs)
+        XCTAssertEqual(PairBoard.ordered.count, PairBoard.pairs * 2)
+    }
+
+    func testPairUpPlaysToAWinnerAndTheLoserStartsTheRematch() {
+        let game = PairGame(names: ["Ann", "Bo"], quick: true)
+        XCTAssertEqual(game.board.cards.map { $0.face }, PairBoard.ordered)
+        // Ann misses, and a tap puts the cards back without turning anything over.
+        game.tap(0)
+        XCTAssertEqual(game.last, .first)
+        game.tap(2)
+        XCTAssertEqual(game.last, .miss)
+        XCTAssertTrue(game.board.waiting)
+        game.tap(5)
+        XCTAssertFalse(game.board.waiting)
+        XCTAssertFalse(game.board.isUp(5))
+        XCTAssertEqual(game.board.turn, 1)
+        XCTAssertNil(game.last)
+        // Bo takes every pair.
+        for index in 0..<(PairBoard.pairs * 2) {
+            game.tap(index)
+        }
+        XCTAssertTrue(game.board.isOver)
+        XCTAssertEqual(game.board.scores, [0, PairBoard.pairs])
+        XCTAssertEqual(game.winner, 1)
+        XCTAssertEqual(game.loser, 0)
+        XCTAssertEqual(game.wins, [0, 1])
+        XCTAssertEqual(game.nightResult?.winners, ["Bo"])
+        XCTAssertEqual(game.nightResult?.losers, ["Ann"])
+        game.rematch()
+        XCTAssertEqual(game.phase, .playing)
+        XCTAssertEqual(game.board.turn, 0, "the loser flips first next time")
+        XCTAssertEqual(game.board.scores, [0, 0])
+        XCTAssertEqual(game.wins, [0, 1], "the score carries into the rematch")
+        XCTAssertNil(game.winner)
+        game.stop()
+    }
+
+    func testEveryPairUpStickerIsInTheApp() {
+        for name in PairBoard.art {
+            XCTAssertNotNil(UIImage(named: name), "\(name) is missing from the assets")
+        }
+    }
+
     // MARK: On Home
 
     func testTheGamesForTwoAreOnHomeWithTheirWords() {
-        for game in [HomeGame.faceoff, .snap, .four, .showdown, .yesno] {
+        for game in [HomeGame.faceoff, .snap, .four, .showdown, .yesno, .pairs] {
             XCTAssertTrue(game.isDuo)
             XCTAssertNil(game.party)
             XCTAssertTrue(HomeGame.forTwo.contains(game))
