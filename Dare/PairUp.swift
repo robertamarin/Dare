@@ -233,7 +233,7 @@ struct PairUpView: View {
                 table
             }
         }
-        .frame(maxWidth: 620)
+        .duoStage()
         .onAppear {
             Feedback.keepAwake(true)
         }

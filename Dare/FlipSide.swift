@@ -192,7 +192,7 @@ struct FlipSideView: View {
                 table
             }
         }
-        .frame(maxWidth: 620)
+        .duoStage()
         .onAppear {
             Feedback.keepAwake(true)
         }

@@ -292,7 +292,7 @@ struct YesNoView: View {
                 .padding(.bottom, 12)
             }
         }
-        .frame(maxWidth: 620)
+        .duoStage()
         .animation(.easeInOut(duration: 0.2), value: game.phase)
         .onAppear {
             Feedback.keepAwake(true)

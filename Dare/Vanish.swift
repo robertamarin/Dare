@@ -219,7 +219,7 @@ struct VanishView: View {
                 table
             }
         }
-        .frame(maxWidth: 620)
+        .duoStage()
         .onAppear {
             Feedback.keepAwake(true)
             withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) {

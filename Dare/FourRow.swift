@@ -164,7 +164,7 @@ struct FourRowView: View {
                 table
             }
         }
-        .frame(maxWidth: 620)
+        .duoStage()
         .onAppear {
             Feedback.keepAwake(true)
         }
@@ -311,6 +311,33 @@ struct FourRowView: View {
 }
 
 // MARK: Shared by the one-phone games for two
+
+/// The games that sit side by side are laid out for a phone. On an iPad the whole screen is
+/// drawn bigger, so the board fills the space instead of sitting small at the top.
+struct DuoStage: ViewModifier {
+    /// How much bigger than a phone everything is drawn on a screen of this size.
+    static func scale(for size: CGSize) -> CGFloat {
+        guard size.width > 700, size.height > 700 else { return 1 }
+        return max(1, min(1.6, size.width / 660, size.height / 760))
+    }
+
+    func body(content: Content) -> some View {
+        GeometryReader { geo in
+            let scale = DuoStage.scale(for: geo.size)
+            content
+                .frame(maxWidth: 620)
+                .frame(width: geo.size.width / scale, height: geo.size.height / scale)
+                .scaleEffect(scale, anchor: .topLeading)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+        }
+    }
+}
+
+extension View {
+    func duoStage() -> some View {
+        modifier(DuoStage())
+    }
+}
 
 /// The two ends of the phone, each in its player's color.
 struct DuoHalves: View {

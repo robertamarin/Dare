@@ -942,10 +942,16 @@ final class CardGameShots: XCTestCase {
             if el("derby-hold").exists && !el("derby-winner").exists {
                 if raceSeen == nil { raceSeen = Date() }
                 let since: TimeInterval = Date().timeIntervalSince(raceSeen ?? Date())
+                // Only at the start of the race, and by its place on screen: the button goes the
+                // moment a horse wins, and tapping an element that has just gone fails the test.
                 if cheered < 3 {
                     let cheer: XCUIElement = el("derby-cheer")
-                    if cheer.exists && cheer.isHittable {
-                        cheer.tap()
+                    if since < 1.5, cheer.exists {
+                        let frame: CGRect = cheer.frame
+                        if !frame.isEmpty {
+                            let origin: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+                            origin.withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
+                        }
                         cheered += 1
                     } else {
                         cheered = 3

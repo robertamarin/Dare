@@ -984,6 +984,23 @@ final class DuoGamesTests: XCTestCase {
         game.stop()
     }
 
+    func testTheBoardGamesAreDrawnBiggerOnAnIPad() {
+        XCTAssertEqual(DuoStage.scale(for: CGSize(width: 393, height: 760)), 1, "a phone is left alone")
+        XCTAssertEqual(DuoStage.scale(for: CGSize(width: 932, height: 400)), 1, "so is a phone on its side")
+        let small = DuoStage.scale(for: CGSize(width: 834, height: 1150))
+        let big = DuoStage.scale(for: CGSize(width: 1032, height: 1320))
+        XCTAssertGreaterThan(small, 1.2)
+        XCTAssertGreaterThan(big, small)
+        XCTAssertLessThanOrEqual(big, 1.6)
+        // Whatever the screen, what is laid out stays at least as wide and tall as a phone.
+        for size in [CGSize(width: 834, height: 1150), CGSize(width: 1194, height: 790), CGSize(width: 1376, height: 990), CGSize(width: 744, height: 1090)] {
+            let scale = DuoStage.scale(for: size)
+            XCTAssertGreaterThanOrEqual(scale, 1)
+            XCTAssertGreaterThanOrEqual(size.width / scale, 620)
+            XCTAssertGreaterThanOrEqual(size.height / scale, 700)
+        }
+    }
+
     // MARK: On Home
 
     func testTheGamesForTwoAreOnHomeWithTheirWords() {
