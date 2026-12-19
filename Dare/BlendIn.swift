@@ -435,6 +435,15 @@ final class BlendRules: PartyRules {
         } else {
             away.remove(seat)
         }
+        // One phone: every Imposter in the round sat out, so there is nobody left to catch.
+        // The round is dealt again for the people still at the table.
+        let open: [Phase] = [.reveal, .clues, .vote]
+        if isAway, onePhone, open.contains(phase), !fakers.isEmpty,
+           fakers.allSatisfy({ away.contains($0) }), present.count >= 2 {
+            round -= 1
+            startRound()
+            return
+        }
         moveOnIfReady()
     }
 
@@ -567,6 +576,11 @@ final class BlendRules: PartyRules {
         recheck = nil
         speaking = nil
         go(.vote)
+        // One player left has nobody to vote for.
+        if present.count < 2 {
+            finishRound()
+            return
+        }
         moveOnIfReady()
     }
 
@@ -597,6 +611,10 @@ final class BlendRules: PartyRules {
         let times = isFinal ? BlendRules.finalTimes : 1
         var list: [Gain] = []
         for seat in fakers {
+            // An Imposter who left the table was never on the ballot: no points for slipping away.
+            if seat != caughtSeat && away.contains(seat) {
+                continue
+            }
             if seat != caughtSeat {
                 list.append(Gain(seat: seat, name: players[seat], points: BlendRules.escapePoints * times, reason: .escaped))
                 escapes[seat] += 1

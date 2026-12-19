@@ -370,8 +370,9 @@ final class DerbyRules: PartyRules {
     }
 
     /// The host can end it during the race or the payout.
+    /// Not before the first card: with every horse level there is no leader to hand the race to.
     var canFinish: Bool {
-        phase == .race || phase == .payout
+        (phase == .race && flips > 0) || phase == .payout
     }
 
     /// Ends the game now: the horse in front wins, any strikes still to hand out go at random,

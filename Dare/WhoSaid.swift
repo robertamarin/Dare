@@ -490,6 +490,11 @@ struct WhoSaidScreen: View {
             text = ""
             picks = [:]
         }
+        .onChange(of: view.round) { _, _ in
+            // A round skipped for too few answers goes from writing to writing: the box still clears.
+            text = ""
+            picks = [:]
+        }
         .onChange(of: view.clock, initial: true) { _, _ in
             startedAt = Date()
         }

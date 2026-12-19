@@ -316,8 +316,14 @@ final class FishbowlRules: PartyRules {
             case .ready:
                 // The clue giver isn't here: the next teammate takes the turn.
                 carry = nil
+                let stuck = giver
                 nextGiver[turnTeam.rawValue] += 1
                 pickGiver()
+                // They were the only one on their team still here: the other team goes instead.
+                if giver == stuck {
+                    turnTeam = turnTeam.other
+                    pickGiver()
+                }
             case .turn:
                 endTurn()
             default:

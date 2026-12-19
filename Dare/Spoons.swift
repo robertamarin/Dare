@@ -697,6 +697,10 @@ struct SpoonsScreen: View {
             noteGrab()
         }
         .onChange(of: view.phase) { before, now in
+            // Round numbers start over in a new game, so every deal forgets the last grab.
+            if now == .play {
+                grabSeenRound = 0
+            }
             react(before, now)
         }
         .partyClock(key: "spoons-clock-" + grabKey, seconds: clockSeconds) {

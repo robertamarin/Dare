@@ -279,6 +279,32 @@ final class CheatTests: XCTestCase {
         XCTAssertEqual(game.rank, 1)
     }
 
+    func testEveryNewGameGetsItsOwnTurnLimit() throws {
+        let game = try makeGame(["Bot 0", "Bot 1", "Bot 2"])
+        for round in 1...8 {
+            let dealt = game.turn
+            XCTAssertEqual(game.view(for: 0).number, 1, "game \(round) counts its turns from one")
+            _ = playOut(game)
+            XCTAssertEqual(game.phase, .over)
+            XCTAssertGreaterThan(game.turn - dealt, 4, "game \(round) was not cut short by the games before it")
+            XCTAssertLessThanOrEqual(game.turn - dealt, CheatRules.maxTurns + 1)
+            act(game, .again, from: 0)
+            XCTAssertEqual(game.phase, .turn)
+        }
+    }
+
+    func testSomeoneWhoLeftIsNotTheLoser() throws {
+        let game = try makeGame(["Ann", "Bo", "Cy"])
+        let counts = game.hands.map { $0.count }
+        let most = try XCTUnwrap(counts.firstIndex(of: counts.max() ?? 0))
+        game.setAway(most, true)
+        game.finishNow()
+        XCTAssertEqual(game.phase, .over)
+        let line = try XCTUnwrap(game.view(for: PartySeat.table).standings.first { $0.seat == most })
+        XCTAssertFalse(line.lost, "the forfeit never goes to an empty chair")
+        XCTAssertFalse(line.won)
+    }
+
     func testAPlayerWhoLeavesIsSkipped() throws {
         let game = try makeGame()
         let player = game.current

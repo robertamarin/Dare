@@ -495,6 +495,8 @@ final class GameEngine {
         guard !isOver else { return }
         let behind = leadingLosers
         guard !behind.isEmpty else { return }
+        // Its own step to take back, so Undo on the last screen only undoes the ending.
+        remember()
         losers = behind
     }
 

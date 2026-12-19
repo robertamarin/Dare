@@ -593,6 +593,12 @@ struct VibeScreen: View {
         .onChange(of: view.round) { _, _ in
             resetMarkers()
         }
+        .onChange(of: view.phase) { old, _ in
+            // A game ended in round one and played again is round one twice: start it clean.
+            if old == .over {
+                resetMarkers()
+            }
+        }
         .onChange(of: view.spotlight) { _, _ in
             // A new spotlight means the final started over.
             resetMarkers()

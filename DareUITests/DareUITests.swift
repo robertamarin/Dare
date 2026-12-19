@@ -310,7 +310,12 @@ final class DareUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Who's playing?"].waitForExistence(timeout: 15), "home screen did not appear")
         shot("home-empty")
 
-        addPlayers(["Sam", "Alex", "Jo", "Riley"])
+        // The card game photos run first on the same simulator and leave their four players behind.
+        // Typing the same names again would glue them into new ones, so only add them to an empty list.
+        let alreadyIn = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sam'")).firstMatch
+        if !alreadyIn.exists {
+            addPlayers(["Sam", "Alex", "Jo", "Riley"])
+        }
         pause()
         shot("home-players")
 
@@ -843,13 +848,18 @@ final class DareUITests: XCTestCase {
         pause()
         shot("fishbowl-word")
         // Guess every word the host is handed, and start the clock whenever the host is up again.
+        // The button is tapped by where it sits, not by name: the clock can take it away between
+        // looking for it and tapping it, and a tap on a button that just left would fail the run.
+        if !bowlGot.isHittable {
+            reveal(bowlGot)
+        }
+        let gotSpot = bowlGot.exists ? bowlGot.frame : .zero
+        let origin = app.coordinate(withNormalizedOffset: .zero)
         let bowlDeadline = Date().addingTimeInterval(180)
         while !bowlWinner.exists && Date() < bowlDeadline {
             if bowlGot.exists {
-                if bowlGot.isHittable {
-                    bowlGot.tap()
-                } else {
-                    reveal(bowlGot)
+                if gotSpot.width > 0 {
+                    origin.withOffset(CGVector(dx: gotSpot.midX, dy: gotSpot.midY)).tap()
                 }
                 pause(0.3)
             } else if bowlClock.exists {

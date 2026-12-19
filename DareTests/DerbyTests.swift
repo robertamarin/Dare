@@ -249,10 +249,11 @@ final class DerbyTests: XCTestCase {
         let rules = try makeRules(deck: spadesRunaway)
         XCTAssertFalse(rules.canFinish, "nothing to finish while betting")
         start(rules, bets: [DerbyRules.Bet(suit: .spades, strikes: 3), DerbyRules.Bet(suit: .hearts, strikes: 1), DerbyRules.Bet(suit: .clubs, strikes: 2)])
-        XCTAssertTrue(rules.canFinish)
+        XCTAssertFalse(rules.canFinish, "not before the first card: no horse is in front yet")
         for _ in 0..<3 {
             act(rules, .flip(at: rules.flips), from: 0)
         }
+        XCTAssertTrue(rules.canFinish)
         XCTAssertNil(rules.winner)
         rules.finishNow()
         XCTAssertEqual(rules.phase, .over)
@@ -292,6 +293,7 @@ final class DerbyTests: XCTestCase {
         start(rules, bets: [DerbyRules.Bet(suit: .hearts, strikes: 1), DerbyRules.Bet(suit: .diamonds, strikes: 1), DerbyRules.Bet(suit: .clubs, strikes: 1)])
         act(rules, .again, from: 0)
         XCTAssertEqual(rules.phase, .race, "play again only once it is over")
+        act(rules, .flip(at: rules.flips), from: 0)
         rules.finishNow()
         act(rules, .again, from: 1)
         XCTAssertEqual(rules.phase, .over, "only the host plays again")

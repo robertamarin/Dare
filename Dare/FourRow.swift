@@ -417,6 +417,7 @@ struct DuoOver: View {
                 }
                 Button(L("faceoff.over.again")) {
                     model.tap()
+                    model.nightMovesOn()
                     again()
                 }
                 .buttonStyle(BigButtonStyle.color(game.accent))

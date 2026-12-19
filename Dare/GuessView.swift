@@ -56,6 +56,7 @@ final class TiltSensor {
 struct GuessView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.requestReview) private var requestReview
+    @Environment(\.scenePhase) private var scenePhase
     let game: GuessGame
 
     /// What the sideways part of a turn is doing.
@@ -752,6 +753,12 @@ struct GuessView: View {
             }
         }
         .clipped()
+        .onChange(of: scenePhase) { _, now in
+            // A call, a text or the lock button mid turn: the turn waits instead of running on unseen.
+            if now != .active && stage == .live {
+                paused = true
+            }
+        }
         .animation(.easeOut(duration: 0.15), value: paused)
         .animation(.easeOut(duration: 0.12), value: flash)
     }

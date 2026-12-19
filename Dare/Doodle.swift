@@ -1217,6 +1217,13 @@ struct DoodleScreen: View {
         .onChange(of: clockKey) { _, _ in
             anchorClock()
         }
+        .onChange(of: view.phase) { _, now in
+            // A game ended on its first step and played again is step one twice: start it clean.
+            if now == .play {
+                text = ""
+                drawing = DoodleDrawing()
+            }
+        }
         .onChange(of: view.step) { _, _ in
             text = ""
             drawing = DoodleDrawing()

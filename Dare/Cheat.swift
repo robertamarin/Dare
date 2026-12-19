@@ -97,6 +97,8 @@ final class CheatRules: PartyRules {
         var pile: Int
         /// Counts every turn. Actions sent for an earlier turn are ignored.
         var turn: Int
+        /// The turn of this game, from one. Play again starts it over.
+        var number: Int?
         var maxTurns: Int
         var decks: Int
         var lastPlay: Play?
@@ -173,6 +175,8 @@ final class CheatRules: PartyRules {
     private(set) var current = 0
     private(set) var rank = 1
     private(set) var turn = 1
+    /// The turn this game was dealt on. `turn` never goes back, so a new game counts from here.
+    private var firstTurn = 1
     private(set) var lastPlay: Play?
     /// The cards in the last play, by deck place.
     private(set) var lastCards: [Int] = []
@@ -223,6 +227,7 @@ final class CheatRules: PartyRules {
         endedEarly = false
         rank = 1
         turn += 1
+        firstTurn = turn
         caught = Array(repeating: 0, count: players.count)
         bluffs = Array(repeating: 0, count: players.count)
         current = away.contains(start) ? nextSeat(after: start) : start
@@ -433,7 +438,7 @@ final class CheatRules: PartyRules {
         rank = rank % 13 + 1
         turn += 1
         passes = []
-        if turn > CheatRules.maxTurns {
+        if turn - firstTurn >= CheatRules.maxTurns {
             finishOnCounts()
             return
         }
@@ -445,7 +450,7 @@ final class CheatRules: PartyRules {
     private func skipTurn() {
         guard phase == .turn else { return }
         turn += 1
-        if turn > CheatRules.maxTurns {
+        if turn - firstTurn >= CheatRules.maxTurns {
             finishOnCounts()
             return
         }
@@ -483,21 +488,24 @@ final class CheatRules: PartyRules {
 
     var standings: [Standing] {
         let counts = seats.map { hands[$0].count }
-        let low = counts.min() ?? 0
-        let high = counts.max() ?? 0
+        // Someone who left the table can't lose it: the forfeit goes to whoever is still here.
+        let here = seats.filter { !away.contains($0) }
+        let judged = here.isEmpty ? Array(seats) : here
+        let low = judged.map { counts[$0] }.min() ?? 0
+        let high = judged.map { counts[$0] }.max() ?? 0
         return seats.map { (seat: Int) -> Standing in
             let won: Bool
             if let winner = winner {
                 won = winner == seat
             } else {
-                won = counts[seat] == low
+                won = judged.contains(seat) && counts[seat] == low
             }
             return Standing(
                 seat: seat,
                 name: players[seat],
                 cards: counts[seat],
                 won: won,
-                lost: high > low && counts[seat] == high,
+                lost: high > low && judged.contains(seat) && counts[seat] == high,
                 caught: caught[seat],
                 bluffs: bluffs[seat]
             )
@@ -530,6 +538,7 @@ final class CheatRules: PartyRules {
             rank: rank,
             pile: pile.count,
             turn: turn,
+            number: turn - firstTurn + 1,
             maxTurns: CheatRules.maxTurns,
             decks: decks,
             lastPlay: lastPlay,
@@ -675,7 +684,7 @@ struct CheatScreen: View {
         case .over:
             return L("party.final")
         case .turn, .call, .reveal:
-            return L("cheat.kicker", ["n": String(view.turn), "pile": String(view.pile)])
+            return L("cheat.kicker", ["n": String(view.number ?? view.turn), "pile": String(view.pile)])
         }
     }
 

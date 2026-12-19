@@ -2873,6 +2873,67 @@ final class DareTests: XCTestCase {
         XCTAssertTrue(imposterFirst, "going first should not prove you know the word")
     }
 
+    func testMafiaOnOnePhoneTakesSomeoneWhoSatOutOutOfTheGame() throws {
+        let rules = try XCTUnwrap(NightRules(players: ["Ann", "Bo", "Cy", "Di", "Ed"], onePhone: true))
+        // Before anyone has played, the role moves to someone who has not looked at their card yet.
+        let first = try XCTUnwrap(rules.roles.firstIndex(of: .devil))
+        rules.setAway(first, true)
+        XCTAssertFalse(rules.alive[first])
+        XCTAssertEqual(rules.roles[first], .guest)
+        XCTAssertEqual(rules.roles.filter { $0 == .devil }.count, 1)
+        XCTAssertEqual(rules.phase, .reveal, "the game goes on with a Mafia who is at the table")
+        XCTAssertFalse(rules.isWaiting(for: first))
+        // Once the game is under way, the only Mafia leaving hands it to the town.
+        for seat in 0..<5 where seat != first {
+            act(rules, NightRules.Action.seen, from: seat)
+        }
+        XCTAssertEqual(rules.phase, .night)
+        let mafia = try XCTUnwrap(rules.roles.firstIndex(of: .devil))
+        rules.setAway(mafia, true)
+        XCTAssertEqual(rules.phase, .over)
+        XCTAssertEqual(rules.winner, .guests)
+    }
+
+    func testImposterOnOnePhoneDealsAgainWhenTheImposterSitsOut() throws {
+        let rules = try XCTUnwrap(BlendRules(players: ["Ann", "Bo", "Cy", "Di"], topics: topics, onePhone: true))
+        let faker = rules.faker
+        rules.setAway(faker, true)
+        XCTAssertEqual(rules.round, 1, "the same round, dealt again")
+        XCTAssertEqual(rules.phase, .reveal)
+        XCTAssertFalse(rules.fakers.isEmpty)
+        XCTAssertFalse(rules.fakers.contains(faker), "the Imposter is someone still at the table")
+    }
+
+    func testCodeWordsCanSkipATeamThatLeftTheTable() throws {
+        let words = (0..<40).map { "Word\($0)" }
+        let rules = try XCTUnwrap(LinksRules(players: ["Ann", "Bo", "Cy", "Di"], words: words, onePhone: true))
+        act(rules, LinksRules.Action.start, from: PartySeat.table)
+        let team = rules.turn
+        // Not while the team is here to give a clue.
+        act(rules, LinksRules.Action.endTurn, from: PartySeat.table)
+        XCTAssertEqual(rules.turn, team)
+        XCTAssertNotEqual(rules.view(for: PartySeat.table).teamGone, true)
+        for seat in rules.members(of: team) {
+            rules.setAway(seat, true)
+        }
+        XCTAssertEqual(rules.view(for: PartySeat.table).teamGone, true)
+        XCTAssertFalse((0..<4).contains { rules.isWaiting(for: $0) })
+        act(rules, LinksRules.Action.endTurn, from: PartySeat.table)
+        XCTAssertEqual(rules.turn, team.other)
+        XCTAssertEqual(rules.phase, .clue)
+    }
+
+    func testSittingOutOnOnePhoneLastsOneGame() throws {
+        let room = try XCTUnwrap(PartyRoom(pass: .sync, names: ["Ann", "Bo", "Cy"]))
+        XCTAssertTrue(room.waiting.contains(2))
+        room.sitOut(2)
+        XCTAssertFalse(room.waiting.contains(2))
+        room.finishNow()
+        XCTAssertTrue(room.waiting.isEmpty)
+        room.playAgain(PartyCoder.encode(SyncRules.Action.again))
+        XCTAssertTrue(room.waiting.contains(2), "everyone on the list is asked again in the next game")
+    }
+
     func testImposterOnOnePhoneShowsTheCatchBeforePassingThePhone() throws {
         let rules = try XCTUnwrap(BlendRules(players: ["Ann", "Bo", "Cy"], topics: topics, onePhone: true))
         let faker = rules.faker

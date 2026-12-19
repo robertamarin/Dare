@@ -127,7 +127,7 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
             return CheatRules(players: players, content: content, settings: settings)
         case .sync:
             let file = content.partyFile("sync", as: SyncFile.self)
-            return SyncRules(players: players, questions: WildMix.mix(file?.questions ?? [], file?.wild, share: share))
+            return SyncRules(players: players, questions: WildMix.mix(file?.questions ?? [], file?.wild, share: share), onePhone: settings.onePhone)
         }
     }
 
@@ -543,6 +543,12 @@ final class PartyRoom {
             return
         case .pass:
             setForfeit("")
+            // Sitting out lasts one game. Everyone on the list is asked again in the next one.
+            if let rules = rules {
+                for seat in players.indices {
+                    rules.setAway(seat, false)
+                }
+            }
             send(again, seat: PartySeat.table)
         case .host:
             guard let rules = rules else { return }

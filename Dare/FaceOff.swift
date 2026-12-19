@@ -352,6 +352,8 @@ final class FaceOffGame {
     /// The duel on screen. It stays put through its result, while the match already points at the next one.
     private(set) var duel: Duel
     private(set) var phase = Phase.intro
+    /// The "Quit?" question is up. Nothing is decided behind it.
+    var held = false
     private(set) var draw = QuickDraw()
     private(set) var race = TapRace()
     private(set) var tug = TugOfWar()
@@ -387,6 +389,19 @@ final class FaceOffGame {
     }
 
     var names: [String] { match.names }
+
+    /// Quick Draw's signal. It never fires behind the "Quit?" question.
+    private func armDraw(in seconds: Double) {
+        after(seconds) { [weak self] in
+            guard let self = self, self.phase == .playing, self.duel == .draw else { return }
+            if self.held {
+                self.armDraw(in: 0.8)
+                return
+            }
+            self.draw.go()
+            PartyFX.play(.land)
+        }
+    }
 
     private func after(_ seconds: Double, _ work: @escaping () -> Void) {
         let mine = ticket
@@ -439,11 +454,7 @@ final class FaceOffGame {
         move(to: .playing)
         switch duel {
         case .draw:
-            after(quick ? 1.5 : Double.random(in: 1.6...4.8)) { [weak self] in
-                guard let self = self, self.phase == .playing else { return }
-                self.draw.go()
-                PartyFX.play(.land)
-            }
+            armDraw(in: quick ? 1.5 : Double.random(in: 1.6...4.8))
         case .puck:
             startClock()
             if quick {
@@ -528,6 +539,11 @@ final class FaceOffGame {
     }
 
     private func frame(_ time: CFTimeInterval) {
+        // The "Quit?" question is up: the puck waits where it is.
+        guard !held else {
+            lastFrame = 0
+            return
+        }
         guard phase == .playing, duel == .puck else { return }
         defer { lastFrame = time }
         guard lastFrame > 0 else { return }
@@ -659,6 +675,9 @@ struct FaceOffView: View {
         }
         .onDisappear {
             Feedback.keepAwake(false)
+        }
+        .onChange(of: asking) { _, now in
+            game.held = now
         }
         .confirmationDialog(L("faceoff.quit.title"), isPresented: $asking, titleVisibility: .visible) {
             Button(L("faceoff.quit.yes"), role: .destructive) {
@@ -1180,6 +1199,7 @@ private struct FaceOffOver: View {
                 PunishmentCard(loser: game.names[loser], stakes: model.stakes, game: L("home.game.faceoff"))
                 Button(L("faceoff.over.again")) {
                     model.tap()
+                    model.nightMovesOn()
                     game.rematch()
                 }
                 .buttonStyle(BigButtonStyle.color(FaceOffLook.colors[0]))

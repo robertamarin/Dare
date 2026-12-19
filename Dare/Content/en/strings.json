@@ -649,7 +649,7 @@
   "links.handBack": "Clue given",
   "links.handBack.detail": "Put the phone in the middle so the team can see the board.",
   "links.newCaptain": "Give the clue to someone else",
-  "links.nobodyHere": "Nobody on Team {team} can flip right now. Skip their turn, or head back to the room and shuffle the teams.",
+  "links.nobodyHere": "Nobody on Team {team} is here to play this turn. Skip their turn, or head back to the room and shuffle the teams.",
   "links.skipTurn": "Skip Team {team}'s turn",
   "links.handoff": "Team {team}'s turn",
   "links.passTo": "Pass the phone to {name}",
@@ -1702,5 +1702,8 @@
   "guess.pause": "Pause",
   "guess.pause.title": "Paused",
   "guess.pause.detail": "The clock is stopped with {n} seconds left.",
-  "guess.pause.turn": "Stop this turn"
+  "guess.pause.turn": "Stop this turn",
+  "party.pass.away.title": "Play this game without {name}?",
+  "party.pass.away.yes": "Yes, skip {name}",
+  "party.pass.away.no": "No, {name} is here"
 }

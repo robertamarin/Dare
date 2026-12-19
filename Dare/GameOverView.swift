@@ -176,7 +176,7 @@ struct GameOverView: View {
             appeared = true
             if verdict == nil {
                 verdict = model.content.line("over", ["name": loserName])
-                model.gameFinished(NightResult.dare(game))
+                model.dareFinished(game)
             }
             // A drumroll, then the name. Quick in the screenshot walkthrough.
             model.playSound("drumroll")

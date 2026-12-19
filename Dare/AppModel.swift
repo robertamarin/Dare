@@ -104,6 +104,7 @@ final class AppModel {
     /// Tonight's finished games, for the Night Awards. Never saved: a fresh launch is a fresh night.
     private(set) var night = NightStats()
     @ObservationIgnored private var lastNightResult: NightResult?
+    @ObservationIgnored private weak var countedDare: GameEngine?
     /// No Peeking keeps its scores from lap to lap, so the awards remember what was already counted.
     @ObservationIgnored private weak var countedGuess: GuessGame?
     @ObservationIgnored private var countedScores: [Int] = []
@@ -362,6 +363,7 @@ final class AppModel {
         game = nil
         guess = nil
         faceoff?.stop()
+        lastNightResult = nil
         faceoff = FaceOffGame(names: names)
         playSound("Start")
     }
@@ -390,6 +392,7 @@ final class AppModel {
         game = nil
         guess = nil
         endDuo()
+        lastNightResult = nil
         switch which {
         case .snap: snap = SnapGame(names: names)
         case .four: four = FourGame(names: names)
@@ -514,6 +517,20 @@ final class AppModel {
             lastNightResult = result
             night.record(result)
         }
+    }
+
+    /// A dare game reached its last screen. Taking the ending back and ending it again is still
+    /// one game, so it only counts the first time.
+    func dareFinished(_ game: GameEngine) {
+        guard countedDare !== game else { return }
+        countedDare = game
+        gameFinished(NightResult.dare(game))
+    }
+
+    /// A new match is starting: its result counts even when it matches the last one exactly,
+    /// like the same player winning the rematch.
+    func nightMovesOn() {
+        lastNightResult = nil
     }
 
     // MARK: Night Awards

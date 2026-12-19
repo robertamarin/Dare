@@ -678,6 +678,7 @@ struct PartyCurtain: View {
     /// Shown as a small "isn't here" button, so a game can go on without someone who left.
     var onAway: (() -> Void)? = nil
     let onReady: () -> Void
+    @State private var askAway = false
 
     var body: some View {
         VStack(spacing: 14) {
@@ -715,11 +716,18 @@ struct PartyCurtain: View {
             .buttonStyle(BigButtonStyle.color(game.accent))
             .accessibilityIdentifier("curtain-ready")
             if let onAway = onAway {
+                // Asked twice: it sits right under the big button, and it takes them out of the game.
                 Button(L("party.pass.away", ["name": name])) {
-                    onAway()
+                    askAway = true
                 }
                 .buttonStyle(BigButtonStyle.plainCompact)
                 .accessibilityIdentifier("curtain-away")
+                .confirmationDialog(L("party.pass.away.title", ["name": name]), isPresented: $askAway, titleVisibility: .visible) {
+                    Button(L("party.pass.away.yes", ["name": name]), role: .destructive) {
+                        onAway()
+                    }
+                    Button(L("party.pass.away.no", ["name": name]), role: .cancel) {}
+                }
             }
         }
         .padding(.horizontal, 24)
@@ -1763,6 +1771,7 @@ struct PartyFinal: View {
     let again: () -> Void
     /// For games where the scores are teams, not people: who really won and lost tonight.
     var night: NightResult? = nil
+    @Environment(AppModel.self) private var model
     @Environment(\.partyOnTV) private var onTV
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Set when the winner's name lands: confetti and the fanfare go off together.
@@ -1862,6 +1871,7 @@ struct PartyFinal: View {
             }
             if ctx.isHost {
                 Button(L("party.playAgain")) {
+                    model.nightMovesOn()
                     again()
                 }
                 .buttonStyle(BigButtonStyle.color(game.accent))

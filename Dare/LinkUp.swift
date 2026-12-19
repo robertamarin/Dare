@@ -106,6 +106,8 @@ final class LinksRules: PartyRules {
         var handoff: Bool
         /// Players on the team whose turn it is who are here and may flip.
         var guessersHere: Int
+        /// A clue is due and nobody on the team whose turn it is is here to give one.
+        var teamGone: Bool?
         var waitingFor: [String]
         var games: [Int]
         /// Who captains the next board, [Sun, Moon]. Captains swap every game.
@@ -397,8 +399,12 @@ final class LinksRules: PartyRules {
             guard canGuess(seat), board.indices.contains(index), !flipped[index] else { return }
             flip(index)
         case .endTurn:
-            // The host may also skip a team that has nobody here to flip.
-            guard phase == .guess, host || (canGuess(seat) && flippedThisTurn > 0) else { return }
+            // The host may also skip a team that has nobody here to flip, or nobody here to give a clue.
+            if phase == .clue {
+                guard host, !handoff, away.contains(captain(of: turn)) else { return }
+            } else {
+                guard phase == .guess, host || (canGuess(seat) && flippedThisTurn > 0) else { return }
+            }
             lastFlip = nil
             lastFree = nil
             endTurn(flippedThisTurn > 0 ? .stopped : .skipped, word: nil)
@@ -644,6 +650,7 @@ final class LinksRules: PartyRules {
             recap: recap,
             handoff: handoff,
             guessersHere: guessers.count,
+            teamGone: phase == .clue && !handoff && away.contains(captain(of: turn)),
             waitingFor: seats.filter { isWaiting(for: $0) }.map { players[$0] },
             games: wins,
             nextCaptains: [nextCaptain(of: .sun), nextCaptain(of: .moon)],
@@ -971,6 +978,14 @@ struct LinksScreen: View {
         }
         if view.canClue {
             clueForm
+        } else if view.teamGone == true && ctx.isHost && !onTV {
+            // The whole team has left the table, on one phone or on everyone's: the other team goes.
+            PartyNote(L("links.nobodyHere", ["team": view.turn.title]))
+            Button(L("links.skipTurn", ["team": view.turn.title])) {
+                send(.endTurn)
+            }
+            .buttonStyle(BigButtonStyle.plainCompact)
+            .accessibilityIdentifier("links-skip-team")
         } else if view.phase == .clue && !view.handoff && ctx.isHost && !ctx.pass && !onTV {
             // The captain's phone dropped, or they are stuck: someone else on the team gives the clue.
             Button(L("links.newCaptain")) {
@@ -986,9 +1001,12 @@ struct LinksScreen: View {
             .buttonStyle(BigButtonStyle.plain)
             .accessibilityIdentifier("links-end-turn")
         }
-        if view.phase == .guess && view.guessersHere == 0 && ctx.isHost && !ctx.pass && !onTV {
+        if view.phase == .guess && (view.guessersHere == 0 || (!view.timers && !view.canGuess)) && ctx.isHost && !ctx.pass && !onTV {
             // Nobody on this team may flip: the captain never flips, and everyone else has gone.
-            PartyNote(L("links.nobodyHere", ["team": view.turn.title]))
+            // With the clocks off, the host can also move past a team that has stopped playing.
+            if view.guessersHere == 0 {
+                PartyNote(L("links.nobodyHere", ["team": view.turn.title]))
+            }
             Button(L("links.skipTurn", ["team": view.turn.title])) {
                 send(.endTurn)
             }

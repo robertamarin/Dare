@@ -376,8 +376,11 @@ final class BusRules: PartyRules {
                 step += 1
             }
         case .bus:
-            // Leaving the bus doesn't get you off it.
-            if seat == rider {
+            // On one phone nobody else can ride for them, so the ride stops where it is.
+            // On everyone's phones a dropped connection often comes back: the game waits,
+            // and the host has "Don't wait" if it doesn't.
+            if seat == rider && onePhone {
+                stopped = true
                 endRide(escaped: false)
             }
         case .over:
@@ -559,7 +562,8 @@ final class BusRules: PartyRules {
         resetLadder()
         stopsUsed = 0
         rode = true
-        if let rider = rider, away.contains(rider) {
+        if let rider = rider, away.contains(rider), onePhone {
+            stopped = true
             endRide(escaped: false)
             return
         }
@@ -1076,8 +1080,11 @@ struct BusScreen: View {
 
     // MARK: Handing out
 
+    /// Only strikes for people who can still take them: someone who left mid hand out drops off
+    /// the list, and their strikes come back to give to someone else.
     private var handedSoFar: Int {
-        counts.values.reduce(0, +)
+        let open = Set(view.targets.map { $0.seat })
+        return counts.filter { open.contains($0.key) }.values.reduce(0, +)
     }
 
     @ViewBuilder
@@ -1104,7 +1111,8 @@ struct BusScreen: View {
             }
             Button(left == 0 ? L("bus.give.send") : L("bus.give.left", ["n": String(left)])) {
                 var all = Array(repeating: 0, count: view.count)
-                for (seat, count) in counts where all.indices.contains(seat) {
+                let open = Set(view.targets.map { $0.seat })
+                for (seat, count) in counts where all.indices.contains(seat) && open.contains(seat) {
                     all[seat] = count
                 }
                 PartyFX.play(.send)

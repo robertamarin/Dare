@@ -300,7 +300,36 @@ final class NightRules: PartyRules {
         } else {
             away.remove(seat)
         }
+        if isAway && onePhone {
+            leaveTable(seat)
+        }
         moveOnIfReady()
+    }
+
+    /// One phone: someone who sat out is out of the game, so the Mafia is never an empty chair
+    /// that sleeps through every night.
+    private func leaveTable(_ seat: Int) {
+        guard seats.contains(seat), phase != .over, alive[seat] else { return }
+        if phase == .reveal, roles[seat] != .guest {
+            // Nobody has played yet: their role goes to someone who has not looked at their card.
+            let heirs = seats.filter { $0 != seat && !away.contains($0) && !seen.contains($0) && roles[$0] == .guest }
+            if let heir = heirs.randomElement() {
+                roles.swapAt(seat, heir)
+            }
+        }
+        alive[seat] = false
+        outOn[seat] = day
+        picks[seat] = nil
+        votes[seat] = nil
+        if checkWinner() {
+            picks = [:]
+            acked = []
+            votes = [:]
+            skipped = []
+            openVote = false
+            news = nil
+            enter(.over)
+        }
     }
 
     func perform(_ data: Data, from seat: Int) {

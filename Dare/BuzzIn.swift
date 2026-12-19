@@ -65,6 +65,8 @@ final class BuzzRules: PartyRules {
     struct View: Codable, Equatable {
         var phase: Phase
         var number: Int
+        /// Counts every question ever asked in this room, so a new game's first question is a new one.
+        var asks: Int?
         var total: Int
         /// The last question of the game.
         var finale: Bool
@@ -152,6 +154,7 @@ final class BuzzRules: PartyRules {
     private var question: TriviaQuestion
     private var order: [Int] = [0, 1, 2, 3]
     private var askedAt = Date()
+    private var asks = 0
     private var picks: [Int: (answer: Int, time: Double, double: Bool)] = [:]
     private var usedDouble: Set<Int> = []
     private(set) var streaks: [Int]
@@ -214,6 +217,7 @@ final class BuzzRules: PartyRules {
 
     private func ask() {
         number += 1
+        asks += 1
         let pick = pickQuestion()
         used.insert(pick)
         question = questions[pick]
@@ -388,6 +392,7 @@ final class BuzzRules: PartyRules {
         return View(
             phase: phase,
             number: number,
+            asks: asks,
             total: total,
             finale: isFinal,
             times: times,
@@ -470,7 +475,7 @@ struct BuzzScreen: View {
             // A phone that joins or rejoins mid-question picks up the clock where it is.
             askedAt = Date().addingTimeInterval(-view.elapsed)
         }
-        .onChange(of: view.number) { _, _ in
+        .onChange(of: view.asks ?? view.number) { _, _ in
             double = false
             boardScores = false
             askedAt = Date().addingTimeInterval(-view.elapsed)
@@ -479,7 +484,7 @@ struct BuzzScreen: View {
                 PartyFX.tap()
             }
         }
-        .task(id: view.number) {
+        .task(id: view.asks ?? view.number) {
             // The host's phone calls time when the clock runs out.
             guard ctx.isHost, !onTV, view.timeLimit > 0, view.phase == .question else { return }
             let left = max(0, Double(view.timeLimit) - view.elapsed) + 0.3

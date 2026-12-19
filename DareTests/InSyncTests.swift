@@ -182,6 +182,26 @@ final class InSyncTests: XCTestCase {
         XCTAssertEqual(rules.starSeat, 1)
     }
 
+    func testOnOnePhoneTheGameEndsWhenOnlyTheHotSeatIsLeft() throws {
+        let rules = try XCTUnwrap(SyncRules(players: ["Ann", "Bo"], questions: questions, onePhone: true))
+        act(rules, .pick(0), from: 0)
+        XCTAssertEqual(rules.phase, .pick)
+        rules.setAway(1, true)
+        XCTAssertEqual(rules.phase, .over, "nobody is left to guess, so the table is not left waiting")
+    }
+
+    func testOnPhonesTheHostCanStopWaitingForTheOnlyGuesser() throws {
+        let rules = try XCTUnwrap(SyncRules(players: ["Ann", "Bo"], questions: questions))
+        act(rules, .pick(0), from: 0)
+        XCTAssertFalse(rules.canSkip)
+        rules.setAway(1, true)
+        XCTAssertEqual(rules.phase, .pick, "a dropped phone may come back")
+        XCTAssertTrue(rules.canSkip)
+        XCTAssertEqual(rules.view(for: 0).waitingFor, ["Bo"])
+        act(rules, .skipWaiting(step: rules.step), from: 0)
+        XCTAssertEqual(rules.phase, .over)
+    }
+
     func testAGuesserLeavingDoesNotHoldUpTheRound() throws {
         let rules = try XCTUnwrap(SyncRules(players: ["Ann", "Bo", "Cy"], questions: questions))
         act(rules, .pick(0), from: 0)

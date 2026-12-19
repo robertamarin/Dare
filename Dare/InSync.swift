@@ -97,13 +97,16 @@ final class SyncRules: PartyRules {
     private(set) var picks: [Int: Int] = [:]
     private(set) var scores: [Int]
     private var away: Set<Int> = []
+    /// One phone passed around, where nobody who sat out can come back mid game.
+    private let onePhone: Bool
     /// Guesses made and guesses right, over the whole game.
     private(set) var guessesMade = 0
     private(set) var guessesRight = 0
 
-    init?(players: [String], questions: [SyncQuestion]) {
+    init?(players: [String], questions: [SyncQuestion], onePhone: Bool = false) {
         guard players.count >= PartyGame.sync.minPlayers, let first = questions.first else { return nil }
         self.players = players
+        self.onePhone = onePhone
         self.questions = questions
         self.question = first
         self.rounds = players.count * SyncRules.turnsEach(players: players.count)
@@ -126,7 +129,13 @@ final class SyncRules: PartyRules {
 
     /// The host may skip the stragglers once the hot seat has answered and someone has guessed.
     var canSkip: Bool {
-        phase == .pick && picks[starSeat] != nil && picks.count >= 2
+        phase == .pick && picks[starSeat] != nil && (picks.count >= 2 || alone)
+    }
+
+    /// The hot seat has answered and there is nobody at the table left to guess.
+    private var alone: Bool {
+        phase == .pick && picks[starSeat] != nil && picks.count < 2
+            && !seats.contains { $0 != starSeat && !away.contains($0) }
     }
 
     private func startRound() {
@@ -203,7 +212,12 @@ final class SyncRules: PartyRules {
             startRound()
         case let .skipWaiting(at):
             guard host, at == step, canSkip else { return }
-            score()
+            if picks.count >= 2 {
+                score()
+            } else {
+                // Nobody guessed and nobody is left to: the round is dropped and the game ends.
+                finishNow()
+            }
         }
     }
 
@@ -224,9 +238,12 @@ final class SyncRules: PartyRules {
     private func moveOnIfReady() {
         guard phase == .pick, picks[starSeat] != nil else { return }
         let here = seats.filter { !away.contains($0) }
-        // With nobody left to guess there is nothing to wait for.
         if here.allSatisfy({ picks[$0] != nil }) && picks.count >= 2 {
             score()
+        } else if alone && onePhone {
+            // One phone and everyone else sat out: there is nobody to hand it to, so the game ends.
+            // On everyone's phones a dropped guesser may come back, and the host can stop waiting.
+            finishNow()
         }
     }
 
@@ -261,7 +278,10 @@ final class SyncRules: PartyRules {
             question: question.q.replacingOccurrences(of: "{name}", with: star),
             options: [question.a, question.b],
             star: star,
-            waitingFor: seats.filter { isWaiting(for: $0) }.map { players[$0] },
+            // With only the hot seat left, the wait is for whoever dropped out.
+            waitingFor: alone
+                ? seats.filter { $0 != starSeat }.map { players[$0] }
+                : seats.filter { isWaiting(for: $0) }.map { players[$0] },
             canSkip: canSkip,
             step: step,
             seat: seat,

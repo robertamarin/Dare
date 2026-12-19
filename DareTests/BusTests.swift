@@ -271,13 +271,28 @@ final class BusTests: XCTestCase {
         }
     }
 
-    func testTheRiderLeavingEndsTheRide() throws {
-        let game = try rules()
+    func testTheRiderLeavingStopsTheRideOnOnePhone() throws {
+        let game = try rules(onePhone: true)
         toTheBus(game)
         let rider = try XCTUnwrap(game.rider)
         game.setAway(rider, true)
         XCTAssertEqual(game.phase, .over)
         XCTAssertEqual(game.escaped, false)
+        XCTAssertTrue(game.stopped, "the ending says the ride was stopped, not that they ran out of stops")
+    }
+
+    func testADroppedRiderKeepsTheRideUntilTheHostMovesOn() throws {
+        let game = try rules()
+        toTheBus(game)
+        let rider = try XCTUnwrap(game.rider)
+        game.setAway(rider, true)
+        XCTAssertEqual(game.phase, .bus, "a phone that drops for a moment does not lose the ride")
+        game.setAway(rider, false)
+        XCTAssertTrue(game.isWaiting(for: rider))
+        game.setAway(rider, true)
+        send(game, .skip(step: game.step), from: 0)
+        XCTAssertEqual(game.phase, .over)
+        XCTAssertTrue(game.stopped)
     }
 
     // MARK: Whole games

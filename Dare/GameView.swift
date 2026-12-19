@@ -152,6 +152,11 @@ struct GameView: View {
         .onDisappear {
             Feedback.keepAwake(false)
             bombTask?.cancel()
+            // A fuse that was cut (an iPad turned on its side swaps the layout) goes back to
+            // unlit, so the card is never left ticking with nothing to tap.
+            if bomb == .ticking {
+                bomb = .idle
+            }
         }
         .onChange(of: game.turnCount) { _, _ in
             bombTask?.cancel()
