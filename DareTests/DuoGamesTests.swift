@@ -558,12 +558,28 @@ final class DuoGamesTests: XCTestCase {
 
     func testEveryKindOfSecretHasWordsAndAHint() {
         for kind in YesNoKind.allCases {
-            let words = ContentStore.shared.deck(kind.deck)?.cards ?? []
-            XCTAssertGreaterThan(words.count, 50, "\(kind.rawValue) has a deck to draw from")
-            XCTAssertFalse(kind.spares.isEmpty)
             XCTAssertNotEqual(kind.title, "yesno.kind.\(kind.rawValue)")
             XCTAssertNotEqual(kind.hint, "yesno.hint.\(kind.rawValue)")
+            guard let deck = kind.deck else {
+                XCTAssertEqual(kind, .own, "only a made up secret has no deck")
+                continue
+            }
+            let words = ContentStore.shared.deck(deck)?.cards ?? []
+            XCTAssertGreaterThan(words.count, 50, "\(kind.rawValue) has a deck to draw from")
+            XCTAssertFalse(kind.spares.isEmpty)
         }
+        // A secret the keeper makes up: the phone never knows it, and there is no other to ask for.
+        let game = YesNoGame(names: ["Ann", "Bo"])
+        game.choose(.own)
+        XCTAssertEqual(game.phase, .secret)
+        XCTAssertEqual(game.round.secret, "")
+        game.another()
+        XCTAssertEqual(game.round.secret, "")
+        game.hide()
+        game.answer(.yes)
+        game.gotIt()
+        XCTAssertEqual(game.outcomes[1]?.solvedOn, 2)
+        XCTAssertEqual(game.outcomes[1]?.secret, "")
         for answer in YesNoRound.Answer.allCases {
             XCTAssertNotEqual(L("yesno.answer.\(answer.rawValue)"), "yesno.answer.\(answer.rawValue)")
         }

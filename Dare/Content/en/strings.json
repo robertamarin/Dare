@@ -1834,5 +1834,11 @@
   "flip.over.title": "{name} wins Flip Side!",
   "flip.over.detail": "{name} finished with {a} discs. {loser} had {b}.",
   "flip.over.draw": "Dead even!",
-  "flip.over.draw.detail": "Same number of discs each. Nobody pays this time."
+  "flip.over.draw.detail": "Same number of discs each. Nobody pays this time.",
+  "yesno.kind.own": "My own idea",
+  "yesno.hint.own": "It could be anything.",
+  "yesno.own.title": "{name}, think of something",
+  "yesno.own.think": "A person, a place or a thing. Anything you like.",
+  "yesno.own.ready": "Got one, start",
+  "yesno.own.result": "Whatever {name} was thinking of"
 }

@@ -6,20 +6,22 @@ import SwiftUI
 
 // MARK: The rules
 
-/// What a secret can be about. Each kind draws from one of the word decks the app already has.
+/// What a secret can be about. Each kind draws from one of the word decks the app already has,
+/// apart from the last: the keeper thinks of something and the phone never knows what.
 enum YesNoKind: String, CaseIterable, Identifiable {
-    case animals, food, places, jobs, random
+    case animals, food, places, jobs, random, own
 
     var id: String { rawValue }
 
-    /// The deck the words come from.
-    var deck: String {
+    /// The deck the words come from. Nil when the keeper makes the secret up.
+    var deck: String? {
         switch self {
         case .animals: return "peek-zoo"
         case .food: return "peek-food"
         case .places: return "peek-world"
         case .jobs: return "peek-jobs"
         case .random: return "peek-mix"
+        case .own: return nil
         }
     }
 
@@ -35,6 +37,7 @@ enum YesNoKind: String, CaseIterable, Identifiable {
         case .places: return ["The beach", "The moon", "A library", "An airport", "A castle", "The desert"]
         case .jobs: return ["Firefighter", "Dentist", "Pilot", "Chef", "Lifeguard", "Magician"]
         case .random: return ["Umbrella", "Toothbrush", "Skateboard", "Candle", "Mirror", "Ladder"]
+        case .own: return []
         }
     }
 }
@@ -132,15 +135,17 @@ final class YesNoGame {
     init(names: [String], words: ((YesNoKind) -> [String])? = nil) {
         self.names = names
         self.words = words ?? { kind in
-            let list = ContentStore.shared.deck(kind.deck)?.cards.map { $0.text } ?? []
+            guard let deck = kind.deck else { return [] }
+            let list = ContentStore.shared.deck(deck)?.cards.map { $0.text } ?? []
             return list.isEmpty ? kind.spares : list
         }
     }
 
     var asker: Int { 1 - keeper }
 
-    /// A word of this kind that has not come up yet tonight.
+    /// A word of this kind that has not come up yet tonight. Empty when the keeper makes it up.
     private func draw(_ kind: YesNoKind) -> String {
+        guard kind != .own else { return "" }
         var list = words(kind)
         if list.isEmpty { list = kind.spares }
         let fresh = list.filter { !used.contains($0) }
@@ -159,7 +164,7 @@ final class YesNoGame {
 
     /// The keeper wants a different secret of the same kind.
     func another() {
-        guard phase == .secret, let kind = kind else { return }
+        guard phase == .secret, let kind = kind, kind != .own else { return }
         round = YesNoRound(secret: draw(kind))
     }
 
@@ -397,23 +402,34 @@ struct YesNoView: View {
     @ViewBuilder
     private var secret: some View {
         headline(
-            L("yesno.secret.title", ["name": keeper]),
+            L(game.kind == .own ? "yesno.own.title" : "yesno.secret.title", ["name": keeper]),
             L("yesno.secret.detail", ["asker": asker])
         )
-        secretCard(game.kind?.title ?? "", game.round.secret)
-            .accessibilityIdentifier("yesno-secret")
-        Button(L("yesno.secret.hide")) {
-            model.tap()
-            game.hide()
+        if game.kind == .own {
+            secretCard(L("yesno.kind.own"), L("yesno.own.think"))
+                .accessibilityIdentifier("yesno-secret")
+            Button(L("yesno.own.ready")) {
+                model.tap()
+                game.hide()
+            }
+            .buttonStyle(BigButtonStyle.color(accent))
+            .accessibilityIdentifier("yesno-hide")
+        } else {
+            secretCard(game.kind?.title ?? "", game.round.secret)
+                .accessibilityIdentifier("yesno-secret")
+            Button(L("yesno.secret.hide")) {
+                model.tap()
+                game.hide()
+            }
+            .buttonStyle(BigButtonStyle.color(accent))
+            .accessibilityIdentifier("yesno-hide")
+            Button(L("yesno.secret.another")) {
+                model.tap()
+                game.another()
+            }
+            .buttonStyle(BigButtonStyle.plainCompact)
+            .accessibilityIdentifier("yesno-another")
         }
-        .buttonStyle(BigButtonStyle.color(accent))
-        .accessibilityIdentifier("yesno-hide")
-        Button(L("yesno.secret.another")) {
-            model.tap()
-            game.another()
-        }
-        .buttonStyle(BigButtonStyle.plainCompact)
-        .accessibilityIdentifier("yesno-another")
     }
 
     // MARK: The questions
@@ -459,7 +475,9 @@ struct YesNoView: View {
         .foregroundStyle(Theme.muted)
         .monospacedDigit()
         HStack(spacing: 10) {
-            peekButton
+            if !game.round.secret.isEmpty {
+                peekButton
+            }
             if !game.round.answers.isEmpty {
                 Button(L("yesno.undo")) {
                     model.tap()
@@ -541,7 +559,7 @@ struct YesNoView: View {
     private var result: some View {
         let outcome = game.outcomes[game.asker]
         headline(resultTitle(outcome), "")
-        secretCard(L("yesno.result.kicker"), outcome?.secret ?? game.round.secret)
+        secretCard(L("yesno.result.kicker"), shown(outcome?.secret ?? game.round.secret))
             .accessibilityIdentifier("yesno-result")
         Button(game.bothPlayed ? L("yesno.next.over") : L("yesno.next.swap", ["name": asker])) {
             model.tap()
@@ -549,6 +567,11 @@ struct YesNoView: View {
         }
         .buttonStyle(BigButtonStyle.color(accent))
         .accessibilityIdentifier("yesno-next")
+    }
+
+    /// A made up secret was never typed in, so the card says whose idea it was.
+    private func shown(_ secret: String) -> String {
+        secret.isEmpty ? L("yesno.own.result", ["name": keeper]) : secret
     }
 
     private func resultTitle(_ outcome: YesNoGame.Outcome?) -> String {
