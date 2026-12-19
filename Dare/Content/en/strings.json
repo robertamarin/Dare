@@ -1668,5 +1668,6 @@
   "sync.verdict.top": "Scary. You could finish each other's sentences.",
   "sync.verdict.high": "You know each other well. A few surprises left.",
   "sync.verdict.mid": "Half right, half guessing. Time to talk more.",
-  "sync.verdict.low": "Have you two actually met?"
+  "sync.verdict.low": "Have you two actually met?",
+  "sync.verdict.low.group": "Have you all actually met?"
 }

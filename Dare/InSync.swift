@@ -510,6 +510,7 @@ struct SyncScreen: View {
         if view.sync >= 90 { return "sync.verdict.top" }
         if view.sync >= 70 { return "sync.verdict.high" }
         if view.sync >= 45 { return "sync.verdict.mid" }
-        return "sync.verdict.low"
+        // "You two" only fits a game for two.
+        return view.scores.count > 2 ? "sync.verdict.low.group" : "sync.verdict.low"
     }
 }
