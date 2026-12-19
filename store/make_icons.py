@@ -434,6 +434,22 @@ ICONS = {
         line('<path d="M52 94 H68"/>', 5, WHITE),
         line('<path d="M91 68 H107 L91 94 H107"/>', 5),
     ]),
+    # Pebble Pits: a wooden board with six pits and a few pebbles in them
+    "game-pits": (-6, [
+        fill('<rect x="20" y="6" width="80" height="108" rx="22"/>', ORANGE),
+        detail('<circle cx="42" cy="30" r="14"/>', INK, 0.45),
+        detail('<circle cx="78" cy="30" r="14"/>', INK, 0.45),
+        detail('<circle cx="42" cy="60" r="14"/>', INK, 0.45),
+        detail('<circle cx="78" cy="60" r="14"/>', INK, 0.45),
+        detail('<circle cx="42" cy="90" r="14"/>', INK, 0.45),
+        detail('<circle cx="78" cy="90" r="14"/>', INK, 0.45),
+        fill('<circle cx="38" cy="28" r="6"/>', PINK),
+        fill('<circle cx="47" cy="34" r="6"/>', CREAM),
+        fill('<circle cx="78" cy="60" r="6"/>', BLUE),
+        fill('<circle cx="39" cy="92" r="6"/>', CREAM),
+        fill('<circle cx="75" cy="88" r="6"/>', YELLOW),
+        fill('<circle cx="83" cy="94" r="6"/>', PINK),
+    ]),
     # Yes or No: a green yes bubble and a red no bubble
     "game-yesno": (-5, [
         fill('<path d="M20 12 H66 a12 12 0 0 1 12 12 V48 a12 12 0 0 1 -12 12 H40 L24 76 V60 H20 a12 12 0 0 1 -12 -12 V24 a12 12 0 0 1 12 -12 Z"/>', GREEN),

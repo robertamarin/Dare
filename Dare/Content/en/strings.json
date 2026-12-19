@@ -1861,5 +1861,20 @@
   "fuse.next.tie": "Level! One more word",
   "fuse.finish": "See who won",
   "fuse.over.title": "{name} wins Short Fuse!",
-  "fuse.over.detail": "{a} points to {b}. Hard luck, {name}."
+  "fuse.over.detail": "{a} points to {b}. Hard luck, {name}.",
+  "home.game.pits": "Pebble Pits",
+  "home.game.pits.tagline": "Scoop a pit, drop the pebbles one by one, and bank more than the other player.",
+  "pits.how1": "Six pits each, four pebbles in every pit. Tap one of your pits to scoop it up and drop one pebble in each place after it.",
+  "pits.how2": "Last pebble in your own store: go again. Last pebble in an empty pit of yours: steal everything in the pit across from it.",
+  "pits.how3": "When one side runs out, most pebbles banked wins. The loser takes the punishment.",
+  "pits.start.detail": "Put the phone where you can both reach it.",
+  "pits.turn": "{name}, scoop a pit",
+  "pits.again": "Banked the last one! {name} goes again",
+  "pits.stole": "{name} stole {n}!",
+  "pits.win": "{name} wins!",
+  "pits.store": "{name}'s store",
+  "pits.over.title": "{name} wins Pebble Pits!",
+  "pits.over.detail": "{name} banked {a} pebbles. {loser} banked {b}.",
+  "pits.over.draw": "Dead even!",
+  "pits.over.draw.detail": "Twenty four pebbles each. Nobody pays this time."
 }

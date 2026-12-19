@@ -75,6 +75,9 @@ struct ContentView: View {
         } else if let fuse = model.fuse {
             ShortFuseView(game: fuse)
                 .transition(.opacity)
+        } else if let pits = model.pits {
+            PebblePitsView(game: pits)
+                .transition(.opacity)
         } else if let faceoff = model.faceoff {
             // Face Off uses the whole screen: a player sits at each end of it.
             FaceOffView(game: faceoff)

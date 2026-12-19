@@ -444,6 +444,25 @@ final class CardGameShots: XCTestCase {
         shot("fuse-over")
     }
 
+    /// Pebble Pits: keeps scooping the first pit that can be played until one side runs dry.
+    func testPebblePits() {
+        shotCount = 1700
+        guard startDuo("pits") else { return }
+        guard firstStarting("pits-open-").waitForExistence(timeout: 8) else { return }
+        pause(0.5)
+        shot("pits-start")
+        for move in 0..<60 {
+            let pit = firstStarting("pits-open-")
+            guard pit.waitForExistence(timeout: 2) else { break }
+            pit.tap()
+            pause(0.4)
+            if move == 4 { shot("pits-play") }
+        }
+        guard there("duo-over", 8) else { return }
+        pause(1.2)
+        shot("pits-over")
+    }
+
     /// Four in a Row: pink stacks one column while blue plays either side of it.
     func testFourRow() {
         shotCount = 900

@@ -1128,6 +1128,110 @@ final class DuoGamesTests: XCTestCase {
         XCTAssertEqual(game.round.word, FuseGame.quickWords[1])
     }
 
+    // MARK: Pebble Pits
+
+    func testThePitsStartFullAndTheStoresEmpty() {
+        let board = PitBoard(first: 0)
+        XCTAssertEqual(board.cells.count, PitBoard.places)
+        XCTAssertEqual(board.cells.reduce(0, +), 48)
+        XCTAssertEqual(board.score(0), 0)
+        XCTAssertEqual(board.score(1), 0)
+        XCTAssertEqual(board.left(on: 0), 24)
+        XCTAssertEqual(board.left(on: 1), 24)
+        XCTAssertEqual(PitBoard.owner(of: 0), 0)
+        XCTAssertEqual(PitBoard.owner(of: 12), 1)
+        XCTAssertNil(PitBoard.owner(of: PitBoard.store(0)))
+        XCTAssertNil(PitBoard.owner(of: PitBoard.store(1)))
+        for pit in PitBoard.pits(of: 0) {
+            let across = PitBoard.opposite(pit)
+            XCTAssertEqual(PitBoard.owner(of: across), 1)
+            XCTAssertEqual(PitBoard.opposite(across), pit)
+        }
+        XCTAssertTrue(board.canPlay(0))
+        XCTAssertFalse(board.canPlay(7), "not the other player's pits")
+        XCTAssertFalse(board.canPlay(PitBoard.store(0)), "a store is never scooped")
+        XCTAssertFalse(board.isOver)
+    }
+
+    func testTheLastPebbleInYourStoreEarnsAnotherTurn() {
+        var board = PitBoard(first: 0)
+        XCTAssertEqual(board.play(2), .again)
+        XCTAssertEqual(board.cells, [4, 4, 0, 5, 5, 5, 1, 4, 4, 4, 4, 4, 4, 0])
+        XCTAssertEqual(board.turn, 0)
+        XCTAssertEqual(board.last, 2)
+        XCTAssertNil(board.play(2), "an empty pit cannot be scooped")
+        XCTAssertNil(board.play(8))
+        var other = PitBoard(first: 0)
+        XCTAssertEqual(other.play(0), .moved)
+        XCTAssertEqual(other.cells, [0, 5, 5, 5, 5, 4, 0, 4, 4, 4, 4, 4, 4, 0])
+        XCTAssertEqual(other.turn, 1)
+    }
+
+    func testLandingInYourOwnEmptyPitStealsWhatIsAcross() {
+        var cells = Array(repeating: 0, count: PitBoard.places)
+        cells[0] = 1
+        cells[3] = 2
+        cells[11] = 5
+        cells[7] = 1
+        var board = PitBoard(cells: cells, turn: 0)
+        XCTAssertEqual(board.play(0), .stole(6))
+        XCTAssertEqual(board.score(0), 6)
+        XCTAssertEqual(board.cells[1], 0)
+        XCTAssertEqual(board.cells[11], 0)
+        XCTAssertEqual(board.turn, 1)
+        XCTAssertFalse(board.isOver)
+        // With nothing across, there is nothing to steal and the pebble stays where it landed.
+        cells[11] = 0
+        var quiet = PitBoard(cells: cells, turn: 0)
+        XCTAssertEqual(quiet.play(0), .moved)
+        XCTAssertEqual(quiet.cells[1], 1)
+        XCTAssertEqual(quiet.score(0), 0)
+    }
+
+    func testPebblesSkipTheOtherStoreAndASideRunningDryEndsIt() {
+        var cells = Array(repeating: 0, count: PitBoard.places)
+        cells[5] = 8
+        cells[7] = 1
+        var board = PitBoard(cells: cells, turn: 0)
+        // Eight pebbles from the last pit go right round: one in the store, six down the other
+        // side, none in the other store, and the last into an empty pit, which steals.
+        XCTAssertEqual(board.play(5), .stole(2))
+        XCTAssertTrue(board.isOver)
+        XCTAssertEqual(board.score(0), 3)
+        XCTAssertEqual(board.score(1), 6, "the other player keeps what was left on their side")
+        XCTAssertEqual(board.swept, [0, 6])
+        XCTAssertEqual(board.winner, 1)
+        XCTAssertEqual(board.left(on: 0), 0)
+        XCTAssertEqual(board.left(on: 1), 0)
+        XCTAssertNil(board.play(7))
+    }
+
+    func testPebblePitsPlaysToTheEnd() {
+        let game = PitGame(names: ["Ann", "Bo"])
+        var moves = 0
+        while !game.board.isOver {
+            guard let pit = (0..<PitBoard.places).first(where: { game.board.canPlay($0) }) else {
+                return XCTFail("the player to move always has a pit to scoop")
+            }
+            game.play(pit)
+            XCTAssertEqual(game.board.cells.reduce(0, +), 48, "no pebble is ever lost")
+            moves += 1
+            XCTAssertLessThan(moves, 400)
+        }
+        XCTAssertEqual(game.board.score(0) + game.board.score(1), 48)
+        XCTAssertEqual(game.winner, 1)
+        XCTAssertEqual(game.board.score(1), 36)
+        XCTAssertEqual(game.wins, [0, 1])
+        XCTAssertEqual(game.nightResult?.winners, ["Bo"])
+        XCTAssertEqual(game.nightResult?.losers, ["Ann"])
+        XCTAssertEqual(game.phase, .playing, "the board stays up for a moment")
+        game.rematch()
+        XCTAssertEqual(game.board.turn, 0, "the loser scoops first next time")
+        XCTAssertEqual(game.board.left(on: 0), 24)
+        XCTAssertNil(game.last)
+        game.stop()
+    }
+
     func testTheBoardGamesAreDrawnBiggerOnAnIPad() {
         XCTAssertEqual(DuoStage.scale(for: CGSize(width: 393, height: 760)), 1, "a phone is left alone")
         XCTAssertEqual(DuoStage.scale(for: CGSize(width: 932, height: 400)), 1, "so is a phone on its side")
@@ -1148,7 +1252,7 @@ final class DuoGamesTests: XCTestCase {
     // MARK: On Home
 
     func testTheGamesForTwoAreOnHomeWithTheirWords() {
-        for game in [HomeGame.faceoff, .snap, .four, .showdown, .yesno, .pairs, .boxes, .vanish, .flip, .fuse] {
+        for game in [HomeGame.faceoff, .snap, .four, .showdown, .yesno, .pairs, .boxes, .vanish, .flip, .fuse, .pits] {
             XCTAssertTrue(game.isDuo)
             XCTAssertNil(game.party)
             XCTAssertTrue(HomeGame.forTwo.contains(game))
