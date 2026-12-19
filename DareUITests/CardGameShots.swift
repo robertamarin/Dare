@@ -366,6 +366,52 @@ final class CardGameShots: XCTestCase {
         shot("boxes-over")
     }
 
+    /// Vanish, first to two in the walkthrough: a quick row for pink, then a round where marks disappear.
+    func testVanish() {
+        shotCount = 1400
+        guard startDuo("vanish") else { return }
+        guard app.buttons["vanish-cell-0"].waitForExistence(timeout: 8) else { return }
+        pause(0.5)
+        for cell in [0, 3, 1, 4, 2] {
+            app.buttons["vanish-cell-\(cell)"].tap()
+            pause(0.3)
+        }
+        shot("vanish-row")
+        pause(2.0)
+        for cell in [3, 0, 4, 1, 8, 6] {
+            app.buttons["vanish-cell-\(cell)"].tap()
+            pause(0.3)
+        }
+        pause(0.4)
+        shot("vanish-fading")
+        for cell in [7, 2, 3, 4] {
+            app.buttons["vanish-cell-\(cell)"].tap()
+            pause(0.3)
+        }
+        guard there("duo-over", 8) else { return }
+        pause(1.2)
+        shot("vanish-over")
+    }
+
+    /// Flip Side: keeps taking the first square with a dot on it until nobody can move.
+    func testFlipSide() {
+        shotCount = 1500
+        guard startDuo("flip") else { return }
+        guard firstStarting("flip-move-").waitForExistence(timeout: 8) else { return }
+        pause(0.5)
+        shot("flip-start")
+        for move in 0..<40 {
+            let spot = firstStarting("flip-move-")
+            guard spot.waitForExistence(timeout: 2) else { break }
+            spot.tap()
+            pause(0.35)
+            if move == 9 { shot("flip-play") }
+        }
+        guard there("duo-over", 8) else { return }
+        pause(1.2)
+        shot("flip-over")
+    }
+
     /// Four in a Row: pink stacks one column while blue plays either side of it.
     func testFourRow() {
         shotCount = 900

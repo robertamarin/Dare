@@ -66,6 +66,12 @@ struct ContentView: View {
         } else if let boxes = model.boxes {
             BoxOutView(game: boxes)
                 .transition(.opacity)
+        } else if let vanish = model.vanish {
+            VanishView(game: vanish)
+                .transition(.opacity)
+        } else if let flip = model.flip {
+            FlipSideView(game: flip)
+                .transition(.opacity)
         } else if let faceoff = model.faceoff {
             // Face Off uses the whole screen: a player sits at each end of it.
             FaceOffView(game: faceoff)

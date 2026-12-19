@@ -779,10 +779,199 @@ final class DuoGamesTests: XCTestCase {
         game.stop()
     }
 
+    // MARK: Vanish
+
+    func testThreeInARowWinsTheRound() {
+        var board = VanishBoard(first: 0)
+        for cell in [0, 3, 1, 4] {
+            XCTAssertTrue(board.play(cell))
+        }
+        XCTAssertFalse(board.play(0), "a taken square cannot be played")
+        XCTAssertFalse(board.play(9), "there is no such square")
+        XCTAssertEqual(board.turn, 0)
+        XCTAssertNil(board.winner)
+        XCTAssertNil(board.fading, "nothing fades until someone has three marks down")
+        XCTAssertTrue(board.play(2))
+        XCTAssertEqual(board.winner, 0)
+        XCTAssertEqual(board.line, [0, 1, 2])
+        XCTAssertTrue(board.isOver)
+        XCTAssertEqual(board.turn, 0, "the turn does not pass once it is won")
+        XCTAssertFalse(board.play(8), "nothing more goes down after a win")
+        XCTAssertEqual(board.moves, 5)
+    }
+
+    func testTheOldestMarkVanishesWhenAFourthGoesDown() {
+        var board = VanishBoard(first: 1)
+        for cell in [3, 0, 4, 1, 8, 6] {
+            XCTAssertTrue(board.play(cell))
+        }
+        XCTAssertEqual(board.marks, [[0, 1, 6], [3, 4, 8]])
+        XCTAssertEqual(board.turn, 1)
+        XCTAssertEqual(board.fading, 3, "the first mark that went down is next to go")
+        XCTAssertFalse(board.canPlay(3), "the fading mark is still there until the move is made")
+        XCTAssertTrue(board.play(7))
+        XCTAssertNil(board.cells[3])
+        XCTAssertEqual(board.marks[1], [4, 8, 7])
+        XCTAssertEqual(board.cells.compactMap { $0 }.count, 6, "never more than three marks each")
+        XCTAssertEqual(board.fading, 0)
+        XCTAssertTrue(board.play(2))
+        XCTAssertNil(board.cells[0])
+        XCTAssertNil(board.winner, "a row with a mark that just vanished is not a row")
+        XCTAssertTrue(board.play(3))
+        XCTAssertNil(board.cells[4])
+        XCTAssertTrue(board.play(4))
+        XCTAssertEqual(board.winner, 0)
+        XCTAssertEqual(Set(board.line), [2, 4, 6])
+    }
+
+    func testARoundThatGoesOnForeverIsCalledOff() {
+        var board = VanishBoard(first: 0)
+        // Both players walk round the same squares without ever lining up.
+        let loop = [[0, 1, 5, 6], [2, 3, 7, 8]]
+        var step = 0
+        while !board.isOver {
+            let side = board.turn
+            XCTAssertTrue(board.play(loop[side][(step / 2) % 4]), "move \(step)")
+            step += 1
+            XCTAssertLessThanOrEqual(step, VanishBoard.longest)
+        }
+        XCTAssertTrue(board.isStuck)
+        XCTAssertNil(board.winner)
+        XCTAssertEqual(board.moves, VanishBoard.longest)
+        XCTAssertFalse(board.play(4))
+        XCTAssertNil(board.fading)
+    }
+
+    func testVanishIsFirstToTwoInTheWalkthroughAndTheLoserStarts() {
+        let game = VanishGame(names: ["Ann", "Bo"], quick: true)
+        XCTAssertEqual(game.toWin, 2)
+        XCTAssertEqual(VanishGame(names: ["Ann", "Bo"], quick: false).toWin, 3)
+        for cell in [0, 3, 1, 4, 2] {
+            game.play(cell)
+        }
+        XCTAssertEqual(game.phase, .between)
+        XCTAssertEqual(game.wins, [1, 0])
+        XCTAssertNil(game.winner)
+        game.play(8)
+        XCTAssertEqual(game.board.moves, 5, "nothing goes down between rounds")
+        game.nextRound()
+        XCTAssertEqual(game.phase, .playing)
+        XCTAssertEqual(game.board.moves, 0)
+        XCTAssertEqual(game.board.turn, 1, "whoever lost the round goes first")
+        for cell in [3, 0, 4, 1, 8, 6, 7, 2, 3, 4] {
+            game.play(cell)
+        }
+        XCTAssertEqual(game.wins, [2, 0])
+        XCTAssertEqual(game.phase, .between)
+        game.nextRound()
+        XCTAssertEqual(game.phase, .over)
+        XCTAssertEqual(game.winner, 0)
+        XCTAssertEqual(game.loser, 1)
+        XCTAssertEqual(game.nightResult?.winners, ["Ann"])
+        XCTAssertEqual(game.nightResult?.losers, ["Bo"])
+        game.rematch()
+        XCTAssertEqual(game.phase, .playing)
+        XCTAssertEqual(game.wins, [0, 0])
+        XCTAssertEqual(game.board.turn, 1, "the loser starts the rematch")
+        game.stop()
+    }
+
+    // MARK: Flip Side
+
+    func testTheOpeningHasFourMovesEach() {
+        let board = FlipBoard(first: 0)
+        let size = FlipBoard.size
+        XCTAssertEqual(board.cells.count, size * size)
+        XCTAssertEqual(board.count(0), 2)
+        XCTAssertEqual(board.count(1), 2)
+        XCTAssertEqual(board.moves(for: 0).count, 4)
+        XCTAssertEqual(board.moves(for: 1).count, 4)
+        XCTAssertFalse(board.isOver)
+        XCTAssertNil(board.winner)
+        XCTAssertTrue(board.flips(for: 0, at: 0).isEmpty, "a corner traps nothing at the start")
+        XCTAssertTrue(board.flips(for: 0, at: 14).isEmpty, "a square with a disc on it cannot be played")
+        XCTAssertTrue(board.flips(for: 0, at: 99).isEmpty)
+    }
+
+    func testAMoveFlipsTheDiscsItTraps() {
+        var board = FlipBoard(first: 0)
+        // Blue sits on 14 and 21, pink on 15 and 20. Pink on 13 traps the blue disc on 14.
+        XCTAssertEqual(board.cells[14], 1)
+        XCTAssertEqual(board.cells[15], 0)
+        XCTAssertEqual(board.flips(for: 0, at: 13), [14])
+        XCTAssertFalse(board.play(0), "a move has to trap something")
+        XCTAssertEqual(board.turn, 0)
+        XCTAssertTrue(board.play(13))
+        XCTAssertEqual(board.cells[13], 0)
+        XCTAssertEqual(board.cells[14], 0)
+        XCTAssertEqual(board.count(0), 4)
+        XCTAssertEqual(board.count(1), 1)
+        XCTAssertEqual(board.turn, 1)
+        XCTAssertEqual(board.last, 13)
+        XCTAssertEqual(board.flipped, [14])
+        XCTAssertNil(board.passed)
+        XCTAssertFalse(board.play(13))
+    }
+
+    func testAPlayerWithNowhereToGoMissesATurn() {
+        let size = FlipBoard.size
+        var cells: [Int?] = Array(repeating: nil, count: size * size)
+        // Top row: pink, blue, blue, empty. Pink takes the end and blue has nothing left to trap.
+        cells[0] = 0
+        cells[1] = 1
+        cells[2] = 1
+        // A blue disc far away that pink can still trap afterwards.
+        cells[24] = 0
+        cells[25] = 1
+        var board = FlipBoard(cells: cells, turn: 0)
+        XCTAssertTrue(board.play(3))
+        XCTAssertEqual(board.cells[1], 0)
+        XCTAssertEqual(board.cells[2], 0)
+        XCTAssertTrue(board.moves(for: 1).isEmpty)
+        XCTAssertEqual(board.passed, 1)
+        XCTAssertEqual(board.turn, 0, "the same player goes again")
+        XCTAssertFalse(board.isOver)
+        XCTAssertTrue(board.play(26))
+        XCTAssertTrue(board.isOver, "blue has no discs left and nobody can move")
+        XCTAssertEqual(board.count(1), 0)
+        XCTAssertEqual(board.winner, 0)
+        XCTAssertNil(board.passed)
+    }
+
+    func testFlipSidePlaysToTheEnd() {
+        let game = FlipGame(names: ["Ann", "Bo"])
+        var guardrail = 0
+        while !game.board.isOver {
+            guard let move = game.board.moves(for: game.board.turn).first else {
+                return XCTFail("the player to move always has somewhere to go")
+            }
+            let before = game.board.count(0) + game.board.count(1)
+            game.play(move)
+            XCTAssertEqual(game.board.count(0) + game.board.count(1), before + 1)
+            guardrail += 1
+            XCTAssertLessThanOrEqual(guardrail, FlipBoard.size * FlipBoard.size)
+        }
+        XCTAssertEqual(game.phase, .playing, "the board stays up for a moment")
+        if let winner = game.winner, let loser = game.loser {
+            XCTAssertGreaterThan(game.board.count(winner), game.board.count(loser))
+            XCTAssertEqual(game.wins[winner], 1)
+            XCTAssertEqual(game.nightResult?.losers, [game.names[loser]])
+        } else {
+            XCTAssertEqual(game.board.count(0), game.board.count(1))
+            XCTAssertNil(game.nightResult)
+            XCTAssertEqual(game.wins, [0, 0])
+        }
+        let loser = game.loser
+        game.rematch()
+        XCTAssertEqual(game.board.count(0) + game.board.count(1), 4)
+        XCTAssertEqual(game.board.turn, loser ?? 1)
+        game.stop()
+    }
+
     // MARK: On Home
 
     func testTheGamesForTwoAreOnHomeWithTheirWords() {
-        for game in [HomeGame.faceoff, .snap, .four, .showdown, .yesno, .pairs, .boxes] {
+        for game in [HomeGame.faceoff, .snap, .four, .showdown, .yesno, .pairs, .boxes, .vanish, .flip] {
             XCTAssertTrue(game.isDuo)
             XCTAssertNil(game.party)
             XCTAssertTrue(HomeGame.forTwo.contains(game))

@@ -405,6 +405,23 @@ ICONS = {
         fill('<circle cx="60" cy="100" r="8"/>', YELLOW),
         fill('<circle cx="100" cy="100" r="8"/>', YELLOW),
     ]),
+    # Vanish: a ring, a cross, and the puff where a mark just disappeared
+    "game-vanish": (-5, [
+        fill('<circle cx="38" cy="44" r="27"/>', PINK),
+        fill('<circle cx="38" cy="44" r="11"/>', CREAM),
+        line('<path d="M66 70 L104 108 M104 70 L66 108"/>', 21),
+        line('<path d="M66 70 L104 108 M104 70 L66 108"/>', 11, BLUE),
+        line('<path d="M88 14 V28 M106 22 L96 32 M70 22 L80 32"/>', 6),
+    ]),
+    # Flip Side: two discs and the arrow that turns one into the other
+    "game-flip": (-4, [
+        fill('<circle cx="36" cy="78" r="27"/>', PINK),
+        fill('<circle cx="86" cy="78" r="27"/>', BLUE),
+        detail('<circle cx="36" cy="78" r="15"/>', WHITE, 0.35),
+        detail('<circle cx="86" cy="78" r="15"/>', WHITE, 0.35),
+        line('<path d="M34 38 C44 12 78 12 88 36"/>', 7),
+        fill('<path d="M76 30 L98 26 L92 46 Z"/>', YELLOW),
+    ]),
     # Yes or No: a green yes bubble and a red no bubble
     "game-yesno": (-5, [
         fill('<path d="M20 12 H66 a12 12 0 0 1 12 12 V48 a12 12 0 0 1 -12 12 H40 L24 76 V60 H20 a12 12 0 0 1 -12 -12 V24 a12 12 0 0 1 12 -12 Z"/>', GREEN),
