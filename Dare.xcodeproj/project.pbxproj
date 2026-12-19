@@ -45,6 +45,7 @@
 		DA7E00730000000000000000 /* InSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00720000000000000000 /* InSync.swift */; };
 		DA7E00770000000000000000 /* SnapRace.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00760000000000000000 /* SnapRace.swift */; };
 		DA7E00790000000000000000 /* FourRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00780000000000000000 /* FourRow.swift */; };
+		DA7E00890000000000000000 /* ShortFuse.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00880000000000000000 /* ShortFuse.swift */; };
 		DA7E00870000000000000000 /* FlipSide.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00860000000000000000 /* FlipSide.swift */; };
 		DA7E00850000000000000000 /* Vanish.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00840000000000000000 /* Vanish.swift */; };
 		DA7E00830000000000000000 /* BoxOut.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00820000000000000000 /* BoxOut.swift */; };
@@ -132,6 +133,7 @@
 		DA7E00720000000000000000 /* InSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InSync.swift; sourceTree = "<group>"; };
 		DA7E00760000000000000000 /* SnapRace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapRace.swift; sourceTree = "<group>"; };
 		DA7E00780000000000000000 /* FourRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FourRow.swift; sourceTree = "<group>"; };
+		DA7E00880000000000000000 /* ShortFuse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortFuse.swift; sourceTree = "<group>"; };
 		DA7E00860000000000000000 /* FlipSide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlipSide.swift; sourceTree = "<group>"; };
 		DA7E00840000000000000000 /* Vanish.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Vanish.swift; sourceTree = "<group>"; };
 		DA7E00820000000000000000 /* BoxOut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxOut.swift; sourceTree = "<group>"; };
@@ -250,6 +252,7 @@
 				DA7E00720000000000000000 /* InSync.swift */,
 				DA7E00760000000000000000 /* SnapRace.swift */,
 				DA7E00780000000000000000 /* FourRow.swift */,
+				DA7E00880000000000000000 /* ShortFuse.swift */,
 				DA7E00860000000000000000 /* FlipSide.swift */,
 				DA7E00840000000000000000 /* Vanish.swift */,
 				DA7E00820000000000000000 /* BoxOut.swift */,
@@ -476,6 +479,7 @@
 				DA7E00730000000000000000 /* InSync.swift in Sources */,
 				DA7E00770000000000000000 /* SnapRace.swift in Sources */,
 				DA7E00790000000000000000 /* FourRow.swift in Sources */,
+				DA7E00890000000000000000 /* ShortFuse.swift in Sources */,
 				DA7E00870000000000000000 /* FlipSide.swift in Sources */,
 				DA7E00850000000000000000 /* Vanish.swift in Sources */,
 				DA7E00830000000000000000 /* BoxOut.swift in Sources */,

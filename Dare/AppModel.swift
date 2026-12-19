@@ -86,6 +86,7 @@ final class AppModel {
     private(set) var boxes: BoxGame?
     private(set) var vanish: VanishGame?
     private(set) var flip: FlipGame?
+    private(set) var fuse: FuseGame?
     /// Sends this phone's big screen to iPads and spare phones nearby that tapped Be the screen.
     /// Nil until someone taps Connect a screen.
     private(set) var caster: ScreenCaster?
@@ -383,7 +384,7 @@ final class AppModel {
 
     /// A game for two on this phone is on screen.
     var duoActive: Bool {
-        faceoff != nil || snap != nil || four != nil || showdown != nil || yesno != nil || pairs != nil || boxes != nil || vanish != nil || flip != nil
+        faceoff != nil || snap != nil || four != nil || showdown != nil || yesno != nil || pairs != nil || boxes != nil || vanish != nil || flip != nil || fuse != nil
     }
 
     /// Starts one of the one-phone games for two.
@@ -408,6 +409,7 @@ final class AppModel {
         case .boxes: boxes = BoxGame(names: names)
         case .vanish: vanish = VanishGame(names: names)
         case .flip: flip = FlipGame(names: names)
+        case .fuse: fuse = FuseGame(names: names)
         default: return
         }
         playSound("Start")
@@ -431,6 +433,8 @@ final class AppModel {
         vanish = nil
         flip?.stop()
         flip = nil
+        fuse?.stop()
+        fuse = nil
     }
 
     // MARK: Party games

@@ -412,6 +412,38 @@ final class CardGameShots: XCTestCase {
         shot("flip-over")
     }
 
+    /// Short Fuse, two words in the walkthrough: Zebra spelled straight out, then Taco with some misses.
+    func testShortFuse() {
+        shotCount = 1600
+        guard startDuo("fuse") else { return }
+        guard app.buttons["fuse-key-A"].waitForExistence(timeout: 8) else { return }
+        pause(0.5)
+        shot("fuse-start")
+        for letter in ["Z", "E", "B", "R", "A"] {
+            app.buttons["fuse-key-" + letter].tap()
+            pause(0.25)
+        }
+        guard there("fuse-next", 5) else { return }
+        pause(0.5)
+        shot("fuse-solved")
+        app.buttons["fuse-next"].tap()
+        guard app.buttons["fuse-key-A"].waitForExistence(timeout: 5) else { return }
+        for letter in ["X", "Q", "T", "A", "K"] {
+            app.buttons["fuse-key-" + letter].tap()
+            pause(0.25)
+        }
+        pause(0.4)
+        shot("fuse-play")
+        for letter in ["C", "O"] {
+            app.buttons["fuse-key-" + letter].tap()
+            pause(0.25)
+        }
+        guard tapIf("fuse-next", 5) else { return }
+        guard there("duo-over", 8) else { return }
+        pause(1.2)
+        shot("fuse-over")
+    }
+
     /// Four in a Row: pink stacks one column while blue plays either side of it.
     func testFourRow() {
         shotCount = 900

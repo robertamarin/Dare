@@ -422,6 +422,18 @@ ICONS = {
         line('<path d="M34 38 C44 12 78 12 88 36"/>', 7),
         fill('<path d="M76 30 L98 26 L92 46 Z"/>', YELLOW),
     ]),
+    # Short Fuse: letter tiles with one still blank, and a flame burning down to them
+    "game-fuse": (-4, [
+        line('<path d="M60 40 V58"/>', 6),
+        fill('<path d="M60 4 C74 18 80 30 72 42 C68 50 52 50 48 42 C42 32 50 20 60 4 Z"/>', ORANGE),
+        detail('<path d="M60 24 C67 32 67 39 63 43 C59 46 54 42 55 37 C56 32 58 29 60 24 Z"/>', YELLOW),
+        fill('<rect x="4" y="58" width="34" height="46" rx="8"/>', CREAM),
+        fill('<rect x="43" y="58" width="34" height="46" rx="8"/>', PURPLE),
+        fill('<rect x="82" y="58" width="34" height="46" rx="8"/>', CREAM),
+        line('<path d="M12 94 L21 68 L30 94 M16 85 H26"/>', 5),
+        line('<path d="M52 94 H68"/>', 5, WHITE),
+        line('<path d="M91 68 H107 L91 94 H107"/>', 5),
+    ]),
     # Yes or No: a green yes bubble and a red no bubble
     "game-yesno": (-5, [
         fill('<path d="M20 12 H66 a12 12 0 0 1 12 12 V48 a12 12 0 0 1 -12 12 H40 L24 76 V60 H20 a12 12 0 0 1 -12 -12 V24 a12 12 0 0 1 12 -12 Z"/>', GREEN),

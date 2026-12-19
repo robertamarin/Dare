@@ -984,6 +984,150 @@ final class DuoGamesTests: XCTestCase {
         game.stop()
     }
 
+    // MARK: Short Fuse
+
+    func testARightLetterTurnsOverEveryOneOfIt() {
+        var round = FuseRound(word: "Hot dog", kind: "Food")
+        XCTAssertEqual(round.letters.count, 7)
+        XCTAssertTrue(round.isShown(" "), "a space is never a blank tile")
+        XCTAssertFalse(round.isShown("H"))
+        XCTAssertEqual(round.guess("o"), 2, "small letters count the same as capitals")
+        XCTAssertTrue(round.isShown("O"))
+        XCTAssertNil(round.guess("O"), "a letter can only be picked once")
+        XCTAssertNil(round.guess("3"))
+        XCTAssertNil(round.guess(" "))
+        XCTAssertEqual(round.guess("z"), 0)
+        XCTAssertEqual(round.misses, 1)
+        XCTAssertEqual(round.left, FuseRound.fuse - 1)
+        XCTAssertEqual(round.tried, ["O", "Z"])
+        for letter in "HTDG" {
+            XCTAssertFalse(round.isSolved)
+            XCTAssertEqual(round.guess(letter), 1)
+        }
+        XCTAssertTrue(round.isSolved)
+        XCTAssertTrue(round.isOver)
+        XCTAssertFalse(round.isBurned)
+        XCTAssertNil(round.guess("q"), "nothing more once the word is done")
+    }
+
+    func testSixWrongLettersBurnTheFuseOut() {
+        var round = FuseRound(word: "Cat", kind: "Animals")
+        for (index, letter) in "QWXYZV".enumerated() {
+            XCTAssertFalse(round.isOver)
+            XCTAssertEqual(round.guess(letter), 0)
+            XCTAssertEqual(round.misses, index + 1)
+        }
+        XCTAssertTrue(round.isBurned)
+        XCTAssertTrue(round.isOver)
+        XCTAssertFalse(round.isSolved)
+        XCTAssertEqual(round.left, 0)
+        XCTAssertNil(round.guess("c"))
+    }
+
+    func testOnlyWordsThatFitTheTilesArePlayed() {
+        XCTAssertTrue(FuseRound.isPlayable("Elephant"))
+        XCTAssertTrue(FuseRound.isPlayable("Hot dog"))
+        XCTAssertTrue(FuseRound.isPlayable("Statue of Liberty"))
+        XCTAssertFalse(FuseRound.isPlayable("Cat"), "too short to be a game")
+        XCTAssertFalse(FuseRound.isPlayable("Mother-in-law"), "plain letters only")
+        XCTAssertFalse(FuseRound.isPlayable("Peanut butter and jelly"), "too many words")
+        XCTAssertFalse(FuseRound.isPlayable("Photosynthesis"), "too long for one line of tiles")
+        XCTAssertFalse(FuseRound.isPlayable(""))
+        for word in FuseGame.quickWords {
+            XCTAssertTrue(FuseRound.isPlayable(word), word)
+        }
+        // Every deck the game draws from has plenty of words that fit.
+        for kind in YesNoKind.allCases {
+            guard let deck = kind.deck else { continue }
+            let words = ContentStore.shared.deck(deck)?.cards.map { $0.text } ?? []
+            XCTAssertGreaterThan(words.filter { FuseRound.isPlayable($0) }.count, 30, kind.rawValue)
+        }
+        // The real game deals words that fit, and a different one each time.
+        let game = FuseGame(names: ["Ann", "Bo"], quick: false)
+        XCTAssertEqual(game.rounds, 3)
+        XCTAssertTrue(FuseRound.isPlayable(game.round.word), game.round.word)
+    }
+
+    func testShortFuseScoresLettersBonusesAndATiebreak() {
+        var deck = ["Abba", "Cat", "Dog", "Egg", "Fig"]
+        let game = FuseGame(names: ["Ann", "Bo"], quick: false) {
+            FuseRound(word: deck.removeFirst(), kind: "Test")
+        }
+        // Word one: Ann finds two, misses, and Bo finishes it.
+        XCTAssertEqual(game.turn, 0)
+        game.guess("a")
+        XCTAssertEqual(game.scores, [2, 0])
+        XCTAssertEqual(game.turn, 0, "a right letter earns another go")
+        XCTAssertEqual(game.last, FuseGame.Pick(letter: "A", found: 2, by: 0))
+        game.guess("a")
+        XCTAssertEqual(game.scores, [2, 0], "the same letter again does nothing")
+        game.guess("z")
+        XCTAssertEqual(game.turn, 1, "a wrong letter passes the turn")
+        XCTAssertEqual(game.round.misses, 1)
+        game.guess("B")
+        XCTAssertEqual(game.scores, [2, 2 + FuseRound.bonus])
+        XCTAssertEqual(game.bonusTo, 1)
+        XCTAssertEqual(game.phase, .between)
+        game.guess("c")
+        XCTAssertEqual(game.scores, [2, 5], "nothing counts between words")
+        XCTAssertFalse(game.isLastWord)
+        game.advance()
+        // Word two: the other player starts, and the fuse burns out on Ann.
+        XCTAssertEqual(game.number, 2)
+        XCTAssertEqual(game.turn, 1)
+        XCTAssertEqual(game.round.word, "Cat")
+        XCTAssertNil(game.last)
+        for letter in "QWXYZV" {
+            game.guess(letter)
+        }
+        XCTAssertTrue(game.round.isBurned)
+        XCTAssertEqual(game.bonusTo, 1, "the one who did not light the last of it gets the bonus")
+        XCTAssertEqual(game.scores, [2, 8])
+        game.advance()
+        // Word three: Ann spells it all and draws level, so there is one more word.
+        XCTAssertEqual(game.turn, 0)
+        for letter in "DOG" {
+            game.guess(letter)
+        }
+        XCTAssertEqual(game.scores, [8, 8])
+        XCTAssertFalse(game.isLastWord, "a level score cannot end the game")
+        XCTAssertFalse(game.isTiebreak)
+        game.advance()
+        XCTAssertEqual(game.phase, .playing)
+        XCTAssertTrue(game.isTiebreak)
+        XCTAssertNil(game.winner)
+        XCTAssertEqual(game.turn, 1)
+        game.guess("e")
+        game.guess("g")
+        XCTAssertEqual(game.scores, [8, 14])
+        XCTAssertTrue(game.isLastWord)
+        game.advance()
+        XCTAssertEqual(game.phase, .over)
+        XCTAssertEqual(game.winner, 1)
+        XCTAssertEqual(game.loser, 0)
+        XCTAssertEqual(game.nightResult?.winners, ["Bo"])
+        XCTAssertEqual(game.nightResult?.losers, ["Ann"])
+        game.rematch()
+        XCTAssertEqual(game.phase, .playing)
+        XCTAssertEqual(game.scores, [0, 0])
+        XCTAssertEqual(game.number, 1)
+        XCTAssertEqual(game.turn, 0, "the loser picks first in the rematch")
+        XCTAssertEqual(game.round.word, "Fig")
+        game.stop()
+    }
+
+    func testTheWalkthroughGetsTheSameShortFuseWords() {
+        let game = FuseGame(names: ["Ann", "Bo"], quick: true)
+        XCTAssertEqual(game.rounds, 2)
+        XCTAssertEqual(game.round.word, FuseGame.quickWords[0])
+        for letter in FuseGame.quickWords[0] {
+            game.guess(letter)
+        }
+        XCTAssertEqual(game.phase, .between)
+        game.advance()
+        XCTAssertEqual(game.round.word, FuseGame.quickWords[1])
+    }
+
     func testTheBoardGamesAreDrawnBiggerOnAnIPad() {
         XCTAssertEqual(DuoStage.scale(for: CGSize(width: 393, height: 760)), 1, "a phone is left alone")
         XCTAssertEqual(DuoStage.scale(for: CGSize(width: 932, height: 400)), 1, "so is a phone on its side")
@@ -1004,7 +1148,7 @@ final class DuoGamesTests: XCTestCase {
     // MARK: On Home
 
     func testTheGamesForTwoAreOnHomeWithTheirWords() {
-        for game in [HomeGame.faceoff, .snap, .four, .showdown, .yesno, .pairs, .boxes, .vanish, .flip] {
+        for game in [HomeGame.faceoff, .snap, .four, .showdown, .yesno, .pairs, .boxes, .vanish, .flip, .fuse] {
             XCTAssertTrue(game.isDuo)
             XCTAssertNil(game.party)
             XCTAssertTrue(HomeGame.forTwo.contains(game))

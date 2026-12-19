@@ -1336,7 +1336,7 @@ struct FaceOffSheet: View {
 
     /// The ends of the phone, or the disc colors in a game played side by side.
     private func seatLabel(_ seat: Int) -> String {
-        if [.four, .pairs, .boxes, .vanish, .flip].contains(game) { return seat == 0 ? "faceoff.side.bottom" : "faceoff.side.top" }
+        if [.four, .pairs, .boxes, .vanish, .flip, .fuse].contains(game) { return seat == 0 ? "faceoff.side.bottom" : "faceoff.side.top" }
         if game == .yesno { return seat == 0 ? "yesno.seat.keeper" : "yesno.seat.asker" }
         return seat == 0 ? "faceoff.end.bottom" : "faceoff.end.top"
     }
