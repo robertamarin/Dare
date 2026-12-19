@@ -895,8 +895,8 @@ final class DuoGamesTests: XCTestCase {
     // MARK: Flip Side
 
     func testTheOpeningHasFourMovesEach() {
-        let board = FlipBoard(first: 0)
-        let size = FlipBoard.size
+        let board = DiscBoard(first: 0)
+        let size = DiscBoard.size
         XCTAssertEqual(board.cells.count, size * size)
         XCTAssertEqual(board.count(0), 2)
         XCTAssertEqual(board.count(1), 2)
@@ -910,7 +910,7 @@ final class DuoGamesTests: XCTestCase {
     }
 
     func testAMoveFlipsTheDiscsItTraps() {
-        var board = FlipBoard(first: 0)
+        var board = DiscBoard(first: 0)
         // Blue sits on 14 and 21, pink on 15 and 20. Pink on 13 traps the blue disc on 14.
         XCTAssertEqual(board.cells[14], 1)
         XCTAssertEqual(board.cells[15], 0)
@@ -930,7 +930,7 @@ final class DuoGamesTests: XCTestCase {
     }
 
     func testAPlayerWithNowhereToGoMissesATurn() {
-        let size = FlipBoard.size
+        let size = DiscBoard.size
         var cells: [Int?] = Array(repeating: nil, count: size * size)
         // Top row: pink, blue, blue, empty. Pink takes the end and blue has nothing left to trap.
         cells[0] = 0
@@ -939,7 +939,7 @@ final class DuoGamesTests: XCTestCase {
         // A blue disc far away that pink can still trap afterwards.
         cells[24] = 0
         cells[25] = 1
-        var board = FlipBoard(cells: cells, turn: 0)
+        var board = DiscBoard(cells: cells, turn: 0)
         XCTAssertTrue(board.play(3))
         XCTAssertEqual(board.cells[1], 0)
         XCTAssertEqual(board.cells[2], 0)
@@ -965,7 +965,7 @@ final class DuoGamesTests: XCTestCase {
             game.play(move)
             XCTAssertEqual(game.board.count(0) + game.board.count(1), before + 1)
             guardrail += 1
-            XCTAssertLessThanOrEqual(guardrail, FlipBoard.size * FlipBoard.size)
+            XCTAssertLessThanOrEqual(guardrail, DiscBoard.size * DiscBoard.size)
         }
         XCTAssertEqual(game.phase, .playing, "the board stays up for a moment")
         if let winner = game.winner, let loser = game.loser {

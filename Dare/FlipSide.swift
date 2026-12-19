@@ -6,7 +6,7 @@ import SwiftUI
 
 // MARK: The rules
 
-struct FlipBoard: Equatable {
+struct DiscBoard: Equatable {
     /// Squares along each side.
     static let size = 6
     /// The eight ways a line can run from a square.
@@ -24,7 +24,7 @@ struct FlipBoard: Equatable {
 
     /// The opening position: two discs each in the middle, crossed.
     init(first: Int) {
-        let size = FlipBoard.size
+        let size = DiscBoard.size
         var start: [Int?] = Array(repeating: nil, count: size * size)
         let low = size / 2 - 1
         let high = size / 2
@@ -43,19 +43,19 @@ struct FlipBoard: Equatable {
     }
 
     private func owner(_ column: Int, _ row: Int) -> Int? {
-        let size = FlipBoard.size
+        let size = DiscBoard.size
         guard (0..<size).contains(column), (0..<size).contains(row) else { return nil }
         return cells[row * size + column]
     }
 
     /// The discs that would flip if this player went on this square. Empty means they cannot go there.
     func flips(for player: Int, at cell: Int) -> [Int] {
-        let size = FlipBoard.size
+        let size = DiscBoard.size
         guard cells.indices.contains(cell), cells[cell] == nil else { return [] }
         let column = cell % size
         let row = cell / size
         var all: [Int] = []
-        for way in FlipBoard.ways {
+        for way in DiscBoard.ways {
             var run: [Int] = []
             var x = column + way.0
             var y = row + way.1
@@ -125,7 +125,7 @@ final class FlipGame {
     }
 
     let names: [String]
-    private(set) var board = FlipBoard(first: 0)
+    private(set) var board = DiscBoard(first: 0)
     private(set) var phase = Phase.playing
     /// Who went first this game. The loser starts the next one.
     private(set) var starter = 0
@@ -162,7 +162,7 @@ final class FlipGame {
     func rematch() {
         ticket += 1
         starter = loser ?? (1 - starter)
-        board = FlipBoard(first: starter)
+        board = DiscBoard(first: starter)
         phase = .playing
     }
 
@@ -326,14 +326,14 @@ struct FlipSideView: View {
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height)
             let gap: CGFloat = 5
-            let across = CGFloat(FlipBoard.size)
+            let across = CGFloat(DiscBoard.size)
             let cell = max(20, (side - 24 - gap * (across - 1)) / across)
             let spots: Set<Int> = game.phase == .playing ? Set(game.board.moves(for: game.board.turn)) : []
             VStack(spacing: gap) {
-                ForEach(0..<FlipBoard.size, id: \.self) { row in
+                ForEach(0..<DiscBoard.size, id: \.self) { row in
                     HStack(spacing: gap) {
-                        ForEach(0..<FlipBoard.size, id: \.self) { column in
-                            let index = row * FlipBoard.size + column
+                        ForEach(0..<DiscBoard.size, id: \.self) { column in
+                            let index = row * DiscBoard.size + column
                             square(index, size: cell, canGo: spots.contains(index))
                         }
                     }
