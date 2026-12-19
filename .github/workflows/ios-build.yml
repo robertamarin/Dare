@@ -118,6 +118,14 @@ jobs:
           rm -rf "$HOME/dare-shots"
           ls cards/iphone | wc -l
 
+      # The iPhone pictures go up straight away, so they can be looked at while the iPad takes its own.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: card-game-screenshots-iphone
+          path: cards
+          if-no-files-found: warn
+
       - name: Photograph the card games on an iPad
         if: steps.unit.outcome == 'success' && env.IPAD != ''
         continue-on-error: true
