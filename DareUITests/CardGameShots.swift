@@ -224,20 +224,22 @@ final class CardGameShots: XCTestCase {
     // Sam hosts, so Sam is in the hot seat first and guesses about a friend in round two.
     func playSync() {
         tapIf("party-intro-go", 4)
-        for round in 1...12 {
+        for round in 1...2 {
             guard there("sync-pick-0", 12) else { break }
             pause(0.6)
-            if round == 1 { shot("sync-hot-seat") }
-            if round == 2 { shot("sync-guess") }
+            shot(round == 1 ? "sync-hot-seat" : "sync-guess")
             tapIf("sync-pick-\(round % 2)")
             guard there("sync-next", 15) else { break }
             pause(1.5)
-            if round == 1 { shot("sync-reveal") }
-            if round == 2 { shot("sync-reveal-guess") }
+            shot(round == 1 ? "sync-reveal" : "sync-reveal-guess")
             tapIf("sync-next")
-            if there("party-winner", 1) { break }
         }
-        if there("party-winner", 10) {
+        // Two rounds are enough for the pictures: the host ends the game early to reach the final scores.
+        guard there("sync-pick-0", 12), tapIf("party-exit") else { return }
+        let finish = app.buttons["Finish now and see the scores"]
+        guard finish.waitForExistence(timeout: 4) else { return }
+        finish.tap()
+        if there("party-winner", 15) {
             pause(2.5)
             shot("sync-over")
         }
