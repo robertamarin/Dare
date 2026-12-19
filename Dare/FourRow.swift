@@ -279,6 +279,7 @@ struct FourRowView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(L("a11y.column", ["n": String(column + 1)]))
                     .accessibilityIdentifier("four-col-\(column)")
                 }
             }
@@ -429,6 +430,37 @@ struct DuoCard: View {
     }
 }
 
+/// The all time score between two players on this phone, under a result or on a game's page.
+/// Nothing shows until the two of them have finished a game.
+struct HeadToHeadLine: View {
+    @Environment(AppModel.self) private var model
+    let names: [String]
+
+    var body: some View {
+        if names.count == 2 {
+            let score = model.headToHead(names[0], names[1])
+            if score.first + score.second > 0 {
+                Text(L("duo.record", [
+                    "a": names[0],
+                    "x": String(score.first),
+                    "b": names[1],
+                    "y": String(score.second)
+                ]))
+                .font(Theme.rounded(14, .black))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .background(Theme.ink.opacity(0.5), in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.25), lineWidth: 1.5))
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("duo-record")
+            }
+        }
+    }
+}
+
 /// The game is over: who won, what the loser has to do, and another go.
 struct DuoOver: View {
     @Environment(AppModel.self) private var model
@@ -454,6 +486,9 @@ struct DuoOver: View {
                     .font(Theme.rounded(16, .heavy))
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center)
+                if let night = night {
+                    HeadToHeadLine(names: night.players)
+                }
                 if let loser = loser {
                     PunishmentCard(loser: loser, stakes: model.stakes, game: game.title)
                 }

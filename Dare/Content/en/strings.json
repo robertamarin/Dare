@@ -1904,5 +1904,17 @@
   "options.about.rate": "Rate Dare Daddy",
   "options.about.share": "Share Dare Daddy",
   "options.about.share.text": "Every party game in one free app.",
-  "options.version": "Dare Daddy {v} ({b})"
+  "options.version": "Dare Daddy {v} ({b})",
+  "duo.record": "All time: {a} {x}, {b} {y}",
+  "options.record": "Head to head",
+  "options.record.reset": "Reset head to head scores",
+  "options.record.detail": "Dare Daddy keeps the all time score between two players across the games for two.",
+  "a11y.cell": "Row {r}, column {c}",
+  "a11y.empty": "empty",
+  "a11y.column": "Column {n}",
+  "a11y.card.up": "Card {n}, face up",
+  "a11y.card.down": "Card {n}, face down",
+  "a11y.pit": "{name}'s pit, {n} pebbles",
+  "a11y.line.across": "Line across, column {c}, row {r}",
+  "a11y.line.down": "Line down, column {c}, row {r}"
 }

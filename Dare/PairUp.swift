@@ -413,6 +413,7 @@ struct PairUpView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(L(up ? "a11y.card.up" : "a11y.card.down", ["n": String(index + 1)]))
         .accessibilityIdentifier("pairs-card-\(index)")
         .accessibilityLabel(up ? art.replacingOccurrences(of: "Icon-", with: "") : L("pairs.card.down"))
     }

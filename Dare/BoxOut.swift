@@ -428,6 +428,7 @@ struct BoxOutView: View {
                 .contentShape(LineReach())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(L(line.across ? "a11y.line.across" : "a11y.line.down", ["c": String(line.column + 1), "r": String(line.row + 1)]))
         .accessibilityIdentifier("boxes-\(line.across ? "h" : "v")-\(line.column)-\(line.row)")
     }
 }

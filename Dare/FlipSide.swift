@@ -352,6 +352,8 @@ struct FlipSideView: View {
         let owner = game.board.cells[index]
         let isLast = game.board.last == index
         let dotColor = FaceOffLook.colors[game.board.turn].opacity(0.75)
+        let place = L("a11y.cell", ["r": String(index / DiscBoard.size + 1), "c": String(index % DiscBoard.size + 1)])
+        let holder = owner.map { game.names[$0] } ?? L("a11y.empty")
         return Button {
             game.play(index)
         } label: {
@@ -376,6 +378,7 @@ struct FlipSideView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(place + ", " + holder)
         .accessibilityIdentifier(canGo ? "flip-move-\(index)" : "flip-cell-\(index)")
     }
 }

@@ -77,6 +77,17 @@ struct OptionsView: View {
                 }
 
                 Section {
+                    Button(L("options.record.reset")) {
+                        model.resetHeadToHead()
+                    }
+                    .disabled(model.prefs.rivalry.isEmpty)
+                } header: {
+                    Text(L("options.record"))
+                } footer: {
+                    Text(L("options.record.detail"))
+                }
+
+                Section {
                     Toggle(L("options.sound"), isOn: $model.prefs.sound)
                     Toggle(L("options.haptics"), isOn: $model.prefs.haptics)
                     // Only worth showing while some deck is paid.

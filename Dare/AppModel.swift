@@ -28,6 +28,8 @@ struct Preferences: Codable, Equatable {
     var recent: [String] = []
     /// False until the welcome pages have been seen once.
     var seenWelcome = false
+    /// Games for two won on this phone, filed under the winner's name then the loser's.
+    var rivalry: [String: Int] = [:]
 
     init() {}
 
@@ -55,6 +57,7 @@ struct Preferences: Codable, Equatable {
         // on it has been here before.
         let beenHere = !names.isEmpty || gamesFinished > 0
         seenWelcome = (try? values.decodeIfPresent(Bool.self, forKey: .seenWelcome)) ?? beenHere
+        rivalry = (try? values.decodeIfPresent([String: Int].self, forKey: .rivalry)) ?? [:]
     }
 }
 
@@ -613,6 +616,39 @@ final class AppModel {
         guard result != lastNightResult else { return }
         lastNightResult = result
         night.record(result)
+        noteHeadToHead(result)
+    }
+
+    // MARK: Head to head
+
+    private static func plainName(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    /// What a win is filed under: the winner, then the loser.
+    private static func rivalryKey(_ winner: String, _ loser: String) -> String {
+        plainName(winner) + "|" + plainName(loser)
+    }
+
+    /// A finished game between two of the names on Home adds to their all time score. Games
+    /// played without names (Pink against Blue) are not kept: those could be anybody.
+    private func noteHeadToHead(_ result: NightResult) {
+        guard result.players.count == 2, result.winners.count == 1, result.losers.count == 1 else { return }
+        let known = Set(prefs.names.map { AppModel.plainName($0) })
+        let winner = result.winners[0]
+        let loser = result.losers[0]
+        guard AppModel.plainName(winner) != AppModel.plainName(loser),
+              known.contains(AppModel.plainName(winner)), known.contains(AppModel.plainName(loser)) else { return }
+        prefs.rivalry[AppModel.rivalryKey(winner, loser), default: 0] += 1
+    }
+
+    /// Every game for two these players have finished on this phone: how many each of them won.
+    func headToHead(_ first: String, _ second: String) -> (first: Int, second: Int) {
+        (prefs.rivalry[AppModel.rivalryKey(first, second)] ?? 0, prefs.rivalry[AppModel.rivalryKey(second, first)] ?? 0)
+    }
+
+    func resetHeadToHead() {
+        prefs.rivalry = [:]
     }
 
     /// What a lap of No Peeking adds to the night: only the words guessed since the last lap.

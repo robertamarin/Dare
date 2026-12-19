@@ -1196,6 +1196,7 @@ private struct FaceOffOver: View {
                 .font(Theme.rounded(16, .heavy))
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
+                HeadToHeadLine(names: game.names)
                 PunishmentCard(loser: game.names[loser], stakes: model.stakes, game: L("home.game.faceoff"))
                 Button(L("faceoff.over.again")) {
                     model.tap()
@@ -1287,6 +1288,7 @@ struct FaceOffSheet: View {
                 .sticker(Theme.surface2, radius: 20, depth: 4)
                 .padding(.bottom, 4)
                 seats
+                HeadToHeadLine(names: names)
                 StakesCard(text: Binding(
                     get: { model.stakes },
                     set: { model.stakes = $0 }

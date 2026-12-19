@@ -1297,6 +1297,41 @@ final class DuoGamesTests: XCTestCase {
         XCTAssertEqual(model.recentGames, [.pits])
     }
 
+    func testHeadToHeadKeepsTheAllTimeScoreBetweenTwoNames() throws {
+        let model = try freshModel()
+        model.prefs.names = ["Ann", "Bo", "Cy"]
+        XCTAssertEqual(model.headToHead("Ann", "Bo").first, 0)
+        let annWins = NightResult(game: "four", players: ["Ann", "Bo"], winners: ["Ann"], losers: ["Bo"])
+        model.recordNight(annWins)
+        model.recordNight(annWins)
+        XCTAssertEqual(model.headToHead("Ann", "Bo").first, 1, "the same screen showing twice is one game")
+        model.nightMovesOn()
+        model.recordNight(annWins)
+        model.nightMovesOn()
+        model.recordNight(NightResult(game: "pits", players: ["Ann", "Bo"], winners: ["Bo"], losers: ["Ann"]))
+        let score = model.headToHead(" ann", "BO")
+        XCTAssertEqual(score.first, 2)
+        XCTAssertEqual(score.second, 1)
+        let turned = model.headToHead("Bo", "Ann")
+        XCTAssertEqual(turned.first, 1)
+        XCTAssertEqual(turned.second, 2)
+        XCTAssertEqual(model.headToHead("Ann", "Cy").first + model.headToHead("Ann", "Cy").second, 0)
+        // A game without names on Home could be anybody, so it is not kept.
+        model.nightMovesOn()
+        model.recordNight(NightResult(game: "four", players: ["Pink", "Blue"], winners: ["Pink"], losers: ["Blue"]))
+        XCTAssertEqual(model.headToHead("Pink", "Blue").first, 0)
+        // Nor is a game with more than two players.
+        model.nightMovesOn()
+        model.recordNight(NightResult(game: "blend", players: ["Ann", "Bo", "Cy"], winners: ["Ann"], losers: ["Bo"]))
+        XCTAssertEqual(model.headToHead("Ann", "Bo").first, 2)
+        // It is saved with everything else.
+        let saved = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(model.prefs))
+        XCTAssertEqual(saved.rivalry, model.prefs.rivalry)
+        XCTAssertEqual(saved.rivalry.values.reduce(0, +), 3)
+        model.resetHeadToHead()
+        XCTAssertEqual(model.headToHead("Ann", "Bo").first, 0)
+    }
+
     func testTheWelcomePagesShowOnceToNewPlayersOnly() throws {
         let model = try freshModel()
         XCTAssertFalse(model.prefs.seenWelcome)

@@ -344,6 +344,8 @@ struct VanishView: View {
         let fading = game.board.fading == index
         let won = game.board.line.contains(index)
         let dim = game.board.winner != nil && !won
+        let place = L("a11y.cell", ["r": String(index / 3 + 1), "c": String(index % 3 + 1)])
+        let holder = owner.map { game.names[$0] } ?? L("a11y.empty")
         return Button {
             game.play(index)
         } label: {
@@ -360,6 +362,7 @@ struct VanishView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(place + ", " + holder)
         .accessibilityIdentifier("vanish-cell-\(index)")
     }
 }

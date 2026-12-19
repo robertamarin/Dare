@@ -433,6 +433,7 @@ struct PebblePitsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(L("a11y.pit", ["name": game.names[owner], "n": String(count)]))
         .accessibilityIdentifier(canGo ? "pits-open-\(place)" : "pits-pit-\(place)")
     }
 }
