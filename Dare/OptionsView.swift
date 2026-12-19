@@ -4,7 +4,9 @@ import SwiftUI
 struct OptionsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var askAge = false
+    @State private var showWelcome = false
 
     var body: some View {
         @Bindable var model = model
@@ -92,6 +94,24 @@ struct OptionsView: View {
                 } header: {
                     Text(L("options.app"))
                 }
+
+                Section {
+                    Button(L("options.about.how")) {
+                        showWelcome = true
+                    }
+                    .accessibilityIdentifier("options-welcome")
+                    Button(L("options.about.rate")) {
+                        openURL(AppLinks.review)
+                    }
+                    ShareLink(item: AppLinks.store, message: Text(L("options.about.share.text"))) {
+                        Text(L("options.about.share"))
+                    }
+                } header: {
+                    Text(L("options.about"))
+                } footer: {
+                    Text(versionLine)
+                        .accessibilityIdentifier("options-version")
+                }
                 }
                 .listRowBackground(Theme.surface)
             }
@@ -112,6 +132,11 @@ struct OptionsView: View {
         // On an iPad: a page-sized sheet with bigger type.
         .padSystemSheet()
         .preferredColorScheme(.dark)
+        .fullScreenCover(isPresented: $showWelcome) {
+            WelcomeView {
+                showWelcome = false
+            }
+        }
         .alert(L("age.title"), isPresented: $askAge) {
             Button(L("age.confirm")) {
                 model.confirmAdult()
@@ -121,6 +146,14 @@ struct OptionsView: View {
         } message: {
             Text(L("age.body.heat"))
         }
+    }
+
+    /// The version and build of the app, so a bug report can say which one it was.
+    private var versionLine: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? ""
+        let build = info?["CFBundleVersion"] as? String ?? ""
+        return L("options.version", ["v": version, "b": build])
     }
 
     private func label(_ title: String, detail: String) -> some View {
@@ -145,6 +178,13 @@ struct OptionsView: View {
             set: { model.store.setDebugUnlocked($0) }
         )
     }
+}
+
+/// Where the app lives on the App Store.
+enum AppLinks {
+    static let appID = "6742521615"
+    static let store = URL(string: "https://apps.apple.com/app/id" + appID)!
+    static let review = URL(string: "https://apps.apple.com/app/id" + appID + "?action=write-review")!
 }
 
 /// Shown when a locked deck is tapped.

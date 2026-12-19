@@ -24,6 +24,10 @@ struct Preferences: Codable, Equatable {
     var undercover = false
     /// The game modes ("strikes", "fingers", "chat") whose how to play sheet has already opened by itself.
     var seenHowTo: [String] = []
+    /// The games played lately, newest first, for the Play again shelf on Home.
+    var recent: [String] = []
+    /// False until the welcome pages have been seen once.
+    var seenWelcome = false
 
     init() {}
 
@@ -46,6 +50,11 @@ struct Preferences: Codable, Equatable {
         deviceID = (try? values.decodeIfPresent(String.self, forKey: .deviceID)) ?? UUID().uuidString
         undercover = (try? values.decodeIfPresent(Bool.self, forKey: .undercover)) ?? false
         seenHowTo = (try? values.decodeIfPresent([String].self, forKey: .seenHowTo)) ?? []
+        recent = (try? values.decodeIfPresent([String].self, forKey: .recent)) ?? []
+        // Settings saved before the welcome pages existed: a phone with names or finished games
+        // on it has been here before.
+        let beenHere = !names.isEmpty || gamesFinished > 0
+        seenWelcome = (try? values.decodeIfPresent(Bool.self, forKey: .seenWelcome)) ?? beenHere
     }
 }
 
@@ -388,8 +397,36 @@ final class AppModel {
         faceoff != nil || snap != nil || four != nil || showdown != nil || yesno != nil || pairs != nil || boxes != nil || vanish != nil || flip != nil || fuse != nil || pits != nil
     }
 
+    // MARK: Welcome and Play again
+
+    static let maxRecent = 8
+
+    /// A brand new install opens on the welcome pages. Never during the screenshot walkthrough.
+    var needsWelcome: Bool {
+        !prefs.seenWelcome && !AppModel.isUITest
+    }
+
+    func finishWelcome() {
+        prefs.seenWelcome = true
+    }
+
+    /// The games played lately, newest first.
+    var recentGames: [HomeGame] {
+        prefs.recent.compactMap { HomeGame(rawValue: $0) }
+    }
+
+    /// Remembers that a game was started, for the Play again shelf.
+    func notePlayed(_ game: HomeGame) {
+        var list = prefs.recent.filter { $0 != game.rawValue }
+        list.insert(game.rawValue, at: 0)
+        prefs.recent = Array(list.prefix(AppModel.maxRecent))
+    }
+
     /// Starts one of the one-phone games for two.
     func startDuo(_ which: HomeGame, names: [String]) {
+        if which.isDuo {
+            notePlayed(which)
+        }
         guard which != .faceoff else {
             endDuo()
             startFaceOff(names: names)
@@ -455,6 +492,9 @@ final class AppModel {
 
     /// Starts a party game: on everyone's phone (this phone opens a room) or on this phone alone.
     func startParty(_ partyGame: PartyGame, phones: Bool) {
+        if let played = HomeGame(rawValue: partyGame.rawValue) {
+            notePlayed(played)
+        }
         party?.close()
         if phones {
             let room = PartyRoom(host: hostName, device: partyDeviceID, game: partyGame, network: !AppModel.isUITest)

@@ -1265,4 +1265,81 @@ final class DuoGamesTests: XCTestCase {
         XCTAssertEqual(Set(HomeGame.forTwo).count, HomeGame.forTwo.count, "no game twice on the row")
         XCTAssertFalse(HomeGame.sync.isDuo)
     }
+
+    // MARK: Around the games
+
+    private func freshModel() throws -> AppModel {
+        let name = "dare.tests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        return AppModel(defaults: defaults)
+    }
+
+    func testPlayAgainRemembersTheLastGamesNewestFirst() throws {
+        let model = try freshModel()
+        XCTAssertTrue(model.recentGames.isEmpty)
+        model.notePlayed(.four)
+        model.notePlayed(.blend)
+        model.notePlayed(.four)
+        XCTAssertEqual(model.recentGames, [.four, .blend], "a game played again moves to the front, once")
+        for game in HomeGame.allCases {
+            model.notePlayed(game)
+        }
+        XCTAssertEqual(model.recentGames.count, AppModel.maxRecent)
+        XCTAssertEqual(model.recentGames.first, HomeGame.allCases.last)
+        XCTAssertEqual(Set(model.recentGames).count, AppModel.maxRecent)
+        // Starting a game counts as playing it.
+        model.startDuo(.vanish, names: ["Ann", "Bo"])
+        XCTAssertEqual(model.recentGames.first, .vanish)
+        model.endDuo()
+        // A name the app no longer knows is skipped, not a crash.
+        model.prefs.recent = ["nothing", "pits"]
+        XCTAssertEqual(model.recentGames, [.pits])
+    }
+
+    func testTheWelcomePagesShowOnceToNewPlayersOnly() throws {
+        let model = try freshModel()
+        XCTAssertFalse(model.prefs.seenWelcome)
+        XCTAssertTrue(model.needsWelcome)
+        model.finishWelcome()
+        XCTAssertFalse(model.needsWelcome)
+        let saved = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(model.prefs))
+        XCTAssertTrue(saved.seenWelcome)
+        // Settings saved before the welcome pages existed: a phone with names on it has been here before.
+        let old = try JSONDecoder().decode(Preferences.self, from: Data("{\"names\":[\"Ann\",\"Bo\"]}".utf8))
+        XCTAssertTrue(old.seenWelcome)
+        XCTAssertEqual(old.recent, [])
+        let blank = try JSONDecoder().decode(Preferences.self, from: Data("{}".utf8))
+        XCTAssertFalse(blank.seenWelcome)
+        XCTAssertEqual(WelcomeView.pages.count, 3)
+        XCTAssertEqual(WelcomeView.pages.map(\.id), [0, 1, 2])
+        for page in WelcomeView.pages {
+            XCTAssertFalse(page.title.hasPrefix("welcome."))
+            XCTAssertFalse(page.detail.hasPrefix("welcome."))
+            XCTAssertFalse(page.detail.contains("{"), "every blank in the words is filled in")
+        }
+    }
+
+    func testEveryGameIsOnTheAllGamesPageAndSearchFindsIt() {
+        XCTAssertEqual(GameShelf.all.games.count, HomeGame.allCases.count)
+        XCTAssertEqual(Set(GameShelf.all.games), Set(HomeGame.allCases))
+        XCTAssertEqual(GameShelf.two.games, HomeGame.forTwo)
+        XCTAssertEqual(Set(GameShelf.cards.games), Set([HomeGame.kings, .spoons, .derby, .bus, .cheat]))
+        XCTAssertTrue(Set(GameShelf.party.games).isDisjoint(with: Set(GameShelf.cards.games)))
+        XCTAssertFalse(GameShelf.party.games.isEmpty)
+        XCTAssertEqual(GameShelf.cards.search("  "), GameShelf.cards.games, "an empty search is the group itself")
+        XCTAssertEqual(GameShelf.cards.search("pebble"), [.pits], "a search looks through every group")
+        XCTAssertTrue(GameShelf.all.search("SHORT fuse").contains(.fuse))
+        XCTAssertTrue(GameShelf.all.search("zzzz").isEmpty)
+        for shelf in GameShelf.allCases {
+            XCTAssertFalse(shelf.title.hasPrefix("browse."))
+        }
+        // Only the newest batch wears the New tag.
+        XCTAssertTrue(HomeGame.pits.isNew)
+        XCTAssertFalse(HomeGame.dares.isNew)
+        XCTAssertFalse(HomeGame.blend.isNew)
+        XCTAssertLessThan(HomeGame.fresh.count, HomeGame.allCases.count / 2)
+        XCTAssertTrue(AppLinks.review.absoluteString.hasSuffix("action=write-review"))
+        XCTAssertTrue(AppLinks.store.absoluteString.hasSuffix(AppLinks.appID))
+    }
 }

@@ -10,6 +10,7 @@ enum HomeSheet: Identifiable {
     case shame
     case heat
     case duo(HomeGame)
+    case browse(GameShelf)
 
     var id: String {
         switch self {
@@ -19,6 +20,7 @@ enum HomeSheet: Identifiable {
         case .stakes: return "stakes"
         case .heat: return "heat"
         case .duo(let game): return "duo." + game.rawValue
+        case .browse(let shelf): return "browse." + shelf.rawValue
         case .shame: return "shame"
         case .age(let deckID): return "age." + deckID
         case .game(let game): return "game." + game.rawValue
@@ -64,8 +66,11 @@ enum HomeGame: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The newest batch of games. They wear a New tag until the next batch arrives.
+    static let fresh: Set<HomeGame> = [.showdown, .yesno, .pairs, .boxes, .vanish, .flip, .fuse, .pits]
+
     var isNew: Bool {
-        party != nil || self == .peek || isDuo
+        HomeGame.fresh.contains(self)
     }
 
     var icon: String {
@@ -139,6 +144,10 @@ struct HomeView: View {
     @State private var heroPausedUntil = Date.distantPast
     /// At Chill and Classic the 18+ decks are tucked away until someone asks to see them.
     @State private var showSpicy = false
+    /// The game picked on the All games page: its page opens on top of that one.
+    @State private var browsePick: HomeGame? = nil
+    /// A shelf to scroll to once the All games page has closed.
+    @State private var pendingShelf: String? = nil
     @FocusState private var nameFocused: Bool
     /// The iPad canvas: the shelves become grids of big tiles (see PadLayout).
     @Environment(\.padCanvas) private var pad
@@ -154,6 +163,16 @@ struct HomeView: View {
                     if !model.activeSelection.isEmpty {
                         bottomBar(proxy)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
+                .onChange(of: pendingShelf) { _, shelf in
+                    guard let shelf = shelf else { return }
+                    pendingShelf = nil
+                    // After the All games page has slid away.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                        withAnimation(.easeInOut(duration: 0.45)) {
+                            proxy.scrollTo(shelf, anchor: .top)
+                        }
                     }
                 }
         }
@@ -291,6 +310,7 @@ struct HomeView: View {
     /// Every group of games once, each under its own header, with the same gap between groups.
     @ViewBuilder
     private func gameSections(_ proxy: ScrollViewProxy) -> some View {
+        recentShelf(proxy)
         partyShelf(proxy)
             .padding(.top, HomeView.gap)
         partyShelf(proxy, cards: true)
@@ -534,16 +554,24 @@ struct HomeView: View {
     // MARK: Shelves
 
     /// A group's header: one accent bar, the title, and a one-line hint.
-    private func shelfHeader(_ title: String, hint: String, accent: Color) -> some View {
+    private func shelfHeader(_ title: String, hint: String, accent: Color, all: GameShelf? = nil) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Capsule()
                 .fill(accent)
                 .frame(width: 5, height: 24)
                 .padding(.top, 3)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(Theme.rounded(22, .black))
-                    .hardShadow(2)
+                HStack(alignment: .center, spacing: 8) {
+                    Text(title)
+                        .font(Theme.rounded(22, .black))
+                        .hardShadow(2)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                    if let all = all {
+                        seeAll(all)
+                    }
+                }
                 if !hint.isEmpty {
                     Text(hint)
                         .font(Theme.rounded(13, .semibold))
@@ -553,6 +581,66 @@ struct HomeView: View {
             }
         }
         .padding(.horizontal, 20)
+    }
+
+    /// Opens the page with every game on it, on this shelf's group.
+    private func seeAll(_ shelf: GameShelf) -> some View {
+        Button {
+            model.tap()
+            sheet = .browse(shelf)
+        } label: {
+            HStack(spacing: 3) {
+                Text(L("home.seeAll"))
+                    .font(Theme.rounded(13, .black))
+                    .lineLimit(1)
+                    .fixedSize()
+                Glyph("chevron", size: 11)
+            }
+            .foregroundStyle(.white)
+            .padding(.leading, 12)
+            .padding(.trailing, 9)
+            .frame(height: 28)
+            .stickerCapsule(Theme.surface2, depth: 2, line: 2)
+            .padding(.bottom, 2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("see-all-" + shelf.rawValue)
+    }
+
+    /// Play again: the games this phone played last, newest first. Hidden until there are two.
+    @ViewBuilder
+    private func recentShelf(_ proxy: ScrollViewProxy) -> some View {
+        let games = model.recentGames
+        if games.count >= 2 {
+            VStack(alignment: .leading, spacing: 12) {
+                shelfHeader(L("home.shelf.recent"), hint: L("home.shelf.recent.hint"), accent: Theme.success)
+                if pad != nil {
+                    shelfGrid(minimum: 120) {
+                        ForEach(games) { game in
+                            PosterCard(game: game, fill: true, tag: "recent") {
+                                open(game, proxy)
+                            }
+                        }
+                    }
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 14) {
+                            ForEach(games) { game in
+                                PosterCard(game: game, tag: "recent") {
+                                    open(game, proxy)
+                                }
+                                .shelfMotion()
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .contentMargins(.horizontal, 20, for: .scrollContent)
+                    .accessibilityIdentifier("shelf-recent")
+                }
+            }
+            .padding(.top, HomeView.gap)
+            .id("shelf-recent")
+        }
     }
 
     /// On an iPad a shelf is a grid of big tiles instead of a strip that scrolls sideways.
@@ -574,7 +662,7 @@ struct HomeView: View {
         let games = HomeGame.allCases.filter { $0.party != nil && $0.isCardGame == cards }
         let shelf = cards ? "shelf-cards" : "shelf-party"
         return VStack(alignment: .leading, spacing: 12) {
-            shelfHeader(L(cards ? "home.shelf.cards" : "home.shelf.party"), hint: L(cards ? "home.shelf.cards.hint" : "home.shelf.party.hint"), accent: cards ? Color(hex: "#F43F5E") : Theme.gold)
+            shelfHeader(L(cards ? "home.shelf.cards" : "home.shelf.party"), hint: L(cards ? "home.shelf.cards.hint" : "home.shelf.party.hint"), accent: cards ? Color(hex: "#F43F5E") : Theme.gold, all: cards ? .cards : .party)
             if pad != nil {
                 shelfGrid(minimum: 120) {
                     ForEach(games) { game in
@@ -606,7 +694,7 @@ struct HomeView: View {
     private func duoShelf(_ proxy: ScrollViewProxy) -> some View {
         let games = HomeGame.forTwo
         return VStack(alignment: .leading, spacing: 12) {
-            shelfHeader(L("home.shelf.two"), hint: L("home.shelf.two.hint"), accent: HomeGame.faceoff.accent2)
+            shelfHeader(L("home.shelf.two"), hint: L("home.shelf.two.hint"), accent: HomeGame.faceoff.accent2, all: .two)
             if pad != nil {
                 shelfGrid(minimum: 120) {
                     ForEach(games) { game in
@@ -927,6 +1015,21 @@ struct HomeView: View {
             }
         case .shame:
             HallOfShameView()
+        case .browse(let shelf):
+            AllGamesView(shelf: shelf) { game in
+                model.tap()
+                if game.isDuo || game.party != nil {
+                    browsePick = game
+                } else {
+                    // A deck game: back to Home, at its shelf of decks.
+                    sheet = nil
+                    pendingShelf = game.shelf
+                }
+            }
+            .sheet(item: $browsePick) { game in
+                pickedPage(game)
+                    .environment(model)
+            }
         case .duo(let game):
             FaceOffSheet(game: game) { names in
                 sheet = nil
@@ -955,6 +1058,28 @@ struct HomeView: View {
                     sheet = nil
                 }
             )
+        }
+    }
+}
+
+extension HomeView {
+    /// The page of a game picked on the All games page. Starting it closes both pages.
+    @ViewBuilder
+    fileprivate func pickedPage(_ game: HomeGame) -> some View {
+        if game.isDuo {
+            FaceOffSheet(game: game) { names in
+                browsePick = nil
+                sheet = nil
+                model.tap()
+                model.startDuo(game, names: names)
+            }
+        } else if let party = game.party {
+            PartyGameSheet(game: party) { phones in
+                browsePick = nil
+                sheet = nil
+                model.tap()
+                model.startParty(party, phones: phones)
+            }
         }
     }
 }
@@ -1107,6 +1232,18 @@ struct PosterCard: View {
                     shape.strokeBorder(Theme.ink, lineWidth: 3)
                 }
             )
+            .overlay(alignment: .topTrailing) {
+                if game.isNew {
+                    Text(L("home.tab.new"))
+                        .font(Theme.rounded(10, .black))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Theme.danger, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: 2))
+                        .padding(9)
+                }
+            }
             .padding(.bottom, 6)
         }
         .buttonStyle(.plain)

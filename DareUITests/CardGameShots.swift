@@ -463,6 +463,77 @@ final class CardGameShots: XCTestCase {
         shot("pits-over")
     }
 
+    /// The app around the games: the Play again shelf, the welcome pages opened from Options,
+    /// then the All games page, its search, and a game started from it.
+    func testWelcomeAndBrowse() {
+        shotCount = 1800
+        ensurePlayers()
+        let recent = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recent-'")).firstMatch
+        if recent.waitForExistence(timeout: 2) {
+            reveal(recent)
+            pause()
+            shot("home-play-again")
+        }
+        let top = app.buttons["home-shame"]
+        for _ in 0..<8 {
+            if top.exists && top.isHittable { break }
+            app.swipeDown()
+        }
+        let options = app.buttons["Options"]
+        if options.waitForExistence(timeout: 3), options.isHittable {
+            options.tap()
+            pause()
+            app.swipeUp()
+            app.swipeUp()
+            app.swipeUp()
+            pause()
+            shot("options-about")
+            if tapIf("options-welcome", 3), there("welcome-next", 5) {
+                pause(1.0)
+                shot("welcome-games")
+                app.buttons["welcome-next"].tap()
+                pause(1.0)
+                shot("welcome-phones")
+                app.buttons["welcome-next"].tap()
+                pause(1.0)
+                shot("welcome-stakes")
+                app.buttons["welcome-next"].tap()
+                pause(1.0)
+            }
+            let done = app.buttons["Done"]
+            if done.waitForExistence(timeout: 3) {
+                done.tap()
+                pause()
+            }
+        }
+        guard tapIf("see-all-party", 4), there("browse-search", 5) else { return }
+        pause()
+        shot("browse-party")
+        tapIf("browse-shelf-all")
+        pause()
+        shot("browse-all")
+        let field = app.textFields["browse-search"]
+        if field.waitForExistence(timeout: 3) {
+            field.tap()
+            field.typeText("word")
+            pause()
+            shot("browse-search")
+            field.typeText("zzz")
+            pause()
+            shot("browse-none")
+            tapIf("browse-clear")
+            pause()
+        }
+        tapIf("browse-shelf-two")
+        pause()
+        guard tapIf("browse-fuse", 4), there("faceoff-start", 5) else { return }
+        pause()
+        shot("browse-game-page")
+        guard tapIf("faceoff-start"), app.buttons["fuse-key-A"].waitForExistence(timeout: 8) else { return }
+        pause(0.5)
+        shot("browse-game-started")
+    }
+
     /// Four in a Row: pink stacks one column while blue plays either side of it.
     func testFourRow() {
         shotCount = 900

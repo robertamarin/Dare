@@ -22,11 +22,20 @@ struct ContentView: View {
         ZStack {
             ScreenBackground()
             content
+            // A brand new install: three pages on what the app is, over Home.
+            if model.needsWelcome {
+                WelcomeView {
+                    model.finishWelcome()
+                }
+                .transition(.opacity)
+                .zIndex(10)
+            }
         }
         .foregroundStyle(.white)
         .tint(.white)
         .preferredColorScheme(.dark)
         .animation(.easeInOut(duration: 0.25), value: screen)
+        .animation(.easeInOut(duration: 0.3), value: model.needsWelcome)
         .onChange(of: model.prefs) { _, _ in
             model.save()
         }

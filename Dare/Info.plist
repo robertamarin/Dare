@@ -7,6 +7,11 @@
 		<string>_dareparty._tcp</string>
 		<string>_darescreen._tcp</string>
 	</array>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Dare Daddy finds your friends' phones nearby so you can play party games on everyone's phone, and can show the game on an iPad or a spare phone propped up on the table.</string>
 </dict>
