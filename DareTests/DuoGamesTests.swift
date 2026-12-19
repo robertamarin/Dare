@@ -683,10 +683,106 @@ final class DuoGamesTests: XCTestCase {
         }
     }
 
+    // MARK: Box Out
+
+    private func across(_ column: Int, _ row: Int) -> BoxBoard.Line {
+        BoxBoard.Line(across: true, column: column, row: row)
+    }
+
+    private func down(_ column: Int, _ row: Int) -> BoxBoard.Line {
+        BoxBoard.Line(across: false, column: column, row: row)
+    }
+
+    func testTheBoxBoardHasEveryLineOnce() {
+        let size = BoxBoard.size
+        XCTAssertEqual(BoxBoard.lines.count, 2 * size * (size + 1))
+        XCTAssertEqual(Set(BoxBoard.lines).count, BoxBoard.lines.count)
+        XCTAssertTrue(BoxBoard.lines.allSatisfy { BoxBoard.isReal($0) })
+        XCTAssertFalse(BoxBoard.isReal(across(size, 0)))
+        XCTAssertFalse(BoxBoard.isReal(down(0, size)))
+        XCTAssertFalse(BoxBoard.isReal(across(-1, 0)))
+        XCTAssertEqual((size * size) % 2, 1, "an odd number of boxes cannot end level")
+        // A line on the edge is a side of one box. Any other is a side of two.
+        XCTAssertEqual(BoxBoard.touching(across(0, 0)), [0])
+        XCTAssertEqual(BoxBoard.touching(across(0, size)), [size * (size - 1)])
+        XCTAssertEqual(BoxBoard.touching(down(0, 0)), [0])
+        XCTAssertEqual(BoxBoard.touching(down(1, 0)), [0, 1])
+        XCTAssertEqual(BoxBoard.touching(across(2, 1)), [2, size + 2])
+        for line in BoxBoard.lines {
+            for box in BoxBoard.touching(line) {
+                XCTAssertTrue(BoxBoard.sides(column: box % size, row: box / size).contains(line))
+            }
+        }
+    }
+
+    func testTheFourthSideClosesTheBoxAndEarnsAnotherTurn() {
+        var board = BoxBoard(first: 0)
+        XCTAssertEqual(board.draw(across(0, 0)), 0)
+        XCTAssertEqual(board.turn, 1, "a line that closes nothing passes the turn")
+        XCTAssertNil(board.draw(across(0, 0)), "a line cannot be drawn twice")
+        XCTAssertNil(board.draw(across(9, 9)), "there is no such line")
+        XCTAssertEqual(board.turn, 1)
+        XCTAssertEqual(board.draw(down(0, 0)), 0)
+        XCTAssertEqual(board.draw(across(0, 1)), 0)
+        XCTAssertEqual(board.sidesDrawn(column: 0, row: 0), 3)
+        XCTAssertNil(board.owner(column: 0, row: 0))
+        XCTAssertEqual(board.turn, 1)
+        XCTAssertEqual(board.draw(down(1, 0)), 1)
+        XCTAssertEqual(board.owner(column: 0, row: 0), 1)
+        XCTAssertEqual(board.scores, [0, 1])
+        XCTAssertEqual(board.turn, 1, "closing a box earns another go")
+        XCTAssertEqual(board.last, down(1, 0))
+        XCTAssertEqual(board.drawn[across(0, 0)], 0)
+        XCTAssertEqual(board.drawn[down(1, 0)], 1)
+        XCTAssertFalse(board.isOver)
+    }
+
+    func testOneLineCanCloseTwoBoxes() {
+        var board = BoxBoard(first: 0)
+        for line in [across(0, 0), across(1, 0), across(0, 1), across(1, 1), down(0, 0), down(2, 0)] {
+            XCTAssertEqual(board.draw(line), 0)
+        }
+        XCTAssertEqual(board.turn, 0)
+        XCTAssertEqual(board.draw(down(1, 0)), 2)
+        XCTAssertEqual(board.scores, [2, 0])
+        XCTAssertEqual(board.owner(column: 0, row: 0), 0)
+        XCTAssertEqual(board.owner(column: 1, row: 0), 0)
+        XCTAssertEqual(board.turn, 0)
+    }
+
+    func testBoxOutPlaysToAWinnerAndTheLoserStartsTheRematch() {
+        let game = BoxGame(names: ["Ann", "Bo"])
+        for line in BoxBoard.lines {
+            XCTAssertNil(game.winner)
+            game.draw(line)
+        }
+        XCTAssertTrue(game.board.isOver)
+        XCTAssertEqual(game.board.scores[0] + game.board.scores[1], BoxBoard.size * BoxBoard.size)
+        XCTAssertTrue(game.board.boxes.allSatisfy { $0 != nil })
+        guard let winner = game.winner, let loser = game.loser else {
+            return XCTFail("every finished game has a winner")
+        }
+        XCTAssertGreaterThan(game.board.scores[winner], game.board.scores[loser])
+        XCTAssertEqual(game.wins[winner], 1)
+        XCTAssertEqual(game.wins[loser], 0)
+        XCTAssertEqual(game.nightResult?.winners, [game.names[winner]])
+        XCTAssertEqual(game.nightResult?.losers, [game.names[loser]])
+        // Nothing more can be drawn.
+        game.draw(across(0, 0))
+        XCTAssertEqual(game.board.scores[0] + game.board.scores[1], BoxBoard.size * BoxBoard.size)
+        game.rematch()
+        XCTAssertEqual(game.phase, .playing)
+        XCTAssertEqual(game.board.turn, loser, "the loser draws first next time")
+        XCTAssertEqual(game.board.scores, [0, 0])
+        XCTAssertTrue(game.board.drawn.isEmpty)
+        XCTAssertEqual(game.wins[winner], 1, "the score carries into the rematch")
+        game.stop()
+    }
+
     // MARK: On Home
 
     func testTheGamesForTwoAreOnHomeWithTheirWords() {
-        for game in [HomeGame.faceoff, .snap, .four, .showdown, .yesno, .pairs] {
+        for game in [HomeGame.faceoff, .snap, .four, .showdown, .yesno, .pairs, .boxes] {
             XCTAssertTrue(game.isDuo)
             XCTAssertNil(game.party)
             XCTAssertTrue(HomeGame.forTwo.contains(game))

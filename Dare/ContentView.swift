@@ -63,6 +63,9 @@ struct ContentView: View {
         } else if let pairs = model.pairs {
             PairUpView(game: pairs)
                 .transition(.opacity)
+        } else if let boxes = model.boxes {
+            BoxOutView(game: boxes)
+                .transition(.opacity)
         } else if let faceoff = model.faceoff {
             // Face Off uses the whole screen: a player sits at each end of it.
             FaceOffView(game: faceoff)

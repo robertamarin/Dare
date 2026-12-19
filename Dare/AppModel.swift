@@ -83,6 +83,7 @@ final class AppModel {
     private(set) var showdown: ShowdownGame?
     private(set) var yesno: YesNoGame?
     private(set) var pairs: PairGame?
+    private(set) var boxes: BoxGame?
     /// Sends this phone's big screen to iPads and spare phones nearby that tapped Be the screen.
     /// Nil until someone taps Connect a screen.
     private(set) var caster: ScreenCaster?
@@ -380,7 +381,7 @@ final class AppModel {
 
     /// A game for two on this phone is on screen.
     var duoActive: Bool {
-        faceoff != nil || snap != nil || four != nil || showdown != nil || yesno != nil || pairs != nil
+        faceoff != nil || snap != nil || four != nil || showdown != nil || yesno != nil || pairs != nil || boxes != nil
     }
 
     /// Starts one of the one-phone games for two.
@@ -402,6 +403,7 @@ final class AppModel {
         case .showdown: showdown = ShowdownGame(names: names)
         case .yesno: yesno = YesNoGame(names: names)
         case .pairs: pairs = PairGame(names: names)
+        case .boxes: boxes = BoxGame(names: names)
         default: return
         }
         playSound("Start")
@@ -419,6 +421,8 @@ final class AppModel {
         yesno = nil
         pairs?.stop()
         pairs = nil
+        boxes?.stop()
+        boxes = nil
     }
 
     // MARK: Party games

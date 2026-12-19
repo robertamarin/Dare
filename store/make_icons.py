@@ -390,6 +390,21 @@ ICONS = {
         detail('<path d="M88 22 L98 32 L88 42 L78 32 Z"/>', WHITE, 0.45),
         detail('<path d="M32 78 L42 88 L32 98 L22 88 Z"/>', WHITE, 0.45),
     ]),
+    # Box Out: nine dots, some lines drawn and two boxes closed
+    "game-boxes": (-5, [
+        fill('<rect x="20" y="20" width="40" height="40"/>', PINK),
+        fill('<rect x="60" y="60" width="40" height="40"/>', BLUE),
+        line('<path d="M60 20 H100 M20 60 V100"/>', 7),
+        fill('<circle cx="20" cy="20" r="8"/>', YELLOW),
+        fill('<circle cx="60" cy="20" r="8"/>', YELLOW),
+        fill('<circle cx="100" cy="20" r="8"/>', YELLOW),
+        fill('<circle cx="20" cy="60" r="8"/>', YELLOW),
+        fill('<circle cx="60" cy="60" r="8"/>', YELLOW),
+        fill('<circle cx="100" cy="60" r="8"/>', YELLOW),
+        fill('<circle cx="20" cy="100" r="8"/>', YELLOW),
+        fill('<circle cx="60" cy="100" r="8"/>', YELLOW),
+        fill('<circle cx="100" cy="100" r="8"/>', YELLOW),
+    ]),
     # Yes or No: a green yes bubble and a red no bubble
     "game-yesno": (-5, [
         fill('<path d="M20 12 H66 a12 12 0 0 1 12 12 V48 a12 12 0 0 1 -12 12 H40 L24 76 V60 H20 a12 12 0 0 1 -12 -12 V24 a12 12 0 0 1 12 -12 Z"/>', GREEN),

@@ -340,6 +340,32 @@ final class CardGameShots: XCTestCase {
         shot("pairs-over")
     }
 
+    /// Box Out: every line across, then every line down, which closes the boxes row by row.
+    func testBoxOut() {
+        shotCount = 1300
+        guard startDuo("boxes") else { return }
+        guard app.buttons["boxes-h-0-0"].waitForExistence(timeout: 8) else { return }
+        pause(0.5)
+        shot("boxes-start")
+        for row in 0...5 {
+            for column in 0..<5 {
+                app.buttons["boxes-h-\(column)-\(row)"].tap()
+            }
+        }
+        for row in 0..<5 {
+            for column in 0...5 {
+                app.buttons["boxes-v-\(column)-\(row)"].tap()
+            }
+            if row == 2 {
+                pause(0.5)
+                shot("boxes-play")
+            }
+        }
+        guard there("duo-over", 8) else { return }
+        pause(1.2)
+        shot("boxes-over")
+    }
+
     /// Four in a Row: pink stacks one column while blue plays either side of it.
     func testFourRow() {
         shotCount = 900

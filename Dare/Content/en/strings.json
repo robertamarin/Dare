@@ -1793,5 +1793,20 @@
   "pairs.over.title": "{name} wins Pair Up!",
   "pairs.over.detail": "{name} found {a} pairs. {loser} found {b}.",
   "pairs.over.draw": "Dead even!",
-  "pairs.over.draw.detail": "Same number of pairs each. Nobody pays this time."
+  "pairs.over.draw.detail": "Same number of pairs each. Nobody pays this time.",
+  "home.game.boxes": "Box Out",
+  "home.game.boxes.tagline": "Take turns drawing lines between the dots. Close a box and it is yours.",
+  "boxes.how1": "Take turns drawing one line between two dots.",
+  "boxes.how2": "Draw the fourth side of a box and it is yours, and you go again.",
+  "boxes.how3": "Twenty five boxes, so somebody always wins. The loser takes the punishment.",
+  "boxes.start.detail": "Put the phone where you can both reach it.",
+  "boxes.turn": "{name}, draw a line",
+  "boxes.again": "{name} closed a box. Go again!",
+  "boxes.again.two": "{name} closed two. Go again!",
+  "boxes.win": "{name} wins!",
+  "boxes.hint": "Tap between two dots to draw a line.",
+  "boxes.over.title": "{name} wins Box Out!",
+  "boxes.over.detail": "{name} closed {a} boxes. {loser} closed {b}.",
+  "boxes.over.draw": "Dead even!",
+  "boxes.over.draw.detail": "Same number of boxes each. Nobody pays this time."
 }
