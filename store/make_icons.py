@@ -378,6 +378,13 @@ ICONS = {
         detail('<path d="M88 62 L99 77 L88 92 L77 77 Z" transform="rotate(10 88 77)"/>', WHITE),
         fill('<path d="M60.0 6.0 L66.2 21.5 L82.8 22.6 L70.0 33.2 L74.1 49.4 L60.0 40.5 L45.9 49.4 L50.0 33.2 L37.2 22.6 L53.8 21.5 Z"/>', YELLOW),
     ]),
+    # Yes or No: a green yes bubble and a red no bubble
+    "game-yesno": (-5, [
+        fill('<path d="M20 12 H66 a12 12 0 0 1 12 12 V48 a12 12 0 0 1 -12 12 H40 L24 76 V60 H20 a12 12 0 0 1 -12 -12 V24 a12 12 0 0 1 12 -12 Z"/>', GREEN),
+        line('<path d="M27 36 L38 47 L60 25"/>', 7),
+        fill('<path d="M56 48 H100 a12 12 0 0 1 12 12 V82 a12 12 0 0 1 -12 12 H98 V110 L82 94 H56 a12 12 0 0 1 -12 -12 V60 a12 12 0 0 1 12 -12 Z"/>', RED),
+        line('<path d="M67 60 L89 82 M89 60 L67 82"/>', 7),
+    ]),
     # Four in a Row: a board with a winning slant of four
     "game-four": (-4, [
         fill('<rect x="8" y="8" width="104" height="104" rx="18"/>', BLUE),

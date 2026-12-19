@@ -94,6 +94,8 @@ final class FourGame {
     private(set) var phase = Phase.playing
     /// Who dropped first this game. The loser starts the next one.
     private(set) var starter = 0
+    /// Games won since the two sat down. Rematches keep counting.
+    private(set) var wins = [0, 0]
     @ObservationIgnored private var ticket = 0
 
     init(names: [String]) {
@@ -110,6 +112,9 @@ final class FourGame {
             return
         }
         PartyFX.play(board.winner == nil ? .twist : .strike)
+        if let winner = board.winner {
+            wins[winner] += 1
+        }
         // A moment to look at the line before the screen changes.
         let mine = ticket
         DispatchQueue.main.asyncAfter(deadline: .now() + (AppModel.isUITest ? 1.2 : 2.0)) { [weak self] in
@@ -235,6 +240,16 @@ struct FourRowView: View {
                 .font(Theme.rounded(17, .black))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+            // The running score, once there is one.
+            if game.wins[0] + game.wins[1] > 0 {
+                Text(String(game.wins[side]))
+                    .font(Theme.rounded(15, .black))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .frame(minWidth: 26, minHeight: 26)
+                    .background(Theme.ink.opacity(0.75), in: Capsule())
+                    .accessibilityIdentifier("four-wins-\(side)")
+            }
         }
         .foregroundStyle(active ? Theme.ink : .white)
         .frame(maxWidth: .infinity)

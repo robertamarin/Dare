@@ -279,6 +279,38 @@ final class CardGameShots: XCTestCase {
         shot("showdown-over")
     }
 
+    /// Yes or No, both turns: a secret each, a few answers, and a guess that lands.
+    func testYesNo() {
+        shotCount = 1100
+        guard startDuo("yesno") else { return }
+        for turn in 0..<2 {
+            let kind = app.buttons[turn == 0 ? "yesno-kind-animals" : "yesno-kind-food"]
+            guard kind.waitForExistence(timeout: 8) else { return }
+            pause(0.5)
+            if turn == 0 { shot("yesno-handoff") }
+            kind.tap()
+            guard there("yesno-hide", 5) else { return }
+            pause(0.5)
+            if turn == 0 { shot("yesno-secret") }
+            app.buttons["yesno-hide"].tap()
+            guard there("yesno-yes", 5) else { return }
+            for answer in turn == 0 ? ["yes", "no", "yes"] : ["no", "no", "sortOf", "yes", "no"] {
+                app.buttons["yesno-" + answer].tap()
+                pause(0.3)
+            }
+            pause(0.4)
+            if turn == 0 { shot("yesno-asking") }
+            app.buttons["yesno-got"].tap()
+            guard there("yesno-next", 5) else { return }
+            pause(0.5)
+            if turn == 0 { shot("yesno-result") }
+            app.buttons["yesno-next"].tap()
+        }
+        guard there("duo-over", 8) else { return }
+        pause(1.2)
+        shot("yesno-over")
+    }
+
     /// Four in a Row: pink stacks one column while blue plays either side of it.
     func testFourRow() {
         shotCount = 900

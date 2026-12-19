@@ -57,6 +57,9 @@ struct ContentView: View {
         } else if let showdown = model.showdown {
             ShowdownView(game: showdown)
                 .transition(.opacity)
+        } else if let yesno = model.yesno {
+            YesNoView(game: yesno)
+                .transition(.opacity)
         } else if let faceoff = model.faceoff {
             // Face Off uses the whole screen: a player sits at each end of it.
             FaceOffView(game: faceoff)

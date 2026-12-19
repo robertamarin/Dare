@@ -293,7 +293,9 @@ final class DuoGamesTests: XCTestCase {
         // The board is closed once the game is won.
         game.drop(3)
         XCTAssertEqual(game.board.moves, 7)
+        XCTAssertEqual(game.wins, [1, 0])
         game.rematch()
+        XCTAssertEqual(game.wins, [1, 0], "the score carries into the rematch")
         XCTAssertEqual(game.phase, .playing)
         XCTAssertEqual(game.board.moves, 0)
         XCTAssertEqual(game.board.turn, 1)
@@ -414,10 +416,166 @@ final class DuoGamesTests: XCTestCase {
         game.stop()
     }
 
+    // MARK: Yes or No
+
+    func testTwentyQuestionsThenOneLastGuess() {
+        var round = YesNoRound(secret: "Owl")
+        XCTAssertEqual(round.left, 20)
+        XCTAssertFalse(round.lastGuess)
+        for step in 1...20 {
+            round.answer(step % 2 == 0 ? .yes : .no)
+            XCTAssertEqual(round.left, 20 - step)
+        }
+        XCTAssertTrue(round.lastGuess)
+        XCTAssertFalse(round.isOver)
+        // There is no twenty first question.
+        round.answer(.sortOf)
+        XCTAssertEqual(round.answers.count, 20)
+        XCTAssertEqual(round.count(.yes), 10)
+        XCTAssertEqual(round.count(.no), 10)
+        XCTAssertEqual(round.count(.sortOf), 0)
+        round.gotIt()
+        XCTAssertEqual(round.solved, true)
+        XCTAssertEqual(round.solvedOn, 21, "the guess after all twenty counts as one more")
+        XCTAssertFalse(round.lastGuess)
+        // Nothing changes once it is over.
+        round.missed()
+        round.undo()
+        XCTAssertEqual(round.solved, true)
+        XCTAssertEqual(round.answers.count, 20)
+    }
+
+    func testAGuessCountsAsAQuestionAndASlipCanBeTakenBack() {
+        var lucky = YesNoRound(secret: "Owl")
+        lucky.gotIt()
+        XCTAssertEqual(lucky.solvedOn, 1)
+
+        var round = YesNoRound(secret: "Owl")
+        round.undo()
+        XCTAssertEqual(round.left, 20)
+        round.answer(.yes)
+        round.answer(.no)
+        round.answer(.sortOf)
+        round.undo()
+        XCTAssertEqual(round.answers, [.yes, .no])
+        round.gotIt()
+        XCTAssertEqual(round.solvedOn, 3)
+
+        var lost = YesNoRound(secret: "Owl")
+        lost.answer(.no)
+        lost.missed()
+        XCTAssertEqual(lost.solved, false)
+        XCTAssertNil(lost.solvedOn)
+        XCTAssertTrue(lost.isOver)
+    }
+
+    /// Plays one round of Yes or No: the keeper picks, hides, answers, and the asker gets it or not.
+    private func playYesNo(_ game: YesNoGame, kind: YesNoKind, answers: Int, solved: Bool) {
+        game.choose(kind)
+        XCTAssertEqual(game.phase, .secret)
+        game.hide()
+        XCTAssertEqual(game.phase, .asking)
+        for _ in 0..<answers {
+            game.answer(.no)
+        }
+        if solved {
+            game.gotIt()
+        } else {
+            game.missed()
+        }
+        XCTAssertEqual(game.phase, .result)
+    }
+
+    func testFewerQuestionsWinsYesOrNo() {
+        let game = YesNoGame(names: ["Ann", "Bo"]) { kind in ["\(kind.rawValue) one", "\(kind.rawValue) two"] }
+        XCTAssertEqual(game.phase, .handoff)
+        XCTAssertEqual(game.keeper, 0)
+        XCTAssertEqual(game.asker, 1)
+        // Nothing can be answered before there is a secret.
+        game.answer(.yes)
+        game.gotIt()
+        XCTAssertEqual(game.phase, .handoff)
+        game.choose(.animals)
+        let first = game.round.secret
+        XCTAssertTrue(first.hasPrefix("animals"))
+        game.another()
+        XCTAssertNotEqual(game.round.secret, first, "a different secret while there is one left")
+        game.hide()
+        for _ in 0..<6 {
+            game.answer(.no)
+        }
+        game.undo()
+        XCTAssertEqual(game.round.left, 15)
+        game.gotIt()
+        XCTAssertEqual(game.outcomes[1]?.solvedOn, 6)
+        XCTAssertNil(game.outcomes[0])
+        XCTAssertFalse(game.bothPlayed)
+        XCTAssertNil(game.winner, "nobody wins before both have had a turn")
+        game.next()
+        XCTAssertEqual(game.phase, .handoff)
+        XCTAssertEqual(game.keeper, 1, "now the other one holds the secret")
+        XCTAssertNil(game.kind)
+        playYesNo(game, kind: .food, answers: 9, solved: true)
+        XCTAssertTrue(game.bothPlayed)
+        game.next()
+        XCTAssertEqual(game.phase, .over)
+        XCTAssertEqual(game.winner, 1, "Bo got there on question 6, Ann on question 10")
+        XCTAssertEqual(game.loser, 0)
+        XCTAssertEqual(game.nightResult?.winners, ["Bo"])
+        XCTAssertEqual(game.nightResult?.losers, ["Ann"])
+        game.rematch()
+        XCTAssertEqual(game.phase, .handoff)
+        XCTAssertEqual(game.keeper, 1, "the other player keeps the first secret in the rematch")
+        XCTAssertEqual(game.outcomes, [nil, nil])
+        XCTAssertNil(game.winner)
+    }
+
+    func testYesOrNoIsLevelWhenNeitherOrBothDoEquallyWell() {
+        let words: (YesNoKind) -> [String] = { _ in ["Owl", "Cat", "Dog", "Fox"] }
+        let missed = YesNoGame(names: ["Ann", "Bo"], words: words)
+        playYesNo(missed, kind: .jobs, answers: 20, solved: false)
+        missed.next()
+        playYesNo(missed, kind: .jobs, answers: 3, solved: false)
+        missed.next()
+        XCTAssertEqual(missed.phase, .over)
+        XCTAssertNil(missed.winner)
+        XCTAssertNil(missed.nightResult)
+
+        let level = YesNoGame(names: ["Ann", "Bo"], words: words)
+        playYesNo(level, kind: .places, answers: 4, solved: true)
+        level.next()
+        playYesNo(level, kind: .places, answers: 4, solved: true)
+        level.next()
+        XCTAssertNil(level.winner)
+
+        let oneGotIt = YesNoGame(names: ["Ann", "Bo"], words: words)
+        playYesNo(oneGotIt, kind: .random, answers: 20, solved: true)
+        oneGotIt.next()
+        playYesNo(oneGotIt, kind: .random, answers: 1, solved: false)
+        oneGotIt.next()
+        XCTAssertEqual(oneGotIt.winner, 1, "getting it on the last guess still beats never getting it")
+    }
+
+    func testEveryKindOfSecretHasWordsAndAHint() {
+        for kind in YesNoKind.allCases {
+            let words = ContentStore.shared.deck(kind.deck)?.cards ?? []
+            XCTAssertGreaterThan(words.count, 50, "\(kind.rawValue) has a deck to draw from")
+            XCTAssertFalse(kind.spares.isEmpty)
+            XCTAssertNotEqual(kind.title, "yesno.kind.\(kind.rawValue)")
+            XCTAssertNotEqual(kind.hint, "yesno.hint.\(kind.rawValue)")
+        }
+        for answer in YesNoRound.Answer.allCases {
+            XCTAssertNotEqual(L("yesno.answer.\(answer.rawValue)"), "yesno.answer.\(answer.rawValue)")
+        }
+        XCTAssertEqual(YesNoGame.tally(1), L("yesno.count.one"))
+        XCTAssertEqual(YesNoGame.tally(21), L("yesno.count.all"))
+        XCTAssertTrue(YesNoGame.tally(7).contains("7"))
+    }
+
     // MARK: On Home
 
     func testTheGamesForTwoAreOnHomeWithTheirWords() {
-        for game in [HomeGame.faceoff, .snap, .four, .showdown] {
+        for game in [HomeGame.faceoff, .snap, .four, .showdown, .yesno] {
             XCTAssertTrue(game.isDuo)
             XCTAssertNil(game.party)
             XCTAssertTrue(HomeGame.forTwo.contains(game))
