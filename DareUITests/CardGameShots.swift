@@ -198,6 +198,40 @@ final class CardGameShots: XCTestCase {
         playFaceOff()
     }
 
+    /// 4Head: a turn can be paused part way through, and stopped from there.
+    func testForeheadPause() {
+        shotCount = 950
+        ensurePlayers()
+        let deck = app.buttons["deck-peek-zoo"]
+        reveal(deck)
+        guard deck.waitForExistence(timeout: 4), deck.isHittable else { return }
+        deck.tap()
+        pause()
+        let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Play")).firstMatch
+        guard play.waitForExistence(timeout: 5) else { return }
+        play.tap()
+        let ready = app.buttons["I'm ready"]
+        guard ready.waitForExistence(timeout: 8) else { return }
+        pause(1.5)
+        ready.tap()
+        let start = app.buttons["guess-start"]
+        guard start.waitForExistence(timeout: 5) else { return }
+        start.tap()
+        let stop = app.buttons["guess-pause"]
+        guard stop.waitForExistence(timeout: 8) else { return }
+        pause(0.5)
+        stop.tap()
+        let endTurn = app.buttons["guess-pause-turn"]
+        guard endTurn.waitForExistence(timeout: 4) else { return }
+        pause(0.5)
+        shot("peek-paused")
+        endTurn.tap()
+        if there("guess-turn-score", 5) {
+            pause()
+            shot("peek-stopped")
+        }
+    }
+
     /// Opens one of the one-phone games for two from its row on Home and starts it.
     private func startDuo(_ id: String) -> Bool {
         ensurePlayers()

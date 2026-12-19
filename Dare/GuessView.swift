@@ -82,6 +82,8 @@ struct GuessView: View {
     @State private var flashCount = 0
     @State private var clock: Task<Void, Never>? = nil
     @State private var confirmEnd = false
+    /// A turn is stopped for a moment: the clock waits and tilts do not count.
+    @State private var paused = false
     @State private var forfeit: String? = nil
     @State private var crowned = false
     /// The Host's reaction to the turn that just ended.
@@ -744,8 +746,13 @@ struct GuessView: View {
             boardContent
                 .padding(.horizontal, 64)
                 .padding(.vertical, 22)
+            if paused && stage == .live {
+                pauseBoard
+                    .transition(.opacity)
+            }
         }
         .clipped()
+        .animation(.easeOut(duration: 0.15), value: paused)
         .animation(.easeOut(duration: 0.12), value: flash)
     }
 
@@ -799,9 +806,71 @@ struct GuessView: View {
         }
     }
 
+    /// The way out in the middle of a turn: carry on, stop this turn, or end the whole game.
+    private var pauseBoard: some View {
+        ZStack {
+            Theme.ink.opacity(0.88)
+            VStack(spacing: 14) {
+                Text(L("guess.pause.title"))
+                    .font(Theme.rounded(46, .black))
+                    .hardShadow(4)
+                Text(L("guess.pause.detail", ["n": String(remaining)]))
+                    .font(Theme.rounded(17, .heavy))
+                    .opacity(0.85)
+                HStack(spacing: 12) {
+                    Button(L("guess.end.confirm")) {
+                        clock?.cancel()
+                        paused = false
+                        model.endGame()
+                    }
+                    .buttonStyle(BigButtonStyle(background: AnyShapeStyle(Theme.danger), compact: true))
+                    .frame(maxWidth: 170)
+                    .accessibilityIdentifier("guess-pause-end")
+                    Button(L("guess.pause.turn")) {
+                        stopTurn()
+                    }
+                    .buttonStyle(BigButtonStyle(background: AnyShapeStyle(Theme.surface2), compact: true))
+                    .frame(maxWidth: 190)
+                    .accessibilityIdentifier("guess-pause-turn")
+                    Button(L("guess.end.cancel")) {
+                        model.tap()
+                        paused = false
+                    }
+                    .buttonStyle(BigButtonStyle(background: AnyShapeStyle(Theme.paper), foreground: Theme.ink, compact: true))
+                    .frame(maxWidth: 190)
+                    .accessibilityIdentifier("guess-pause-resume")
+                }
+                .padding(.top, 6)
+            }
+            .padding(.horizontal, 64)
+        }
+    }
+
+    /// Ends the turn early. The word on the screen is not counted as a miss.
+    private func stopTurn() {
+        clock?.cancel()
+        paused = false
+        model.tap()
+        game.endTurn(countShown: false)
+        flash = nil
+        stage = .upright
+    }
+
     private var liveBoard: some View {
         VStack(spacing: 0) {
             HStack {
+                Button {
+                    model.tap()
+                    paused = true
+                } label: {
+                    Glyph("close", size: 15)
+                        .foregroundStyle(.white)
+                        .frame(width: 38, height: 38)
+                        .background(Theme.ink.opacity(0.4), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("guess.pause"))
+                .accessibilityIdentifier("guess-pause")
                 Text(String(remaining))
                     .font(Theme.rounded(26, .black))
                     .monospacedDigit()
@@ -887,6 +956,7 @@ struct GuessView: View {
             remaining = turnLength
             flash = nil
             flashHeld = false
+            paused = false
             // However this head holds the phone right now counts as level for this turn.
             sensor.calibrate()
             game.startTurn()
@@ -895,6 +965,8 @@ struct GuessView: View {
             while remaining > 0 {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 if Task.isCancelled { return }
+                // The clock waits while the turn is paused.
+                if paused { continue }
                 remaining -= 1
                 if remaining > 0 && remaining <= 5 {
                     model.playSound("tick")
@@ -922,7 +994,7 @@ struct GuessView: View {
 
     /// Scores the word on the screen and shows the next one once the phone is level again.
     private func answer(_ correct: Bool) {
-        guard stage == .live, flash == nil, game.phase == .playing else { return }
+        guard stage == .live, flash == nil, !paused, game.phase == .playing else { return }
         game.mark(correct: correct)
         flash = correct ? .correct : .pass
         flashHeld = true

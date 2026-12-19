@@ -1698,5 +1698,9 @@
   "four.over.title": "{name} wins Four in a Row!",
   "four.over.detail": "Done in {n} moves. Hard luck, {name}.",
   "four.over.draw": "A draw!",
-  "four.over.draw.detail": "The board filled up with no line of four. Nobody pays this time."
+  "four.over.draw.detail": "The board filled up with no line of four. Nobody pays this time.",
+  "guess.pause": "Pause",
+  "guess.pause.title": "Paused",
+  "guess.pause.detail": "The clock is stopped with {n} seconds left.",
+  "guess.pause.turn": "Stop this turn"
 }
