@@ -7,10 +7,11 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var phase
 
     private enum Screen: Equatable {
-        case home, game, over, guess, party
+        case home, game, over, guess, party, faceoff
     }
 
     private var screen: Screen {
+        if model.faceoff != nil { return .faceoff }
         if model.party != nil { return .party }
         if model.guess != nil { return .guess }
         guard let game = model.game else { return .home }
@@ -47,7 +48,11 @@ struct ContentView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let party = model.party {
+        if let faceoff = model.faceoff {
+            // Face Off uses the whole screen: a player sits at each end of it.
+            FaceOffView(game: faceoff)
+                .transition(.opacity)
+        } else if let party = model.party {
             // The room scales itself on an iPad, so its backdrop still fills the display.
             PartyRootView(room: party)
                 .frame(maxWidth: big ? nil : 700)

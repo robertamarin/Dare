@@ -354,6 +354,14 @@ ICONS = {
         line('<path d="M60 84 L86 52"/>', 7),
         fill('<circle cx="60" cy="84" r="10"/>', YELLOW),
     ]),
+    # Face Off: two fists meeting in the middle, with a spark between them
+    "game-faceoff": (-5, [
+        fill('<rect x="6" y="42" width="44" height="40" rx="14"/>', PINK),
+        fill('<rect x="70" y="42" width="44" height="40" rx="14"/>', BLUE),
+        line('<path d="M22 50 L22 62 M34 50 L34 62"/>', 4),
+        line('<path d="M86 50 L86 62 M98 50 L98 62"/>', 4),
+        fill('<path d="M60 22 L64 48 L78 40 L68 60 L82 68 L64 70 L60 98 L56 70 L38 68 L52 60 L42 40 L56 48 Z"/>', YELLOW),
+    ]),
     # Buzz In: a big buzzer with a spark
     "game-buzz": (-4, [
         fill('<rect x="12" y="76" width="96" height="28" rx="10"/>', PURPLE),

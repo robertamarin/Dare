@@ -9,6 +9,7 @@ enum HomeSheet: Identifiable {
     case stakes
     case shame
     case heat
+    case faceoff
 
     var id: String {
         switch self {
@@ -17,6 +18,7 @@ enum HomeSheet: Identifiable {
         case .house: return "house"
         case .stakes: return "stakes"
         case .heat: return "heat"
+        case .faceoff: return "faceoff"
         case .shame: return "shame"
         case .age(let deckID): return "age." + deckID
         case .game(let game): return "game." + game.rawValue
@@ -26,13 +28,16 @@ enum HomeSheet: Identifiable {
 
 /// A game on the home screen. The deck games open their shelf of decks; the party games open a page.
 enum HomeGame: String, CaseIterable, Identifiable {
-    case blend, night, doodle, dares, buzz, peek, links, fishbowl, punch, vibe, whosaid, fib, never, kings, spoons, derby, bus, cheat
+    case blend, night, doodle, dares, buzz, peek, links, fishbowl, punch, vibe, whosaid, fib, never, kings, spoons, derby, bus, cheat, faceoff
 
     var id: String { rawValue }
     var party: PartyGame? { PartyGame(rawValue: rawValue) }
 
     /// The games in the big carousel at the top.
-    static let featured: [HomeGame] = [.blend, .night, .doodle, .buzz, .peek, .links, .dares]
+    static let featured: [HomeGame] = [.blend, .faceoff, .night, .doodle, .buzz, .peek, .links, .dares]
+
+    /// Every game two people can play, the one made for two first.
+    static let forTwo: [HomeGame] = [.faceoff] + allCases.filter { $0 != .faceoff && ($0.party?.minPlayers ?? 2) <= 2 }
 
     var title: String { party?.title ?? L("home.game.\(rawValue)") }
     var tagline: String { party?.tagline ?? L("home.game.\(rawValue).tagline") }
@@ -41,6 +46,7 @@ enum HomeGame: String, CaseIterable, Identifiable {
         switch self {
         case .dares, .never: return L("home.kicker.pass")
         case .peek: return L("home.kicker.forehead")
+        case .faceoff: return L("home.kicker.two")
         default: return party?.bestOnPhones == true ? L("home.kicker.phones") : L("home.kicker.both")
         }
     }
@@ -54,7 +60,7 @@ enum HomeGame: String, CaseIterable, Identifiable {
     }
 
     var isNew: Bool {
-        party != nil || self == .peek
+        party != nil || self == .peek || self == .faceoff
     }
 
     var icon: String {
@@ -62,6 +68,7 @@ enum HomeGame: String, CaseIterable, Identifiable {
         case .dares: return "Icon-daredevil"
         case .peek: return "Icon-peek-mix"
         case .never: return "Icon-never"
+        case .faceoff: return "Icon-game-faceoff"
         default: return party?.icon ?? ""
         }
     }
@@ -71,6 +78,7 @@ enum HomeGame: String, CaseIterable, Identifiable {
         case .dares: return Color(hex: "#FF2D6F")
         case .peek: return Color(hex: "#F97316")
         case .never: return Color(hex: "#F59E0B")
+        case .faceoff: return Color(hex: "#7C3AED")
         default: return party?.accent ?? Theme.surface2
         }
     }
@@ -80,6 +88,7 @@ enum HomeGame: String, CaseIterable, Identifiable {
         case .dares: return Color(hex: "#FF8A3D")
         case .peek: return Color(hex: "#FACC15")
         case .never: return Color(hex: "#EF4444")
+        case .faceoff: return Color(hex: "#FF2D6F")
         default: return party?.accent2 ?? Theme.surface
         }
     }
@@ -260,6 +269,8 @@ struct HomeView: View {
         partyShelf(proxy)
             .padding(.top, HomeView.gap)
         partyShelf(proxy, cards: true)
+            .padding(.top, HomeView.gap)
+        duoShelf(proxy)
             .padding(.top, HomeView.gap)
         VStack(alignment: .leading, spacing: 14) {
             deckShelf(
@@ -566,6 +577,38 @@ struct HomeView: View {
         .id(shelf)
     }
 
+    /// Just the two of us: every game that works with two players, Face Off first.
+    private func duoShelf(_ proxy: ScrollViewProxy) -> some View {
+        let games = HomeGame.forTwo
+        return VStack(alignment: .leading, spacing: 12) {
+            shelfHeader(L("home.shelf.two"), hint: L("home.shelf.two.hint"), accent: HomeGame.faceoff.accent2)
+            if pad != nil {
+                shelfGrid(minimum: 120) {
+                    ForEach(games) { game in
+                        PosterCard(game: game, fill: true, tag: "duo") {
+                            open(game, proxy)
+                        }
+                    }
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(games) { game in
+                            PosterCard(game: game, tag: "duo") {
+                                open(game, proxy)
+                            }
+                            .shelfMotion()
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                .contentMargins(.horizontal, 20, for: .scrollContent)
+                .accessibilityIdentifier("shelf-two")
+            }
+        }
+        .id("shelf-two")
+    }
+
     @ViewBuilder
     private func deckShelf(id: String, title: String, hint: String, accent: Color, decks: [DeckInfo], house: Bool) -> some View {
         if pad != nil {
@@ -809,7 +852,9 @@ struct HomeView: View {
 
     private func open(_ game: HomeGame, _ proxy: ScrollViewProxy) {
         model.tap()
-        if let party = game.party {
+        if game == .faceoff {
+            sheet = .faceoff
+        } else if let party = game.party {
             sheet = .game(party)
         } else if let shelf = game.shelf {
             withAnimation(.easeInOut(duration: 0.45)) {
@@ -857,6 +902,12 @@ struct HomeView: View {
             }
         case .shame:
             HallOfShameView()
+        case .faceoff:
+            FaceOffSheet { names in
+                sheet = nil
+                model.tap()
+                model.startFaceOff(names: names)
+            }
         case .game(let game):
             PartyGameSheet(game: game) { phones in
                 sheet = nil
@@ -992,6 +1043,8 @@ struct PosterCard: View {
     let game: HomeGame
     /// Fills its column in the iPad's grid instead of a fixed width.
     var fill = false
+    /// The start of its test name. A game on two shelves needs a different one on each.
+    var tag = "poster"
     let onOpen: () -> Void
 
     private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -1033,7 +1086,7 @@ struct PosterCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("poster-" + game.rawValue)
+        .accessibilityIdentifier(tag + "-" + game.rawValue)
     }
 }
 

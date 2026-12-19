@@ -76,6 +76,8 @@ final class AppModel {
     private(set) var guess: GuessGame?
     /// A party room: one phone passed around, a room on this phone, or someone else's room.
     private(set) var party: PartyRoom?
+    /// A match of Face Off in progress: two players on this one phone.
+    private(set) var faceoff: FaceOffGame?
     /// Sends this phone's big screen to iPads and spare phones nearby that tapped Be the screen.
     /// Nil until someone taps Connect a screen.
     private(set) var caster: ScreenCaster?
@@ -347,6 +349,24 @@ final class AppModel {
     func endGame() {
         game = nil
         guess = nil
+    }
+
+    // MARK: Face Off
+
+    /// Starts a match between two players on this phone.
+    func startFaceOff(names: [String]) {
+        party?.close()
+        party = nil
+        game = nil
+        guess = nil
+        faceoff?.stop()
+        faceoff = FaceOffGame(names: names)
+        playSound("Start")
+    }
+
+    func endFaceOff() {
+        faceoff?.stop()
+        faceoff = nil
     }
 
     // MARK: Party games

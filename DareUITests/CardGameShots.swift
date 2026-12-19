@@ -181,6 +181,94 @@ final class CardGameShots: XCTestCase {
     func testBus() { photograph("bus", from: 400, playBus) }
     func testCheat() { photograph("cheat", from: 500, playCheat) }
 
+    /// Face Off is played on this one phone, so there is no room to open: straight from its page into a match.
+    func testFaceOff() {
+        shotCount = 600
+        ensurePlayers()
+        let poster = app.buttons["duo-faceoff"]
+        reveal(poster)
+        guard poster.waitForExistence(timeout: 4), poster.isHittable else { return }
+        pause()
+        shot("faceoff-home-row")
+        poster.tap()
+        guard app.buttons["faceoff-start"].waitForExistence(timeout: 5) else { return }
+        pause()
+        shot("faceoff-page")
+        guard tapIf("faceoff-start") else { return }
+        playFaceOff()
+    }
+
+    // Face Off in the walkthrough plays its five duels in a fixed order with short goals:
+    // Quick Draw, Tap Race, Memory Flip, Puck Shot, Tug of War. Sam sits at the bottom.
+    func playFaceOff() {
+        let bottom: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
+        let top: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22))
+        let ready: XCUIElement = app.buttons["faceoff-ready"]
+
+        func open(_ name: String) -> Bool {
+            guard ready.waitForExistence(timeout: 10) else { return false }
+            pause(0.5)
+            shot("faceoff-" + name + "-intro")
+            guard ready.exists, ready.isHittable else { return false }
+            ready.tap()
+            return true
+        }
+
+        // Quick Draw: Sam waits for the flash and taps first.
+        guard open("draw") else { return }
+        pause(1.2)
+        shot("faceoff-draw-wait")
+        _ = firstStarting("faceoff-go").waitForExistence(timeout: 6)
+        shot("faceoff-draw-go")
+        bottom.tap()
+        pause(0.4)
+        shot("faceoff-draw-result")
+
+        // Tap Race: the far end gets there first.
+        guard open("race") else { return }
+        pause(1.2)
+        bottom.tap()
+        bottom.tap()
+        top.tap()
+        top.tap()
+        top.tap()
+        shot("faceoff-race")
+        top.tap()
+        top.tap()
+        top.tap()
+
+        // Memory Flip: the cards are laid out in pairs here, so Sam clears the board.
+        guard open("flip") else { return }
+        pause(1.2)
+        for index in 0..<12 {
+            _ = tapIf("flip-" + String(index), 2)
+            if index == 4 {
+                pause(0.3)
+                shot("faceoff-flip")
+            }
+        }
+
+        // Puck Shot: nobody can aim a paddle from here, so the far end is given the goal.
+        guard open("puck") else { return }
+        pause(1.6)
+        shot("faceoff-puck")
+
+        // Tug of War: Sam pulls it over the line and takes the match.
+        guard open("tug") else { return }
+        pause(1.2)
+        bottom.tap()
+        bottom.tap()
+        shot("faceoff-tug")
+        for _ in 0..<5 {
+            bottom.tap()
+        }
+        guard there("faceoff-over", 10) else { return }
+        pause(1.0)
+        shot("faceoff-over")
+        _ = tapIf("faceoff-done")
+        pause()
+    }
+
     // MARK: One function per game
 
     // Four Kings: Sam (seat 0, the host) plays against four bots. Shoots the deck, a drawn card,
