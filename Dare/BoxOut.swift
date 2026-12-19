@@ -274,6 +274,8 @@ struct BoxOutView: View {
                 chip(0)
                 chip(1)
             }
+            // The play area sits in the middle of the room under the names, not hard against them.
+            Spacer(minLength: 0)
             Text(status)
                 .font(Theme.rounded(21, .black))
                 .multilineTextAlignment(.center)
