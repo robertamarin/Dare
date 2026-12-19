@@ -9,7 +9,7 @@ enum HomeSheet: Identifiable {
     case stakes
     case shame
     case heat
-    case faceoff
+    case duo(HomeGame)
 
     var id: String {
         switch self {
@@ -18,7 +18,7 @@ enum HomeSheet: Identifiable {
         case .house: return "house"
         case .stakes: return "stakes"
         case .heat: return "heat"
-        case .faceoff: return "faceoff"
+        case .duo(let game): return "duo." + game.rawValue
         case .shame: return "shame"
         case .age(let deckID): return "age." + deckID
         case .game(let game): return "game." + game.rawValue
@@ -28,7 +28,7 @@ enum HomeSheet: Identifiable {
 
 /// A game on the home screen. The deck games open their shelf of decks; the party games open a page.
 enum HomeGame: String, CaseIterable, Identifiable {
-    case blend, night, doodle, dares, buzz, peek, links, fishbowl, punch, vibe, whosaid, fib, never, sync, kings, spoons, derby, bus, cheat, faceoff
+    case blend, night, doodle, dares, buzz, peek, links, fishbowl, punch, vibe, whosaid, fib, never, sync, kings, spoons, derby, bus, cheat, faceoff, snap, four
 
     var id: String { rawValue }
     var party: PartyGame? { PartyGame(rawValue: rawValue) }
@@ -37,7 +37,12 @@ enum HomeGame: String, CaseIterable, Identifiable {
     static let featured: [HomeGame] = [.blend, .faceoff, .night, .doodle, .buzz, .peek, .links, .dares]
 
     /// Every game two people can play, the one made for two first.
-    static let forTwo: [HomeGame] = [.faceoff, .sync] + allCases.filter { $0 != .faceoff && $0 != .sync && ($0.party?.minPlayers ?? 2) <= 2 }
+    static let forTwo: [HomeGame] = [.faceoff, .snap, .four, .sync] + allCases.filter { !$0.isDuo && $0 != .sync && ($0.party?.minPlayers ?? 2) <= 2 }
+
+    /// Played by two on this one phone, with no room to open.
+    var isDuo: Bool {
+        self == .faceoff || self == .snap || self == .four
+    }
 
     var title: String { party?.title ?? L("home.game.\(rawValue)") }
     var tagline: String { party?.tagline ?? L("home.game.\(rawValue).tagline") }
@@ -46,7 +51,7 @@ enum HomeGame: String, CaseIterable, Identifiable {
         switch self {
         case .dares, .never: return L("home.kicker.pass")
         case .peek: return L("home.kicker.forehead")
-        case .faceoff: return L("home.kicker.two")
+        case .faceoff, .snap, .four: return L("home.kicker.two")
         default: return party?.bestOnPhones == true ? L("home.kicker.phones") : L("home.kicker.both")
         }
     }
@@ -60,7 +65,7 @@ enum HomeGame: String, CaseIterable, Identifiable {
     }
 
     var isNew: Bool {
-        party != nil || self == .peek || self == .faceoff
+        party != nil || self == .peek || isDuo
     }
 
     var icon: String {
@@ -68,7 +73,7 @@ enum HomeGame: String, CaseIterable, Identifiable {
         case .dares: return "Icon-daredevil"
         case .peek: return "Icon-peek-mix"
         case .never: return "Icon-never"
-        case .faceoff: return "Icon-game-faceoff"
+        case .faceoff, .snap, .four: return "Icon-game-" + rawValue
         default: return party?.icon ?? ""
         }
     }
@@ -79,6 +84,8 @@ enum HomeGame: String, CaseIterable, Identifiable {
         case .peek: return Color(hex: "#F97316")
         case .never: return Color(hex: "#F59E0B")
         case .faceoff: return Color(hex: "#7C3AED")
+        case .snap: return Color(hex: "#DC2626")
+        case .four: return Color(hex: "#2563EB")
         default: return party?.accent ?? Theme.surface2
         }
     }
@@ -89,6 +96,8 @@ enum HomeGame: String, CaseIterable, Identifiable {
         case .peek: return Color(hex: "#FACC15")
         case .never: return Color(hex: "#EF4444")
         case .faceoff: return Color(hex: "#FF2D6F")
+        case .snap: return Color(hex: "#F97316")
+        case .four: return Color(hex: "#06B6D4")
         default: return party?.accent2 ?? Theme.surface
         }
     }
@@ -852,8 +861,8 @@ struct HomeView: View {
 
     private func open(_ game: HomeGame, _ proxy: ScrollViewProxy) {
         model.tap()
-        if game == .faceoff {
-            sheet = .faceoff
+        if game.isDuo {
+            sheet = .duo(game)
         } else if let party = game.party {
             sheet = .game(party)
         } else if let shelf = game.shelf {
@@ -902,11 +911,11 @@ struct HomeView: View {
             }
         case .shame:
             HallOfShameView()
-        case .faceoff:
-            FaceOffSheet { names in
+        case .duo(let game):
+            FaceOffSheet(game: game) { names in
                 sheet = nil
                 model.tap()
-                model.startFaceOff(names: names)
+                model.startDuo(game, names: names)
             }
         case .game(let game):
             PartyGameSheet(game: game) { phones in

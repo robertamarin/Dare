@@ -1,0 +1,442 @@
+import SwiftUI
+
+// Four in a Row: two players share the phone and take turns dropping a disc into a column.
+// Four of your own in a line, across, up or on a slant, wins. A full board with no line is a draw.
+//
+// This file also holds the pieces the one-phone games for two share: the ends of the phone,
+// the name badges, the card that explains a round, and the screen at the end.
+
+// MARK: The board
+
+struct FourBoard: Equatable {
+    struct Cell: Hashable {
+        let column: Int
+        let row: Int
+    }
+
+    static let columns = 7
+    static let rows = 6
+    /// Discs in a line to win.
+    static let toWin = 4
+
+    /// Each column from the bottom up: whose disc sits where.
+    private(set) var cells: [[Int]]
+    private(set) var turn: Int
+    private(set) var winner: Int?
+    /// The winning line, once there is one.
+    private(set) var line: [Cell] = []
+    private(set) var last: Cell?
+
+    init(first: Int = 0) {
+        cells = Array(repeating: [], count: FourBoard.columns)
+        turn = first
+    }
+
+    func owner(_ column: Int, _ row: Int) -> Int? {
+        guard cells.indices.contains(column), row >= 0, row < cells[column].count else { return nil }
+        return cells[column][row]
+    }
+
+    var moves: Int { cells.reduce(0) { $0 + $1.count } }
+    var isFull: Bool { cells.allSatisfy { $0.count >= FourBoard.rows } }
+    var isOver: Bool { winner != nil || isFull }
+
+    func canDrop(_ column: Int) -> Bool {
+        !isOver && cells.indices.contains(column) && cells[column].count < FourBoard.rows
+    }
+
+    /// Drops the current player's disc. Returns where it landed, or nil if the column is full or the game is over.
+    @discardableResult
+    mutating func drop(_ column: Int) -> Cell? {
+        guard canDrop(column) else { return nil }
+        let cell = Cell(column: column, row: cells[column].count)
+        cells[column].append(turn)
+        last = cell
+        if let found = winningLine(through: cell, for: turn) {
+            winner = turn
+            line = found
+        } else {
+            turn = 1 - turn
+        }
+        return cell
+    }
+
+    /// The line of this player's discs through a cell, if it is long enough to win.
+    private func winningLine(through cell: Cell, for player: Int) -> [Cell]? {
+        let ways = [(1, 0), (0, 1), (1, 1), (1, -1)]
+        for way in ways {
+            var run = [cell]
+            for direction in [1, -1] {
+                var column = cell.column + way.0 * direction
+                var row = cell.row + way.1 * direction
+                while owner(column, row) == player {
+                    run.append(Cell(column: column, row: row))
+                    column += way.0 * direction
+                    row += way.1 * direction
+                }
+            }
+            if run.count >= FourBoard.toWin { return run }
+        }
+        return nil
+    }
+}
+
+// MARK: The game on screen
+
+@Observable
+final class FourGame {
+    enum Phase: Equatable {
+        case playing, over
+    }
+
+    let names: [String]
+    private(set) var board = FourBoard(first: 0)
+    private(set) var phase = Phase.playing
+    /// Who dropped first this game. The loser starts the next one.
+    private(set) var starter = 0
+    @ObservationIgnored private var ticket = 0
+
+    init(names: [String]) {
+        self.names = names
+    }
+
+    var winner: Int? { board.winner }
+    var loser: Int? { board.winner.map { 1 - $0 } }
+
+    func drop(_ column: Int) {
+        guard phase == .playing, board.drop(column) != nil else { return }
+        guard board.isOver else {
+            PartyFX.play(.pick)
+            return
+        }
+        PartyFX.play(board.winner == nil ? .twist : .strike)
+        // A moment to look at the line before the screen changes.
+        let mine = ticket
+        DispatchQueue.main.asyncAfter(deadline: .now() + (AppModel.isUITest ? 1.2 : 2.0)) { [weak self] in
+            guard let self = self, self.ticket == mine else { return }
+            self.phase = .over
+            PartyFX.play(.win)
+        }
+    }
+
+    func rematch() {
+        ticket += 1
+        starter = loser ?? (1 - starter)
+        board = FourBoard(first: starter)
+        phase = .playing
+    }
+
+    /// Leaving the game: nothing may fire afterwards.
+    func stop() {
+        ticket += 1
+    }
+
+    var nightResult: NightResult? {
+        guard let winner = winner, let loser = loser else { return nil }
+        return NightResult(game: "four", players: names, winners: [names[winner]], losers: [names[loser]])
+    }
+}
+
+// MARK: Screen
+
+struct FourRowView: View {
+    @Environment(AppModel.self) private var model
+    let game: FourGame
+    @State private var asking = false
+
+    var body: some View {
+        Group {
+            if game.phase == .over {
+                DuoOver(
+                    game: .four,
+                    title: game.winner.map { L("four.over.title", ["name": game.names[$0]]) } ?? L("four.over.draw"),
+                    detail: game.loser.map { L("four.over.detail", ["name": game.names[$0], "n": String(game.board.moves)]) } ?? L("four.over.draw.detail"),
+                    loser: game.loser.map { game.names[$0] },
+                    night: game.nightResult,
+                    again: { game.rematch() }
+                )
+            } else {
+                table
+            }
+        }
+        .frame(maxWidth: 620)
+        .onAppear {
+            Feedback.keepAwake(true)
+        }
+        .onDisappear {
+            Feedback.keepAwake(false)
+        }
+        .confirmationDialog(L("duo.quit.title"), isPresented: $asking, titleVisibility: .visible) {
+            Button(L("faceoff.quit.yes"), role: .destructive) {
+                model.endDuo()
+            }
+            Button(L("faceoff.quit.no"), role: .cancel) {}
+        }
+    }
+
+    private var table: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 12) {
+                Button {
+                    asking = true
+                } label: {
+                    Glyph("close", size: 18)
+                        .foregroundStyle(.white)
+                        .frame(width: 40, height: 40)
+                        .background(Theme.surface2, in: Circle())
+                        .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 2.5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("duo.quit.title"))
+                .accessibilityIdentifier("four-quit")
+                StickerIcon(name: HomeGame.four.icon, size: 44)
+                Text(HomeGame.four.title)
+                    .font(Theme.rounded(22, .black))
+                    .hardShadow(2)
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 10) {
+                chip(0)
+                chip(1)
+            }
+            Text(status)
+                .font(Theme.rounded(22, .black))
+                .multilineTextAlignment(.center)
+                .hardShadow(2)
+                .frame(maxWidth: .infinity, minHeight: 34)
+                .accessibilityIdentifier("four-status")
+            boardView
+            Text(L("four.hint"))
+                .font(Theme.rounded(14, .semibold))
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 18)
+        .padding(.top, 10)
+    }
+
+    private var status: String {
+        if let winner = game.winner { return L("four.win", ["name": game.names[winner]]) }
+        if game.board.isFull { return L("four.draw") }
+        return L("four.turn", ["name": game.names[game.board.turn]])
+    }
+
+    /// A player's name and color. The one whose turn it is lights up.
+    private func chip(_ side: Int) -> some View {
+        let active = game.board.turn == side && !game.board.isOver
+        return HStack(spacing: 8) {
+            Circle()
+                .fill(FaceOffLook.colors[side])
+                .frame(width: 22, height: 22)
+                .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 2.5))
+            Text(game.names[side])
+                .font(Theme.rounded(17, .black))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(active ? Theme.ink : .white)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .padding(.horizontal, 10)
+        .sticker(active ? Theme.gold : Theme.surface2, radius: 16, depth: active ? 4 : 2, line: 2.5)
+        .padding(.bottom, 4)
+        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: active)
+    }
+
+    /// Seven columns of six holes. A tap anywhere on a column drops a disc into it.
+    private var boardView: some View {
+        GeometryReader { geo in
+            let gap: CGFloat = 6
+            let across = CGFloat(FourBoard.columns)
+            let cell = max(20, (geo.size.width - 24 - gap * (across - 1)) / across)
+            HStack(spacing: gap) {
+                ForEach(0..<FourBoard.columns, id: \.self) { column in
+                    Button {
+                        game.drop(column)
+                    } label: {
+                        VStack(spacing: gap) {
+                            ForEach(0..<FourBoard.rows, id: \.self) { fromTop in
+                                disc(column, FourBoard.rows - 1 - fromTop, size: cell)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("four-col-\(column)")
+                }
+            }
+            .padding(12)
+            .sticker(Color(hex: "#3B2A9E"), radius: 24, depth: 6)
+            .animation(.easeIn(duration: 0.22), value: game.board)
+            .frame(width: geo.size.width, alignment: .center)
+        }
+        .aspectRatio(CGFloat(FourBoard.columns) / (CGFloat(FourBoard.rows) + 0.35), contentMode: .fit)
+    }
+
+    private func disc(_ column: Int, _ row: Int, size: CGFloat) -> some View {
+        let owner = game.board.owner(column, row)
+        let inLine = game.board.line.contains(FourBoard.Cell(column: column, row: row))
+        let dim = game.board.winner != nil && !inLine
+        return ZStack {
+            Circle()
+                .fill(Theme.ink.opacity(0.6))
+            if let owner = owner {
+                Circle()
+                    .fill(FaceOffLook.colors[owner])
+                    .overlay(Circle().strokeBorder(Color.white.opacity(0.4), lineWidth: 3).padding(5))
+                    .overlay(Circle().strokeBorder(inLine ? Theme.gold : Theme.ink, lineWidth: inLine ? 4.5 : 2.5))
+                    .opacity(dim ? 0.4 : 1)
+                    .transition(.offset(y: -size * CGFloat(FourBoard.rows - row)).combined(with: .opacity))
+            }
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+// MARK: Shared by the one-phone games for two
+
+/// The two ends of the phone, each in its player's color.
+struct DuoHalves: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [FaceOffLook.deep[1], FaceOffLook.colors[1]], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [FaceOffLook.colors[0], FaceOffLook.deep[0]], startPoint: .top, endPoint: .bottom)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// A small way out on the middle line, where nobody is tapping.
+struct DuoQuitButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        HStack {
+            Button(action: action) {
+                Glyph("close", size: 14)
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(Theme.ink.opacity(0.55), in: Circle())
+            }
+            .accessibilityLabel(L("duo.quit.title"))
+            .accessibilityIdentifier("duo-quit")
+            Spacer()
+        }
+        .padding(.leading, 8)
+    }
+}
+
+/// A player's name, a pip for every round won, and a short note such as the cards they have left.
+struct DuoBadge: View {
+    let name: String
+    let wins: Int
+    let toWin: Int
+    var note = ""
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(name)
+                .font(Theme.rounded(16, .black))
+                .lineLimit(1)
+            if toWin > 1 {
+                HStack(spacing: 4) {
+                    ForEach(0..<toWin, id: \.self) { pip in
+                        Circle()
+                            .fill(pip < wins ? Theme.gold : Color.white.opacity(0.25))
+                            .frame(width: 11, height: 11)
+                            .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 1.5))
+                    }
+                }
+            }
+            if !note.isEmpty {
+                Text(note)
+                    .font(Theme.rounded(13, .heavy))
+                    .opacity(0.85)
+                    .monospacedDigit()
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .stickerCapsule(Theme.ink.opacity(0.55), depth: 0, line: 2)
+    }
+}
+
+/// What the next round is and how to win it.
+struct DuoCard: View {
+    let title: String
+    let how: String
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text(title)
+                .font(Theme.rounded(30, .black))
+                .foregroundStyle(Theme.ink)
+            Text(how)
+                .font(Theme.rounded(15, .heavy))
+                .foregroundStyle(Theme.ink.opacity(0.75))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 16)
+        .sticker(Theme.paper, radius: 22, depth: 5)
+    }
+}
+
+/// The game is over: who won, what the loser has to do, and another go.
+struct DuoOver: View {
+    @Environment(AppModel.self) private var model
+    let game: HomeGame
+    let title: String
+    let detail: String
+    /// Nil when nobody lost.
+    let loser: String?
+    let night: NightResult?
+    let again: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                StickerIcon(name: game.icon, size: 120)
+                    .bob()
+                Text(title)
+                    .font(Theme.rounded(34, .black))
+                    .multilineTextAlignment(.center)
+                    .hardShadow(3)
+                    .accessibilityIdentifier("duo-over")
+                Text(detail)
+                    .font(Theme.rounded(16, .heavy))
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.center)
+                if let loser = loser {
+                    PunishmentCard(loser: loser, stakes: model.stakes, game: game.title)
+                }
+                Button(L("faceoff.over.again")) {
+                    model.tap()
+                    again()
+                }
+                .buttonStyle(BigButtonStyle.color(game.accent))
+                .accessibilityIdentifier("duo-again")
+                Button(L("faceoff.over.done")) {
+                    model.tap()
+                    model.endDuo()
+                }
+                .buttonStyle(BigButtonStyle.white)
+                .accessibilityIdentifier("duo-done")
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 20)
+            .padding(.top, 36)
+            .padding(.bottom, 28)
+        }
+        .onAppear {
+            if let night = night {
+                model.recordNight(night)
+            }
+        }
+    }
+}

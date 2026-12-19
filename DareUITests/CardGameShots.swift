@@ -198,6 +198,53 @@ final class CardGameShots: XCTestCase {
         playFaceOff()
     }
 
+    /// Opens one of the one-phone games for two from its row on Home and starts it.
+    private func startDuo(_ id: String) -> Bool {
+        ensurePlayers()
+        let poster = app.buttons["duo-" + id]
+        reveal(poster)
+        guard poster.waitForExistence(timeout: 4), poster.isHittable else { return false }
+        poster.tap()
+        guard app.buttons["faceoff-start"].waitForExistence(timeout: 5) else { return false }
+        pause()
+        shot(id + "-page")
+        return tapIf("faceoff-start")
+    }
+
+    /// Snap Race in the walkthrough is one short race that the bottom player is given after a look.
+    func testSnapRace() {
+        shotCount = 800
+        guard startDuo("snap") else { return }
+        let ready = app.buttons["snap-ready"]
+        guard ready.waitForExistence(timeout: 8) else { return }
+        pause(0.5)
+        shot("snap-intro")
+        ready.tap()
+        pause(1.8)
+        shot("snap-race")
+        guard there("duo-over", 15) else { return }
+        pause(1.2)
+        shot("snap-over")
+    }
+
+    /// Four in a Row: pink stacks one column while blue plays either side of it.
+    func testFourRow() {
+        shotCount = 900
+        guard startDuo("four") else { return }
+        guard app.buttons["four-col-3"].waitForExistence(timeout: 8) else { return }
+        for column in [3, 2, 3, 2, 3, 4] {
+            app.buttons["four-col-\(column)"].tap()
+            pause(0.4)
+        }
+        shot("four-play")
+        app.buttons["four-col-3"].tap()
+        pause(0.5)
+        shot("four-win")
+        guard there("duo-over", 8) else { return }
+        pause(1.2)
+        shot("four-over")
+    }
+
     /// In Sync sits on the Just the two of us row. Opened in a room with the pretend friends.
     func testInSync() {
         shotCount = 700

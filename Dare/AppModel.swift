@@ -78,6 +78,8 @@ final class AppModel {
     private(set) var party: PartyRoom?
     /// A match of Face Off in progress: two players on this one phone.
     private(set) var faceoff: FaceOffGame?
+    private(set) var snap: SnapGame?
+    private(set) var four: FourGame?
     /// Sends this phone's big screen to iPads and spare phones nearby that tapped Be the screen.
     /// Nil until someone taps Connect a screen.
     private(set) var caster: ScreenCaster?
@@ -367,6 +369,41 @@ final class AppModel {
     func endFaceOff() {
         faceoff?.stop()
         faceoff = nil
+    }
+
+    // MARK: The other one-phone games for two
+
+    /// A game for two on this phone is on screen.
+    var duoActive: Bool {
+        faceoff != nil || snap != nil || four != nil
+    }
+
+    /// Starts one of the one-phone games for two.
+    func startDuo(_ which: HomeGame, names: [String]) {
+        guard which != .faceoff else {
+            endDuo()
+            startFaceOff(names: names)
+            return
+        }
+        party?.close()
+        party = nil
+        game = nil
+        guess = nil
+        endDuo()
+        switch which {
+        case .snap: snap = SnapGame(names: names)
+        case .four: four = FourGame(names: names)
+        default: return
+        }
+        playSound("Start")
+    }
+
+    func endDuo() {
+        endFaceOff()
+        snap?.stop()
+        snap = nil
+        four?.stop()
+        four = nil
     }
 
     // MARK: Party games

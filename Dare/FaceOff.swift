@@ -847,7 +847,7 @@ private struct DuelCard: View {
     }
 }
 
-private struct CountNumber: View {
+struct CountNumber: View {
     let number: Int
 
     var body: some View {
@@ -860,7 +860,7 @@ private struct CountNumber: View {
     }
 }
 
-private struct ResultShout: View {
+struct ResultShout: View {
     let text: String
     let won: Bool
 
@@ -1206,9 +1206,10 @@ private struct FaceOffOver: View {
 
 // MARK: The page on Home
 
-/// What Face Off is, who is playing, and the button that starts it.
+/// The page of a one-phone game for two: what it is, who is playing, and the button that starts it.
 struct FaceOffSheet: View {
     @Environment(AppModel.self) private var model
+    var game = HomeGame.faceoff
     let onStart: ([String]) -> Void
     /// Which two of tonight's names are playing.
     @State private var picks = [0, 1]
@@ -1221,19 +1222,19 @@ struct FaceOffSheet: View {
     }
 
     var body: some View {
-        let accent = HomeGame.faceoff.accent
+        let accent = game.accent
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 ZStack(alignment: .bottomLeading) {
                     RoundedRectangle(cornerRadius: 28, style: .continuous)
-                        .fill(LinearGradient(colors: [accent, HomeGame.faceoff.accent2], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .fill(LinearGradient(colors: [accent, game.accent2], startPoint: .topLeading, endPoint: .bottomTrailing))
                         .overlay(alignment: .topTrailing) {
-                            StickerIcon(name: HomeGame.faceoff.icon, size: 130)
+                            StickerIcon(name: game.icon, size: 130)
                                 .bob()
                                 .padding(16)
                         }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(HomeGame.faceoff.title)
+                        Text(game.title)
                             .font(Theme.rounded(36, .black))
                             .hardShadow(3)
                         Text(L("faceoff.players"))
@@ -1245,7 +1246,7 @@ struct FaceOffSheet: View {
                 .frame(height: 200)
                 .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Theme.ink, lineWidth: 3.5))
                 .padding(.bottom, 4)
-                Text(HomeGame.faceoff.tagline)
+                Text(game.tagline)
                     .font(Theme.rounded(18, .heavy))
                     .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 10) {
@@ -1256,7 +1257,7 @@ struct FaceOffSheet: View {
                                 .foregroundStyle(Theme.ink)
                                 .frame(width: 28, height: 28)
                                 .background(Theme.gold, in: Circle())
-                            Text(L("faceoff.how\(step)"))
+                            Text(L("\(game.rawValue).how\(step)"))
                                 .font(Theme.rounded(15, .semibold))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -1277,7 +1278,7 @@ struct FaceOffSheet: View {
                 }
                 .buttonStyle(BigButtonStyle.color(accent))
                 .accessibilityIdentifier("faceoff-start")
-                Text(L("faceoff.start.detail"))
+                Text(L("\(game.rawValue).start.detail"))
                     .font(Theme.rounded(13, .semibold))
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1313,6 +1314,12 @@ struct FaceOffSheet: View {
         }
     }
 
+    /// The ends of the phone, or the disc colors in a game played side by side.
+    private func seatLabel(_ seat: Int) -> String {
+        if game == .four { return seat == 0 ? "faceoff.side.bottom" : "faceoff.side.top" }
+        return seat == 0 ? "faceoff.end.bottom" : "faceoff.end.top"
+    }
+
     private func seat(_ seat: Int) -> some View {
         Button {
             let count = model.prefs.names.count
@@ -1323,7 +1330,7 @@ struct FaceOffSheet: View {
             picks[seat] = next
         } label: {
             VStack(spacing: 2) {
-                Text(L(seat == 0 ? "faceoff.end.bottom" : "faceoff.end.top").uppercased())
+                Text(L(seatLabel(seat)).uppercased())
                     .font(Theme.rounded(10.5, .black))
                     .opacity(0.8)
                 Text(names[seat])

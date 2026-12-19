@@ -362,6 +362,34 @@ ICONS = {
         line('<path d="M86 50 L86 62 M98 50 L98 62"/>', 4),
         fill('<path d="M60 22 L64 48 L78 40 L68 60 L82 68 L64 70 L60 98 L56 70 L38 68 L52 60 L42 40 L56 48 Z"/>', YELLOW),
     ]),
+    # Snap Race: two cards and a bolt of speed
+    "game-snap": (-6, [
+        fill('<rect x="12" y="28" width="52" height="72" rx="9" transform="rotate(-12 38 64)"/>', WHITE),
+        fill('<rect x="54" y="24" width="52" height="72" rx="9" transform="rotate(10 80 60)"/>', CREAM),
+        detail('<circle cx="24" cy="46" r="6"/>', RED),
+        detail('<circle cx="92" cy="80" r="6"/>', INK),
+        fill('<path d="M70 12 L44 62 L60 62 L50 108 L88 50 L71 50 L82 12 Z"/>', YELLOW),
+    ]),
+    # Four in a Row: a board with a winning slant of four
+    "game-four": (-4, [
+        fill('<rect x="8" y="8" width="104" height="104" rx="18"/>', BLUE),
+        detail('<circle cx="26" cy="26" r="9"/>', INK, 0.45),
+        detail('<circle cx="49" cy="26" r="9"/>', INK, 0.45),
+        detail('<circle cx="72" cy="26" r="9"/>', INK, 0.45),
+        detail('<circle cx="26" cy="49" r="9"/>', INK, 0.45),
+        detail('<circle cx="49" cy="49" r="9"/>', INK, 0.45),
+        detail('<circle cx="95" cy="49" r="9"/>', INK, 0.45),
+        detail('<circle cx="26" cy="72" r="9"/>', INK, 0.45),
+        detail('<circle cx="95" cy="72" r="9"/>', INK, 0.45),
+        fill('<circle cx="26" cy="95" r="9"/>', PINK),
+        fill('<circle cx="49" cy="72" r="9"/>', PINK),
+        fill('<circle cx="72" cy="49" r="9"/>', PINK),
+        fill('<circle cx="95" cy="26" r="9"/>', PINK),
+        fill('<circle cx="49" cy="95" r="9"/>', YELLOW),
+        fill('<circle cx="72" cy="95" r="9"/>', YELLOW),
+        fill('<circle cx="95" cy="95" r="9"/>', YELLOW),
+        fill('<circle cx="72" cy="72" r="9"/>', YELLOW),
+    ]),
     # In Sync: two hearts that overlap
     "game-sync": (-6, [
         fill('<path d="M44 96 C22 78 6 64 6 44 C6 30 16 20 28 20 C36 20 41 24 44 30 C47 24 52 20 60 20 C72 20 82 30 82 44 C82 64 66 78 44 96 Z"/>', PINK),

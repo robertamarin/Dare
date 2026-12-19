@@ -11,7 +11,7 @@ struct ContentView: View {
     }
 
     private var screen: Screen {
-        if model.faceoff != nil { return .faceoff }
+        if model.duoActive { return .faceoff }
         if model.party != nil { return .party }
         if model.guess != nil { return .guess }
         guard let game = model.game else { return .home }
@@ -48,7 +48,13 @@ struct ContentView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let faceoff = model.faceoff {
+        if let snap = model.snap {
+            SnapRaceView(game: snap)
+                .transition(.opacity)
+        } else if let four = model.four {
+            FourRowView(game: four)
+                .transition(.opacity)
+        } else if let faceoff = model.faceoff {
             // Face Off uses the whole screen: a player sits at each end of it.
             FaceOffView(game: faceoff)
                 .transition(.opacity)
