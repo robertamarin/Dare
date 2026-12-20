@@ -88,13 +88,26 @@ jobs:
             -derivedDataPath build/derived \
             -only-testing:DareTests \
             CODE_SIGNING_ALLOWED=NO \
-            2>&1 | grep -E "error:|failed|crash|Restarting|Executed|TEST (SUCCEEDED|FAILED)|Test Suite 'DareTests'"
+            2>&1 | tee build/unit-full.log | grep -E "error:|failed|crash|Restarting|Executed|skipped|NETWORK TEST|TEST (SUCCEEDED|FAILED)|Test Suite 'DareTests'"
+
+      # The short version of the unit tests, readable while the photographs are still being taken.
+      - name: Keep the unit test summary
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p unit
+          grep -E "error:|failed|crash|Executed|skipped|NETWORK TEST|TEST (SUCCEEDED|FAILED)" build/unit-full.log > unit/summary.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-test-summary
+          path: unit
 
       # The card games get their pictures first: they are quick, and the App Store set needs them.
       - name: Photograph the card games
         if: steps.unit.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 45
+        timeout-minutes: 55
         shell: bash -eo pipefail {0}
         run: |
           xcodebuild test \

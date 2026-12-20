@@ -660,12 +660,16 @@ final class CardGameShots: XCTestCase {
             reveal(vote)
             vote.tap()
         }
-        let choice = firstStarting("choice-")
+        // A name, not the button under the names, which also starts with "choice-".
+        let choice = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'choice-' AND identifier != 'choice-confirm'")
+        ).firstMatch
         guard choice.waitForExistence(timeout: 8) else { return }
         pause()
         shot("crowd-vote")
         choice.tap()
-        pause(0.4)
+        pause(0.6)
+        shot("crowd-vote-picked")
         if !tapIf("choice-confirm") {
             // The button sits at the very bottom of a long list of names.
             app.swipeUp()
