@@ -168,6 +168,8 @@ struct HomeView: View {
     @State private var showSpicy = false
     /// The game picked on the All games page: its page opens on top of that one.
     @State private var browsePick: HomeGame? = nil
+    /// The badges just earned, while the notice about them is up.
+    @State private var badgeToast: [AppModel.Badge] = []
     /// A shelf to scroll to once the All games page has closed.
     @State private var pendingShelf: String? = nil
     @FocusState private var nameFocused: Bool
@@ -222,6 +224,24 @@ struct HomeView: View {
             if model.needsNews, sheet == nil {
                 model.finishNews()
                 sheet = .news
+            }
+            // Back from a game, or just opened: any badge earned since the last look.
+            let earned = model.claimBadges()
+            if !earned.isEmpty, sheet == nil, !AppModel.isUITest {
+                PartyFX.play(.win)
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.65)) {
+                    badgeToast = earned
+                }
+                try? await Task.sleep(for: .milliseconds(4200))
+                withAnimation(.easeInOut(duration: 0.3)) {
+                    badgeToast = []
+                }
+            }
+        }
+        .overlay(alignment: .top) {
+            if let badge = badgeToast.first {
+                badgeNotice(badge, count: badgeToast.count)
+                    .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
         .sheet(item: $sheet) { item in
@@ -688,6 +708,36 @@ struct HomeView: View {
         }
         .padding(.horizontal, 20)
         .padding(.top, 18)
+    }
+
+    /// "Badge earned": drops in from the top of Home, and a tap opens the Scoreboard.
+    private func badgeNotice(_ badge: AppModel.Badge, count: Int) -> some View {
+        Button {
+            model.tap()
+            badgeToast = []
+            sheet = .scores
+        } label: {
+            HStack(spacing: 10) {
+                BadgeMedal(badge: badge, earned: true, size: 40)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(L("badge.earned"))
+                        .font(Theme.rounded(11.5, .heavy))
+                        .opacity(0.7)
+                    Text(count == 1 ? badge.title : L("badge.earned.many", ["n": String(count)]))
+                        .font(Theme.rounded(17, .black))
+                        .lineLimit(1)
+                }
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.leading, 9)
+            .padding(.trailing, 20)
+            .padding(.vertical, 6)
+            .stickerCapsule(Theme.paper, depth: 4)
+            .padding(.bottom, 4)
+        }
+        .buttonStyle(.press)
+        .padding(.top, 6)
+        .accessibilityIdentifier("badge-notice")
     }
 
     /// One of the two small tiles under the Tonight card.

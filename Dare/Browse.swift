@@ -228,6 +228,25 @@ struct WhatsNewView: View {
     }
 }
 
+/// A badge's medal: gold with its picture once earned, dark with a lock until then.
+struct BadgeMedal: View {
+    let badge: AppModel.Badge
+    let earned: Bool
+    var size: CGFloat = 58
+
+    var body: some View {
+        Glyph(earned ? badge.glyph : "lock", size: size * 0.46)
+            .foregroundStyle(earned ? Theme.ink : Color.white.opacity(0.5))
+            .frame(width: size, height: size)
+            .background(earned ? Theme.gold : Theme.ink.opacity(0.55), in: Circle())
+            .overlay(Circle().strokeBorder(Color.white.opacity(earned ? 0.55 : 0), lineWidth: 2).padding(size * 0.09))
+            .overlay(Circle().strokeBorder(Theme.ink, lineWidth: max(2, size * 0.055)))
+            .background(Circle().fill(Theme.ink).offset(y: size * 0.07))
+            .padding(.bottom, size * 0.07)
+            .accessibilityHidden(true)
+    }
+}
+
 extension AppModel {
     /// The color a player wears on Home: pink and blue for the first two, as in the games for two.
     static func playerColor(_ index: Int) -> Color {
@@ -246,7 +265,14 @@ struct ScoreboardView: View {
         let played = Array(model.mostPlayed.prefix(5))
         let rivalries = Array(model.rivalries.prefix(8))
         let top = max(1, played.first?.count ?? 1)
-        return SheetScaffold(title: L("scores.title"), tall: true) {
+        return scaffold(played: played, rivalries: rivalries, top: top)
+            .onAppear {
+                model.claimBadges()
+            }
+    }
+
+    private func scaffold(played: [AppModel.PlayCount], rivalries: [AppModel.Rivalry], top: Int) -> some View {
+        SheetScaffold(title: L("scores.title"), tall: true) {
             if played.isEmpty && rivalries.isEmpty {
                 VStack(spacing: 12) {
                     Glyph("trophy", size: 64)
@@ -283,6 +309,21 @@ struct ScoreboardView: View {
                     }
                 }
             }
+            header(L("scores.badges", [
+                "n": String(AppModel.Badge.allCases.filter { model.hasEarned($0) }.count),
+                "of": String(AppModel.Badge.allCases.count)
+            ]))
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: 10, alignment: .top),
+                    GridItem(.flexible(), spacing: 10, alignment: .top)
+                ],
+                spacing: 10
+            ) {
+                ForEach(AppModel.Badge.allCases) { badge in
+                    badgeCard(badge)
+                }
+            }
             Button(L("scores.done")) {
                 onDone()
             }
@@ -290,6 +331,42 @@ struct ScoreboardView: View {
             .padding(.top, 12)
             .accessibilityIdentifier("scores-done")
         }
+    }
+
+    /// A badge: its medal, its name, how to earn it and how far along it is.
+    private func badgeCard(_ badge: AppModel.Badge) -> some View {
+        let earned = model.hasEarned(badge)
+        return VStack(spacing: 5) {
+            BadgeMedal(badge: badge, earned: earned)
+            Text(badge.title)
+                .font(Theme.rounded(14, .black))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(badge.how)
+                .font(Theme.rounded(11.5, .semibold))
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .frame(minHeight: 30, alignment: .top)
+            Text(earned ? L("badge.done") : String(model.progress(badge)) + " / " + String(badge.goal))
+                .font(Theme.rounded(11.5, .black))
+                .monospacedDigit()
+                .foregroundStyle(earned ? Theme.ink : .white)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 3)
+                .background(earned ? Theme.gold : Theme.ink.opacity(0.55), in: Capsule())
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 8)
+        .sticker(Theme.surface2, radius: 20, depth: 4)
+        .padding(.bottom, 4)
+        .opacity(earned ? 1 : 0.82)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(badge.title + ". " + badge.how + (earned ? " " + L("badge.done") : ""))
+        .accessibilityIdentifier("badge-" + badge.rawValue)
     }
 
     private func header(_ text: String) -> some View {

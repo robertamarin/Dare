@@ -34,6 +34,8 @@ struct Preferences: Codable, Equatable {
     var favorites: [String] = []
     /// How many times each game has been started on this phone, for the Scoreboard.
     var plays: [String: Int] = [:]
+    /// The badges earned on this phone. Once earned, a badge stays.
+    var badges: [String] = []
     /// The last What's new page this phone saw. A new install starts up to date.
     var seenNews = Preferences.news
 
@@ -69,6 +71,7 @@ struct Preferences: Codable, Equatable {
         rivalry = (try? values.decodeIfPresent([String: Int].self, forKey: .rivalry)) ?? [:]
         favorites = (try? values.decodeIfPresent([String].self, forKey: .favorites)) ?? []
         plays = (try? values.decodeIfPresent([String: Int].self, forKey: .plays)) ?? [:]
+        badges = (try? values.decodeIfPresent([String].self, forKey: .badges)) ?? []
         // Settings saved before What's new existed: only a phone that has been here before has news.
         seenNews = (try? values.decodeIfPresent(String.self, forKey: .seenNews)) ?? (beenHere ? "" : Preferences.news)
     }
@@ -527,6 +530,73 @@ final class AppModel {
 
     var totalPlays: Int {
         prefs.plays.values.reduce(0, +)
+    }
+
+    // MARK: Badges
+
+    /// Something to earn by playing. Each one has a number to reach.
+    enum Badge: String, CaseIterable, Identifiable {
+        case first, regular, legend, explorer, pairs, duelist, nemesis, collector
+
+        var id: String { rawValue }
+
+        var goal: Int {
+            switch self {
+            case .first: return 1
+            case .regular: return 10
+            case .legend: return 50
+            case .explorer: return 5
+            case .pairs: return HomeGame.allCases.filter { $0.isDuo }.count
+            case .duelist: return 5
+            case .nemesis: return 10
+            case .collector: return 3
+            }
+        }
+
+        /// The one-color picture on its medal.
+        var glyph: String {
+            switch self {
+            case .first: return "play"
+            case .regular: return "flame"
+            case .legend: return "crown"
+            case .explorer: return "dice"
+            case .pairs: return "people"
+            case .duelist: return "thumbsup"
+            case .nemesis: return "trophy"
+            case .collector: return "heart-fill"
+            }
+        }
+
+        var title: String { L("badge." + rawValue) }
+        var how: String { L("badge." + rawValue + ".how", ["n": String(goal)]) }
+    }
+
+    /// How far along a badge is, never past its goal.
+    func progress(_ badge: Badge) -> Int {
+        let value: Int
+        switch badge {
+        case .first, .regular, .legend: value = totalPlays
+        case .explorer: value = mostPlayed.count
+        case .pairs: value = mostPlayed.filter { $0.game.isDuo }.count
+        case .duelist: value = prefs.rivalry.values.reduce(0, +)
+        case .nemesis: value = rivalries.first?.total ?? 0
+        case .collector: value = favoriteGames.count
+        }
+        return min(max(0, value), badge.goal)
+    }
+
+    func hasEarned(_ badge: Badge) -> Bool {
+        prefs.badges.contains(badge.rawValue)
+    }
+
+    /// Hands out every badge whose goal has been reached since the last look, and says which.
+    @discardableResult
+    func claimBadges() -> [Badge] {
+        let fresh = Badge.allCases.filter { !hasEarned($0) && progress($0) >= $0.goal }
+        if !fresh.isEmpty {
+            prefs.badges.append(contentsOf: fresh.map(\.rawValue))
+        }
+        return fresh
     }
 
     /// A saved name as it is written on Home, or with a capital when that player has gone.

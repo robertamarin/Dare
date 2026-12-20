@@ -1407,6 +1407,46 @@ final class DuoGamesTests: XCTestCase {
         _ = AppModel.playerColor(-1)
     }
 
+    func testBadgesAreEarnedOnceAndKept() throws {
+        let model = try freshModel()
+        XCTAssertTrue(model.claimBadges().isEmpty)
+        XCTAssertEqual(model.progress(.first), 0)
+
+        // The first game earns the first badge, once.
+        model.notePlayed(.four)
+        XCTAssertEqual(model.claimBadges(), [.first])
+        XCTAssertTrue(model.hasEarned(.first))
+        XCTAssertTrue(model.claimBadges().isEmpty)
+
+        // Three hearts earn Collector, and taking a heart back does not take the badge.
+        model.toggleFavorite(.four)
+        model.toggleFavorite(.blend)
+        XCTAssertEqual(model.progress(.collector), 2)
+        model.toggleFavorite(.fuse)
+        XCTAssertEqual(model.claimBadges(), [.collector])
+        model.toggleFavorite(.fuse)
+        XCTAssertTrue(model.hasEarned(.collector))
+
+        // Progress never runs past the goal, and ten games is Regular.
+        for _ in 0..<12 {
+            model.notePlayed(.vanish)
+        }
+        XCTAssertEqual(model.progress(.regular), AppModel.Badge.regular.goal)
+        XCTAssertTrue(model.claimBadges().contains(.regular))
+        XCTAssertEqual(model.progress(.explorer), 2)
+
+        // Every badge has a name, a way to earn it and a picture that exists.
+        for badge in AppModel.Badge.allCases {
+            XCTAssertGreaterThan(badge.goal, 0)
+            XCTAssertFalse(badge.title.hasPrefix("badge."), badge.rawValue)
+            XCTAssertFalse(badge.how.hasPrefix("badge."), badge.rawValue)
+        }
+        for key in ["badge.earned", "badge.done", "scores.badges"] {
+            XCTAssertFalse(L(key).hasPrefix(key), key)
+        }
+        XCTAssertTrue(L("badge.earned.many", ["n": "3"]).contains("3"))
+    }
+
     func testPlayAgainRemembersTheLastGamesNewestFirst() throws {
         let model = try freshModel()
         XCTAssertTrue(model.recentGames.isEmpty)
