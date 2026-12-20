@@ -93,6 +93,7 @@ final class AppModel {
     let content: ContentStore
     let store: Store
     var prefs = Preferences()
+    @ObservationIgnored private var lastPick: HomeGame?
     private(set) var game: GameEngine?
     /// A game of No Peeking in progress. Never set at the same time as `game`.
     private(set) var guess: GuessGame?
@@ -435,6 +436,16 @@ final class AppModel {
     /// The games played lately, newest first.
     var recentGames: [HomeGame] {
         prefs.recent.compactMap { HomeGame(rawValue: $0) }
+    }
+
+    /// "Pick for us": a game that suits the number of names on the card, and not the one it
+    /// picked last time, so asking again gives another.
+    func pickGame() -> HomeGame? {
+        let pool = HomeGame.picks(players: prefs.names.count)
+        let others = pool.filter { $0 != lastPick }
+        let game = (others.isEmpty ? pool : others).randomElement()
+        lastPick = game
+        return game
     }
 
     /// The games with a heart, the newest heart first.

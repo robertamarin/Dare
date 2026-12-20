@@ -68,6 +68,23 @@ enum HomeGame: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The games that suit a group of this size, for "Pick for us". Two people get the games made
+    /// for two, a bigger group gets the party and card games it has enough players for, and with
+    /// fewer than two names on the card anything with a page of its own can come up.
+    static func picks(players: Int) -> [HomeGame] {
+        let paged = allCases.filter { $0.isDuo || $0.party != nil }
+        if players < 2 {
+            return paged
+        }
+        if players == 2 {
+            return forTwo.filter { paged.contains($0) }
+        }
+        return paged.filter { game in
+            guard let party = game.party else { return false }
+            return party.minPlayers <= players
+        }
+    }
+
     /// The newest batch of games. They wear a New tag until the next batch arrives.
     static let fresh: Set<HomeGame> = [.showdown, .yesno, .pairs, .boxes, .vanish, .flip, .fuse, .pits]
 
@@ -320,6 +337,7 @@ struct HomeView: View {
     /// Every group of games once, each under its own header, with the same gap between groups.
     @ViewBuilder
     private func gameSections(_ proxy: ScrollViewProxy) -> some View {
+        pickRow(proxy)
         favoriteShelf(proxy)
         recentShelf(proxy)
         partyShelf(proxy)
@@ -616,6 +634,40 @@ struct HomeView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("see-all-" + shelf.rawValue)
+    }
+
+    /// "Can't decide?": opens the page of a game that suits the number of names on the card.
+    private func pickRow(_ proxy: ScrollViewProxy) -> some View {
+        let count = model.prefs.names.count
+        return Button {
+            if let game = model.pickGame() {
+                open(game, proxy)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Glyph("dice", size: 24)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(L("home.pick"))
+                        .font(Theme.rounded(16, .black))
+                    Text(count < 2 ? L("home.pick.any") : L("home.pick.for", ["n": String(count)]))
+                        .font(Theme.rounded(12.5, .semibold))
+                        .opacity(0.8)
+                }
+                Spacer(minLength: 0)
+                Glyph("chevron", size: 14)
+                    .opacity(0.7)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .sticker(Theme.surface2, radius: 20, depth: 4)
+            .padding(.bottom, 4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home-pick")
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
     }
 
     /// Favorites: the games somebody gave a heart. Hidden until there is one.
@@ -1335,6 +1387,7 @@ struct PosterCard: View {
             .padding(.bottom, 6)
         }
         .buttonStyle(.plain)
+        .accessibilityValue(model.isFavorite(game) ? L("fav.is") : "")
         .contextMenu {
             Button(L(model.isFavorite(game) ? "fav.remove" : "fav.add")) {
                 model.toggleFavorite(game)

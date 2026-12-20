@@ -468,6 +468,12 @@ final class CardGameShots: XCTestCase {
     func testWelcomeAndBrowse() {
         shotCount = 1800
         ensurePlayers()
+        let pick = app.buttons["home-pick"]
+        if pick.waitForExistence(timeout: 3) {
+            reveal(pick)
+            pause()
+            shot("home-pick")
+        }
         let recent = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recent-'")).firstMatch
         if recent.waitForExistence(timeout: 2) {
             reveal(recent)

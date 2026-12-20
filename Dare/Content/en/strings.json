@@ -1928,5 +1928,9 @@
   "news.detail": "The {n} newest games in Dare Daddy.",
   "news.tap": "Tap one to try it.",
   "news.done": "Got it",
-  "options.about.news": "What's new"
+  "options.about.news": "What's new",
+  "home.pick": "Can't decide? Pick for us",
+  "home.pick.any": "Opens a game at random.",
+  "home.pick.for": "Opens a game that works for {n} players.",
+  "fav.is": "Favorite"
 }

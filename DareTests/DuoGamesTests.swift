@@ -1315,6 +1315,40 @@ final class DuoGamesTests: XCTestCase {
         XCTAssertTrue(L("news.detail", ["n": "8"]).contains("8"))
     }
 
+    func testPickForUsOnlyOffersGamesTheGroupCanPlay() throws {
+        for players in 0...12 {
+            let pool = HomeGame.picks(players: players)
+            XCTAssertFalse(pool.isEmpty, "\(players) players")
+            for game in pool {
+                XCTAssertTrue(game.isDuo || game.party != nil, "\(game) has no page to open")
+                if players == 2 {
+                    XCTAssertTrue(HomeGame.forTwo.contains(game), "\(game) is not for two")
+                }
+                if players > 2 {
+                    XCTAssertFalse(game.isDuo, "\(game) is for two, not \(players)")
+                    XCTAssertLessThanOrEqual(game.party?.minPlayers ?? 99, players, "\(game)")
+                }
+            }
+        }
+        XCTAssertFalse(HomeGame.picks(players: 3).contains(.night))
+        XCTAssertTrue(HomeGame.picks(players: 5).contains(.night))
+
+        // Asking twice in a row never opens the same game twice.
+        let model = try freshModel()
+        model.prefs.names = ["Sam", "Alex"]
+        var last = model.pickGame()
+        XCTAssertNotNil(last)
+        for _ in 0..<20 {
+            let next = model.pickGame()
+            XCTAssertNotEqual(next, last)
+            last = next
+        }
+        for key in ["home.pick", "home.pick.any", "fav.is"] {
+            XCTAssertFalse(L(key).hasPrefix(key), key)
+        }
+        XCTAssertTrue(L("home.pick.for", ["n": "4"]).contains("4"))
+    }
+
     func testPlayAgainRemembersTheLastGamesNewestFirst() throws {
         let model = try freshModel()
         XCTAssertTrue(model.recentGames.isEmpty)
