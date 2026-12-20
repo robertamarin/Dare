@@ -4561,6 +4561,49 @@ final class DareTests: XCTestCase {
         XCTAssertGreaterThan(PunchRules.voteSeconds(players: 24), 60)
     }
 
+    func testAWordGotAtTheBuzzerStillCounts() throws {
+        let names = ["Ann", "Bo", "Cy", "Di"]
+        let rules = try XCTUnwrap(FishbowlRules(players: names, words: (0..<40).map { "Idea \($0)" }))
+        act(rules, FishbowlRules.Action.start, from: 0)
+        for seat in 0..<4 {
+            act(rules, FishbowlRules.Action.fill(["\(names[seat]) 1", "\(names[seat]) 2", "\(names[seat]) 3"]), from: seat)
+        }
+        let giver = rules.giver
+        act(rules, FishbowlRules.Action.go, from: giver)
+        let turn = rules.view(for: giver)
+        let word = try XCTUnwrap(turn.word)
+        // Time runs out on the host just as the team shouts the word: the tap gets there late.
+        act(rules, FishbowlRules.Action.skipWaiting, from: 0)
+        XCTAssertEqual(rules.phase, .ready)
+        XCTAssertEqual(rules.scores.reduce(0, +), 0)
+        XCTAssertEqual(rules.remaining.count, 12)
+        act(rules, FishbowlRules.Action.got(turn.draw), from: giver)
+        XCTAssertEqual(rules.scores[turn.turnTeam.rawValue], 1, "it counts for the team that guessed it")
+        XCTAssertEqual(rules.remaining.count, 11, "and the slip is out of the bowl")
+        XCTAssertEqual(rules.view(for: 0).recap?.words, [word])
+        // Only once, and only from the clue giver who held it.
+        act(rules, FishbowlRules.Action.got(turn.draw), from: giver)
+        XCTAssertEqual(rules.scores.reduce(0, +), 1)
+
+        // The next turn ends the same way, but this tap comes far too late: after the next
+        // clue giver has started. It does not count.
+        let second = rules.giver
+        XCTAssertNotEqual(second, giver)
+        act(rules, FishbowlRules.Action.go, from: second)
+        let late = rules.view(for: second)
+        act(rules, FishbowlRules.Action.skipWaiting, from: 0)
+        let third = rules.giver
+        act(rules, FishbowlRules.Action.go, from: third)
+        act(rules, FishbowlRules.Action.got(late.draw), from: second)
+        XCTAssertEqual(rules.scores.reduce(0, +), 1)
+        // Nor does one from somebody who was not giving the clues.
+        act(rules, FishbowlRules.Action.skipWaiting, from: 0)
+        let last = rules.view(for: third)
+        act(rules, FishbowlRules.Action.got(last.draw), from: (third + 1) % 4)
+        XCTAssertEqual(rules.scores.reduce(0, +), 1)
+        XCTAssertGreaterThan(FishbowlRules.buzzerGrace, 1)
+    }
+
     func testFishbowlKeepsGoingWhenPeopleLeave() throws {
         let names = ["Ann", "Bo", "Cy", "Di"]
         let rules = try XCTUnwrap(FishbowlRules(players: names, words: (0..<40).map { "Idea \($0)" }, seconds: 0))

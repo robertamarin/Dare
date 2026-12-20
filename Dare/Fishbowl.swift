@@ -119,6 +119,9 @@ final class FishbowlRules: PartyRules {
     static let nextUpCount = 3
     /// A turn that carries on after a pause gets at least this many seconds.
     static let minResume = 10
+    /// A "Got it" tapped right at the buzzer can reach the host a moment after time ran out.
+    /// For this long after a turn ends, it still counts.
+    static var buzzerGrace: TimeInterval = 3
 
     /// Points a word scores: the last round counts double, so a team that's behind can catch up.
     static func worth(round: Int) -> Int {
@@ -172,6 +175,8 @@ final class FishbowlRules: PartyRules {
     private(set) var clock = 0
     private(set) var paused = false
     private var pausedLeft = 0
+    /// The slip that was in the clue giver's hand when the last turn ran out of time.
+    private var buzzer: (draw: Int, slip: Int, team: Team, round: Int, giver: Int, at: Date)?
 
     /// Slips each player drops in the bowl.
     let slipsEach: Int
@@ -323,6 +328,10 @@ final class FishbowlRules: PartyRules {
             guard phase == .ready, seat == giver, seats.contains(seat) else { return }
             startTurn()
         case let .got(number):
+            if phase == .ready {
+                scoreAtTheBuzzer(number, from: seat)
+                return
+            }
             guard phase == .turn, seat == giver, number == draw, let slip = current else { return }
             let team = turnTeam.rawValue
             let points = FishbowlRules.worth(round: round)
@@ -479,6 +488,7 @@ final class FishbowlRules: PartyRules {
     }
 
     private func startTurn() {
+        buzzer = nil
         turnNumber += 1
         turnStarted = Date()
         turnLimit = carry ?? turnSeconds
@@ -511,11 +521,44 @@ final class FishbowlRules: PartyRules {
         )
     }
 
+    /// The word the team shouted as the clock hit zero: the tap got here just after the turn
+    /// ended, so it still scores, once, as long as the next turn has not started.
+    private func scoreAtTheBuzzer(_ number: Int, from seat: Int) {
+        guard let late = buzzer, seat == late.giver, number == late.draw, round == late.round,
+              Date().timeIntervalSince(late.at) <= FishbowlRules.buzzerGrace,
+              let place = remaining.firstIndex(of: late.slip) else { return }
+        buzzer = nil
+        remaining.remove(at: place)
+        let points = FishbowlRules.worth(round: late.round)
+        scores[late.team.rawValue] += points
+        if roundScores.indices.contains(late.round - 1) {
+            roundScores[late.round - 1][late.team.rawValue] += points
+        }
+        if given.indices.contains(late.giver) {
+            given[late.giver] += 1
+        }
+        if let old = recap {
+            recap = Recap(team: old.team, giver: old.giver, words: old.words + [bowl[late.slip]], emptied: old.emptied, round: old.round, worth: old.worth)
+        }
+        // That was the last slip: the round is over, and the team already up starts the next one.
+        if remaining.isEmpty {
+            if round >= FishbowlRules.rounds {
+                finish()
+            } else {
+                round += 1
+                remaining = Array(bowl.indices).shuffled()
+                fresh = true
+            }
+        }
+    }
+
     /// Time is up: the word in hand goes back, and the other team is up.
     private func endTurn() {
+        buzzer = nil
         if let slip = current {
             remaining.append(slip)
             current = nil
+            buzzer = (draw: draw, slip: slip, team: turnTeam, round: round, giver: giver, at: Date())
         }
         recap = turnRecap(emptied: false)
         paused = false
@@ -576,6 +619,7 @@ final class FishbowlRules: PartyRules {
     }
 
     private func finish() {
+        buzzer = nil
         carry = nil
         paused = false
         if scores[0] == scores[1] {
