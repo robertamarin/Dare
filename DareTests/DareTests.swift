@@ -968,6 +968,18 @@ final class DareTests: XCTestCase {
             XCTAssertTrue(cards.allSatisfy { $0.text.count <= 36 }, info.id)
             XCTAssertEqual(Set(cards.map { $0.text.lowercased() }).count, cards.count, info.id)
         }
+        // The grown-up decks are guessed word for word with a phone on your forehead, so every
+        // card is a short thing everyone knows: four words at most, never a whole scene.
+        for id in ["peek-adult", "peek-dirty"] {
+            let cards = content.deck(id)?.cards ?? []
+            XCTAssertGreaterThanOrEqual(cards.count, 120, id)
+            for card in cards {
+                XCTAssertLessThanOrEqual(card.text.split(separator: " ").count, 4, card.text)
+                XCTAssertLessThanOrEqual(card.text.count, 24, card.text)
+            }
+            let short = cards.filter { $0.text.split(separator: " ").count <= 2 }.count
+            XCTAssertGreaterThanOrEqual(short * 10, cards.count * 8, id + ": most cards are one or two words")
+        }
         // No word cards in the dare decks, and the other way round.
         for info in content.manifest.decks where info.mode != .guess {
             XCTAssertFalse(content.deck(info.id)?.cards.contains { $0.kind == .word } ?? false, info.id)
