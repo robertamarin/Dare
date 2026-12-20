@@ -1978,5 +1978,7 @@
   "party.tooMany": "{game} seats {max}. Pick another",
   "blend.many": "{n} Imposters this round",
   "blend.many.detail": "None of them knows who the others are. You win or lose together.",
-  "blend.result.partner": "{name} was an Imposter too, and goes down with them."
+  "blend.result.partner": "{name} was an Imposter too, and goes down with them.",
+  "party.sending": "Sending",
+  "fishbowl.got.sent": "Got it, sending"
 }

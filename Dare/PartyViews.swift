@@ -193,6 +193,22 @@ struct PartyRootView: View {
             .accessibilityIdentifier("party-exit")
             Spacer(minLength: 0)
             // Small and tidy: the stakes are a flame you tap to read, the room is just a head count.
+            if room.lagging && room.stage == .playing {
+                // A tap is on its way and the host has not answered yet.
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .tint(Theme.ink)
+                        .scaleEffect(0.8)
+                    Text(L("party.sending"))
+                        .font(Theme.rounded(13, .black))
+                        .foregroundStyle(Theme.ink)
+                }
+                .padding(.horizontal, 12)
+                .frame(height: 40)
+                .stickerCapsule(Theme.gold)
+                .transition(.opacity)
+                .accessibilityIdentifier("party-sending")
+            }
             if !room.stakes.isEmpty {
                 StakesBadge(text: room.stakes)
             }

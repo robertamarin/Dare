@@ -79,7 +79,7 @@ final class NetLink: PartyLink {
     /// back in is quick and keeps the seat, while a dead line that looks alive loses taps.
     static let silence: TimeInterval = 9
     /// How long the other phone gets to answer when this one asks "still there?".
-    static let probeTimeout: TimeInterval = 3
+    static let probeTimeout: TimeInterval = 2
     /// How long a new connection may take to open at all.
     static let openTimeout: TimeInterval = 12
     /// How long it may sit waiting for a way through to the other phone.

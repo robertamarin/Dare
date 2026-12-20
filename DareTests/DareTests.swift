@@ -4418,6 +4418,11 @@ final class DareTests: XCTestCase {
         }
         XCTAssertLessThan(NetLink.silence, 12, "a dead line is noticed quickly")
         XCTAssertGreaterThan(PartyRoom.awayGrace, 0)
+        // A tap the host has not answered is noticed in about a second, and says so on screen.
+        XCTAssertLessThan(PartyRoom.ackWait + NetLink.probeTimeout, 4)
+        for key in ["party.sending", "fishbowl.got.sent"] {
+            XCTAssertFalse(L(key).hasPrefix(key), key)
+        }
     }
 
     func testAGroupCanFormBeforeAGameIsPicked() throws {

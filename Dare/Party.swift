@@ -397,6 +397,9 @@ final class PartyRoom {
     let mode: Mode
     private(set) var stage: Stage
     private(set) var players: [PartyPlayer] = []
+    /// Guest: a tap went out and the host has not answered yet. The room says so, so nobody
+    /// has to wonder whether a button worked.
+    private(set) var lagging = false
     private(set) var mySeat: Int
     private(set) var myName: String
     private(set) var roomName = ""
@@ -476,6 +479,9 @@ final class PartyRoom {
     static var awayGrace: TimeInterval = 6
     /// Guest: an unanswered action older than this is not sent again after getting back in.
     static let replayWindow: TimeInterval = 20
+    /// Guest: the host answers a tap at once. After this long with no answer the line is
+    /// checked right away, and a dead one is dropped so the phone can get back in.
+    static let ackWait: TimeInterval = 1.2
     /// Host: after this long off screen the room is opened again for certain on the way back.
     static let staleAfter: TimeInterval = 20
 
@@ -1015,6 +1021,12 @@ final class PartyRoom {
                 pending.removeFirst(pending.count - 24)
             }
             hostLink?.send(.act(id: lastActionID, data: action))
+            let sent = lastActionID
+            DispatchQueue.main.asyncAfter(deadline: .now() + PartyRoom.ackWait) { [weak self] in
+                guard let self = self, self.network, self.pending.contains(where: { $0.id == sent }) else { return }
+                self.lagging = true
+                self.hostLink?.probe()
+            }
         }
     }
 
@@ -1096,6 +1108,7 @@ final class PartyRoom {
         joined = nil
         views = [:]
         pending = []
+        lagging = false
         forfeit = ""
         stage = .finding
         finder?.wake()
@@ -1163,6 +1176,9 @@ final class PartyRoom {
             }
         case let .ack(id):
             pending.removeAll { $0.id <= id }
+            if pending.isEmpty {
+                lagging = false
+            }
         case let .refused(reason):
             refusal = reason
             stage = .refused
@@ -1175,6 +1191,7 @@ final class PartyRoom {
             game = PartyGame(rawValue: raw) ?? game
             views = [:]
             pending = []
+            lagging = false
             stage = .lobby
         case let .watching(raw):
             game = PartyGame(rawValue: raw) ?? game

@@ -717,6 +717,9 @@ struct FishbowlScreen: View {
     let ctx: PartyContext
     @State private var slips = Array(repeating: "", count: FishbowlRules.wordsEach)
     @State private var ideaPage = 0
+    /// The slip this phone already answered, by its draw number. The buttons rest until the
+    /// next slip arrives, so one tap is one answer and the clue giver can see it went.
+    @State private var answered: Int?
     /// When this phone saw the turn start, for the countdown.
     @State private var startedAt = Date()
     @FocusState private var typing: Bool
@@ -1415,9 +1418,11 @@ struct FishbowlScreen: View {
         }
         .frame(maxWidth: .infinity)
         .animation(.spring(response: 0.35, dampingFraction: 0.72), value: view.draw)
+        let waiting = answered == view.draw
         HStack(spacing: 12) {
             Button {
                 PartyFX.sound("skip")
+                answered = view.draw
                 send(.skip(view.draw))
             } label: {
                 Label(L("fishbowl.skip"), glyph: "undo")
@@ -1427,12 +1432,23 @@ struct FishbowlScreen: View {
             Button {
                 PartyFX.sound("ding")
                 PartyFX.tap()
+                answered = view.draw
                 send(.got(view.draw))
             } label: {
-                Label(L("fishbowl.got"), glyph: "check")
+                Label(L(waiting ? "fishbowl.got.sent" : "fishbowl.got"), glyph: "check")
             }
             .buttonStyle(BigButtonStyle.color(view.turnTeam.color))
             .accessibilityIdentifier("fishbowl-got")
+        }
+        .opacity(waiting ? 0.55 : 1)
+        .disabled(waiting)
+        .task(id: answered) {
+            // If the next slip has not come after a few seconds, the buttons wake up again.
+            guard let mine = answered else { return }
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if !Task.isCancelled && answered == mine {
+                answered = nil
+            }
         }
         ruleLine
         PartyNote(L("fishbowl.left", ["n": String(view.left)]))
