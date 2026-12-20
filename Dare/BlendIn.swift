@@ -207,6 +207,12 @@ final class BlendRules: PartyRules {
     /// And a real crowd gets three.
     static let threeImpostersFrom = 13
 
+    /// Names in a row: "Ben & Finn", or "Ben, Finn & Lena".
+    static func listed(_ names: [String]) -> String {
+        guard names.count > 2 else { return names.joined(separator: " & ") }
+        return names.dropLast().joined(separator: ", ") + " & " + names[names.count - 1]
+    }
+
     static func imposterCount(players: Int) -> Int {
         players >= threeImpostersFrom ? 3 : players >= twoImpostersFrom ? 2 : 1
     }
@@ -774,10 +780,10 @@ final class BlendRules: PartyRules {
             seen: seen.contains(seat),
             myVote: votes[seat],
             options: player && seat == caughtSeat && phase == .guess ? options : [],
-            fakerName: open && !fakers.isEmpty ? fakers.map { players[$0] }.joined(separator: " & ") : nil,
+            fakerName: open && !fakers.isEmpty ? BlendRules.listed(fakers.map { players[$0] }) : nil,
             fakerSeats: open ? fakers : [],
             caughtName: open || phase == .guess ? caughtSeat.map { players[$0] } : nil,
-            escapedName: open && !escaped.isEmpty ? escaped.joined(separator: " & ") : nil,
+            escapedName: open && !escaped.isEmpty ? BlendRules.listed(escaped) : nil,
             secret: open ? secret : nil,
             decoy: open && undercover && !fakers.isEmpty ? decoy : nil,
             caught: caught,

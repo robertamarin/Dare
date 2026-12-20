@@ -463,10 +463,10 @@
   "{name} didn't even know the word. You all got played by guesswork."
  ],
  "blend.escaped.two": [
-  "Two Imposters, zero caught. {name}, take a bow.",
-  "{name} ran a two person con and nobody noticed. Impressive.",
-  "Both Imposters walked. {name}, you two should start a business.",
-  "Double trouble: {name}. The room never stood a chance."
+  "No Imposter caught. {name}, take a bow.",
+  "{name} ran a con together and nobody noticed. Impressive.",
+  "Every Imposter walked. {name}, you should start a business.",
+  "Trouble in numbers: {name}. The room never stood a chance."
  ],
  "blend.escaped.tie": [
   "A tie! You couldn't agree, and {name} slipped out the back.",
