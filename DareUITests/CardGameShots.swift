@@ -665,18 +665,30 @@ final class CardGameShots: XCTestCase {
         pause()
         shot("crowd-vote")
         choice.tap()
-        tapIf("choice-confirm")
+        pause(0.4)
+        if !tapIf("choice-confirm") {
+            // The button sits at the very bottom of a long list of names.
+            app.swipeUp()
+            pause(0.6)
+            if !tapIf("choice-confirm") {
+                shot("crowd-vote-stuck")
+            }
+        }
         if there("blend-option", 6) {
             pause()
             shot("crowd-guess")
             tapIf("blend-option")
         }
-        guard there("blend-next", 40) else { return }
-        pause(3)
+        // The result waits behind a drumroll. Photograph whatever is there, so a stuck
+        // round shows up in the pictures instead of leaving none.
+        _ = there("blend-next", 40)
+        pause(4)
         shot("crowd-result")
-        reveal(el("blend-next"))
-        pause()
-        shot("crowd-result-votes")
+        for part in 1...4 {
+            app.swipeUp()
+            pause(0.8)
+            shot("crowd-result-\(part)")
+        }
     }
 
     // Sam hosts, so Sam is in the hot seat first and guesses about a friend in round two.

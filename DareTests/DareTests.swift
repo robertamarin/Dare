@@ -4609,6 +4609,44 @@ final class DareTests: XCTestCase {
         XCTAssertGreaterThan(FishbowlRules.buzzerGrace, 1)
     }
 
+    func testAPlayerTheHostTookOutDoesNotWalkBackIn() throws {
+        let room = PartyRoom(host: "Ann", device: "host", game: .blend, network: false)
+        let guests = ["Bo", "Cy", "Di"]
+        let links = guests.map { _ in WireLink() }
+        for (index, link) in links.enumerated() {
+            room.addLink(link)
+            link.onMessage?(.hello(name: guests[index], device: "phone-\(index)", version: PartyMessage.version))
+        }
+        // Every phone hears which game is on before it is welcomed, and again when one starts.
+        let told = try XCTUnwrap(links[0].sent.firstIndex(of: .game(0)))
+        let welcomed = try XCTUnwrap(links[0].sent.firstIndex(of: .welcome(seat: 1, room: room.roomName)))
+        XCTAssertLessThan(told, welcomed)
+        room.start()
+        XCTAssertTrue(links.allSatisfy { $0.sent.contains(.game(1)) })
+
+        // The host takes Bo out mid-game. Bo taps the room again under the same name, from the
+        // same phone: no seat, Bo watches until the next game.
+        room.remove(seat: 1)
+        XCTAssertFalse(room.players[1].connected)
+        let back = WireLink()
+        room.addLink(back)
+        back.onMessage?(.hello(name: "Bo", device: "phone-0", version: PartyMessage.version))
+        XCTAssertFalse(room.players[1].connected, "the seat the host emptied stays empty")
+        XCTAssertTrue(back.sent.contains(.watching(game: "blend")))
+
+        // An answer goes out before anything else, so a slow screen never makes a tap look lost.
+        links[1].sent = []
+        links[1].onMessage?(.act(id: 50, data: PartyCoder.encode(BlendRules.Action.seen)))
+        XCTAssertEqual(links[1].sent.first, .ack(50))
+
+        // The next game has the next number.
+        room.backToLobby()
+        room.start()
+        XCTAssertTrue(links[1].sent.contains(.game(2)))
+        let decoded = try JSONDecoder().decode(PartyMessage.self, from: JSONEncoder().encode(PartyMessage.game(7)))
+        XCTAssertEqual(decoded, .game(7))
+    }
+
     // MARK: Real rooms on the network
 
     /// Lets the network run until `done` is true, or time runs out.

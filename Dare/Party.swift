@@ -337,6 +337,9 @@ enum PartyMessage: Codable, Equatable {
     case act(id: Int, data: Data)
     /// Host to guest: every action up to this number has arrived.
     case ack(Int)
+    /// Host to guest: which game the room is on, counted up with every start. A phone that
+    /// was away when a new game began forgets the taps it still had waiting for the old one.
+    case game(Int)
     case bye
     /// The host closed the room.
     case closed
@@ -469,6 +472,10 @@ final class PartyRoom {
     @ObservationIgnored private var pausedAt: Date?
     /// Host: when each phone that is gone dropped out, by device id.
     @ObservationIgnored private var goneSince: [String: Date] = [:]
+    /// Host: seats the host took out during this game. They are not handed back by name.
+    @ObservationIgnored private var removedSeats: Set<Int> = []
+    /// Counts the games started in this room. Guests hear it and keep the last one they heard.
+    @ObservationIgnored private var gameNumber = 0
     /// Host: seats in the room being held for phones that dropped out, by device id.
     @ObservationIgnored private var seatWork: [String: DispatchWorkItem] = [:]
 
@@ -643,6 +650,7 @@ final class PartyRoom {
             if stage != .lobby {
                 // Coming back would give them this seat again; they start fresh instead.
                 devices[seat] = nil
+                removedSeats.insert(seat)
             }
             dropped(link, now: true)
             link.sendAndClose(.refused(reason: "removed"))
@@ -651,6 +659,7 @@ final class PartyRoom {
             sendRoster()
         } else {
             devices[seat] = nil
+            removedSeats.insert(seat)
             stopWaiting(for: seat)
         }
     }
@@ -777,6 +786,9 @@ final class PartyRoom {
         stage = .playing
         lastSent = [:]
         forgetDrops()
+        removedSeats = []
+        gameNumber += 1
+        broadcast(.game(gameNumber))
         setForfeit("")
         // A phone that blinked out just as the game started is dealt in. The game stops
         // waiting for it only if it stays gone.
@@ -808,6 +820,7 @@ final class PartyRoom {
         rules = nil
         stage = .lobby
         forgetDrops()
+        removedSeats = []
         setForfeit("")
         views = [:]
         tableView = nil
@@ -913,6 +926,8 @@ final class PartyRoom {
             }
             links[seat] = link
             lastSent[seat] = nil
+            // Which game is on comes first, so the phone knows which of its waiting taps still count.
+            link.send(.game(gameNumber))
             link.send(.welcome(seat: seat, room: roomName))
             link.send(.stakes(stakes))
             if !forfeit.isEmpty {
@@ -935,6 +950,9 @@ final class PartyRoom {
         case let .act(id, data):
             guard let seat = seat(of: link) else { return }
             let device = devices[seat] ?? ""
+            // Answered first, ahead of the new screens, so a big screen on a slow line never makes
+            // a tap look lost.
+            link.send(.ack(id))
             // Sent again after a drop, but it did arrive the first time: answer, don't repeat it.
             if id > (lastAct[device] ?? 0) {
                 lastAct[device] = id
@@ -943,7 +961,6 @@ final class PartyRoom {
                     refresh()
                 }
             }
-            link.send(.ack(id))
         case .bye:
             link.onClose = nil
             dropped(link, now: true)
@@ -1034,7 +1051,9 @@ final class PartyRoom {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return nil }
         let matches = players.indices.filter {
+            // Not a seat the host emptied, and not one whose own phone may be back any second.
             $0 > 0 && $0 < rules.players.count && !players[$0].connected && links[$0] == nil
+                && !removedSeats.contains($0) && awayWork[$0] == nil
                 && players[$0].name.caseInsensitiveCompare(name) == .orderedSame
         }
         return matches.count == 1 ? matches[0] : nil
@@ -1105,6 +1124,9 @@ final class PartyRoom {
             if pending.count > 24 {
                 pending.removeFirst(pending.count - 24)
             }
+            // While this phone is getting back in, the tap waits its turn: everything goes out in
+            // order once the host says welcome.
+            guard stage != .connecting, stage != .lost else { return }
             hostLink?.send(.act(id: lastActionID, data: action))
             let sent = lastActionID
             DispatchQueue.main.asyncAfter(deadline: .now() + PartyRoom.ackWait) { [weak self] in
@@ -1260,6 +1282,12 @@ final class PartyRoom {
                 hostLink?.send(.act(id: item.id, data: item.data))
             }
             if pending.isEmpty {
+                lagging = false
+            }
+        case let .game(number):
+            if number != gameNumber {
+                gameNumber = number
+                pending = []
                 lagging = false
             }
         case let .ack(id):

@@ -1295,13 +1295,26 @@ struct BlendScreen: View {
             )
             .partyPop(delay: start + 1.1)
         }
+        // In a crowd the lists below run long, so the host's buttons come first.
+        let crowded = view.voters.count > BlendScreen.crowdFrom
+        if crowded {
+            hostNext
+        }
         PartySection(L(view.double ? "blend.gains.double" : "blend.gains"))
         if view.gains.isEmpty {
             PartyNote(L("blend.gain.none"))
         }
-        ForEach(Array(view.gains.enumerated()), id: \.element.id) { item in
-            gainRow(item.element)
-                .partyPop(delay: start + 1.2 + Double(item.offset) * 0.15)
+        if crowded {
+            // One row for everyone who scored the same way, instead of twenty rows saying the same thing.
+            ForEach(Array(gainGroups.enumerated()), id: \.element.id) { item in
+                gainGroupRow(item.element)
+                    .partyPop(delay: start + 1.2 + Double(item.offset) * 0.15)
+            }
+        } else {
+            ForEach(Array(view.gains.enumerated()), id: \.element.id) { item in
+                gainRow(item.element)
+                    .partyPop(delay: start + 1.2 + Double(item.offset) * 0.15)
+            }
         }
         PartyNote(L("blend.points"))
         if !counted {
@@ -1309,6 +1322,17 @@ struct BlendScreen: View {
         }
         PartySection(L("party.scores"))
         PartyScores(scores: view.scores, color: PartyGame.blend.accent)
+        if !crowded {
+            hostNext
+        }
+    }
+
+    /// More players than this and the result page is laid out for a crowd.
+    static let crowdFrom = 8
+
+    /// The host moves the game on. Everyone else is told who they are waiting for.
+    @ViewBuilder
+    private var hostNext: some View {
         if ctx.isHost {
             let last = view.round >= view.rounds
             let toFinal = view.round + 1 == view.rounds
@@ -1757,6 +1781,45 @@ struct BlendScreen: View {
     }
 
     /// One line of points: how many, who, and why. This phone's own points are gold.
+    /// Everyone who scored the same points for the same reason, in the order they first appear.
+    private var gainGroups: [BlendGainGroup] {
+        var groups: [BlendGainGroup] = []
+        for gain in view.gains {
+            if let at = groups.firstIndex(where: { $0.reason == gain.reason && $0.points == gain.points }) {
+                groups[at].names.append(gain.name)
+                groups[at].mine = groups[at].mine || gain.seat == view.seat
+            } else {
+                groups.append(BlendGainGroup(reason: gain.reason, points: gain.points, names: [gain.name], mine: gain.seat == view.seat))
+            }
+        }
+        return groups
+    }
+
+    private func gainGroupRow(_ group: BlendGainGroup) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text("+" + String(group.points))
+                .font(Theme.rounded(22, .black))
+                .monospacedDigit()
+                .frame(minWidth: 46)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L("blend.gain." + group.reason.rawValue))
+                    .font(Theme.rounded(15, .heavy))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(group.names.joined(separator: ", "))
+                    .font(Theme.rounded(13, .semibold))
+                    .opacity(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(group.mine ? Theme.ink : .white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .sticker(group.mine ? Theme.gold : Theme.surface2, radius: 16, depth: 3, line: 2.5)
+        .padding(.bottom, 3)
+        .accessibilityElement(children: .combine)
+    }
+
     private func gainRow(_ gain: BlendRules.Gain) -> some View {
         let mine = gain.seat == view.seat
         return HStack(spacing: 12) {
@@ -1781,6 +1844,15 @@ struct BlendScreen: View {
         .padding(.bottom, 3)
         .accessibilityElement(children: .combine)
     }
+}
+
+/// Players who scored the same points for the same reason in a round.
+private struct BlendGainGroup: Identifiable {
+    let reason: BlendRules.Reason
+    let points: Int
+    var names: [String]
+    var mine: Bool
+    var id: String { reason.rawValue + String(points) }
 }
 
 /// One name on the vote count, with the people who voted for it.

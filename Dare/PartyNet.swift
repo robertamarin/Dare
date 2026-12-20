@@ -91,6 +91,8 @@ final class NetLink: PartyLink {
     private var waited = false
     private var lastHeard = Date()
     private var lastBeat = Date()
+    /// When this phone last asked "still there?" and is still waiting for the answer.
+    private var probeAsked: Date?
     private var timeout: DispatchWorkItem?
     var onMessage: ((PartyMessage) -> Void)?
     var onClose: (() -> Void)?
@@ -199,6 +201,13 @@ final class NetLink: PartyLink {
     private func heartbeat() {
         guard !closed else { return }
         let now = Date()
+        if probeAsked != nil {
+            // A direct question is out. Its answer decides, not how long this phone was asleep.
+            lastBeat = now
+            ping()
+            scheduleBeat()
+            return
+        }
         if now.timeIntervalSince(lastBeat) > NetLink.beat * 2 {
             // This phone was asleep, so the silence was ours. Give the other phone a fresh chance to answer.
             lastHeard = now
@@ -229,9 +238,14 @@ final class NetLink: PartyLink {
     func probe() {
         guard !closed, ready else { return }
         let asked = Date()
+        probeAsked = asked
         ping()
         DispatchQueue.main.asyncAfter(deadline: .now() + NetLink.probeTimeout) { [weak self] in
-            guard let self = self, !self.closed, self.lastHeard < asked else { return }
+            guard let self = self, !self.closed else { return }
+            if self.probeAsked == asked {
+                self.probeAsked = nil
+            }
+            guard self.lastHeard < asked else { return }
             self.finish()
         }
     }
