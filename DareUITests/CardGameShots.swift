@@ -488,6 +488,12 @@ final class CardGameShots: XCTestCase {
             app.swipeUp()
             pause()
             shot("options-about")
+            if tapIf("options-news", 3), there("news-done", 5) {
+                pause(1.0)
+                shot("whats-new")
+                tapIf("news-done")
+                pause(1.0)
+            }
             if tapIf("options-welcome", 3), there("welcome-next", 5) {
                 pause(1.0)
                 shot("welcome-games")
@@ -528,6 +534,9 @@ final class CardGameShots: XCTestCase {
         pause()
         guard tapIf("browse-fuse", 4), there("faceoff-start", 5) else { return }
         pause()
+        if tapIf("favorite-fuse", 3) {
+            pause()
+        }
         shot("browse-game-page")
         guard tapIf("faceoff-start"), app.buttons["fuse-key-A"].waitForExistence(timeout: 8) else { return }
         pause(0.5)

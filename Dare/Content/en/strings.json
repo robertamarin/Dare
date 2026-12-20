@@ -1919,5 +1919,14 @@
   "a11y.line.down": "Line down, column {c}, row {r}",
   "options.about.support": "Help and support",
   "options.about.privacy": "Privacy policy",
-  "options.about.promise": "No accounts, no ads and no tracking. Names, answers and videos stay on the phones in the room."
+  "options.about.promise": "No accounts, no ads and no tracking. Names, answers and videos stay on the phones in the room.",
+  "home.shelf.favorites": "Favorites",
+  "home.shelf.favorites.hint": "The games you gave a heart.",
+  "fav.add": "Add to favorites",
+  "fav.remove": "Remove from favorites",
+  "news.title": "What's new",
+  "news.detail": "The {n} newest games in Dare Daddy.",
+  "news.tap": "Tap one to try it.",
+  "news.done": "Got it",
+  "options.about.news": "What's new"
 }

@@ -7,6 +7,7 @@ struct OptionsView: View {
     @Environment(\.openURL) private var openURL
     @State private var askAge = false
     @State private var showWelcome = false
+    @State private var showNews = false
 
     var body: some View {
         @Bindable var model = model
@@ -111,6 +112,10 @@ struct OptionsView: View {
                         showWelcome = true
                     }
                     .accessibilityIdentifier("options-welcome")
+                    Button(L("options.about.news")) {
+                        showNews = true
+                    }
+                    .accessibilityIdentifier("options-news")
                     Button(L("options.about.rate")) {
                         openURL(AppLinks.review)
                     }
@@ -154,6 +159,11 @@ struct OptionsView: View {
         // On an iPad: a page-sized sheet with bigger type.
         .padSystemSheet()
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $showNews) {
+            WhatsNewView(onDone: {
+                showNews = false
+            })
+        }
         .fullScreenCover(isPresented: $showWelcome) {
             WelcomeView {
                 showWelcome = false

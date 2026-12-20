@@ -30,6 +30,13 @@ struct Preferences: Codable, Equatable {
     var seenWelcome = false
     /// Games for two won on this phone, filed under the winner's name then the loser's.
     var rivalry: [String: Int] = [:]
+    /// The games somebody gave a heart, the newest heart first, for the Favorites shelf on Home.
+    var favorites: [String] = []
+    /// The last What's new page this phone saw. A new install starts up to date.
+    var seenNews = Preferences.news
+
+    /// The name of the newest batch of games. Change it when the next batch arrives.
+    static let news = "eight-for-two"
 
     init() {}
 
@@ -58,6 +65,9 @@ struct Preferences: Codable, Equatable {
         let beenHere = !names.isEmpty || gamesFinished > 0
         seenWelcome = (try? values.decodeIfPresent(Bool.self, forKey: .seenWelcome)) ?? beenHere
         rivalry = (try? values.decodeIfPresent([String: Int].self, forKey: .rivalry)) ?? [:]
+        favorites = (try? values.decodeIfPresent([String].self, forKey: .favorites)) ?? []
+        // Settings saved before What's new existed: only a phone that has been here before has news.
+        seenNews = (try? values.decodeIfPresent(String.self, forKey: .seenNews)) ?? (beenHere ? "" : Preferences.news)
     }
 }
 
@@ -413,9 +423,36 @@ final class AppModel {
         prefs.seenWelcome = true
     }
 
+    /// What's new opens once, for people who had the app before the newest games arrived.
+    var needsNews: Bool {
+        !needsWelcome && prefs.seenNews != Preferences.news && !AppModel.isUITest
+    }
+
+    func finishNews() {
+        prefs.seenNews = Preferences.news
+    }
+
     /// The games played lately, newest first.
     var recentGames: [HomeGame] {
         prefs.recent.compactMap { HomeGame(rawValue: $0) }
+    }
+
+    /// The games with a heart, the newest heart first.
+    var favoriteGames: [HomeGame] {
+        prefs.favorites.compactMap { HomeGame(rawValue: $0) }
+    }
+
+    func isFavorite(_ game: HomeGame) -> Bool {
+        prefs.favorites.contains(game.rawValue)
+    }
+
+    /// Gives a game a heart, or takes it back.
+    func toggleFavorite(_ game: HomeGame) {
+        if let at = prefs.favorites.firstIndex(of: game.rawValue) {
+            prefs.favorites.remove(at: at)
+        } else {
+            prefs.favorites.insert(game.rawValue, at: 0)
+        }
     }
 
     /// Remembers that a game was started, for the Play again shelf.

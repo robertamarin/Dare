@@ -11,6 +11,7 @@ enum HomeSheet: Identifiable {
     case heat
     case duo(HomeGame)
     case browse(GameShelf)
+    case news
 
     var id: String {
         switch self {
@@ -21,6 +22,7 @@ enum HomeSheet: Identifiable {
         case .heat: return "heat"
         case .duo(let game): return "duo." + game.rawValue
         case .browse(let shelf): return "browse." + shelf.rawValue
+        case .news: return "news"
         case .shame: return "shame"
         case .age(let deckID): return "age." + deckID
         case .game(let game): return "game." + game.rawValue
@@ -184,6 +186,14 @@ struct HomeView: View {
             // A group that saved 18+ picks and opens the app already at Chill or Classic loses them too.
             if spicyHidden { dropHiddenDecks() }
         }
+        .task {
+            // After an update: the newest games, once, when Home has settled.
+            try? await Task.sleep(for: .milliseconds(700))
+            if model.needsNews, sheet == nil {
+                model.finishNews()
+                sheet = .news
+            }
+        }
         .sheet(item: $sheet) { item in
             sheetContent(item)
                 .environment(model)
@@ -310,6 +320,7 @@ struct HomeView: View {
     /// Every group of games once, each under its own header, with the same gap between groups.
     @ViewBuilder
     private func gameSections(_ proxy: ScrollViewProxy) -> some View {
+        favoriteShelf(proxy)
         recentShelf(proxy)
         partyShelf(proxy)
             .padding(.top, HomeView.gap)
@@ -605,6 +616,42 @@ struct HomeView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("see-all-" + shelf.rawValue)
+    }
+
+    /// Favorites: the games somebody gave a heart. Hidden until there is one.
+    @ViewBuilder
+    private func favoriteShelf(_ proxy: ScrollViewProxy) -> some View {
+        let games = model.favoriteGames
+        if !games.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                shelfHeader(L("home.shelf.favorites"), hint: L("home.shelf.favorites.hint"), accent: Theme.danger)
+                if pad != nil {
+                    shelfGrid(minimum: 120) {
+                        ForEach(games) { game in
+                            PosterCard(game: game, fill: true, tag: "fav") {
+                                open(game, proxy)
+                            }
+                        }
+                    }
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 14) {
+                            ForEach(games) { game in
+                                PosterCard(game: game, tag: "fav") {
+                                    open(game, proxy)
+                                }
+                                .shelfMotion()
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .contentMargins(.horizontal, 20, for: .scrollContent)
+                    .accessibilityIdentifier("shelf-favorites")
+                }
+            }
+            .padding(.top, HomeView.gap)
+            .id("shelf-favorites")
+        }
     }
 
     /// Play again: the games this phone played last, newest first. Hidden until there are two.
@@ -1030,6 +1077,17 @@ struct HomeView: View {
                 pickedPage(game)
                     .environment(model)
             }
+        case .news:
+            WhatsNewView(onOpen: { game in
+                model.tap()
+                browsePick = game
+            }, onDone: {
+                sheet = nil
+            })
+            .sheet(item: $browsePick) { game in
+                pickedPage(game)
+                    .environment(model)
+            }
         case .duo(let game):
             FaceOffSheet(game: game) { names in
                 sheet = nil
@@ -1206,6 +1264,7 @@ struct HeroCard: View {
 
 /// A tall poster for one game, in the party games shelf.
 struct PosterCard: View {
+    @Environment(AppModel.self) private var model
     let game: HomeGame
     /// Fills its column in the iPad's grid instead of a fixed width.
     var fill = false
@@ -1253,22 +1312,60 @@ struct PosterCard: View {
             )
             .contentShape(shape)
             .overlay(alignment: .topTrailing) {
-                if game.isNew {
-                    Text(L("home.tab.new"))
-                        .font(Theme.rounded(10, .black))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(Theme.danger, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: 2))
-                        .padding(9)
+                HStack(spacing: 5) {
+                    if model.isFavorite(game) {
+                        Glyph("heart-fill", size: 12)
+                            .foregroundStyle(Theme.danger)
+                            .frame(width: 22, height: 22)
+                            .background(.white, in: Circle())
+                            .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 2))
+                    }
+                    if game.isNew {
+                        Text(L("home.tab.new"))
+                            .font(Theme.rounded(10, .black))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Theme.danger, in: Capsule())
+                            .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: 2))
+                    }
                 }
+                .padding(9)
             }
             .padding(.bottom, 6)
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button(L(model.isFavorite(game) ? "fav.remove" : "fav.add")) {
+                model.toggleFavorite(game)
+            }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(tag + "-" + game.rawValue)
+    }
+}
+
+/// The heart on a game's page. A game with a heart sits on the Favorites shelf on Home.
+struct FavoriteButton: View {
+    @Environment(AppModel.self) private var model
+    let game: HomeGame
+
+    var body: some View {
+        let on = model.isFavorite(game)
+        Button {
+            model.tap()
+            model.toggleFavorite(game)
+        } label: {
+            Glyph(on ? "heart-fill" : "heart", size: 22)
+                .foregroundStyle(on ? Theme.danger : Theme.ink)
+                .frame(width: 44, height: 44)
+                .background(.white, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 3))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L(on ? "fav.remove" : "fav.add"))
+        .accessibilityIdentifier("favorite-" + game.rawValue)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -1381,6 +1478,12 @@ struct PartyGameSheet: View {
                 }
                 .frame(height: 200)
                 .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Theme.ink, lineWidth: 3.5))
+                .overlay(alignment: .topLeading) {
+                    if let home = HomeGame(rawValue: game.rawValue) {
+                        FavoriteButton(game: home)
+                            .padding(12)
+                    }
+                }
                 .padding(.bottom, 4)
                 Text(game.tagline)
                     .font(Theme.rounded(18, .heavy))

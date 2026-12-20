@@ -160,3 +160,70 @@ struct AllGamesView: View {
         .accessibilityIdentifier("browse-shelf-" + option.rawValue)
     }
 }
+
+/// What's new: the newest batch of games. It opens by itself once after an update, and any time
+/// from About in Options, where the games are only listed.
+struct WhatsNewView: View {
+    var onOpen: ((HomeGame) -> Void)? = nil
+    let onDone: () -> Void
+
+    static var games: [HomeGame] {
+        HomeGame.allCases.filter(\.isNew)
+    }
+
+    var body: some View {
+        SheetScaffold(title: L("news.title"), tall: true) {
+            Text(L("news.detail", ["n": String(WhatsNewView.games.count)]) + (onOpen == nil ? "" : " " + L("news.tap")))
+                .font(Theme.rounded(15, .semibold))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 10) {
+                ForEach(WhatsNewView.games) { game in
+                    if let onOpen {
+                        Button {
+                            onOpen(game)
+                        } label: {
+                            row(game, tappable: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("news-" + game.rawValue)
+                    } else {
+                        row(game, tappable: false)
+                            .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            .padding(.top, 4)
+            Button(L("news.done")) {
+                onDone()
+            }
+            .buttonStyle(BigButtonStyle.white)
+            .padding(.top, 10)
+            .accessibilityIdentifier("news-done")
+        }
+    }
+
+    private func row(_ game: HomeGame, tappable: Bool) -> some View {
+        HStack(spacing: 12) {
+            StickerIcon(name: game.icon, size: 54)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(game.title)
+                    .font(Theme.rounded(18, .black))
+                Text(game.tagline)
+                    .font(Theme.rounded(13, .semibold))
+                    .opacity(0.85)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: 0)
+            if tappable {
+                Glyph("chevron", size: 14)
+                    .opacity(0.7)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sticker(Theme.surface2, radius: 20, depth: 4)
+    }
+}

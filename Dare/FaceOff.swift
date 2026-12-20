@@ -1266,6 +1266,10 @@ struct FaceOffSheet: View {
                 }
                 .frame(height: 200)
                 .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Theme.ink, lineWidth: 3.5))
+                .overlay(alignment: .topLeading) {
+                    FavoriteButton(game: game)
+                        .padding(12)
+                }
                 .padding(.bottom, 4)
                 Text(game.tagline)
                     .font(Theme.rounded(18, .heavy))

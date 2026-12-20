@@ -1275,6 +1275,46 @@ final class DuoGamesTests: XCTestCase {
         return AppModel(defaults: defaults)
     }
 
+    func testFavoritesKeepTheNewestHeartFirstAndComeOffAgain() throws {
+        let model = try freshModel()
+        XCTAssertTrue(model.favoriteGames.isEmpty)
+        model.toggleFavorite(.four)
+        model.toggleFavorite(.blend)
+        XCTAssertEqual(model.favoriteGames, [.blend, .four])
+        XCTAssertTrue(model.isFavorite(.four))
+        model.toggleFavorite(.four)
+        XCTAssertEqual(model.favoriteGames, [.blend])
+        XCTAssertFalse(model.isFavorite(.four))
+
+        // Hearts are saved with the rest of the settings, and old settings read as no hearts.
+        let saved = try JSONEncoder().encode(model.prefs)
+        XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: saved).favorites, ["blend"])
+        XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: Data("{}".utf8)).favorites, [])
+        XCTAssertFalse(L("home.shelf.favorites").hasPrefix("home."))
+        XCTAssertFalse(L("fav.add").hasPrefix("fav."))
+    }
+
+    func testWhatsNewIsOnlyForPhonesThatHadTheAppBefore() throws {
+        XCTAssertEqual(Preferences().seenNews, Preferences.news)
+        let brandNew = try JSONDecoder().decode(Preferences.self, from: Data("{}".utf8))
+        XCTAssertEqual(brandNew.seenNews, Preferences.news)
+        let returning = try JSONDecoder().decode(Preferences.self, from: Data(#"{"names":["Sam"]}"#.utf8))
+        XCTAssertNotEqual(returning.seenNews, Preferences.news)
+
+        let model = try freshModel()
+        model.prefs = returning
+        model.finishNews()
+        XCTAssertEqual(model.prefs.seenNews, Preferences.news)
+        XCTAssertFalse(model.needsNews)
+
+        // The page lists the games that wear the New tag, and every line of it has words.
+        XCTAssertEqual(Set(WhatsNewView.games), HomeGame.fresh)
+        for key in ["news.title", "news.tap", "news.done", "options.about.news"] {
+            XCTAssertFalse(L(key).hasPrefix(key), key)
+        }
+        XCTAssertTrue(L("news.detail", ["n": "8"]).contains("8"))
+    }
+
     func testPlayAgainRemembersTheLastGamesNewestFirst() throws {
         let model = try freshModel()
         XCTAssertTrue(model.recentGames.isEmpty)
