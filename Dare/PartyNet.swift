@@ -74,9 +74,12 @@ struct FoundRoom: Identifiable, Equatable {
 /// One connection to another phone.
 final class NetLink: PartyLink {
     /// Each side pings the other this often...
-    static let beat: TimeInterval = 5
-    /// ...and gives up on a phone that has said nothing for this long.
-    static let silence: TimeInterval = 15
+    static let beat: TimeInterval = 3
+    /// ...and gives up on a phone that has said nothing for this long. Short, because getting
+    /// back in is quick and keeps the seat, while a dead line that looks alive loses taps.
+    static let silence: TimeInterval = 9
+    /// How long the other phone gets to answer when this one asks "still there?".
+    static let probeTimeout: TimeInterval = 3
     /// How long a new connection may take to open at all.
     static let openTimeout: TimeInterval = 12
     /// How long it may sit waiting for a way through to the other phone.
@@ -197,6 +200,11 @@ final class NetLink: PartyLink {
             finish()
             return
         }
+        ping()
+        scheduleBeat()
+    }
+
+    private func ping() {
         let metadata = NWProtocolWebSocket.Metadata(opcode: .ping)
         metadata.setPongHandler(.main) { [weak self] error in
             guard error == nil, let self = self else { return }
@@ -204,7 +212,19 @@ final class NetLink: PartyLink {
         }
         let context = NWConnection.ContentContext(identifier: "ping", metadata: [metadata])
         connection.send(content: Data("ping".utf8), contentContext: context, isComplete: true, completion: .idempotent)
-        scheduleBeat()
+    }
+
+    /// Asks the other phone "still there?" right now and lets go if no answer comes in a few
+    /// seconds. Used when the app comes back on screen: a line that died while the phone was
+    /// asleep can look alive for a long time otherwise.
+    func probe() {
+        guard !closed, ready else { return }
+        let asked = Date()
+        ping()
+        DispatchQueue.main.asyncAfter(deadline: .now() + NetLink.probeTimeout) { [weak self] in
+            guard let self = self, !self.closed, self.lastHeard < asked else { return }
+            self.finish()
+        }
     }
 
     private func receive() {

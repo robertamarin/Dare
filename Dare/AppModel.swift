@@ -709,18 +709,7 @@ final class AppModel {
         }
         party?.close()
         if phones {
-            let room = PartyRoom(host: hostName, device: partyDeviceID, game: partyGame, network: !AppModel.isUITest)
-            room.settings = partySettings
-            room.setStakes(stakes)
-            party = room
-            if AppModel.isUITest {
-                // The walkthrough has one simulator, so pretend friends join the room.
-                for (index, name) in ["Ava", "Ben", "Cleo", "Dev"].enumerated() {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3 * Double(index + 1)) { [weak room] in
-                        room?.addBot(BotLink(name: name, delay: 0.4))
-                    }
-                }
-            }
+            openRoom(with: partyGame)
         } else {
             guard let room = PartyRoom(pass: partyGame, names: prefs.names, content: content, settings: partySettings) else { return }
             room.setStakes(stakes)
@@ -753,6 +742,33 @@ final class AppModel {
         prefs.heat = heat
         party?.settings.wild = wildShare
         return .changed
+    }
+
+    /// The game a room opens on when the group gets together before picking one: the last party
+    /// game played on this phone, or Imposter the first time.
+    var openingGame: PartyGame {
+        prefs.recent.compactMap { PartyGame(rawValue: $0) }.first ?? .blend
+    }
+
+    /// Opens a room on this phone. With no game named, the group gets together first and the
+    /// host picks the game in the room: it starts on the last party game played here.
+    func openRoom(with picked: PartyGame? = nil) {
+        let partyGame = picked ?? openingGame
+        party?.close()
+        let room = PartyRoom(host: hostName, device: partyDeviceID, game: partyGame, network: !AppModel.isUITest)
+        room.settings = partySettings
+        room.setStakes(stakes)
+        party = room
+        if AppModel.isUITest {
+            // The walkthrough has one simulator, so pretend friends join the room.
+            for (index, name) in ["Ava", "Ben", "Cleo", "Dev"].enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3 * Double(index + 1)) { [weak room] in
+                    room?.addBot(BotLink(name: name, delay: 0.4))
+                }
+            }
+        }
+        game = nil
+        guess = nil
     }
 
     /// Looks for a friend's room nearby.

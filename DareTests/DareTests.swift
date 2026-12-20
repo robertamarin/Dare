@@ -1159,9 +1159,10 @@ final class DareTests: XCTestCase {
         act(rules, BlendRules.Action.vote(innocent), from: third)
         act(rules, BlendRules.Action.vote(third), from: innocent)
         XCTAssertEqual(rules.phase, .result)
-        XCTAssertEqual(rules.scores[faker], 2)
+        XCTAssertEqual(rules.scores[faker], BlendRules.escapePoints)
+        XCTAssertEqual(rules.view(for: 0).verdict, .imposters)
 
-        // A caught Faker who guesses the word scores one.
+        // A caught Faker who guesses the word wins the round too, and catching them scores nothing.
         act(rules, BlendRules.Action.next, from: 0)
         let second = rules.faker
         for seat in 0..<3 {
@@ -1174,8 +1175,73 @@ final class DareTests: XCTestCase {
         act(rules, BlendRules.Action.vote((second + 1) % 3), from: second)
         act(rules, BlendRules.Action.guess(rules.secret), from: second)
         XCTAssertEqual(rules.view(for: 0).caught, true)
-        let before = second == faker ? 2 : 0
-        XCTAssertEqual(rules.scores[second], before + 1)
+        let before = second == faker ? BlendRules.escapePoints : 0
+        XCTAssertEqual(rules.scores[second], before + BlendRules.stealPoints)
+        let stolen = rules.view(for: 0)
+        XCTAssertEqual(stolen.verdict, .imposters)
+        XCTAssertTrue(stolen.stole)
+        XCTAssertEqual(stolen.gains.map(\.seat), [second], "only the Imposter scores when they guess the word")
+        XCTAssertGreaterThan(BlendRules.escapePoints, BlendRules.stealPoints)
+        XCTAssertGreaterThan(BlendRules.stealPoints, BlendRules.findPoints)
+    }
+
+    func testADroppedPhoneDoesNotCostTheImposterTheRound() throws {
+        // On everyone's phone, a phone that drops out is still a person in the room.
+        let rules = try XCTUnwrap(BlendRules(players: ["Ann", "Bo", "Cy", "Di"], topics: topics))
+        let faker = rules.faker
+        for seat in 0..<4 {
+            act(rules, BlendRules.Action.seen, from: seat)
+        }
+        act(rules, BlendRules.Action.startVote, from: 0)
+        rules.setAway(faker, true)
+        XCTAssertTrue(rules.view(for: (faker + 1) % 4).ballot.contains(faker), "still on the ballot")
+        for seat in 0..<4 where seat != faker {
+            act(rules, BlendRules.Action.vote(faker), from: seat)
+        }
+        // Caught while their phone is away: the guess stays open instead of being thrown away.
+        XCTAssertEqual(rules.phase, .guess)
+        rules.setAway(faker, false)
+        XCTAssertFalse(rules.view(for: faker).options.isEmpty)
+        act(rules, BlendRules.Action.guess(rules.secret), from: faker)
+        XCTAssertEqual(rules.phase, .result)
+        XCTAssertEqual(rules.scores[faker], BlendRules.stealPoints)
+        XCTAssertEqual(rules.view(for: 0).verdict, .imposters)
+
+        // A dropped Imposter nobody votes out still wins the round.
+        act(rules, BlendRules.Action.next, from: 0)
+        let second = rules.faker
+        for seat in 0..<4 {
+            act(rules, BlendRules.Action.seen, from: seat)
+        }
+        act(rules, BlendRules.Action.startVote, from: 0)
+        let before = rules.scores[second]
+        rules.setAway(second, true)
+        act(rules, BlendRules.Action.skipWaiting(step: rules.step), from: 0)
+        XCTAssertEqual(rules.phase, .result)
+        XCTAssertEqual(rules.scores[second], before + BlendRules.escapePoints)
+
+        // On one phone, sitting out still takes a player off the ballot.
+        let pass = try XCTUnwrap(BlendRules(players: ["Ann", "Bo", "Cy", "Di"], topics: topics, onePhone: true))
+        let stays = (pass.faker + 1) % 4
+        pass.setAway(stays, true)
+        XCTAssertFalse(pass.view(for: PartySeat.table).ballot.contains(stays))
+
+        // The room wins when the Imposter is caught and misses the word.
+        let lost = try XCTUnwrap(BlendRules(players: ["Ann", "Bo", "Cy", "Di"], topics: topics))
+        let caught = lost.faker
+        for seat in 0..<4 {
+            act(lost, BlendRules.Action.seen, from: seat)
+        }
+        act(lost, BlendRules.Action.startVote, from: 0)
+        for seat in 0..<4 {
+            act(lost, BlendRules.Action.vote(seat == caught ? (caught + 1) % 4 : caught), from: seat)
+        }
+        act(lost, BlendRules.Action.guess("not it"), from: caught)
+        XCTAssertEqual(lost.view(for: 0).verdict, .room)
+        for key in ["blend.win.imposter", "blend.win.imposters", "blend.win.room", "blend.win.split",
+                    "blend.won.escaped", "blend.won.stole", "blend.won.room"] {
+            XCTAssertFalse(L(key).hasPrefix("blend."), key)
+        }
     }
 
     func testBlendInDoesNotWaitForAPhoneThatLeft() throws {
@@ -2811,7 +2877,8 @@ final class DareTests: XCTestCase {
         // The caught one scores nothing, the one who slipped by scores two,
         // and second's vote for a fellow Imposter does not count as a find.
         XCTAssertEqual(seven.scores[first], 0)
-        XCTAssertEqual(seven.scores[second], 2)
+        XCTAssertEqual(seven.scores[second], BlendRules.escapePoints)
+        XCTAssertEqual(seven.view(for: 0).verdict, .split)
         let result = seven.view(for: 0)
         XCTAssertEqual(result.caughtName, "P\(first)")
         XCTAssertEqual(result.escapedName, "P\(second)")
@@ -2861,6 +2928,11 @@ final class DareTests: XCTestCase {
             XCTAssertTrue((topic.pairs ?? []).allSatisfy { $0.count == 2 }, topic.name)
             XCTAssertTrue(used.allSatisfy { topic.words.contains($0) }, topic.name)
             XCTAssertGreaterThanOrEqual(topic.nearMisses.count, 3, topic.name)
+            // Every secret is one word: easy to hint at with one word, and fair to guess.
+            for word in topic.words + used {
+                XCTAssertTrue(word.allSatisfy { $0.isLetter }, topic.name + ": " + word)
+            }
+            XCTAssertEqual(Set(topic.words.map { $0.lowercased() }).count, topic.words.count, topic.name)
         }
     }
 
@@ -4173,6 +4245,168 @@ final class DareTests: XCTestCase {
         XCTAssertEqual(FishbowlRules.worth(round: FishbowlRules.rounds), 2)
     }
 
+    func testFishbowlWaitsForADroppedPhoneOnEveryonesPhone() throws {
+        let names = ["Ann", "Bo", "Cy", "Di"]
+        let rules = try XCTUnwrap(FishbowlRules(players: names, words: (0..<40).map { "Idea \($0)" }, waitsForPhones: true))
+        act(rules, FishbowlRules.Action.start, from: 0)
+        // A phone drops while the bowl is filling: the bowl waits for that player's own words.
+        for seat in 0..<3 {
+            act(rules, FishbowlRules.Action.fill(["\(names[seat]) 1", "\(names[seat]) 2", "\(names[seat]) 3"]), from: seat)
+        }
+        rules.setAway(3, true)
+        XCTAssertEqual(rules.phase, .fill)
+        XCTAssertEqual(rules.view(for: 0).waitingFor, ["Di"], "the host sees who is missing and can move on")
+        rules.setAway(3, false)
+        act(rules, FishbowlRules.Action.fill(["Di 1", "Di 2", "Di 3"]), from: 3)
+        XCTAssertEqual(rules.phase, .ready)
+        XCTAssertTrue(rules.bowl.contains("Di 2"), "their own words made it into the bowl")
+
+        // The clue giver's phone drops before the clock starts: the turn stays theirs.
+        let giver = rules.giver
+        rules.setAway(giver, true)
+        XCTAssertEqual(rules.giver, giver)
+        XCTAssertTrue(rules.isWaiting(for: giver))
+        rules.setAway(giver, false)
+        act(rules, FishbowlRules.Action.go, from: giver)
+        XCTAssertEqual(rules.phase, .turn)
+        let before = rules.view(for: giver)
+        let word = try XCTUnwrap(before.word)
+
+        // It drops mid-turn: the clock stops, and the same turn carries on when it is back.
+        rules.setAway(giver, true)
+        let watcher = (giver + 1) % names.count
+        let paused = rules.view(for: watcher)
+        XCTAssertTrue(paused.paused)
+        XCTAssertEqual(paused.phase, .turn)
+        XCTAssertGreaterThan(paused.clock, before.clock)
+        XCTAssertGreaterThanOrEqual(paused.timeLimit, FishbowlRules.minResume)
+        XCTAssertEqual(paused.waitingFor, [names[giver]])
+        act(rules, FishbowlRules.Action.timeUp(before.turnNumber), from: 0)
+        XCTAssertEqual(rules.phase, .turn, "time cannot run out on a stopped clock")
+        rules.setAway(giver, false)
+        let back = rules.view(for: giver)
+        XCTAssertFalse(back.paused)
+        XCTAssertEqual(back.word, word)
+        XCTAssertEqual(back.turnNumber, before.turnNumber)
+        XCTAssertGreaterThan(back.clock, paused.clock, "every screen starts its countdown again")
+        act(rules, FishbowlRules.Action.got(back.draw), from: giver)
+        XCTAssertEqual(rules.scores.reduce(0, +), 1)
+
+        // The host can end a paused turn, and the points already scored stay.
+        rules.setAway(giver, true)
+        XCTAssertTrue(rules.view(for: watcher).paused)
+        act(rules, FishbowlRules.Action.skipWaiting, from: 0)
+        XCTAssertEqual(rules.phase, .ready)
+        XCTAssertFalse(rules.view(for: watcher).paused)
+        XCTAssertEqual(rules.scores.reduce(0, +), 1)
+        XCTAssertNotEqual(rules.giver, giver)
+        for key in ["fishbowl.paused", "fishbowl.paused.detail", "join.host", "join.host.title", "join.host.detail"] {
+            XCTAssertFalse(L(key).hasPrefix(key), key)
+        }
+    }
+
+    /// A connection that only writes down what the host sends it.
+    private final class WireLink: PartyLink {
+        var onMessage: ((PartyMessage) -> Void)?
+        var onClose: (() -> Void)?
+        var sent: [PartyMessage] = []
+
+        func send(_ message: PartyMessage) {
+            sent.append(message)
+        }
+
+        func close() {}
+
+        func lastView() -> BlendRules.View? {
+            for message in sent.reversed() {
+                if case let .play(_, view) = message {
+                    return PartyCoder.decode(BlendRules.View.self, view)
+                }
+            }
+            return nil
+        }
+    }
+
+    func testNumberedActionsAreAnsweredAndNeverDoneTwice() throws {
+        let room = PartyRoom(host: "Ann", device: "host", game: .blend, network: false)
+        let guests = ["Bo", "Cy", "Di"]
+        let links = guests.map { _ in WireLink() }
+        for (index, link) in links.enumerated() {
+            room.addLink(link)
+            link.onMessage?(.hello(name: guests[index], device: "phone-\(index)", version: PartyMessage.version))
+        }
+        XCTAssertEqual(room.players.map(\.name), ["Ann"] + guests)
+        room.start()
+        XCTAssertTrue(room.isPlaying)
+        let seen = PartyCoder.encode(BlendRules.Action.seen)
+        room.send(seen, seat: 0)
+        for (index, link) in links.enumerated() {
+            link.onMessage?(.act(id: 100 + index, data: seen))
+            XCTAssertTrue(link.sent.contains(.ack(100 + index)), "every numbered action is answered")
+        }
+        XCTAssertEqual(links[0].lastView()?.phase, .clues)
+        room.send(PartyCoder.encode(BlendRules.Action.startVote), seat: 0)
+        XCTAssertEqual(links[0].lastView()?.phase, .vote)
+
+        // Bo votes. The same number sent again after a drop is answered but not done again,
+        // and so is anything older.
+        links[0].onMessage?(.act(id: 200, data: PartyCoder.encode(BlendRules.Action.vote(2))))
+        XCTAssertEqual(links[0].lastView()?.myVote, 2)
+        links[0].onMessage?(.act(id: 200, data: PartyCoder.encode(BlendRules.Action.vote(3))))
+        links[0].onMessage?(.act(id: 150, data: PartyCoder.encode(BlendRules.Action.vote(3))))
+        XCTAssertEqual(links[0].lastView()?.myVote, 2)
+        XCTAssertEqual(links[0].sent.filter { $0 == .ack(200) }.count, 2)
+        XCTAssertTrue(links[0].sent.contains(.ack(150)))
+        links[0].onMessage?(.act(id: 201, data: PartyCoder.encode(BlendRules.Action.vote(3))))
+        XCTAssertEqual(links[0].lastView()?.myVote, 3)
+
+        // Bo's phone drops out, and the app comes back with a new device id: the same name
+        // gets the same seat back instead of sitting the game out.
+        links[0].onClose?()
+        XCTAssertEqual(room.players[1].connected, false)
+        let again = WireLink()
+        room.addLink(again)
+        again.onMessage?(.hello(name: "bo", device: "another-phone", version: PartyMessage.version))
+        XCTAssertEqual(room.players.count, 4)
+        XCTAssertTrue(room.players[1].connected)
+        XCTAssertTrue(again.sent.contains(.welcome(seat: 1, room: room.roomName)))
+        XCTAssertEqual(again.lastView()?.myVote, 3, "and the game on their phone is where they left it")
+
+        // A stranger who joins mid-game still waits for the next one.
+        let late = WireLink()
+        room.addLink(late)
+        late.onMessage?(.hello(name: "Eve", device: "phone-eve", version: PartyMessage.version))
+        XCTAssertTrue(late.sent.contains(.watching(game: "blend")))
+
+        // The new messages travel.
+        for message in [PartyMessage.act(id: 7, data: seen), PartyMessage.ack(7)] {
+            let decoded = try JSONDecoder().decode(PartyMessage.self, from: JSONEncoder().encode(message))
+            XCTAssertEqual(decoded, message)
+        }
+        XCTAssertLessThan(NetLink.silence, 12, "a dead line is noticed quickly")
+        XCTAssertGreaterThan(PartyRoom.awayGrace, 0)
+    }
+
+    func testAGroupCanFormBeforeAGameIsPicked() throws {
+        let model = try freshModel()
+        XCTAssertEqual(model.openingGame, .blend, "a first room opens on Imposter")
+        // After that it opens on the last party game played here, whatever else was played since.
+        model.notePlayed(.four)
+        model.notePlayed(.fishbowl)
+        model.notePlayed(.vanish)
+        XCTAssertEqual(model.openingGame, .fishbowl)
+        // In the room the host picks any game before starting.
+        let room = PartyRoom(host: "Ann", device: "host", game: model.openingGame, network: false)
+        XCTAssertEqual(room.stage, .lobby)
+        room.pick(.blend)
+        XCTAssertEqual(room.game, .blend)
+        XCTAssertFalse(room.canStart, "not until enough friends are in")
+        for name in ["Bo", "Cy"] {
+            room.addBot(BotLink(name: name, delay: 0))
+        }
+        XCTAssertTrue(room.canStart)
+    }
+
     func testFishbowlKeepsGoingWhenPeopleLeave() throws {
         let names = ["Ann", "Bo", "Cy", "Di"]
         let rules = try XCTUnwrap(FishbowlRules(players: names, words: (0..<40).map { "Idea \($0)" }, seconds: 0))
@@ -4350,7 +4584,7 @@ final class DareTests: XCTestCase {
         let message = PartyMessage.forfeit("Do ten push-ups")
         let decoded = try JSONDecoder().decode(PartyMessage.self, from: JSONEncoder().encode(message))
         XCTAssertEqual(decoded, message)
-        XCTAssertEqual(PartyMessage.version, 6)
+        XCTAssertEqual(PartyMessage.version, 7)
     }
 
     func testPassingAPhoneNeedsEnoughNames() throws {

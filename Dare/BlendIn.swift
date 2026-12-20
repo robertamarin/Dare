@@ -2,7 +2,8 @@ import SwiftUI
 
 // Blend In, the imposter game: everyone gets the same secret word except the Imposter, who
 // only knows the topic. Everyone says one word about it in turn, the room talks it over, then
-// votes. A caught Imposter can still steal the round by guessing the word. Groups of seven or
+// votes. The Imposter wins the round by not being voted out, or by guessing the word after
+// getting caught. Otherwise the room wins. Groups of seven or
 // more get two Imposters, and in Undercover mode the Imposters get a near-miss word and don't
 // know it. A game is a set number of rounds, and the last one is Double Agent: nobody knows
 // whether there are zero, one or two Imposters, and points count double.
@@ -77,6 +78,16 @@ final class BlendRules: PartyRules {
         case stole
     }
 
+    /// Who won the round. Nil in a final round that had no Imposter.
+    enum Verdict: String, Codable {
+        /// Every Imposter was caught and missed the word.
+        case room
+        /// Every Imposter got away, or guessed the word after getting caught.
+        case imposters
+        /// Two Imposters: one was caught and missed the word, the other got away.
+        case split
+    }
+
     /// Points that landed this round, and why.
     struct Gain: Codable, Equatable, Identifiable {
         let seat: Int
@@ -112,6 +123,9 @@ final class BlendRules: PartyRules {
         var speaker: String?
         var lap: Int
         var voters: [Voter]
+        /// The seats that can be voted for. On everyone's phone that is the whole room, even
+        /// someone whose phone dropped out: they are still sitting right there.
+        var ballot: [Int]
         var scores: [PartyScore]
         var waitingFor: [String]
         /// How many Imposters this round. Hidden (zero) during a Double Agent round until the end.
@@ -160,6 +174,8 @@ final class BlendRules: PartyRules {
         var caught: Bool
         /// The caught Imposter guessed the word.
         var stole: Bool
+        /// Who won the round, once it is over.
+        var verdict: Verdict?
         var fakerGuess: String?
         /// The points that landed this round, Imposters first.
         var gains: [Gain]
@@ -193,8 +209,10 @@ final class BlendRules: PartyRules {
     /// A vote for nobody: there is no Imposter. Only in the final round.
     static let nobody = -2
     static let findPoints = 1
-    static let escapePoints = 2
-    static let stealPoints = 1
+    /// An Imposter nobody voted out wins the round outright.
+    static let escapePoints = 3
+    /// A caught Imposter who guesses the word wins it too, and the votes that caught them score nothing.
+    static let stealPoints = 2
     /// The final round counts this many times over.
     static let finalTimes = 2
     /// A soft clock for each speaker's one word. When it runs out the next one is up.
@@ -563,7 +581,9 @@ final class BlendRules: PartyRules {
                 countVotes()
             }
         case .guess:
-            if let seat = caughtSeat, away.contains(seat), fakerGuess == nil {
+            // On one phone the caught Imposter left the table, so there is no guess. On everyone's
+            // phone a dropped phone is usually back in seconds: the guess stays open until the clock runs out.
+            if onePhone, let seat = caughtSeat, away.contains(seat), fakerGuess == nil {
                 fakerGuess = ""
                 finishRound()
             }
@@ -589,7 +609,7 @@ final class BlendRules: PartyRules {
         if leaders.count == 1, fakers.contains(leaders[0]) {
             caughtSeat = leaders[0]
         }
-        if let seat = caughtSeat, !away.contains(seat) {
+        if let seat = caughtSeat, !(onePhone && away.contains(seat)) {
             // The caught Imposter's own word is never one of the options in Undercover mode.
             var pool = topics[topic].words.filter { $0 != secret && !(undercover && $0 == decoy) }.shuffled()
             pool = Array(pool.prefix(7))
@@ -611,8 +631,9 @@ final class BlendRules: PartyRules {
         let times = isFinal ? BlendRules.finalTimes : 1
         var list: [Gain] = []
         for seat in fakers {
-            // An Imposter who left the table was never on the ballot: no points for slipping away.
-            if seat != caughtSeat && away.contains(seat) {
+            // One phone: an Imposter who left the table was never on the ballot, so no points
+            // for slipping away. On everyone's phone a dropped phone changes nothing.
+            if onePhone && seat != caughtSeat && away.contains(seat) {
                 continue
             }
             if seat != caughtSeat {
@@ -625,11 +646,16 @@ final class BlendRules: PartyRules {
         }
         // A vote for an Imposter scores, unless it came from the other Imposter. So does a vote
         // for nobody in a final round that had no Imposter.
+        let stolen: Int? = guessedRight ? caughtSeat : nil
         for voter in seats where !fakers.contains(voter) {
             guard let target = votes[voter] else { continue }
             if fakers.contains(target) {
-                list.append(Gain(seat: voter, name: players[voter], points: BlendRules.findPoints * times, reason: .found))
                 finds[voter] += 1
+                // A caught Imposter who guesses the word wins the round: catching them scores nothing.
+                if target == stolen {
+                    continue
+                }
+                list.append(Gain(seat: voter, name: players[voter], points: BlendRules.findPoints * times, reason: .found))
             } else if target == BlendRules.nobody && fakers.isEmpty {
                 list.append(Gain(seat: voter, name: players[voter], points: BlendRules.findPoints * times, reason: .cleared))
                 finds[voter] += 1
@@ -643,6 +669,16 @@ final class BlendRules: PartyRules {
         }
         gained = list
         go(.result)
+    }
+
+    /// Who won the round just finished.
+    private var verdict: Verdict? {
+        guard !fakers.isEmpty else { return nil }
+        let beaten = fakers.filter { $0 == caughtSeat && !guessedRight }
+        if beaten.isEmpty {
+            return .imposters
+        }
+        return beaten.count == fakers.count ? .room : .split
     }
 
     /// Whoever has the most of something, ties together. Nil when nobody has any.
@@ -708,6 +744,7 @@ final class BlendRules: PartyRules {
             speaker: phase == .clues ? speaking.map { players[$0] } : nil,
             lap: lap,
             voters: voters,
+            ballot: seats.filter { !(onePhone && away.contains($0)) },
             scores: PartyScore.ranked(players, scores),
             waitingFor: seats.filter { isWaiting(for: $0) }.map { players[$0] },
             imposters: hideCount ? 0 : fakers.count,
@@ -738,6 +775,7 @@ final class BlendRules: PartyRules {
             decoy: open && undercover && !fakers.isEmpty ? decoy : nil,
             caught: caught,
             stole: open && caught && guessedRight,
+            verdict: open ? verdict : nil,
             fakerGuess: open ? fakerGuess : nil,
             gains: open ? gained : [],
             awards: phase == .over ? awards : []
@@ -752,7 +790,7 @@ final class BlendRules: PartyRules {
             return view.myTurn ? .spoke(clock: view.clock) : nil
         case .vote:
             guard view.myVote == nil else { return nil }
-            return view.voters.map(\.seat).filter { $0 != view.seat }.randomElement().map { .vote($0) }
+            return view.ballot.filter { $0 != view.seat }.randomElement().map { .vote($0) }
         case .guess:
             return view.options.randomElement().map { .guess($0) }
         default:
@@ -1032,7 +1070,7 @@ struct BlendScreen: View {
             if forgetting {
                 PartyHeadline(L("blend.forgot"), detail: L("blend.forgot.detail"))
                 PartyPicker(
-                    choices: view.voters.filter { !$0.away }.map { PartyChoice(seat: $0.seat, name: $0.name) },
+                    choices: view.voters.filter { view.ballot.contains($0.seat) }.map { PartyChoice(seat: $0.seat, name: $0.name) },
                     accent: PartyGame.blend.accent,
                     confirmKey: "blend.forgot.confirm"
                 ) { seat in
@@ -1170,16 +1208,30 @@ struct BlendScreen: View {
         if view.imposters == 0 {
             return L(view.calledNobody ? "blend.result.none.called" : "blend.result.none.fooled")
         }
-        let caught = view.caughtName ?? ""
-        if !view.caught {
-            return L("blend.result.escaped", ["name": view.fakerName ?? ""])
+        // Who won the round comes first, in so many words.
+        switch view.verdict {
+        case .imposters?:
+            return L(view.imposters > 1 ? "blend.win.imposters" : "blend.win.imposter")
+        case .room?:
+            return L("blend.win.room")
+        default:
+            return L("blend.win.split", ["name": view.caughtName ?? "", "other": view.escapedName ?? ""])
         }
-        return view.stole ? L("blend.result.stole", ["name": caught]) : L("blend.result.caught", ["name": caught])
     }
 
     /// Why it went the way it did, in a line.
     private var outcomeDetail: String {
         var lines: [String] = []
+        let caught = view.caughtName ?? ""
+        if view.imposters > 0 {
+            if !view.caught {
+                lines.append(L("blend.won.escaped", ["name": view.fakerName ?? ""]))
+            } else if view.stole {
+                lines.append(L("blend.won.stole", ["name": caught]))
+            } else if view.verdict == .room {
+                lines.append(L("blend.won.room", ["name": caught]))
+            }
+        }
         if view.noVotes {
             lines.append(L("blend.result.noVotes"))
         } else if view.tie {
@@ -1187,7 +1239,7 @@ struct BlendScreen: View {
         } else if let out = view.outName {
             lines.append(L("blend.result.wrong", ["name": out]))
         }
-        if view.caught, let escaped = view.escapedName {
+        if view.caught, view.verdict != .split, let escaped = view.escapedName {
             lines.append(L("blend.result.escapedToo", ["name": escaped]))
         }
         return lines.joined(separator: " ")
@@ -1492,7 +1544,7 @@ struct BlendScreen: View {
     /// The vote, on this phone. Tap a name to pick it, then lock it in. In the final round
     /// there is also "Nobody".
     private var votePicker: some View {
-        let choices = view.voters.filter { $0.seat != view.seat && !$0.away }
+        let choices = view.voters.filter { $0.seat != view.seat && view.ballot.contains($0.seat) }
         return VStack(spacing: 12) {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 12) {
                 ForEach(choices) { voter in
@@ -1745,6 +1797,8 @@ private struct BlendStamp: View {
         Text(text)
             .font(Theme.rounded(20, .black))
             .tracking(2)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
             .foregroundStyle(color)
             .padding(.horizontal, 12)
             .padding(.vertical, 5)

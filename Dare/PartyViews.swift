@@ -372,7 +372,7 @@ struct PartyRootView: View {
         case .watching:
             PartyStatus(icon: "Icon-hourglass", title: L("party.watching"), detail: L("party.watching.detail", ["game": room.game.title]), busy: true)
         case .lost:
-            PartyStatus(icon: "Icon-unplugged", title: L("party.lost"), detail: L("party.lost.detail")) {
+            PartyStatus(icon: "Icon-unplugged", title: L("party.lost"), detail: L("party.lost.detail"), busy: true) {
                 Button(L("party.lost.retry")) {
                     room.rejoin()
                 }
@@ -978,6 +978,10 @@ struct PartyLobby: View {
         return Button {
             model.tap()
             model.playSound("Start")
+            // A game picked in the room counts as played too, for Play again and the Scoreboard.
+            if room.canStart, let played = HomeGame(rawValue: room.game.rawValue), model.prefs.recent.first != played.rawValue {
+                model.notePlayed(played)
+            }
             room.start()
         } label: {
             Text(missing > 0 ? L("party.needMore", ["n": String(missing)]) : L("party.start", ["game": room.game.title]))
@@ -1157,6 +1161,37 @@ struct PartyJoin: View {
                         PartyNote(L("join.needName"))
                     }
                 }
+                // Nobody has a room yet: open one here. The game is picked once everyone is in.
+                PartySection(L("join.host"))
+                Button {
+                    model.tap()
+                    if !trimmed.isEmpty && !looksLikeCode {
+                        model.prefs.myName = trimmed
+                    }
+                    model.openRoom()
+                } label: {
+                    HStack(spacing: 12) {
+                        Glyph("antenna", size: 23)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L("join.host.title"))
+                                .font(Theme.rounded(18, .black))
+                            Text(L("join.host.detail"))
+                                .font(Theme.rounded(12.5, .heavy))
+                                .opacity(0.75)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.leading)
+                        }
+                        Spacer(minLength: 0)
+                        Glyph("chevron", size: 14)
+                            .opacity(0.7)
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .padding(14)
+                    .sticker(Theme.gold, radius: 20, depth: 4)
+                    .padding(.bottom, 4)
+                }
+                .buttonStyle(.press)
+                .accessibilityIdentifier("join-host")
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)

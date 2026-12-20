@@ -85,6 +85,10 @@ final class FishbowlRules: PartyRules {
         var word: String?
         /// Counts every word drawn, so a late or doubled tap never scores the wrong word.
         var draw: Int
+        /// Goes up whenever the countdown starts again: a new turn, or a turn carrying on after a pause.
+        var clock: Int
+        /// The clue giver's phone dropped out mid-turn. The clock is stopped until it is back.
+        var paused: Bool
     }
 
     enum Action: Codable, Equatable {
@@ -108,6 +112,8 @@ final class FishbowlRules: PartyRules {
     static let minCarry = 5
     /// How many clue givers the screens list as coming up.
     static let nextUpCount = 3
+    /// A turn that carries on after a pause gets at least this many seconds.
+    static let minResume = 10
 
     /// Points a word scores: the last round counts double, so a team that's behind can catch up.
     static func worth(round: Int) -> Int {
@@ -154,8 +160,15 @@ final class FishbowlRules: PartyRules {
     private var gamesPlayed = 0
     private var seatIdeas: [Int: [String]] = [:]
     private var away: Set<Int> = []
+    /// Everyone's phone: a phone that drops out is waited for, because it is nearly always back
+    /// in seconds and the person never left the room. The host can still move on without it.
+    /// One phone passed around: someone sitting out is gone, and the game carries on at once.
+    let waitsForPhones: Bool
+    private(set) var clock = 0
+    private(set) var paused = false
+    private var pausedLeft = 0
 
-    init?(players: [String], words: [String], seconds: Int = FishbowlRules.turnSeconds) {
+    init?(players: [String], words: [String], seconds: Int = FishbowlRules.turnSeconds, waitsForPhones: Bool = false) {
         var seen = Set<String>()
         let unique = words.map(FishbowlRules.clean).filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
         guard players.count >= PartyGame.fishbowl.minPlayers, unique.count >= FishbowlRules.wordsEach else { return nil }
@@ -163,6 +176,7 @@ final class FishbowlRules: PartyRules {
         self.library = unique
         self.turnSeconds = max(0, seconds)
         self.turnLimit = max(0, seconds)
+        self.waitsForPhones = waitsForPhones
         self.teams = players.indices.map { $0 % 2 == 0 ? .goldfish : .jellyfish }
         self.given = Array(repeating: 0, count: players.count)
         makeTeams()
@@ -205,7 +219,7 @@ final class FishbowlRules: PartyRules {
     }
 
     func isWaiting(for seat: Int) -> Bool {
-        guard seats.contains(seat), !away.contains(seat) else { return false }
+        guard seats.contains(seat), waitsForPhones || !away.contains(seat) else { return false }
         switch phase {
         case .fill: return entries[seat] == nil
         case .ready, .turn: return seat == giver
@@ -234,18 +248,49 @@ final class FishbowlRules: PartyRules {
         if isAway && seat == giver {
             switch phase {
             case .ready:
-                // A clue giver who left before starting the clock hands the turn to a teammate.
-                carry = nil
-                nextGiver[turnTeam.rawValue] += 1
-                pickGiver()
+                // One phone: a clue giver who left before starting the clock hands the turn to a
+                // teammate. Everyone's phone: the turn waits for them, and the host can pass it on.
+                if !waitsForPhones {
+                    carry = nil
+                    nextGiver[turnTeam.rawValue] += 1
+                    pickGiver()
+                }
             case .turn:
-                // A clue giver who left mid-turn ends it, so the room isn't stuck watching a dead clock.
-                endTurn()
+                if waitsForPhones {
+                    // The clock stops and the turn carries on when the phone is back.
+                    pauseTurn()
+                } else {
+                    // A clue giver who left mid-turn ends it, so the room isn't stuck watching a dead clock.
+                    endTurn()
+                }
             default:
                 break
             }
+        } else if !isAway && seat == giver && paused {
+            resumeTurn()
         }
         moveOnIfReady()
+    }
+
+    private func pauseTurn() {
+        guard phase == .turn, !paused else { return }
+        if turnLimit > 0 {
+            let left = Double(turnLimit) - Date().timeIntervalSince(turnStarted)
+            pausedLeft = max(FishbowlRules.minResume, Int(left.rounded(.up)))
+        } else {
+            pausedLeft = 0
+        }
+        paused = true
+        clock += 1
+    }
+
+    /// The clue giver is back: the same turn, the same word, with the seconds that were left.
+    private func resumeTurn() {
+        guard phase == .turn, paused else { return }
+        paused = false
+        turnLimit = pausedLeft
+        turnStarted = Date()
+        clock += 1
     }
 
     func perform(_ data: Data, from seat: Int) {
@@ -293,7 +338,7 @@ final class FishbowlRules: PartyRules {
             current = nil
             drawSlip()
         case let .timeUp(number):
-            guard phase == .turn, number == turnNumber, seat == giver || host,
+            guard phase == .turn, !paused, number == turnNumber, seat == giver || host,
                   Date().timeIntervalSince(turnStarted) >= Double(turnLimit) - 1 else { return }
             endTurn()
         case .again:
@@ -305,6 +350,7 @@ final class FishbowlRules: PartyRules {
             current = nil
             recap = nil
             carry = nil
+            paused = false
             turnLimit = turnSeconds
             dealIdeas()
             phase = .teams
@@ -334,7 +380,9 @@ final class FishbowlRules: PartyRules {
 
     private func moveOnIfReady() {
         guard phase == .fill else { return }
-        let here = seats.filter { !away.contains($0) }
+        // On everyone's phone the bowl waits for every player's own words, even from a phone
+        // that dropped out for a moment. The host can start without them.
+        let here = seats.filter { waitsForPhones || !away.contains($0) }
         if here.allSatisfy({ entries[$0] != nil }) {
             beginPlay()
         }
@@ -426,6 +474,8 @@ final class FishbowlRules: PartyRules {
         turnStarted = Date()
         turnLimit = carry ?? turnSeconds
         carry = nil
+        paused = false
+        clock += 1
         turnWords = []
         remaining.shuffle()
         phase = .turn
@@ -459,6 +509,7 @@ final class FishbowlRules: PartyRules {
             current = nil
         }
         recap = turnRecap(emptied: false)
+        paused = false
         nextGiver[turnTeam.rawValue] += 1
         turnTeam = turnTeam.other
         fresh = false
@@ -517,6 +568,7 @@ final class FishbowlRules: PartyRules {
 
     private func finish() {
         carry = nil
+        paused = false
         if scores[0] == scores[1] {
             winner = nil
         } else {
@@ -550,7 +602,7 @@ final class FishbowlRules: PartyRules {
             left: remaining.count + (current == nil ? 0 : 1),
             total: bowl.count,
             turnNumber: turnNumber,
-            timeLimit: phase == .turn ? turnLimit : (carry ?? turnSeconds),
+            timeLimit: phase == .turn ? (paused ? pausedLeft : turnLimit) : (carry ?? turnSeconds),
             bonus: bonus,
             worth: FishbowlRules.worth(round: round),
             gotThisTurn: turnWords.count,
@@ -570,7 +622,9 @@ final class FishbowlRules: PartyRules {
             ideas: seatIdeas[seat] ?? [],
             isGiver: isGiver,
             word: isGiver && phase == .turn ? current.map { bowl[$0] } : nil,
-            draw: draw
+            draw: draw,
+            clock: clock,
+            paused: phase == .turn && paused
         )
     }
 
@@ -634,6 +688,10 @@ struct FishbowlScreen: View {
         .onChange(of: view.turnNumber) { _, _ in
             startedAt = Date()
         }
+        .onChange(of: view.clock) { _, _ in
+            // A turn carrying on after a pause counts down from the seconds it had left.
+            startedAt = Date()
+        }
         .onChange(of: view.phase) { _, now in
             if now == .fill {
                 slips = Array(repeating: "", count: FishbowlRules.wordsEach)
@@ -685,13 +743,13 @@ struct FishbowlScreen: View {
     // MARK: Clock
 
     private var clockKey: String {
-        "\(view.turnNumber)-\(view.phase.rawValue)"
+        "\(view.turnNumber)-\(view.phase.rawValue)-\(view.clock)-\(view.paused)"
     }
 
     /// Counts the turn down. The clue giver's phone ticks through the last five seconds,
     /// and the clue giver's phone and the host's both call time when it runs out.
     private func runClock() async {
-        guard view.phase == .turn, view.timeLimit > 0, !onTV else { return }
+        guard view.phase == .turn, !view.paused, view.timeLimit > 0, !onTV else { return }
         let limit = view.timeLimit
         let turn = view.turnNumber
         let giver = view.isGiver
@@ -1289,7 +1347,7 @@ struct FishbowlScreen: View {
                 .contentTransition(.numericText())
                 .animation(.spring(response: 0.3, dampingFraction: 0.7), value: view.gotThisTurn)
         }
-        if view.timeLimit > 0 {
+        if view.timeLimit > 0 && !view.paused {
             PartyClockBar(limit: view.timeLimit, startedAt: startedAt)
         }
         ZStack {
@@ -1352,7 +1410,7 @@ struct FishbowlScreen: View {
     /// The countdown in the clue giver's team color: who's giving clues, the seconds, the haul.
     private func countdownCard(big: Bool) -> some View {
         TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
-            let left = secondsLeft(at: timeline.date)
+            let left = view.paused ? view.timeLimit : secondsLeft(at: timeline.date)
             VStack(spacing: 4) {
                 Label(L("fishbowl.watch.giving", ["name": view.giver]), glyph: view.turnTeam.symbol)
                     .font(Theme.rounded(big ? 22 : 17, .heavy))
@@ -1382,6 +1440,13 @@ struct FishbowlScreen: View {
     @ViewBuilder
     private var watchStage: some View {
         countdownCard(big: false)
+        if view.paused {
+            // The clue giver's phone dropped out: nothing is lost, the turn waits for it.
+            PartyPill(text: L("fishbowl.paused", ["name": view.giver]), color: Theme.danger)
+                .accessibilityIdentifier("fishbowl-paused")
+            PartyNote(L("fishbowl.paused.detail"))
+            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
+        }
         ruleLine
         if let mine = view.myTeam {
             PartyPill(
