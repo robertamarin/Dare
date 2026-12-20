@@ -4609,6 +4609,126 @@ final class DareTests: XCTestCase {
         XCTAssertGreaterThan(FishbowlRules.buzzerGrace, 1)
     }
 
+    // MARK: Real rooms on the network
+
+    /// Lets the network run until `done` is true, or time runs out.
+    private func waitUntil(_ seconds: TimeInterval, _ done: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while !done() && Date() < end {
+            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
+        }
+        return done()
+    }
+
+    private func bowl(_ room: PartyRoom) -> FishbowlRules.View? {
+        room.views[room.mySeat].flatMap { PartyCoder.decode(FishbowlRules.View.self, $0) }
+    }
+
+    /// A host and three guests, each a real room with its own connection, find each other and
+    /// play Fishbowl over the network of the machine running the tests. Then the lines break
+    /// the way they do at a party.
+    func testRealRoomsOnTheNetworkSurviveDeadLines() throws {
+        let host = PartyRoom(host: "Hosty", device: "net-host-" + UUID().uuidString, game: .fishbowl, network: true)
+        let names = ["Bo", "Cy", "Di"]
+        let guests = names.map { PartyRoom(guest: $0, device: "net-guest-" + UUID().uuidString, network: true) }
+        defer {
+            guests.forEach { $0.close() }
+            host.close()
+            _ = waitUntil(0.6) { false }
+        }
+        let rooms = [host] + guests
+        guard waitUntil(25, { guests.allSatisfy { guest in guest.found.contains { $0.name == host.roomName } } }) else {
+            throw XCTSkip("NETWORK TEST SKIPPED: the rooms could not see each other on this machine")
+        }
+        for (index, guest) in guests.enumerated() {
+            if let room = guest.found.first(where: { $0.name == host.roomName }) {
+                guest.join(room, as: names[index])
+            }
+        }
+        guard waitUntil(20, { host.players.count == 4 && guests.allSatisfy { $0.stage == .lobby } }) else {
+            throw XCTSkip("NETWORK TEST SKIPPED: the rooms saw each other but could not connect on this machine")
+        }
+        print("NETWORK TEST RUNNING: four real rooms are connected")
+        XCTAssertEqual(Set(guests.map(\.mySeat)), [1, 2, 3])
+
+        // A guest's line breaks in the room before the game: the seat is held, and they get it back.
+        // It is the first guest's, so a seat given up and handed out again would move to the end.
+        let wobbly = try XCTUnwrap(guests.first { $0.mySeat == 1 })
+        let wobblyName = wobbly.myName
+        wobbly.cutLineForTests()
+        XCTAssertEqual(wobbly.stage, .lost)
+        XCTAssertTrue(waitUntil(10) { wobbly.stage == .lobby && host.players.allSatisfy(\.connected) }, "the phone gets back in by itself")
+        XCTAssertEqual(host.players.count, 4)
+        XCTAssertEqual(wobbly.mySeat, 1, "into the seat it had")
+        XCTAssertEqual(host.players[1].name, wobblyName)
+
+        // Everyone fills the bowl.
+        host.start()
+        XCTAssertTrue(waitUntil(10) { guests.allSatisfy { $0.stage == .playing } }, "the game reaches every phone")
+        host.send(PartyCoder.encode(FishbowlRules.Action.start), seat: 0)
+        XCTAssertTrue(waitUntil(10) { rooms.allSatisfy { self.bowl($0)?.phase == .fill } })
+        for room in rooms {
+            let me = room.myName
+            room.send(PartyCoder.encode(FishbowlRules.Action.fill([me + " one", me + " two", me + " three"])), seat: room.mySeat)
+        }
+        XCTAssertTrue(waitUntil(10) { rooms.allSatisfy { self.bowl($0)?.phase == .ready } }, "twelve slips in the bowl")
+        XCTAssertTrue(guests.allSatisfy { !$0.lagging }, "every tap was answered")
+
+        // If the host is up first, that turn is ended so a guest gives the clues.
+        if bowl(host)?.isGiver == true {
+            host.send(PartyCoder.encode(FishbowlRules.Action.go), seat: 0)
+            XCTAssertTrue(waitUntil(5) { self.bowl(host)?.phase == .turn })
+            host.send(PartyCoder.encode(FishbowlRules.Action.skipWaiting), seat: 0)
+        }
+        XCTAssertTrue(waitUntil(10) { guests.contains { self.bowl($0)?.isGiver == true && self.bowl($0)?.phase == .ready } })
+        let giver = try XCTUnwrap(guests.first { self.bowl($0)?.isGiver == true })
+        let giverSeat = giver.mySeat
+        giver.send(PartyCoder.encode(FishbowlRules.Action.go), seat: giverSeat)
+        XCTAssertTrue(waitUntil(10) { self.bowl(giver)?.phase == .turn && self.bowl(giver)?.word != nil })
+
+        // A healthy line: one tap, one word.
+        let first = try XCTUnwrap(bowl(giver))
+        giver.send(PartyCoder.encode(FishbowlRules.Action.got(first.draw)), seat: giverSeat)
+        XCTAssertTrue(waitUntil(5) { self.bowl(giver)?.gotThisTurn == 1 }, "Got it registers")
+        XCTAssertNotEqual(bowl(giver)?.draw, first.draw)
+
+        // The line dies and nobody is told. The clue giver presses Got it over and over.
+        let second = try XCTUnwrap(bowl(giver))
+        giver.muteLineForTests()
+        for _ in 0..<6 {
+            giver.send(PartyCoder.encode(FishbowlRules.Action.got(second.draw)), seat: giverSeat)
+            _ = waitUntil(0.15) { false }
+        }
+        XCTAssertEqual(bowl(host)?.scores.reduce(0, +), 1, "nothing got through the dead line")
+        // The phone notices by itself, gets back in, and the word counts. Once.
+        XCTAssertTrue(waitUntil(15) { self.bowl(giver)?.gotThisTurn == 2 }, "the tap arrives after the phone is back in")
+        XCTAssertTrue(waitUntil(5) { !giver.lagging })
+        XCTAssertEqual(bowl(host)?.scores.reduce(0, +), 2, "six presses, one word")
+        XCTAssertEqual(giver.mySeat, giverSeat)
+        XCTAssertEqual(giver.stage, .playing)
+        XCTAssertEqual(bowl(giver)?.paused, false, "the turn never stopped")
+        XCTAssertTrue(waitUntil(5) { host.players.allSatisfy(\.connected) })
+
+        // Somebody watching loses the connection outright, and is back in the game in seconds.
+        let watcher = try XCTUnwrap(guests.first { $0 !== giver })
+        let watcherSeat = watcher.mySeat
+        watcher.cutLineForTests()
+        XCTAssertTrue(waitUntil(10) { watcher.stage == .playing && host.players.allSatisfy(\.connected) }, "back in the game")
+        XCTAssertEqual(watcher.mySeat, watcherSeat)
+        XCTAssertEqual(host.players.count, 4)
+        XCTAssertEqual(bowl(watcher)?.phase, .turn, "and looking at the turn in progress")
+
+        // The clue giver's connection breaks outright mid-turn. The turn waits a moment and carries on.
+        let third = try XCTUnwrap(bowl(giver))
+        giver.cutLineForTests()
+        XCTAssertTrue(waitUntil(10) { giver.stage == .playing && host.players.allSatisfy(\.connected) })
+        XCTAssertEqual(bowl(host)?.phase, .turn, "still the same turn")
+        XCTAssertTrue(waitUntil(5) { self.bowl(giver)?.word == third.word }, "with the same word")
+        giver.send(PartyCoder.encode(FishbowlRules.Action.got(third.draw)), seat: giverSeat)
+        XCTAssertTrue(waitUntil(5) { self.bowl(host)?.scores.reduce(0, +) == 3 })
+        print("NETWORK TEST PASSED: dead lines, mashed taps and rejoining all held")
+    }
+
     func testFishbowlKeepsGoingWhenPeopleLeave() throws {
         let names = ["Ann", "Bo", "Cy", "Di"]
         let rules = try XCTUnwrap(FishbowlRules(players: names, words: (0..<40).map { "Idea \($0)" }, seconds: 0))

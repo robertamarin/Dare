@@ -95,6 +95,9 @@ final class NetLink: PartyLink {
     var onMessage: ((PartyMessage) -> Void)?
     var onClose: (() -> Void)?
     var onReady: (() -> Void)?
+    /// For the tests: the line goes dead without either side being told, the way Wi-Fi does it.
+    /// Nothing goes out and nothing that comes in is heard.
+    var muted = false
 
     init(connection: NWConnection) {
         self.connection = connection
@@ -134,8 +137,13 @@ final class NetLink: PartyLink {
         receive()
     }
 
+    /// For the tests: the connection breaks right now, as if the other phone vanished.
+    func drop() {
+        finish()
+    }
+
     func send(_ message: PartyMessage) {
-        guard !closed, let data = try? JSONEncoder().encode(message) else { return }
+        guard !closed, !muted, let data = try? JSONEncoder().encode(message) else { return }
         let metadata = NWProtocolWebSocket.Metadata(opcode: .binary)
         let context = NWConnection.ContentContext(identifier: "party", metadata: [metadata])
         connection.send(content: data, contentContext: context, isComplete: true, completion: .contentProcessed { _ in })
@@ -205,6 +213,7 @@ final class NetLink: PartyLink {
     }
 
     private func ping() {
+        guard !muted else { return }
         let metadata = NWProtocolWebSocket.Metadata(opcode: .ping)
         metadata.setPongHandler(.main) { [weak self] error in
             guard error == nil, let self = self else { return }
@@ -232,6 +241,10 @@ final class NetLink: PartyLink {
             guard let self = self, !self.closed else { return }
             if error != nil {
                 self.finish()
+                return
+            }
+            if self.muted {
+                self.receive()
                 return
             }
             self.lastHeard = Date()

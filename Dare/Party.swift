@@ -467,6 +467,10 @@ final class PartyRoom {
     @ObservationIgnored private var awayWork: [Int: DispatchWorkItem] = [:]
     /// Host: when the app left the screen.
     @ObservationIgnored private var pausedAt: Date?
+    /// Host: when each phone that is gone dropped out, by device id.
+    @ObservationIgnored private var goneSince: [String: Date] = [:]
+    /// Host: seats in the room being held for phones that dropped out, by device id.
+    @ObservationIgnored private var seatWork: [String: DispatchWorkItem] = [:]
 
     /// How many times in a row the host tries to open the room again, a second apart.
     static let maxRestarts = 5
@@ -477,6 +481,9 @@ final class PartyRoom {
     /// Host: how long a phone may be gone before the game stops waiting for it. Most drops are
     /// over in a second or two, and the game should not notice those.
     static var awayGrace: TimeInterval = 6
+    /// Host: how long a seat in the room is held for a phone that dropped out. A phone that
+    /// blinks out for a moment keeps its place, and is not left out of the next game.
+    static var seatHold: TimeInterval = 25
     /// Guest: an unanswered action older than this is not sent again after getting back in.
     static let replayWindow: TimeInterval = 20
     /// Guest: the host answers a tap at once. After this long with no answer the line is
@@ -561,6 +568,16 @@ final class PartyRoom {
     func addBot(_ bot: BotLink) {
         accept(bot)
         bot.connect()
+    }
+
+    /// For the tests, guest: the line to the host goes dead without either phone being told.
+    func muteLineForTests() {
+        (hostLink as? NetLink)?.muted = true
+    }
+
+    /// For the tests, guest: the connection to the host breaks right now.
+    func cutLineForTests() {
+        (hostLink as? NetLink)?.drop()
     }
 
     /// Lets a connection into the room directly, for the tests.
@@ -651,6 +668,10 @@ final class PartyRoom {
         for work in awayWork.values {
             work.cancel()
         }
+        for work in seatWork.values {
+            work.cancel()
+        }
+        seatWork = [:]
         awayWork = [:]
     }
 
@@ -757,6 +778,15 @@ final class PartyRoom {
         lastSent = [:]
         forgetDrops()
         setForfeit("")
+        // A phone that blinked out just as the game started is dealt in. The game stops
+        // waiting for it only if it stays gone.
+        for seat in players.indices where seat > 0 && !players[seat].connected {
+            if network {
+                waitThenAway(seat)
+            } else {
+                rules.setAway(seat, true)
+            }
+        }
         refresh()
     }
 
@@ -782,9 +812,14 @@ final class PartyRoom {
         views = [:]
         tableView = nil
         waiting = []
-        // Phones that left during the game give up their seats now.
+        // Phones that left during the game give up their seats now. One that only just
+        // dropped out keeps its seat a little longer, so a blink does not cost it the next game.
         for seat in players.indices.reversed() where !players[seat].connected {
-            removeSeat(seat)
+            if network {
+                holdSeat(seat)
+            } else {
+                removeSeat(seat)
+            }
         }
         broadcast(.lobby(game: game.rawValue))
         sendRoster()
@@ -854,6 +889,9 @@ final class PartyRoom {
                 players[known].connected = true
                 awayWork[known]?.cancel()
                 awayWork[known] = nil
+                goneSince[device] = nil
+                seatWork[device]?.cancel()
+                seatWork[device] = nil
                 rules?.setAway(known, false)
             } else if let empty = emptySeat(named: name) {
                 // Same name as someone whose phone dropped out of this game: a restarted app or
@@ -923,29 +961,71 @@ final class PartyRoom {
         links[seat] = nil
         lastSent[seat] = nil
         if stage == .lobby {
-            removeSeat(seat)
+            if now || !network {
+                removeSeat(seat)
+            } else {
+                holdSeat(seat)
+            }
         } else if players.indices.contains(seat) {
             players[seat].connected = false
-            let grace = network ? PartyRoom.awayGrace : 0
+            if let device = devices[seat] {
+                // Leaving on purpose gives the seat up as soon as everyone is back in the room.
+                goneSince[device] = now ? .distantPast : (goneSince[device] ?? Date())
+            }
             awayWork[seat]?.cancel()
             awayWork[seat] = nil
-            if now || grace <= 0 {
+            if now || !network {
                 rules?.setAway(seat, true)
             } else {
-                let work = DispatchWorkItem { [weak self] in
-                    guard let self = self, self.awayWork[seat] != nil else { return }
-                    self.awayWork[seat] = nil
-                    guard self.players.indices.contains(seat), !self.players[seat].connected else { return }
-                    self.rules?.setAway(seat, true)
-                    self.refresh()
-                    self.sendRoster()
-                }
-                awayWork[seat] = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + grace, execute: work)
+                waitThenAway(seat)
             }
             refresh()
         }
         sendRoster()
+    }
+
+    /// Host, in a game: the game hears that this phone is gone only if it stays gone.
+    private func waitThenAway(_ seat: Int) {
+        awayWork[seat]?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self, self.awayWork[seat] != nil else { return }
+            self.awayWork[seat] = nil
+            guard self.players.indices.contains(seat), !self.players[seat].connected else { return }
+            self.rules?.setAway(seat, true)
+            self.refresh()
+            self.sendRoster()
+        }
+        awayWork[seat] = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + PartyRoom.awayGrace, execute: work)
+    }
+
+    /// Host, in the room: a phone dropped out. Its seat is held for a while, shown as away,
+    /// and only given up if the phone stays gone.
+    private func holdSeat(_ seat: Int) {
+        guard seat > 0, players.indices.contains(seat) else { return }
+        guard let device = devices[seat] else {
+            removeSeat(seat)
+            return
+        }
+        players[seat].connected = false
+        let since = goneSince[device] ?? Date()
+        goneSince[device] = since
+        let left = PartyRoom.seatHold - Date().timeIntervalSince(since)
+        guard left > 0 else {
+            removeSeat(seat)
+            return
+        }
+        seatWork[device]?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self, self.seatWork[device] != nil else { return }
+            self.seatWork[device] = nil
+            guard self.stage == .lobby, let seat = self.devices.first(where: { $0.value == device })?.key,
+                  self.players.indices.contains(seat), !self.players[seat].connected else { return }
+            self.removeSeat(seat)
+            self.sendRoster()
+        }
+        seatWork[device] = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + left, execute: work)
     }
 
     /// During a game: the seat of a dropped player with this name, if there is exactly one.
@@ -963,6 +1043,11 @@ final class PartyRoom {
     /// Takes a seat away in the lobby and moves everyone after it up one place.
     private func removeSeat(_ seat: Int) {
         guard seat > 0, players.indices.contains(seat) else { return }
+        if let device = devices[seat] {
+            goneSince[device] = nil
+            seatWork[device]?.cancel()
+            seatWork[device] = nil
+        }
         players.remove(at: seat)
         var moved: [Int: PartyLink] = [:]
         var movedDevices: [Int: String] = [:]
@@ -1173,6 +1258,9 @@ final class PartyRoom {
             pending.removeAll { now.timeIntervalSince($0.at) > PartyRoom.replayWindow }
             for item in pending {
                 hostLink?.send(.act(id: item.id, data: item.data))
+            }
+            if pending.isEmpty {
+                lagging = false
             }
         case let .ack(id):
             pending.removeAll { $0.id <= id }
