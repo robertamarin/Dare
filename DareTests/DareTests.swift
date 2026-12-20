@@ -2886,11 +2886,32 @@ final class DareTests: XCTestCase {
         XCTAssertFalse(seven.isWaiting(for: second))
         act(seven, BlendRules.Action.guess("nothing like it"), from: first)
         XCTAssertEqual(seven.phase, .result)
-        // The caught one scores nothing, the one who slipped by scores two,
-        // and second's vote for a fellow Imposter does not count as a find.
+        // Imposters win or lose together: one was voted out and missed the word, so the room
+        // wins and neither Imposter scores. Second's vote for a fellow Imposter is no find.
         XCTAssertEqual(seven.scores[first], 0)
-        XCTAssertEqual(seven.scores[second], BlendRules.escapePoints)
-        XCTAssertEqual(seven.view(for: 0).verdict, .split)
+        XCTAssertEqual(seven.scores[second], 0)
+        XCTAssertEqual(seven.view(for: 0).verdict, .room)
+        for seat in 0..<7 where !seven.fakers.contains(seat) {
+            XCTAssertEqual(seven.scores[seat], BlendRules.findPoints)
+        }
+
+        // The same vote, but this time the caught Imposter guesses the word: the Imposters win,
+        // both of them score, and catching the one who guessed it scores nothing.
+        let again = try XCTUnwrap(BlendRules(players: (0..<7).map { "P\($0)" }, topics: topics))
+        for seat in 0..<7 {
+            act(again, BlendRules.Action.seen, from: seat)
+        }
+        act(again, BlendRules.Action.startVote, from: 0)
+        let caught = again.fakers[0]
+        let partner = again.fakers[1]
+        for seat in 0..<7 {
+            act(again, BlendRules.Action.vote(seat == caught ? partner : caught), from: seat)
+        }
+        act(again, BlendRules.Action.guess(again.secret), from: caught)
+        XCTAssertEqual(again.view(for: 0).verdict, .imposters)
+        XCTAssertEqual(again.scores[caught], BlendRules.stealPoints)
+        XCTAssertEqual(again.scores[partner], BlendRules.escapePoints)
+        XCTAssertEqual(again.scores.reduce(0, +), BlendRules.stealPoints + BlendRules.escapePoints)
         let result = seven.view(for: 0)
         XCTAssertEqual(result.caughtName, "P\(first)")
         XCTAssertEqual(result.escapedName, "P\(second)")
@@ -4491,7 +4512,7 @@ final class DareTests: XCTestCase {
             act(blend, BlendRules.Action.seen, from: seat)
         }
         act(blend, BlendRules.Action.startVote, from: 0)
-        // The room piles onto one Imposter: that one is caught, the other two got away.
+        // The room piles onto one Imposter, who misses the word. They win or lose together.
         let target = blend.fakers[0]
         for seat in 0..<24 {
             act(blend, BlendRules.Action.vote(seat == target ? blend.fakers[1] : target), from: seat)
@@ -4499,10 +4520,11 @@ final class DareTests: XCTestCase {
         XCTAssertEqual(blend.caughtSeat, target)
         act(blend, BlendRules.Action.guess("nothing like it"), from: target)
         XCTAssertEqual(blend.phase, .result)
-        XCTAssertEqual(blend.view(for: 0).verdict, .split)
-        XCTAssertEqual(blend.scores[blend.fakers[1]], BlendRules.escapePoints)
-        XCTAssertEqual(blend.scores[blend.fakers[2]], BlendRules.escapePoints)
-        XCTAssertEqual(blend.scores[target], 0)
+        XCTAssertEqual(blend.view(for: 0).verdict, .room, "voting out one of the three wins it for the room")
+        for faker in blend.fakers {
+            XCTAssertEqual(blend.scores[faker], 0)
+        }
+        XCTAssertEqual(blend.scores.reduce(0, +), 21 * BlendRules.findPoints)
         XCTAssertGreaterThan(BlendRules.debateSeconds(players: 20), BlendRules.debateSeconds(players: 8))
 
         // The Mafia grows with the town.

@@ -403,7 +403,7 @@
   "party.blend.tagline": "The imposter game. Everyone knows the secret word except the Imposter. Say one word, then find them.",
   "party.blend.how1": "Everyone sees the secret word on their phone. One player only sees the topic: they're the Imposter. Seven or more players get two, thirteen or more get three.",
   "party.blend.how2": "Go around once. Each person says one word about the secret word. Too obvious helps the Imposter, too vague looks fake.",
-  "party.blend.how3": "Vote for the Imposter. The Imposter wins the round by not getting voted out, or by guessing the word after getting caught. Points: 3 for an Imposter nobody caught, 2 for a caught Imposter who guesses the word, 1 for voting for an Imposter.",
+  "party.blend.how3": "Vote for the Imposter. The room wins by voting an Imposter out. The Imposters win if the room picks wrong, or if the one who got caught guesses the word. Points: 3 for an Imposter on the winning side, 2 for the caught one who guessed the word, 1 for voting for an Imposter.",
   "party.night.title": "Mafia",
   "party.night.tagline": "Some players are secretly the Mafia. Every night someone gets whacked. Find the Mafia before they run the town.",
   "party.night.how1": "Everyone gets a secret role: Mafia, Doctor, Detective, Civilian, and with 7 or more, a Jester.",
@@ -454,7 +454,7 @@
   "blend.result.votes": "Votes",
   "blend.votedFor": "Voted for {name}",
   "blend.noVote": "No vote",
-  "blend.points": "Points: +3 for an Imposter nobody voted out. +2 for a caught Imposter who guesses the word, and then nobody else scores for catching them. +1 for voting for an Imposter.",
+  "blend.points": "Points: +3 for an Imposter nobody voted out. +2 for a caught Imposter who guesses the word, and then nobody scores for catching them. +1 for voting for an Imposter. Imposters win or lose together: vote one out and none of them scores, unless that one guesses the word.",
   "blend.forgot": "Forgot your word?",
   "blend.forgot.detail": "Pick who needs another look. The phone goes to them, nobody else peeks.",
   "blend.forgot.confirm": "Show {name} their word",
@@ -786,7 +786,7 @@
   "whosaid.plusOne": "+1",
   "whosaid.fooledBy": "+1 for {name}",
   "blend.two": "Two Imposters this round",
-  "blend.two.detail": "Neither one knows who the other is.",
+  "blend.two.detail": "Neither one knows who the other is. You win or lose together.",
   "blend.undercover": "Undercover",
   "blend.guess.undercover": "Surprise, you were the Imposter. Your word was {word}. Guess the real word and you win the round.",
   "blend.result.escapedToo": "{name} blended in too.",
@@ -1977,5 +1977,6 @@
   "join.host.detail": "Friends join you first. Then you pick the game.",
   "party.tooMany": "{game} seats {max}. Pick another",
   "blend.many": "{n} Imposters this round",
-  "blend.many.detail": "None of them knows who the others are."
+  "blend.many.detail": "None of them knows who the others are. You win or lose together.",
+  "blend.result.partner": "{name} was an Imposter too, and goes down with them."
 }

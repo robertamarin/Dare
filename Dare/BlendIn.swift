@@ -80,12 +80,10 @@ final class BlendRules: PartyRules {
 
     /// Who won the round. Nil in a final round that had no Imposter.
     enum Verdict: String, Codable {
-        /// Every Imposter was caught and missed the word.
+        /// The room voted out an Imposter, who then missed the word.
         case room
-        /// Every Imposter got away, or guessed the word after getting caught.
+        /// Nobody voted an Imposter out, or the one who got caught guessed the word.
         case imposters
-        /// Two Imposters: one was caught and missed the word, the other got away.
-        case split
     }
 
     /// Points that landed this round, and why.
@@ -636,7 +634,10 @@ final class BlendRules: PartyRules {
     private func finishRound() {
         let times = isFinal ? BlendRules.finalTimes : 1
         var list: [Gain] = []
-        for seat in fakers {
+        // With more than one Imposter they win or lose together: once the room votes one out
+        // and that one misses the word, the round is the room's and no Imposter scores.
+        let roomWon = caughtSeat != nil && !guessedRight
+        for seat in fakers where !roomWon {
             // One phone: an Imposter who left the table was never on the ballot, so no points
             // for slipping away. On everyone's phone a dropped phone changes nothing.
             if onePhone && seat != caughtSeat && away.contains(seat) {
@@ -684,7 +685,7 @@ final class BlendRules: PartyRules {
         if beaten.isEmpty {
             return .imposters
         }
-        return beaten.count == fakers.count ? .room : .split
+        return .room
     }
 
     /// Whoever has the most of something, ties together. Nil when nobody has any.
@@ -1218,10 +1219,8 @@ struct BlendScreen: View {
         switch view.verdict {
         case .imposters?:
             return L(view.imposters > 1 ? "blend.win.imposters" : "blend.win.imposter")
-        case .room?:
-            return L("blend.win.room")
         default:
-            return L("blend.win.split", ["name": view.caughtName ?? "", "other": view.escapedName ?? ""])
+            return L("blend.win.room")
         }
     }
 
@@ -1245,8 +1244,9 @@ struct BlendScreen: View {
         } else if let out = view.outName {
             lines.append(L("blend.result.wrong", ["name": out]))
         }
-        if view.caught, view.verdict != .split, let escaped = view.escapedName {
-            lines.append(L("blend.result.escapedToo", ["name": escaped]))
+        if view.caught, let partners = view.escapedName {
+            // The other Imposters share the caught one's fate.
+            lines.append(L(view.stole ? "blend.result.escapedToo" : "blend.result.partner", ["name": partners]))
         }
         return lines.joined(separator: " ")
     }
