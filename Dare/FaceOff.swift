@@ -1183,11 +1183,13 @@ private struct FaceOffOver: View {
             VStack(spacing: 18) {
                 StickerIcon(name: "Icon-game-faceoff", size: 120)
                     .bob()
+                    .partyPop(slam: true)
                 Text(L("faceoff.over.title", ["name": game.names[winner]]))
                     .font(Theme.rounded(34, .black))
                     .multilineTextAlignment(.center)
                     .hardShadow(3)
                     .accessibilityIdentifier("faceoff-over")
+                    .partyPop(delay: 0.18)
                 Text(L("faceoff.over.score", [
                     "a": String(game.match.wins[winner]),
                     "b": String(game.match.wins[loser]),
@@ -1216,6 +1218,10 @@ private struct FaceOffOver: View {
             .padding(.horizontal, 20)
             .padding(.top, 36)
             .padding(.bottom, 28)
+        }
+        .overlay {
+            ConfettiBurst(colors: [FaceOffLook.colors[winner % 2], Theme.gold, Theme.pink, .white])
+                .ignoresSafeArea()
         }
         .onAppear {
             if let result = game.nightResult {

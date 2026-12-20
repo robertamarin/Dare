@@ -5,6 +5,8 @@ struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var phase
+    /// The opening moment is taken off the screen once its confetti has fallen.
+    @State private var splashGone = AppModel.isUITest
 
     private enum Screen: Equatable {
         case home, game, over, guess, party, faceoff
@@ -29,6 +31,14 @@ struct ContentView: View {
                 }
                 .transition(.opacity)
                 .zIndex(10)
+            }
+            if !splashGone {
+                SplashView(onReveal: {
+                    model.splashDone = true
+                }, onDone: {
+                    splashGone = true
+                })
+                .zIndex(20)
             }
         }
         .foregroundStyle(.white)

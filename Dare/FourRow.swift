@@ -479,15 +479,18 @@ struct DuoOver: View {
             VStack(spacing: 18) {
                 StickerIcon(name: game.icon, size: 120)
                     .bob()
+                    .partyPop(slam: true)
                 Text(title)
                     .font(Theme.rounded(34, .black))
                     .multilineTextAlignment(.center)
                     .hardShadow(3)
                     .accessibilityIdentifier("duo-over")
+                    .partyPop(delay: 0.18)
                 Text(detail)
                     .font(Theme.rounded(16, .heavy))
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center)
+                    .partyPop(delay: 0.32)
                 if let night = night {
                     HeadToHeadLine(names: night.players)
                 }
@@ -512,6 +515,13 @@ struct DuoOver: View {
             .padding(.horizontal, 20)
             .padding(.top, 36)
             .padding(.bottom, 28)
+        }
+        .overlay {
+            // Somebody won: confetti in the game's colors. A draw gets none.
+            if loser != nil {
+                ConfettiBurst(colors: [game.accent, game.accent2, Theme.gold, Theme.pink, .white])
+                    .ignoresSafeArea()
+            }
         }
         .onAppear {
             if let night = night {

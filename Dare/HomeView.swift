@@ -1,3 +1,4 @@
+import CoreMotion
 import SwiftUI
 
 enum HomeSheet: Identifiable {
@@ -202,10 +203,20 @@ struct HomeView: View {
         .onAppear {
             // A group that saved 18+ picks and opens the app already at Chill or Classic loses them too.
             if spicyHidden { dropHiddenDecks() }
+            Parallax.shared.start()
+        }
+        .onDisappear {
+            Parallax.shared.stop()
         }
         .task {
+            // Home never stays hidden: if the opening moment has not lifted in three seconds,
+            // the pieces arrive anyway.
+            for _ in 0..<15 where !model.splashDone {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            model.splashDone = true
             // After an update: the newest games, once, when Home has settled.
-            try? await Task.sleep(for: .milliseconds(700))
+            try? await Task.sleep(for: .milliseconds(900))
             if model.needsNews, sheet == nil {
                 model.finishNews()
                 sheet = .news
@@ -264,7 +275,7 @@ struct HomeView: View {
                 .padding(.vertical, 10)
                 .sticker(Theme.surface2, radius: 18, depth: 3, line: 2.5)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityIdentifier("home-spicy")
             .padding(.horizontal, 20)
         }
@@ -283,10 +294,14 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     topBar
+                        .entrance(model.splashDone, 0)
                     heroCarousel(proxy)
+                        .entrance(model.splashDone, 1)
                     tonightCard
                         .padding(.top, HomeView.gap)
+                        .entrance(model.splashDone, 2)
                     gameSections(proxy)
+                        .entrance(model.splashDone, 3)
                 }
                 .padding(.top, 6)
                 .padding(.bottom, 28)
@@ -297,6 +312,7 @@ struct HomeView: View {
     private func sideBySide(_ proxy: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             topBar
+                .entrance(model.splashDone, 0)
             HStack(alignment: .top, spacing: 0) {
                 ScrollView {
                     tonightCard
@@ -304,6 +320,7 @@ struct HomeView: View {
                         .padding(.bottom, 28)
                 }
                 .frame(width: 370)
+                .entrance(model.splashDone, 1)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         heroCarousel(proxy)
@@ -311,6 +328,7 @@ struct HomeView: View {
                     }
                     .padding(.bottom, 28)
                 }
+                .entrance(model.splashDone, 2)
             }
         }
         .padding(.top, 6)
@@ -422,7 +440,7 @@ struct HomeView: View {
                 .stickerCapsule(Theme.gold)
                 .padding(.bottom, 3)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(L("home.join"))
             .accessibilityIdentifier("home-join")
             Button {
@@ -431,7 +449,7 @@ struct HomeView: View {
             } label: {
                 roundIcon("Icon-shame")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(L("shame.title"))
             .accessibilityIdentifier("home-shame")
             Button {
@@ -439,7 +457,7 @@ struct HomeView: View {
             } label: {
                 roundIcon("Icon-gear")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(L("options.title"))
         }
     }
@@ -541,7 +559,7 @@ struct HomeView: View {
                     .frame(width: 22, height: 22)
                     .background(Theme.ink.opacity(0.12), in: Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(L("home.remove", ["name": name]))
         }
         .foregroundStyle(Theme.ink)
@@ -568,7 +586,7 @@ struct HomeView: View {
                     .frame(width: 30, height: 30)
                     .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.gold), depth: 0, line: 2.5))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(L("home.addPlayer"))
         }
         .padding(.leading, 14)
@@ -632,7 +650,7 @@ struct HomeView: View {
             .stickerCapsule(Theme.surface2, depth: 2, line: 2)
             .padding(.bottom, 2)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityIdentifier("see-all-" + shelf.rawValue)
     }
 
@@ -663,7 +681,7 @@ struct HomeView: View {
             .sticker(Theme.surface2, radius: 20, depth: 4)
             .padding(.bottom, 4)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("home-pick")
         .padding(.horizontal, 20)
@@ -856,7 +874,7 @@ struct HomeView: View {
                 tall: true
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .frame(height: 224)
     }
 
@@ -877,7 +895,7 @@ struct HomeView: View {
                                 tall: true
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
                         .frame(width: 172, height: 214)
                         .accessibilityIdentifier("deck-" + deck.id)
                         .shelfMotion()
@@ -894,7 +912,7 @@ struct HomeView: View {
                                 tall: true
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
                         .frame(width: 172, height: 214)
                         .accessibilityIdentifier("deck-house")
                         .shelfMotion()
@@ -936,7 +954,7 @@ struct HomeView: View {
             .padding(.bottom, 5)
             .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityIdentifier("house-row")
     }
 
@@ -953,7 +971,7 @@ struct HomeView: View {
                 value: L("heat." + heat.rawValue)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityIdentifier("heat-pill")
     }
 
@@ -984,7 +1002,7 @@ struct HomeView: View {
                 value: model.stakes.isEmpty ? L("home.pill.stakes.none") : model.stakes
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityIdentifier("stakes-row")
     }
 
@@ -1227,7 +1245,58 @@ private struct BobMotion: ViewModifier {
             } animation: { _ in
                 .easeInOut(duration: 1.6)
             }
+            .modifier(TiltShift(reach: amount * 1.7))
         }
+    }
+}
+
+/// How the phone is being held, for the small shift the big stickers make as it tilts. It runs
+/// while Home is up, on a phone, and never in the screenshot tests.
+@Observable
+final class Parallax {
+    static let shared = Parallax()
+    /// Side to side, and toward or away from you: each from -1 to 1, smoothed.
+    private(set) var x = 0.0
+    private(set) var y = 0.0
+    @ObservationIgnored private let manager = CMMotionManager()
+
+    func start() {
+        guard !AppModel.isUITest, !PadCanvas.isPad, manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
+        manager.deviceMotionUpdateInterval = 1.0 / 30.0
+        manager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
+            guard let self = self, let gravity = motion?.gravity else { return }
+            // A phone in the hand leans back a little: that counts as level.
+            let wantX = max(-1, min(1, gravity.x * 2.2))
+            let wantY = max(-1, min(1, (gravity.y + 0.7) * 2.2))
+            let nextX = self.x + (wantX - self.x) * 0.18
+            let nextY = self.y + (wantY - self.y) * 0.18
+            // Only a real change is published, not thirty identical readings a second.
+            if abs(nextX - self.x) > 0.004 || abs(nextY - self.y) > 0.004 {
+                self.x = nextX
+                self.y = nextY
+            }
+        }
+    }
+
+    func stop() {
+        if manager.isDeviceMotionActive {
+            manager.stopDeviceMotionUpdates()
+        }
+        x = 0
+        y = 0
+    }
+}
+
+/// Slides its view a few points with the tilt of the phone. A negative reach slides it the other
+/// way, which puts it behind whatever slides the usual way.
+private struct TiltShift: ViewModifier {
+    let reach: CGFloat
+
+    func body(content: Content) -> some View {
+        content.offset(
+            x: CGFloat(Parallax.shared.x) * reach,
+            y: CGFloat(-Parallax.shared.y) * reach * 0.7
+        )
     }
 }
 
@@ -1249,6 +1318,7 @@ struct HeroCard: View {
                             .fill(game.accent2)
                             .frame(width: big ? 380 : 270, height: big ? 380 : 270)
                             .offset(x: big ? 110 : 80, y: big ? -150 : -110)
+                            .modifier(TiltShift(reach: -9))
                             .allowsHitTesting(false)
                     }
                     .overlay(alignment: .bottomLeading) {
@@ -1308,7 +1378,7 @@ struct HeroCard: View {
             .overlay(shape.strokeBorder(Theme.ink, lineWidth: 3.5))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("hero-" + game.rawValue)
     }
@@ -1386,7 +1456,7 @@ struct PosterCard: View {
             }
             .padding(.bottom, 6)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityValue(model.isFavorite(game) ? L("fav.is") : "")
         .contextMenu {
             Button(L(model.isFavorite(game) ? "fav.remove" : "fav.add")) {
@@ -1402,20 +1472,28 @@ struct PosterCard: View {
 struct FavoriteButton: View {
     @Environment(AppModel.self) private var model
     let game: HomeGame
+    /// True for a moment after a tap: the heart swells and settles.
+    @State private var pop = false
 
     var body: some View {
         let on = model.isFavorite(game)
         Button {
             model.tap()
             model.toggleFavorite(game)
+            pop = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                pop = false
+            }
         } label: {
             Glyph(on ? "heart-fill" : "heart", size: 22)
                 .foregroundStyle(on ? Theme.danger : Theme.ink)
+                .scaleEffect(pop ? 1.45 : 1)
+                .animation(.spring(response: 0.26, dampingFraction: 0.42), value: pop)
                 .frame(width: 44, height: 44)
                 .background(.white, in: Circle())
                 .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 3))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(L(on ? "fav.remove" : "fav.add"))
         .accessibilityIdentifier("favorite-" + game.rawValue)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -1813,7 +1891,7 @@ struct HouseDeckView: View {
                             .frame(width: 26, height: 26)
                             .background(Color.white.opacity(0.16), in: Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .accessibilityLabel(L("house.delete"))
                 }
                 .padding(.leading, 14)

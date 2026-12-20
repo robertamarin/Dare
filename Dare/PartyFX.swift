@@ -322,10 +322,30 @@ extension View {
         modifier(PartySuspense(key: key, game: game, title: title, bad: bad))
     }
 
+    /// One of Home's pieces arriving when the app opens: it rises into place and fades in, each
+    /// piece a beat after the one before. Reduce Motion gets the fade alone.
+    func entrance(_ shown: Bool, _ order: Int) -> some View {
+        modifier(Entrance(shown: shown, order: order))
+    }
+
     /// Springs in from a little smaller the first time it shows. A slam comes down from bigger
     /// instead, for the one result everyone is waiting for. Reduce Motion gets a plain fade.
     func partyPop(delay: Double = 0, slam: Bool = false) -> some View {
         modifier(PartyPop(delay: delay, slam: slam))
+    }
+}
+
+private struct Entrance: ViewModifier {
+    let shown: Bool
+    let order: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 46)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.94)
+            .animation(.spring(response: 0.55, dampingFraction: 0.72).delay(0.09 * Double(order)), value: shown)
     }
 }
 

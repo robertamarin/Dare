@@ -145,3 +145,65 @@ struct WelcomeView: View {
         .accessibilityIdentifier("welcome-page-\(item.id)")
     }
 }
+
+/// The opening moment: the logo lands with a bounce, confetti goes off, and the cover lifts to
+/// show Home while the confetti is still falling. A little over a second, once per launch.
+struct SplashView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The cover is lifting: time for Home to make its entrance.
+    let onReveal: () -> Void
+    /// The last of the confetti has fallen.
+    let onDone: () -> Void
+    @State private var landed = false
+    @State private var party = false
+    @State private var revealed = false
+
+    private var logoScale: CGFloat {
+        if reduceMotion { return 1 }
+        if revealed { return 1.3 }
+        return landed ? 1 : 0.3
+    }
+
+    var body: some View {
+        ZStack {
+            ScreenBackground()
+                .opacity(revealed ? 0 : 1)
+            if party && !reduceMotion {
+                ConfettiBurst(colors: [Theme.gold, Theme.pink, Theme.success, Theme.danger, .white], count: 80)
+                    .ignoresSafeArea()
+            }
+            Image("DareDaddy")
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: 320)
+                .padding(.horizontal, 36)
+                .shadow(color: Theme.ink, radius: 0, x: 0, y: 4)
+                .scaleEffect(logoScale)
+                .rotationEffect(.degrees(landed || reduceMotion ? 0 : -14))
+                .opacity(landed && !revealed ? 1 : 0)
+                .accessibilityHidden(true)
+        }
+        .allowsHitTesting(!revealed)
+        .task {
+            await run()
+        }
+    }
+
+    @MainActor
+    private func run() async {
+        withAnimation(reduceMotion ? .easeOut(duration: 0.25) : .spring(response: 0.45, dampingFraction: 0.5)) {
+            landed = true
+        }
+        try? await Task.sleep(for: .milliseconds(220))
+        model.tap()
+        party = true
+        try? await Task.sleep(for: .milliseconds(reduceMotion ? 450 : 780))
+        withAnimation(.easeInOut(duration: 0.35)) {
+            revealed = true
+        }
+        onReveal()
+        try? await Task.sleep(for: .milliseconds(reduceMotion ? 400 : 5000))
+        onDone()
+    }
+}

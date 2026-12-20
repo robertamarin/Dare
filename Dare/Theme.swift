@@ -23,8 +23,43 @@ enum Theme {
     }
 }
 
-/// The backdrop behind every screen: deep violet with a faint dot pattern.
+/// The backdrop behind every screen: deep violet, three soft lights that wander slowly, and a
+/// faint dot pattern on top. The lights hold still for Reduce Motion and in the screenshot tests.
 struct ScreenBackground: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// A light: its color, where in its loop it starts, how fast it goes and how far it reaches.
+    private struct Light {
+        let color: Color
+        let phase: Double
+        let speed: Double
+        let reach: Double
+    }
+
+    private static let lights = [
+        Light(color: Color(hex: "#FF4FA3"), phase: 0.4, speed: 0.070, reach: 0.62),
+        Light(color: Color(hex: "#3B82F6"), phase: 2.6, speed: 0.050, reach: 0.70),
+        Light(color: Color(hex: "#FFD23F"), phase: 4.4, speed: 0.060, reach: 0.42)
+    ]
+
+    private static func drawLights(_ context: GraphicsContext, _ size: CGSize, _ t: Double) {
+        for light in lights {
+            let x = size.width * (0.5 + 0.45 * sin(t * light.speed + light.phase))
+            let y = size.height * (0.45 + 0.4 * cos(t * light.speed * 0.8 + light.phase * 1.7))
+            let radius = max(size.width, size.height) * light.reach * 0.6
+            let rect = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
+            context.fill(
+                Path(ellipseIn: rect),
+                with: .radialGradient(
+                    Gradient(colors: [light.color.opacity(0.2), light.color.opacity(0)]),
+                    center: CGPoint(x: x, y: y),
+                    startRadius: 0,
+                    endRadius: radius
+                )
+            )
+        }
+    }
+
     var body: some View {
         ZStack {
             LinearGradient(
@@ -32,6 +67,18 @@ struct ScreenBackground: View {
                 startPoint: .top,
                 endPoint: .bottom
             )
+            if reduceMotion || AppModel.isUITest {
+                Canvas { context, size in
+                    ScreenBackground.drawLights(context, size, 0)
+                }
+            } else {
+                TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { timeline in
+                    let t = timeline.date.timeIntervalSinceReferenceDate
+                    Canvas { context, size in
+                        ScreenBackground.drawLights(context, size, t)
+                    }
+                }
+            }
             Canvas { context, size in
                 let step: CGFloat = 26
                 var row = 0
@@ -181,6 +228,23 @@ extension DeckInfo {
         let last = Color(hex: colors.last ?? "#FF8A3D")
         return LinearGradient(colors: [first, last], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
+}
+
+/// For posters, tiles and rows: the whole thing sinks and shrinks a touch while a finger is on it,
+/// and springs back when the finger lifts.
+struct PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.955 : 1)
+            .offset(y: configuration.isPressed ? 3 : 0)
+            .brightness(configuration.isPressed ? -0.05 : 0)
+            .animation(.spring(response: 0.24, dampingFraction: 0.55), value: configuration.isPressed)
+    }
+}
+
+extension ButtonStyle where Self == PressStyle {
+    /// Sinks and springs back. See `PressStyle`.
+    static var press: PressStyle { PressStyle() }
 }
 
 /// The large button used on every screen. It sits on a hard shadow and drops onto it when pressed.

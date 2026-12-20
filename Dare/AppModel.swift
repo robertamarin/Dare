@@ -94,6 +94,8 @@ final class AppModel {
     let store: Store
     var prefs = Preferences()
     @ObservationIgnored private var lastPick: HomeGame?
+    /// False while the opening moment plays. Home's pieces arrive when it turns true.
+    var splashDone = AppModel.isUITest
     private(set) var game: GameEngine?
     /// A game of No Peeking in progress. Never set at the same time as `game`.
     private(set) var guess: GuessGame?
