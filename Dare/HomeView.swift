@@ -1097,12 +1097,26 @@ extension View {
 
     /// A slow float, for the big stickers.
     func bob(_ amount: CGFloat = 6) -> some View {
-        phaseAnimator([false, true]) { content, up in
+        modifier(BobMotion(amount: amount))
+    }
+}
+
+/// The slow bob the stickers do. It holds still for people who switched on Reduce Motion.
+private struct BobMotion: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let amount: CGFloat
+
+    func body(content: Content) -> some View {
+        if reduceMotion {
             content
-                .offset(y: up ? -amount : amount * 0.6)
-                .rotationEffect(.degrees(up ? 4 : -3))
-        } animation: { _ in
-            .easeInOut(duration: 1.6)
+        } else {
+            content.phaseAnimator([false, true]) { view, up in
+                view
+                    .offset(y: up ? -amount : amount * 0.6)
+                    .rotationEffect(.degrees(up ? 4 : -3))
+            } animation: { _ in
+                .easeInOut(duration: 1.6)
+            }
         }
     }
 }
