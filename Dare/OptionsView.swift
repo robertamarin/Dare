@@ -117,11 +117,22 @@ struct OptionsView: View {
                     ShareLink(item: AppLinks.store, message: Text(L("options.about.share.text"))) {
                         Text(L("options.about.share"))
                     }
+                    Button(L("options.about.support")) {
+                        openURL(AppLinks.support)
+                    }
+                    .accessibilityIdentifier("options-support")
+                    Button(L("options.about.privacy")) {
+                        openURL(AppLinks.privacy)
+                    }
+                    .accessibilityIdentifier("options-privacy")
                 } header: {
                     Text(L("options.about"))
                 } footer: {
-                    Text(versionLine)
-                        .accessibilityIdentifier("options-version")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(L("options.about.promise"))
+                        Text(versionLine)
+                            .accessibilityIdentifier("options-version")
+                    }
                 }
                 }
                 .listRowBackground(Theme.surface)
@@ -196,6 +207,9 @@ enum AppLinks {
     static let appID = "6742521615"
     static let store = URL(string: "https://apps.apple.com/app/id" + appID)!
     static let review = URL(string: "https://apps.apple.com/app/id" + appID + "?action=write-review")!
+    /// The app's own page, the one its App Store listing points at.
+    static let support = URL(string: "https://robertamarin.github.io/DareDeck/#support")!
+    static let privacy = URL(string: "https://robertamarin.github.io/DareDeck/#privacy")!
 }
 
 /// Shown when a locked deck is tapped.

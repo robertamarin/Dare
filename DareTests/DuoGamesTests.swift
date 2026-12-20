@@ -1376,5 +1376,9 @@ final class DuoGamesTests: XCTestCase {
         XCTAssertLessThan(HomeGame.fresh.count, HomeGame.allCases.count / 2)
         XCTAssertTrue(AppLinks.review.absoluteString.hasSuffix("action=write-review"))
         XCTAssertTrue(AppLinks.store.absoluteString.hasSuffix(AppLinks.appID))
+        XCTAssertEqual(AppLinks.support.fragment, "support")
+        XCTAssertEqual(AppLinks.privacy.fragment, "privacy")
+        XCTAssertEqual(AppLinks.support.host, AppLinks.privacy.host)
+        XCTAssertFalse(L("options.about.promise").hasPrefix("options."))
     }
 }

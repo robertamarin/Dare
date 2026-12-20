@@ -1916,5 +1916,8 @@
   "a11y.card.down": "Card {n}, face down",
   "a11y.pit": "{name}'s pit, {n} pebbles",
   "a11y.line.across": "Line across, column {c}, row {r}",
-  "a11y.line.down": "Line down, column {c}, row {r}"
+  "a11y.line.down": "Line down, column {c}, row {r}",
+  "options.about.support": "Help and support",
+  "options.about.privacy": "Privacy policy",
+  "options.about.promise": "No accounts, no ads and no tracking. Names, answers and videos stay on the phones in the room."
 }
