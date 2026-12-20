@@ -1349,6 +1349,23 @@ final class DuoGamesTests: XCTestCase {
         XCTAssertTrue(L("home.pick.for", ["n": "4"]).contains("4"))
     }
 
+    func testTheVersusCardOpensTheTurnBasedGamesForTwoOnly() throws {
+        for game in AppModel.versusGames {
+            XCTAssertTrue(game.isDuo, "\(game) is not a game for two")
+        }
+        // The quick games start at once, and Face Off has an opening of its own.
+        for game in [HomeGame.faceoff, .snap, .showdown] {
+            XCTAssertFalse(AppModel.versusGames.contains(game), "\(game)")
+        }
+        XCTAssertFalse(AppModel.versusGames.contains(.blend))
+
+        // Ending the game takes the card with it.
+        let model = try freshModel()
+        model.versus = AppModel.Versus(game: .four, names: ["Sam", "Alex"])
+        model.endDuo()
+        XCTAssertNil(model.versus)
+    }
+
     func testPlayAgainRemembersTheLastGamesNewestFirst() throws {
         let model = try freshModel()
         XCTAssertTrue(model.recentGames.isEmpty)

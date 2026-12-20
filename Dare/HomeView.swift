@@ -1652,6 +1652,7 @@ struct PartyGameSheet: View {
                     Label(L("party.mode.phones"), glyph: "antenna")
                 }
                 .buttonStyle(BigButtonStyle.color(game.accent))
+                .shine()
                 .accessibilityIdentifier("play-phones")
                 Text(L("party.mode.phones.detail"))
                     .font(Theme.rounded(13, .semibold))

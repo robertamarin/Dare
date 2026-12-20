@@ -530,3 +530,103 @@ struct DuoOver: View {
         }
     }
 }
+
+/// The card that opens a turn based game for two: a pink half and a blue half slide in from
+/// either side with a name on each, and VS lands between them. About a second and a half, and a
+/// tap anywhere skips it.
+struct VersusIntro: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let card: AppModel.Versus
+    let onDone: () -> Void
+    @State private var arrived = false
+    @State private var clash = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = geo.size
+            // Drawn for a phone, and bigger on an iPad.
+            let unit = max(1, min(1.9, min(size.width, size.height) / 390))
+            ZStack {
+                Theme.ink
+                half(0, size: size, unit: unit)
+                half(1, size: size, unit: unit)
+                Text(L("faceoff.vs").uppercased())
+                    .font(Theme.rounded(40 * unit, .black))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 104 * unit, height: 104 * unit)
+                    .background(Theme.gold, in: Circle())
+                    .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 5 * unit))
+                    .background(Circle().fill(Theme.ink).offset(y: 7 * unit))
+                    .rotationEffect(.degrees(clash ? -8 : 20))
+                    .scaleEffect(clash ? 1 : (reduceMotion ? 1 : 2.6))
+                    .opacity(clash ? 1 : 0)
+                HStack(spacing: 10 * unit) {
+                    StickerIcon(name: card.game.icon, size: 40 * unit)
+                    Text(card.game.title)
+                        .font(Theme.rounded(20 * unit, .black))
+                        .foregroundStyle(.white)
+                        .hardShadow(2)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 16 * unit)
+                .padding(.vertical, 8 * unit)
+                .background(Theme.ink.opacity(0.55), in: Capsule())
+                .position(x: size.width / 2, y: size.height * 0.11)
+                .opacity(arrived ? 1 : 0)
+            }
+            .frame(width: size.width, height: size.height)
+            .clipped()
+        }
+        .ignoresSafeArea()
+        .contentShape(Rectangle())
+        .onTapGesture {
+            onDone()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(card.names.joined(separator: " " + L("faceoff.vs") + " "))
+        .accessibilityAddTraits(.isButton)
+        .task {
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.74)) {
+                arrived = true
+            }
+            try? await Task.sleep(for: .milliseconds(320))
+            model.tap()
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.3, dampingFraction: 0.5)) {
+                clash = true
+            }
+            try? await Task.sleep(for: .milliseconds(1150))
+            onDone()
+        }
+    }
+
+    /// One player's half: the top one comes from the left, the bottom one from the right.
+    private func half(_ seat: Int, size: CGSize, unit: CGFloat) -> some View {
+        let top = seat == 0
+        let away = (top ? -1.0 : 1.0) * size.width * 1.7
+        let name = card.names.indices.contains(seat) ? card.names[seat] : ""
+        return ZStack {
+            Rectangle()
+                .fill(FaceOffLook.colors[seat])
+                .overlay(alignment: top ? .bottom : .top) {
+                    Rectangle()
+                        .fill(FaceOffLook.deep[seat])
+                        .frame(height: 10 * unit)
+                }
+                .frame(width: size.width * 1.7, height: size.height * 0.72)
+            Text(name)
+                .font(Theme.rounded(50 * unit, .black))
+                .foregroundStyle(.white)
+                .hardShadow(4)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+                .frame(maxWidth: size.width * 0.84)
+                .offset(y: (top ? 1 : -1) * size.height * 0.15)
+        }
+        .rotationEffect(.degrees(-9))
+        .offset(
+            x: arrived ? 0 : away,
+            y: (top ? -1 : 1) * (size.height * 0.36 + 7 * unit)
+        )
+    }
+}

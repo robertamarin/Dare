@@ -322,6 +322,12 @@ extension View {
         modifier(PartySuspense(key: key, game: game, title: title, bad: bad))
     }
 
+    /// A band of light that crosses the view every few seconds, for the one button a page wants
+    /// pressed. It is switched off for Reduce Motion and in the screenshot tests.
+    func shine(radius: CGFloat = 20) -> some View {
+        modifier(Shine(radius: radius))
+    }
+
     /// One of Home's pieces arriving when the app opens: it rises into place and fades in, each
     /// piece a beat after the one before. Reduce Motion gets the fade alone.
     func entrance(_ shown: Bool, _ order: Int) -> some View {
@@ -332,6 +338,45 @@ extension View {
     /// instead, for the one result everyone is waiting for. Reduce Motion gets a plain fade.
     func partyPop(delay: Double = 0, slam: Bool = false) -> some View {
         modifier(PartyPop(delay: delay, slam: slam))
+    }
+}
+
+private struct Shine: ViewModifier {
+    let radius: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// How long between sweeps, and the part of that the sweep itself takes.
+    private static let cycle = 3.8
+    private static let sweep = 0.24
+
+    func body(content: Content) -> some View {
+        if reduceMotion || AppModel.isUITest {
+            content
+        } else {
+            content.overlay {
+                GeometryReader { geo in
+                    TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+                        let now = timeline.date.timeIntervalSinceReferenceDate
+                        let part = now.truncatingRemainder(dividingBy: Shine.cycle) / Shine.cycle
+                        let progress = min(1, part / Shine.sweep)
+                        LinearGradient(
+                            colors: [.white.opacity(0), .white.opacity(0.4), .white.opacity(0)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: geo.size.width * 0.4, height: geo.size.height * 2.4)
+                        .rotationEffect(.degrees(20))
+                        .position(
+                            x: geo.size.width * (-0.3 + 1.6 * progress),
+                            y: geo.size.height / 2
+                        )
+                        .opacity(part < Shine.sweep ? 1 : 0)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .allowsHitTesting(false)
+            }
+        }
     }
 }
 

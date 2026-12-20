@@ -1309,6 +1309,7 @@ struct FaceOffSheet: View {
                     Label(L("faceoff.start"), glyph: "play")
                 }
                 .buttonStyle(BigButtonStyle.color(accent))
+                .shine()
                 .accessibilityIdentifier("faceoff-start")
                 Text(L("\(game.rawValue).start.detail"))
                     .font(Theme.rounded(13, .semibold))

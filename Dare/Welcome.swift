@@ -104,7 +104,8 @@ struct WelcomeView: View {
                 .padding(.top, 20)
                 .padding(.bottom, 16)
             }
-            .frame(maxWidth: 560)
+            // On an iPad the pages are drawn bigger instead of sitting small in the middle.
+            .duoStage()
         }
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)

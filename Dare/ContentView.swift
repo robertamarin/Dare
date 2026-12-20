@@ -32,6 +32,13 @@ struct ContentView: View {
                 .transition(.opacity)
                 .zIndex(10)
             }
+            if let versus = model.versus {
+                VersusIntro(card: versus) {
+                    model.versus = nil
+                }
+                .transition(.opacity)
+                .zIndex(15)
+            }
             if !splashGone {
                 SplashView(onReveal: {
                     model.splashDone = true
@@ -46,6 +53,7 @@ struct ContentView: View {
         .preferredColorScheme(.dark)
         .animation(.easeInOut(duration: 0.25), value: screen)
         .animation(.easeInOut(duration: 0.3), value: model.needsWelcome)
+        .animation(.easeOut(duration: 0.28), value: model.versus)
         .onChange(of: model.prefs) { _, _ in
             model.save()
         }

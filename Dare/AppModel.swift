@@ -96,6 +96,23 @@ final class AppModel {
     @ObservationIgnored private var lastPick: HomeGame?
     /// False while the opening moment plays. Home's pieces arrive when it turns true.
     var splashDone = AppModel.isUITest
+
+    /// The two names on the card that opens a game for two, while that card is up.
+    struct Versus: Equatable {
+        let game: HomeGame
+        let names: [String]
+    }
+
+    var versus: Versus?
+
+    /// The turn based games for two open with a versus card. The quick ones start at once:
+    /// a card over the board would hide the first second of the race.
+    static let versusGames: Set<HomeGame> = [.four, .yesno, .pairs, .boxes, .vanish, .flip, .fuse, .pits]
+
+    /// Whether a game for two opens with the versus card: never in the screenshot tests.
+    static func opensWithVersus(_ game: HomeGame, names: [String]) -> Bool {
+        versusGames.contains(game) && names.count == 2 && !isUITest
+    }
     private(set) var game: GameEngine?
     /// A game of No Peeking in progress. Never set at the same time as `game`.
     private(set) var guess: GuessGame?
@@ -504,10 +521,14 @@ final class AppModel {
         case .pits: pits = PitGame(names: names)
         default: return
         }
+        if AppModel.opensWithVersus(which, names: names) {
+            versus = Versus(game: which, names: names)
+        }
         playSound("Start")
     }
 
     func endDuo() {
+        versus = nil
         endFaceOff()
         snap?.stop()
         snap = nil
