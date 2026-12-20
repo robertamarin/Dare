@@ -4419,6 +4419,126 @@ final class DareTests: XCTestCase {
         XCTAssertTrue(room.canStart)
     }
 
+    func testARoomHoldsTwentyFourPhones() throws {
+        XCTAssertEqual(PartyGame.roomSize, 24)
+        let room = PartyRoom(host: "Host", device: "host", game: .kings, network: false)
+        let links = (1..<PartyGame.roomSize).map { _ in WireLink() }
+        for (index, link) in links.enumerated() {
+            room.addLink(link)
+            link.onMessage?(.hello(name: "Guest \(index + 1)", device: "phone-\(index)", version: PartyMessage.version))
+        }
+        XCTAssertEqual(room.players.count, 24)
+        XCTAssertTrue(links.allSatisfy { link in link.sent.contains { if case .welcome = $0 { return true } else { return false } } })
+        // The twenty-fifth phone is told the room is full.
+        let extra = WireLink()
+        room.addLink(extra)
+        extra.onMessage?(.hello(name: "One more", device: "phone-extra", version: PartyMessage.version))
+        XCTAssertEqual(room.players.count, 24)
+        XCTAssertTrue(extra.sent.contains(.refused(reason: "full")))
+
+        // A card game cannot seat this many, and the host is told so instead of nothing happening.
+        XCTAssertTrue(room.tooManyForGame)
+        XCTAssertFalse(room.canStart)
+        room.start()
+        XCTAssertFalse(room.isPlaying)
+        // Imposter can.
+        room.pick(.blend)
+        XCTAssertFalse(room.tooManyForGame)
+        XCTAssertTrue(room.canStart)
+        room.start()
+        XCTAssertTrue(room.isPlaying)
+        XCTAssertEqual(links[0].lastView()?.imposters, 3)
+        XCTAssertEqual(links[22].lastView()?.voters.count, 24)
+        for key in ["party.tooMany", "blend.many", "blend.many.detail"] {
+            XCTAssertFalse(L(key).hasPrefix(key), key)
+        }
+    }
+
+    func testEveryGameSeatsAsManyAsItSays() throws {
+        for game in PartyGame.allCases {
+            XCTAssertGreaterThanOrEqual(game.maxPlayers, 12, game.rawValue)
+            XCTAssertLessThanOrEqual(game.maxPlayers, PartyGame.roomSize, game.rawValue)
+            let full = (0..<game.maxPlayers).map { "Player \($0)" }
+            for onePhone in [false, true] {
+                let settings = PartySettings(onePhone: onePhone)
+                let rules = try XCTUnwrap(game.makeRules(players: full, content: .shared, settings: settings), game.rawValue + " with a full house")
+                for seat in [0, game.maxPlayers - 1] {
+                    XCTAssertFalse(rules.viewData(for: seat).isEmpty, game.rawValue)
+                }
+            }
+        }
+        // The games a crowd can play.
+        let crowd = PartyGame.allCases.filter { $0.maxPlayers == PartyGame.roomSize }
+        for game in [PartyGame.blend, .fishbowl, .night, .links, .punch, .whosaid, .vibe, .buzz, .sync] {
+            XCTAssertTrue(crowd.contains(game), game.rawValue)
+        }
+        // And the ones that run out of cards, or of patience, past twelve.
+        for game in [PartyGame.kings, .spoons, .derby, .bus, .cheat, .doodle, .fib] {
+            XCTAssertEqual(game.maxPlayers, 12, game.rawValue)
+        }
+    }
+
+    func testACrowdGetsThreeImpostersAndASmallerBowl() throws {
+        XCTAssertEqual(BlendRules.imposterCount(players: 6), 1)
+        XCTAssertEqual(BlendRules.imposterCount(players: 12), 2)
+        XCTAssertEqual(BlendRules.imposterCount(players: 13), 3)
+        XCTAssertEqual(BlendRules.imposterCount(players: 24), 3)
+        let names = (0..<24).map { "P\($0)" }
+        let blend = try XCTUnwrap(BlendRules(players: names, topics: topics))
+        XCTAssertEqual(blend.fakers.count, 3)
+        XCTAssertEqual(blend.view(for: 0).imposters, 3)
+        for seat in 0..<24 {
+            act(blend, BlendRules.Action.seen, from: seat)
+        }
+        act(blend, BlendRules.Action.startVote, from: 0)
+        // The room piles onto one Imposter: that one is caught, the other two got away.
+        let target = blend.fakers[0]
+        for seat in 0..<24 {
+            act(blend, BlendRules.Action.vote(seat == target ? blend.fakers[1] : target), from: seat)
+        }
+        XCTAssertEqual(blend.caughtSeat, target)
+        act(blend, BlendRules.Action.guess("nothing like it"), from: target)
+        XCTAssertEqual(blend.phase, .result)
+        XCTAssertEqual(blend.view(for: 0).verdict, .split)
+        XCTAssertEqual(blend.scores[blend.fakers[1]], BlendRules.escapePoints)
+        XCTAssertEqual(blend.scores[blend.fakers[2]], BlendRules.escapePoints)
+        XCTAssertEqual(blend.scores[target], 0)
+        XCTAssertGreaterThan(BlendRules.debateSeconds(players: 20), BlendRules.debateSeconds(players: 8))
+
+        // The Mafia grows with the town.
+        XCTAssertEqual(NightRules.devilCount(for: 12), 3)
+        XCTAssertEqual(NightRules.devilCount(for: 14), 4)
+        XCTAssertEqual(NightRules.devilCount(for: 24), 5)
+
+        // Fishbowl: three slips each up to sixteen players, two each past that.
+        let words = (0..<300).map { "Idea \($0)" }
+        let sixteen = try XCTUnwrap(FishbowlRules(players: Array(names.prefix(16)), words: words))
+        XCTAssertEqual(sixteen.slipsEach, 3)
+        let bowl = try XCTUnwrap(FishbowlRules(players: names, words: words, waitsForPhones: true))
+        XCTAssertEqual(bowl.slipsEach, 2)
+        XCTAssertEqual(bowl.view(for: 5).slipsEach, 2)
+        act(bowl, FishbowlRules.Action.start, from: 0)
+        act(bowl, FishbowlRules.Action.fill(["One", "Two", "Three"]), from: 1)
+        XCTAssertFalse(bowl.view(for: 1).filled, "three slips is one too many in a crowd")
+        for seat in 0..<24 {
+            act(bowl, FishbowlRules.Action.fill(["\(names[seat]) a", "\(names[seat]) b"]), from: seat)
+        }
+        XCTAssertEqual(bowl.phase, .ready)
+        XCTAssertEqual(bowl.bowl.count, 48)
+        // The pretend players in the walkthrough fill a crowd's bowl too.
+        let fresh = try XCTUnwrap(FishbowlRules(players: names, words: words))
+        act(fresh, FishbowlRules.Action.start, from: 0)
+        if case let .fill(slips)? = FishbowlRules.bot(fresh.view(for: 3)) {
+            XCTAssertEqual(slips.count, 2)
+        } else {
+            XCTFail("the bot should fill its slips")
+        }
+
+        // More answers to read means more time to vote.
+        XCTAssertEqual(PunchRules.voteSeconds(players: 6), PunchRules.voteSeconds)
+        XCTAssertGreaterThan(PunchRules.voteSeconds(players: 24), 60)
+    }
+
     func testFishbowlKeepsGoingWhenPeopleLeave() throws {
         let names = ["Ann", "Bo", "Cy", "Di"]
         let rules = try XCTUnwrap(FishbowlRules(players: names, words: (0..<40).map { "Idea \($0)" }, seconds: 0))
@@ -4596,7 +4716,7 @@ final class DareTests: XCTestCase {
         let message = PartyMessage.forfeit("Do ten push-ups")
         let decoded = try JSONDecoder().decode(PartyMessage.self, from: JSONEncoder().encode(message))
         XCTAssertEqual(decoded, message)
-        XCTAssertEqual(PartyMessage.version, 7)
+        XCTAssertEqual(PartyMessage.version, 8)
     }
 
     func testPassingAPhoneNeedsEnoughNames() throws {

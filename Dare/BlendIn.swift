@@ -4,7 +4,7 @@ import SwiftUI
 // only knows the topic. Everyone says one word about it in turn, the room talks it over, then
 // votes. The Imposter wins the round by not being voted out, or by guessing the word after
 // getting caught. Otherwise the room wins. Groups of seven or
-// more get two Imposters, and in Undercover mode the Imposters get a near-miss word and don't
+// more get two Imposters, thirteen or more get three, and in Undercover mode the Imposters get a near-miss word and don't
 // know it. A game is a set number of rounds, and the last one is Double Agent: nobody knows
 // whether there are zero, one or two Imposters, and points count double.
 //
@@ -206,6 +206,12 @@ final class BlendRules: PartyRules {
 
     /// Groups this big get two Imposters.
     static let twoImpostersFrom = 7
+    /// And a real crowd gets three.
+    static let threeImpostersFrom = 13
+
+    static func imposterCount(players: Int) -> Int {
+        players >= threeImpostersFrom ? 3 : players >= twoImpostersFrom ? 2 : 1
+    }
     /// A vote for nobody: there is no Imposter. Only in the final round.
     static let nobody = -2
     static let findPoints = 1
@@ -227,7 +233,7 @@ final class BlendRules: PartyRules {
 
     /// The talk after everyone has said a word. Bigger rooms get longer.
     static func debateSeconds(players: Int) -> Int {
-        players >= twoImpostersFrom ? 75 : 60
+        players >= threeImpostersFrom ? 90 : players >= twoImpostersFrom ? 75 : 60
     }
 
     let game = PartyGame.blend
@@ -348,7 +354,7 @@ final class BlendRules: PartyRules {
         }
         // Help for a nervous Imposter: loose words from the topic, never the secret.
         hints = Array(topics[topic].words.filter { $0 != secret && $0 != decoy }.shuffled().prefix(3))
-        var count = players.count >= BlendRules.twoImpostersFrom ? 2 : 1
+        var count = BlendRules.imposterCount(players: players.count)
         if isFinal {
             // Double Agent: zero, one or two Imposters, and nobody is told which.
             let most = players.count >= 4 ? 2 : 1
@@ -1356,7 +1362,7 @@ struct BlendScreen: View {
                     .font(Theme.rounded(17, .bold))
                     .multilineTextAlignment(.center)
                 if view.imposters > 1 {
-                    Text(L("blend.two.detail"))
+                    Text(L(view.imposters > 2 ? "blend.many.detail" : "blend.two.detail"))
                         .font(Theme.rounded(14, .heavy))
                         .opacity(0.7)
                         .multilineTextAlignment(.center)
@@ -1444,7 +1450,7 @@ struct BlendScreen: View {
                     if view.double {
                         tag(L("blend.double"), color: Theme.danger)
                     } else if view.imposters > 1 {
-                        tag(L("blend.two"), color: Theme.danger)
+                        tag(view.imposters > 2 ? L("blend.many", ["n": String(view.imposters)]) : L("blend.two"), color: Theme.danger)
                     }
                     if view.undercover {
                         tag(L("blend.undercover"), color: Theme.surface2)

@@ -211,7 +211,7 @@ final class BusRules: PartyRules {
     private var away: Set<Int> = []
 
     init?(players: [String], content: ContentStore, settings: PartySettings) {
-        guard players.count >= PartyGame.bus.minPlayers, players.count <= PartyGame.maxPlayers else { return nil }
+        guard players.count >= PartyGame.bus.minPlayers, players.count <= PartyGame.bus.maxPlayers else { return nil }
         self.players = players
         self.onePhone = settings.onePhone
         self.rounds = BusRules.rounds(for: players.count)

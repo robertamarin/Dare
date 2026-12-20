@@ -48,7 +48,7 @@ extension PartyGame {
     }
 
     var players: String {
-        L("party.players", ["min": String(minPlayers), "max": String(PartyGame.maxPlayers)])
+        L("party.players", ["min": String(minPlayers), "max": String(maxPlayers)])
     }
 }
 
@@ -968,6 +968,8 @@ struct PartyLobby: View {
             .sticker(picked ? game.accent : Theme.surface2, radius: 20, depth: picked ? 2 : 4)
             .offset(y: picked ? 2 : 0)
             .padding(.bottom, 4)
+            // A game that cannot seat everyone in the room is still there, but it sits back.
+            .opacity(room.isHost && room.players.count > game.maxPlayers ? 0.5 : 1)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("pick-" + game.rawValue)
@@ -984,7 +986,13 @@ struct PartyLobby: View {
             }
             room.start()
         } label: {
-            Text(missing > 0 ? L("party.needMore", ["n": String(missing)]) : L("party.start", ["game": room.game.title]))
+            if room.tooManyForGame {
+                Text(L("party.tooMany", ["game": room.game.title, "max": String(room.game.maxPlayers)]))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            } else {
+                Text(missing > 0 ? L("party.needMore", ["n": String(missing)]) : L("party.start", ["game": room.game.title]))
+            }
         }
         .buttonStyle(room.canStart ? BigButtonStyle.color(room.game.accent) : BigButtonStyle.off)
         .disabled(!room.canStart)

@@ -93,6 +93,16 @@ final class AppModel {
     static let maxHouseCardLength = 140
     /// Set by the UI tests: short fuses, and no rating prompt.
     static let isUITest = ProcessInfo.processInfo.arguments.contains("-uitest")
+    /// The screenshot walkthrough can ask for a full house, to photograph a crowded room.
+    static let crowdSize: Int = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let at = arguments.firstIndex(of: "-crowd"), at + 1 < arguments.count else { return 0 }
+        return max(0, min(PartyGame.roomSize - 1, Int(arguments[at + 1]) ?? 0))
+    }()
+    static let crowdNames = [
+        "Ava", "Ben", "Cleo", "Dev", "Elle", "Finn", "Gia", "Hugo", "Ivy", "Jude", "Kai", "Lena",
+        "Milo", "Nora", "Owen", "Pia", "Quinn", "Remy", "Skye", "Theo", "Uma", "Vince", "Wren"
+    ]
     /// The model the app is running on, for the TV screen and the party sounds.
     static weak var current: AppModel?
 
@@ -761,8 +771,9 @@ final class AppModel {
         party = room
         if AppModel.isUITest {
             // The walkthrough has one simulator, so pretend friends join the room.
-            for (index, name) in ["Ava", "Ben", "Cleo", "Dev"].enumerated() {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3 * Double(index + 1)) { [weak room] in
+            let friends = AppModel.crowdSize > 0 ? Array(AppModel.crowdNames.prefix(AppModel.crowdSize)) : ["Ava", "Ben", "Cleo", "Dev"]
+            for (index, name) in friends.enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + (AppModel.crowdSize > 0 ? 0.15 : 0.3) * Double(index + 1)) { [weak room] in
                     room?.addBot(BotLink(name: name, delay: 0.4))
                 }
             }

@@ -36,7 +36,7 @@ final class KingsTests: XCTestCase {
 
     func testSetUpNeedsTwoToTwelvePlayers() throws {
         XCTAssertNil(KingsRules(players: ["Solo"], content: .shared, settings: PartySettings()))
-        XCTAssertNil(KingsRules(players: (0...PartyGame.maxPlayers).map { "P\($0)" }, content: .shared, settings: PartySettings()))
+        XCTAssertNil(KingsRules(players: (0...PartyGame.kings.maxPlayers).map { "P\($0)" }, content: .shared, settings: PartySettings()))
         XCTAssertNotNil(KingsRules(players: ["Ann", "Bo"], content: .shared, settings: PartySettings()))
         let rules = try XCTUnwrap(KingsRules(players: names, content: .shared, settings: PartySettings()))
         XCTAssertEqual(rules.game, .kings)

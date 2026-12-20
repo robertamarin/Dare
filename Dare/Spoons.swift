@@ -175,7 +175,7 @@ final class SpoonsRules: PartyRules {
     private var away: Set<Int> = []
 
     init?(players: [String], content: ContentStore, settings: PartySettings) {
-        guard players.count >= PartyGame.spoons.minPlayers, players.count <= PartyGame.maxPlayers else { return nil }
+        guard players.count >= PartyGame.spoons.minPlayers, players.count <= PartyGame.spoons.maxPlayers else { return nil }
         self.players = players
         self.companion = settings.onePhone
         self.letters = Array(repeating: 0, count: players.count)

@@ -80,6 +80,8 @@ final class FishbowlRules: PartyRules {
         var myWords: [String]
         /// Suggestions from the built-in list, for "Fill it for me".
         var ideas: [String]
+        /// How many slips each player writes.
+        var slipsEach: Int
         var isGiver: Bool
         /// The word on the clue giver's screen. Nobody else gets it.
         var word: String?
@@ -105,6 +107,9 @@ final class FishbowlRules: PartyRules {
 
     static let rounds = 3
     static let wordsEach = 3
+    /// A crowd drops two each, so the bowl stays a size a party can get through.
+    static let crowdWordsEach = 2
+    static let crowdFrom = 17
     static let turnSeconds = 45
     static let maxWord = 32
     static let ideasEach = 9
@@ -168,6 +173,9 @@ final class FishbowlRules: PartyRules {
     private(set) var paused = false
     private var pausedLeft = 0
 
+    /// Slips each player drops in the bowl.
+    let slipsEach: Int
+
     init?(players: [String], words: [String], seconds: Int = FishbowlRules.turnSeconds, waitsForPhones: Bool = false) {
         var seen = Set<String>()
         let unique = words.map(FishbowlRules.clean).filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
@@ -177,6 +185,7 @@ final class FishbowlRules: PartyRules {
         self.turnSeconds = max(0, seconds)
         self.turnLimit = max(0, seconds)
         self.waitsForPhones = waitsForPhones
+        self.slipsEach = players.count >= FishbowlRules.crowdFrom ? FishbowlRules.crowdWordsEach : FishbowlRules.wordsEach
         self.teams = players.indices.map { $0 % 2 == 0 ? .goldfish : .jellyfish }
         self.given = Array(repeating: 0, count: players.count)
         makeTeams()
@@ -307,7 +316,7 @@ final class FishbowlRules: PartyRules {
             moveOnIfReady()
         case let .fill(raw):
             let words = raw.map(FishbowlRules.clean).filter { !$0.isEmpty }
-            guard phase == .fill, seats.contains(seat), entries[seat] == nil, words.count == FishbowlRules.wordsEach else { return }
+            guard phase == .fill, seats.contains(seat), entries[seat] == nil, words.count == slipsEach else { return }
             entries[seat] = words
             moveOnIfReady()
         case .go:
@@ -392,7 +401,7 @@ final class FishbowlRules: PartyRules {
     private func beginPlay() {
         // Anyone who didn't fill their slips gets the built-in ones, so the bowl is never short.
         for seat in seats where entries[seat] == nil {
-            entries[seat] = Array((seatIdeas[seat] ?? []).prefix(FishbowlRules.wordsEach))
+            entries[seat] = Array((seatIdeas[seat] ?? []).prefix(slipsEach))
         }
         bowl = seats.flatMap { entries[$0] ?? [] }
         remaining = Array(bowl.indices).shuffled()
@@ -620,6 +629,7 @@ final class FishbowlRules: PartyRules {
             filled: entries[seat] != nil,
             myWords: entries[seat] ?? [],
             ideas: seatIdeas[seat] ?? [],
+            slipsEach: slipsEach,
             isGiver: isGiver,
             word: isGiver && phase == .turn ? current.map { bowl[$0] } : nil,
             draw: draw,
@@ -633,7 +643,8 @@ final class FishbowlRules: PartyRules {
         switch view.phase {
         case .fill:
             guard !view.filled else { return nil }
-            let words = view.ideas.count >= wordsEach ? Array(view.ideas.prefix(wordsEach)) : ["Pizza", "Pirate", "Volcano"]
+            let each = max(1, view.slipsEach)
+            let words = view.ideas.count >= each ? Array(view.ideas.prefix(each)) : Array(["Pizza", "Pirate", "Volcano"].prefix(each))
             return .fill(words)
         case .ready:
             return view.isGiver ? .go : nil
@@ -896,8 +907,8 @@ struct FishbowlScreen: View {
     @ViewBuilder
     private var fillStage: some View {
         if ctx.seat >= 0 && !view.filled {
-            PartyHeadline(L("fishbowl.fill.title"), detail: L("fishbowl.fill.detail"))
-            ForEach(0..<FishbowlRules.wordsEach, id: \.self) { index in
+            PartyHeadline(L("fishbowl.fill.title"), detail: L("fishbowl.fill.detail", ["n": String(view.slipsEach)]))
+            ForEach(0..<min(view.slipsEach, slips.count), id: \.self) { index in
                 PartyField(
                     text: $slips[index],
                     placeholder: L("fishbowl.fill.placeholder", ["n": String(index + 1)]),
@@ -914,12 +925,13 @@ struct FishbowlScreen: View {
             }
             .buttonStyle(BigButtonStyle.plainCompact)
             .accessibilityIdentifier("fishbowl-autofill")
-            let ready = slips.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            let mine = Array(slips.prefix(view.slipsEach))
+            let ready = mine.count == view.slipsEach && mine.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             Button(L("fishbowl.fill.send")) {
                 typing = false
                 PartyFX.sound("pop")
                 PartyFX.tap()
-                send(.fill(slips))
+                send(.fill(mine))
             }
             .buttonStyle(ready ? BigButtonStyle.color(PartyGame.fishbowl.accent) : BigButtonStyle.off)
             .disabled(!ready)
@@ -945,14 +957,16 @@ struct FishbowlScreen: View {
         }
     }
 
-    /// Fills the three slips from the built-in list. Tapping again brings three more.
+    /// Fills the slips from the built-in list. Tapping again brings new ones.
     private func autofill() {
         let ideas = view.ideas
-        let each = FishbowlRules.wordsEach
+        let each = max(1, min(view.slipsEach, slips.count))
         guard !ideas.isEmpty else { return }
         let pages = max(1, ideas.count / each)
         let start = (ideaPage % pages) * each
-        slips = (0..<each).map { ideas[(start + $0) % ideas.count] }
+        for index in 0..<each {
+            slips[index] = ideas[(start + index) % ideas.count]
+        }
         ideaPage += 1
         typing = false
         PartyFX.sound("flip")

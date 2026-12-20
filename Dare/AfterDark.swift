@@ -184,7 +184,8 @@ final class NightRules: PartyRules {
     private var devils: [Int] { living.filter { roles[$0] == .devil } }
 
     static func devilCount(for players: Int) -> Int {
-        players >= 10 ? 3 : players >= 7 ? 2 : 1
+        // About one in four, so a big town still has a fight on its hands.
+        players >= 19 ? 5 : players >= 14 ? 4 : players >= 10 ? 3 : players >= 7 ? 2 : 1
     }
 
     private func deal() {

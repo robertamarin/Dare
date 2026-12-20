@@ -58,7 +58,17 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    static let maxPlayers = 12
+    /// The most phones one room holds.
+    static let roomSize = 24
+
+    /// The most players this game works with. The card games run out of cards, and the games
+    /// where every player takes the stage in turn run too long, so those stay at twelve.
+    var maxPlayers: Int {
+        switch self {
+        case .kings, .spoons, .derby, .bus, .cheat, .doodle, .fib: return 12
+        default: return PartyGame.roomSize
+        }
+    }
 
     /// One player at a time holds the phone in pass mode, so handing it back means "your turn is over".
     var isTurnBased: Bool {
@@ -332,7 +342,7 @@ enum PartyMessage: Codable, Equatable {
     case closed
 
     /// Goes up whenever a message, or any game's view or action, changes shape.
-    static let version = 7
+    static let version = 8
 }
 
 /// A connection to another phone. On the host there is one per guest; on a guest, one to the host.
@@ -726,7 +736,12 @@ final class PartyRoom {
     }
 
     var canStart: Bool {
-        mode == .host && stage == .lobby && players.filter(\.connected).count >= game.minPlayers
+        mode == .host && stage == .lobby && players.filter(\.connected).count >= game.minPlayers && !tooManyForGame
+    }
+
+    /// More people are in the room than the picked game can seat.
+    var tooManyForGame: Bool {
+        players.count > game.maxPlayers
     }
 
     func start() {
@@ -844,7 +859,7 @@ final class PartyRoom {
                 devices[empty] = device
                 rules?.setAway(empty, false)
             } else {
-                guard players.count < PartyGame.maxPlayers else {
+                guard players.count < PartyGame.roomSize else {
                     link.send(.refused(reason: "full"))
                     return
                 }

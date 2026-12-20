@@ -155,7 +155,8 @@ final class WhoSaidRules: PartyRules {
         guard !onePhone else { return 0 }
         switch phase {
         case .write: return extra ? WhoSaidRules.extraSeconds : WhoSaidRules.writeSeconds
-        case .guess: return WhoSaidRules.guessSeconds
+        // More names to pick from takes a little longer.
+        case .guess: return WhoSaidRules.guessSeconds + (players.count > 12 ? 10 : 0)
         default: return 0
         }
     }

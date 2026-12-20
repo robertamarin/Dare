@@ -197,7 +197,7 @@ final class DerbyRules: PartyRules {
     }
 
     init?(players: [String], onePhone: Bool = false, deck: [PlayingCard]?) {
-        guard players.count >= PartyGame.derby.minPlayers, players.count <= PartyGame.maxPlayers else { return nil }
+        guard players.count >= PartyGame.derby.minPlayers, players.count <= PartyGame.derby.maxPlayers else { return nil }
         self.players = players
         self.onePhone = onePhone
         self.fixedDeck = deck

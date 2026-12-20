@@ -64,6 +64,11 @@ final class PunchRules: PartyRules {
     static let rounds = 3
     static let writeSeconds = 75
     static let voteSeconds = 30
+
+    /// A crowd writes more answers, and reading them all takes longer.
+    static func voteSeconds(players: Int) -> Int {
+        voteSeconds + 3 * max(0, players - 8)
+    }
     /// Added when the clock runs out before there are two answers to vote between.
     static let extraSeconds = 30
     /// The final round's intro plays on every screen before the writing starts. Its clock allows for it.
@@ -159,7 +164,7 @@ final class PunchRules: PartyRules {
         case .write:
             if extra { return PunchRules.extraSeconds }
             return PunchRules.writeSeconds + (isDouble ? PunchRules.introSeconds : 0)
-        case .vote: return PunchRules.voteSeconds
+        case .vote: return PunchRules.voteSeconds(players: players.count)
         default: return 0
         }
     }

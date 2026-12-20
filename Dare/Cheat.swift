@@ -190,7 +190,7 @@ final class CheatRules: PartyRules {
     private var gamesPlayed = 0
 
     init?(players: [String], content: ContentStore, settings: PartySettings) {
-        guard players.count >= PartyGame.cheat.minPlayers, players.count <= PartyGame.maxPlayers else { return nil }
+        guard players.count >= PartyGame.cheat.minPlayers, players.count <= PartyGame.cheat.maxPlayers else { return nil }
         self.players = players
         self.onePhone = settings.onePhone
         let file = content.partyFile("cheat", as: CheatFile.self)

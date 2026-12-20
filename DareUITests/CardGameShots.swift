@@ -596,6 +596,89 @@ final class CardGameShots: XCTestCase {
         playSync()
     }
 
+    /// A full house: eighteen people get together in a room before a game is picked, then play
+    /// a round of Imposter. The pictures show whether the screens hold a crowd.
+    func testCrowd() {
+        app.terminate()
+        app.launchArguments += ["-crowd", "17"]
+        app.launch()
+        shotCount = 1900
+        ensurePlayers()
+        let join = app.buttons["home-join"]
+        reveal(join)
+        guard join.waitForExistence(timeout: 5), join.isHittable else { return }
+        join.tap()
+        guard there("join-host", 6) else { return }
+        pause()
+        shot("crowd-join")
+        guard tapIf("join-host") else { return }
+        let go = app.buttons["party-start"]
+        guard go.waitForExistence(timeout: 6) else { return }
+        // The friends walk in one by one.
+        pause(5)
+        shot("crowd-lobby")
+        // A card game cannot seat eighteen: the room says so.
+        if tapIf("pick-kings") {
+            pause()
+            shot("crowd-too-many")
+        }
+        guard tapIf("pick-blend") else { return }
+        pause()
+        shot("crowd-pick")
+        guard go.isEnabled else { return }
+        go.tap()
+        pause(1.5)
+        tapIf("party-intro-go", 4)
+        pause(1.5)
+        shot("crowd-card")
+        // Flip the card over, then hide it again.
+        tapIf("flip-card", 4)
+        pause(0.9)
+        if there("blend-seen", 4) {
+            pause(0.6)
+            shot("crowd-card-open")
+            tapIf("blend-seen")
+        }
+        guard there("blend-ring", 15) else { return }
+        pause()
+        shot("crowd-clues")
+        // The host moves the turns along, then calls the vote.
+        for _ in 0..<24 {
+            if there("blend-spoke", 0.4) {
+                tapIf("blend-spoke", 1)
+            } else if there("blend-next-speaker", 0.4) {
+                tapIf("blend-next-speaker", 1)
+            } else {
+                break
+            }
+            pause(0.3)
+        }
+        pause()
+        shot("crowd-talk")
+        let vote = app.buttons["Time to vote"]
+        if vote.waitForExistence(timeout: 3) {
+            reveal(vote)
+            vote.tap()
+        }
+        let choice = firstStarting("choice-")
+        guard choice.waitForExistence(timeout: 8) else { return }
+        pause()
+        shot("crowd-vote")
+        choice.tap()
+        tapIf("choice-confirm")
+        if there("blend-option", 6) {
+            pause()
+            shot("crowd-guess")
+            tapIf("blend-option")
+        }
+        guard there("blend-next", 40) else { return }
+        pause(3)
+        shot("crowd-result")
+        reveal(el("blend-next"))
+        pause()
+        shot("crowd-result-votes")
+    }
+
     // Sam hosts, so Sam is in the hot seat first and guesses about a friend in round two.
     func playSync() {
         tapIf("party-intro-go", 4)

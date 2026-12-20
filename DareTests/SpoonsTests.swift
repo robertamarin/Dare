@@ -40,11 +40,11 @@ final class SpoonsTests: XCTestCase {
     func testSpoonsNeedsThreeToTwelvePlayers() throws {
         let content = ContentStore.shared
         XCTAssertNil(SpoonsRules(players: ["Ann", "Bo"], content: content, settings: PartySettings()))
-        XCTAssertNil(SpoonsRules(players: (0...PartyGame.maxPlayers).map { "P\($0)" }, content: content, settings: PartySettings()))
-        let big = try makeRules((0..<PartyGame.maxPlayers).map { "P\($0)" })
-        XCTAssertEqual(big.spoons, PartyGame.maxPlayers - 1)
+        XCTAssertNil(SpoonsRules(players: (0...PartyGame.spoons.maxPlayers).map { "P\($0)" }, content: content, settings: PartySettings()))
+        let big = try makeRules((0..<PartyGame.spoons.maxPlayers).map { "P\($0)" })
+        XCTAssertEqual(big.spoons, PartyGame.spoons.maxPlayers - 1)
         XCTAssertEqual(big.totalCards, 52)
-        XCTAssertEqual(big.pile.count, 52 - 4 * PartyGame.maxPlayers)
+        XCTAssertEqual(big.pile.count, 52 - 4 * PartyGame.spoons.maxPlayers)
         XCTAssertEqual(big.game, .spoons)
     }
 

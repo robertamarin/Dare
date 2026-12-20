@@ -213,7 +213,7 @@ final class KingsRules: PartyRules {
     private var used: [String: Set<String>] = [:]
 
     init?(players: [String], content: ContentStore, settings: PartySettings, deck: [PlayingCard]? = nil) {
-        guard players.count >= PartyGame.kings.minPlayers, players.count <= PartyGame.maxPlayers else { return nil }
+        guard players.count >= PartyGame.kings.minPlayers, players.count <= PartyGame.kings.maxPlayers else { return nil }
         self.players = players
         self.content = content
         self.onePhone = settings.onePhone
