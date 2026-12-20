@@ -1125,12 +1125,14 @@ struct HeroCard: View {
                             .fill(game.accent2)
                             .frame(width: big ? 380 : 270, height: big ? 380 : 270)
                             .offset(x: big ? 110 : 80, y: big ? -150 : -110)
+                            .allowsHitTesting(false)
                     }
                     .overlay(alignment: .bottomLeading) {
                         Circle()
                             .fill(game.accent2.opacity(0.35))
                             .frame(width: big ? 210 : 150, height: big ? 210 : 150)
                             .offset(x: big ? -70 : -50, y: big ? 96 : 70)
+                            .allowsHitTesting(false)
                     }
                     .overlay(alignment: .topTrailing) {
                         StickerIcon(name: game.icon, size: big ? 200 : 140)
@@ -1223,15 +1225,19 @@ struct PosterCard: View {
                     shape.fill(Theme.ink).offset(y: 6)
                     shape.fill(game.accent)
                         .overlay(alignment: .top) {
+                            // Clipping only hides the part of the blob above the card. Without
+                            // this it still took taps up there, over whatever sits above a poster.
                             Circle()
                                 .fill(game.accent2)
                                 .frame(width: 190, height: 190)
                                 .offset(y: -96)
+                                .allowsHitTesting(false)
                         }
                         .clipShape(shape)
                     shape.strokeBorder(Theme.ink, lineWidth: 3)
                 }
             )
+            .contentShape(shape)
             .overlay(alignment: .topTrailing) {
                 if game.isNew {
                     Text(L("home.tab.new"))
@@ -1531,12 +1537,14 @@ struct DeckTile: View {
                         .fill(deck.accent2)
                         .frame(width: 150, height: 150)
                         .offset(x: -40, y: -48)
+                        .allowsHitTesting(false)
                 }
                 .overlay(alignment: .bottomTrailing) {
                     Circle()
                         .fill(deck.accent2.opacity(0.4))
                         .frame(width: 84, height: 84)
                         .offset(x: 34, y: 38)
+                        .allowsHitTesting(false)
                 }
                 .clipShape(shape)
             shape.strokeBorder(selected ? Color.white : Theme.ink, lineWidth: selected ? 4 : 3)
