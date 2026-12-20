@@ -227,3 +227,171 @@ struct WhatsNewView: View {
         .sticker(Theme.surface2, radius: 20, depth: 4)
     }
 }
+
+extension AppModel {
+    /// The color a player wears on Home: pink and blue for the first two, as in the games for two.
+    static func playerColor(_ index: Int) -> Color {
+        let colors = FaceOffLook.colors + FaceOffLook.cards
+        return colors[((index % colors.count) + colors.count) % colors.count]
+    }
+}
+
+/// The Scoreboard: how much this phone has played, which games most, and the all time score
+/// between every pair that has finished a game for two.
+struct ScoreboardView: View {
+    @Environment(AppModel.self) private var model
+    let onDone: () -> Void
+
+    var body: some View {
+        let played = Array(model.mostPlayed.prefix(5))
+        let rivalries = Array(model.rivalries.prefix(8))
+        let top = max(1, played.first?.count ?? 1)
+        return SheetScaffold(title: L("scores.title"), tall: true) {
+            if played.isEmpty && rivalries.isEmpty {
+                VStack(spacing: 12) {
+                    Glyph("trophy", size: 64)
+                        .foregroundStyle(Theme.gold)
+                    Text(L("scores.none"))
+                        .font(Theme.rounded(17, .heavy))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 36)
+                .accessibilityIdentifier("scores-none")
+            } else {
+                HStack(spacing: 10) {
+                    tile(String(model.totalPlays), L("scores.games"))
+                    tile(String(model.rivalries.reduce(0) { $0 + $1.total }), L("scores.duels"))
+                    tile(String(model.favoriteGames.count), L("scores.hearts"))
+                }
+                .padding(.bottom, 6)
+                if !played.isEmpty {
+                    header(L("scores.played"))
+                    VStack(spacing: 10) {
+                        ForEach(played) { item in
+                            playedRow(item, top: top)
+                        }
+                    }
+                }
+                if !rivalries.isEmpty {
+                    header(L("scores.rivals"))
+                    VStack(spacing: 10) {
+                        ForEach(rivalries) { rivalry in
+                            rivalRow(rivalry)
+                        }
+                    }
+                }
+            }
+            Button(L("scores.done")) {
+                onDone()
+            }
+            .buttonStyle(BigButtonStyle.white)
+            .padding(.top, 12)
+            .accessibilityIdentifier("scores-done")
+        }
+    }
+
+    private func header(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.rounded(18, .black))
+            .hardShadow(2)
+            .padding(.top, 8)
+    }
+
+    private func tile(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(Theme.rounded(28, .black))
+                .monospacedDigit()
+                .foregroundStyle(Theme.gold)
+                .hardShadow(2)
+            Text(label)
+                .font(Theme.rounded(11.5, .heavy))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 6)
+        .sticker(Theme.surface2, radius: 18, depth: 4)
+        .padding(.bottom, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func playedRow(_ item: AppModel.PlayCount, top: Int) -> some View {
+        HStack(spacing: 12) {
+            StickerIcon(name: item.game.icon, size: 46)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(item.game.title)
+                    .font(Theme.rounded(16, .black))
+                    .lineLimit(1)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Theme.ink.opacity(0.55))
+                        Capsule()
+                            .fill(item.game.accent2)
+                            .frame(width: max(10, geo.size.width * CGFloat(item.count) / CGFloat(top)))
+                    }
+                }
+                .frame(height: 10)
+            }
+            Text(String(item.count))
+                .font(Theme.rounded(18, .black))
+                .monospacedDigit()
+                .frame(minWidth: 30, alignment: .trailing)
+        }
+        .foregroundStyle(.white)
+        .padding(12)
+        .sticker(Theme.surface2, radius: 20, depth: 4)
+        .padding(.bottom, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(item.game.title + ", " + String(item.count))
+    }
+
+    private func rivalRow(_ rivalry: AppModel.Rivalry) -> some View {
+        let level = rivalry.firstWins == rivalry.secondWins
+        let share = min(0.9, max(0.1, CGFloat(rivalry.firstWins) / CGFloat(max(1, rivalry.total))))
+        return VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                if !level {
+                    Glyph("crown", size: 15)
+                        .foregroundStyle(Theme.gold)
+                }
+                Text(rivalry.first)
+                    .font(Theme.rounded(16, .black))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Text(String(rivalry.firstWins) + " : " + String(rivalry.secondWins))
+                    .font(Theme.rounded(18, .black))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.gold)
+                Spacer(minLength: 4)
+                Text(rivalry.second)
+                    .font(Theme.rounded(16, .black))
+                    .lineLimit(1)
+            }
+            GeometryReader { geo in
+                HStack(spacing: 3) {
+                    Capsule()
+                        .fill(FaceOffLook.colors[0])
+                        .frame(width: max(8, (geo.size.width - 3) * share))
+                    Capsule()
+                        .fill(FaceOffLook.colors[1])
+                }
+            }
+            .frame(height: 10)
+        }
+        .foregroundStyle(.white)
+        .padding(12)
+        .sticker(Theme.surface2, radius: 20, depth: 4)
+        .padding(.bottom, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(L("duo.record", [
+            "a": rivalry.first, "x": String(rivalry.firstWins),
+            "b": rivalry.second, "y": String(rivalry.secondWins)
+        ]))
+    }
+}

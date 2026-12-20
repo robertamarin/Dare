@@ -1366,6 +1366,47 @@ final class DuoGamesTests: XCTestCase {
         XCTAssertNil(model.versus)
     }
 
+    func testTheScoreboardCountsGamesAndPairsUpRivals() throws {
+        let model = try freshModel()
+        XCTAssertTrue(model.mostPlayed.isEmpty)
+        XCTAssertTrue(model.rivalries.isEmpty)
+        XCTAssertEqual(model.totalPlays, 0)
+
+        model.notePlayed(.four)
+        model.notePlayed(.blend)
+        model.notePlayed(.four)
+        XCTAssertEqual(model.totalPlays, 3)
+        XCTAssertEqual(model.mostPlayed.map(\.game), [.four, .blend])
+        XCTAssertEqual(model.mostPlayed.first?.count, 2)
+
+        // Sam beats Alex twice and loses once: one pair, the leader first, under the names on Home.
+        model.prefs.names = ["Sam", "Alex", "Jo"]
+        let wins = NightResult(game: "Four in a Row", players: ["Sam", "Alex"], winners: ["Sam"], losers: ["Alex"])
+        let loss = NightResult(game: "Vanish", players: ["Sam", "Alex"], winners: ["Alex"], losers: ["Sam"])
+        let again = NightResult(game: "Box Out", players: ["Alex", "Sam"], winners: ["Sam"], losers: ["Alex"])
+        model.recordNight(wins)
+        model.recordNight(loss)
+        model.recordNight(again)
+        XCTAssertEqual(model.rivalries.count, 1)
+        let rivalry = try XCTUnwrap(model.rivalries.first)
+        XCTAssertEqual(rivalry.first, "Sam")
+        XCTAssertEqual(rivalry.second, "Alex")
+        XCTAssertEqual(rivalry.firstWins, 2)
+        XCTAssertEqual(rivalry.secondWins, 1)
+
+        // Plays are saved with the rest of the settings.
+        let saved = try JSONEncoder().encode(model.prefs)
+        XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: saved).plays["four"], 2)
+        for key in ["scores.title", "scores.none", "scores.games", "scores.duels", "scores.hearts",
+                    "scores.played", "scores.rivals", "scores.done", "home.scores", "home.scores.hint"] {
+            XCTAssertFalse(L(key).hasPrefix(key), key)
+        }
+        // Every player gets a color, however many there are.
+        _ = AppModel.playerColor(0)
+        _ = AppModel.playerColor(11)
+        _ = AppModel.playerColor(-1)
+    }
+
     func testPlayAgainRemembersTheLastGamesNewestFirst() throws {
         let model = try freshModel()
         XCTAssertTrue(model.recentGames.isEmpty)

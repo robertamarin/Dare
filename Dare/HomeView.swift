@@ -13,6 +13,7 @@ enum HomeSheet: Identifiable {
     case duo(HomeGame)
     case browse(GameShelf)
     case news
+    case scores
 
     var id: String {
         switch self {
@@ -24,6 +25,7 @@ enum HomeSheet: Identifiable {
         case .duo(let game): return "duo." + game.rawValue
         case .browse(let shelf): return "browse." + shelf.rawValue
         case .news: return "news"
+        case .scores: return "scores"
         case .shame: return "shame"
         case .age(let deckID): return "age." + deckID
         case .game(let game): return "game." + game.rawValue
@@ -544,12 +546,21 @@ struct HomeView: View {
                     addField
                 }
             }
+            .animation(.spring(response: 0.32, dampingFraction: 0.6), value: model.prefs.names)
             .padding(.top, 2)
         }
     }
 
     private func nameChip(_ name: String, index: Int) -> some View {
         HStack(spacing: 8) {
+            // The player's color and initial: pink and blue first, as in the games for two.
+            Text(String(name.prefix(1)).uppercased())
+                .font(Theme.rounded(12, .black))
+                .foregroundStyle(.white)
+                .frame(width: 24, height: 24)
+                .background(AppModel.playerColor(index), in: Circle())
+                .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 2))
+                .accessibilityHidden(true)
             Text(name)
                 .font(Theme.rounded(16, .bold))
             Button {
@@ -563,11 +574,12 @@ struct HomeView: View {
             .accessibilityLabel(L("home.remove", ["name": name]))
         }
         .foregroundStyle(Theme.ink)
-        .padding(.leading, 14)
+        .padding(.leading, 8)
         .padding(.trailing, 10)
-        .padding(.vertical, 9)
+        .padding(.vertical, 7)
         .stickerCapsule(Theme.paper)
         .padding(.bottom, 3)
+        .transition(.scale(scale: 0.4).combined(with: .opacity))
     }
 
     private var addField: some View {
@@ -657,35 +669,55 @@ struct HomeView: View {
     /// "Can't decide?": opens the page of a game that suits the number of names on the card.
     private func pickRow(_ proxy: ScrollViewProxy) -> some View {
         let count = model.prefs.names.count
-        return Button {
-            if let game = model.pickGame() {
-                open(game, proxy)
+        return HStack(spacing: 12) {
+            quickTile(
+                glyph: "dice",
+                title: L("home.pick"),
+                hint: count < 2 ? L("home.pick.any") : L("home.pick.for", ["n": String(count)]),
+                id: "home-pick"
+            ) {
+                if let game = model.pickGame() {
+                    open(game, proxy)
+                }
             }
-        } label: {
-            HStack(spacing: 12) {
-                Glyph("dice", size: 24)
+            // The Scoreboard: what this phone has played most, and who is beating whom.
+            quickTile(glyph: "trophy", title: L("home.scores"), hint: L("home.scores.hint"), id: "home-scores") {
+                model.tap()
+                sheet = .scores
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
+    }
+
+    /// One of the two small tiles under the Tonight card.
+    private func quickTile(glyph: String, title: String, hint: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Glyph(glyph, size: 22)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(L("home.pick"))
-                        .font(Theme.rounded(16, .black))
-                    Text(count < 2 ? L("home.pick.any") : L("home.pick.for", ["n": String(count)]))
-                        .font(Theme.rounded(12.5, .semibold))
+                    Text(title)
+                        .font(Theme.rounded(15, .black))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    Text(hint)
+                        .font(Theme.rounded(11.5, .semibold))
                         .opacity(0.8)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                 }
                 Spacer(minLength: 0)
-                Glyph("chevron", size: 14)
-                    .opacity(0.7)
             }
             .foregroundStyle(.white)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 14)
             .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
             .sticker(Theme.surface2, radius: 20, depth: 4)
             .padding(.bottom, 4)
         }
         .buttonStyle(.press)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("home-pick")
-        .padding(.horizontal, 20)
-        .padding(.top, 18)
+        .accessibilityIdentifier(id)
     }
 
     /// Favorites: the games somebody gave a heart. Hidden until there is one.
@@ -1147,6 +1179,10 @@ struct HomeView: View {
                 pickedPage(game)
                     .environment(model)
             }
+        case .scores:
+            ScoreboardView {
+                sheet = nil
+            }
         case .news:
             WhatsNewView(onOpen: { game in
                 model.tap()
@@ -1450,6 +1486,7 @@ struct PosterCard: View {
                             .padding(.vertical, 3)
                             .background(Theme.danger, in: Capsule())
                             .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: 2))
+                            .pulse()
                     }
                 }
                 .padding(9)

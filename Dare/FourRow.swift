@@ -306,6 +306,7 @@ struct FourRowView: View {
                     .overlay(Circle().strokeBorder(Color.white.opacity(0.4), lineWidth: 3).padding(5))
                     .overlay(Circle().strokeBorder(inLine ? Theme.gold : Theme.ink, lineWidth: inLine ? 4.5 : 2.5))
                     .opacity(dim ? 0.4 : 1)
+                    .pulse(inLine)
                     .transition(.offset(y: -size * CGFloat(FourBoard.rows - row)).combined(with: .opacity))
             }
         }

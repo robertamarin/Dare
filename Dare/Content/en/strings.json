@@ -1929,8 +1929,18 @@
   "news.tap": "Tap one to try it.",
   "news.done": "Got it",
   "options.about.news": "What's new",
-  "home.pick": "Can't decide? Pick for us",
-  "home.pick.any": "Opens a game at random.",
-  "home.pick.for": "Opens a game that works for {n} players.",
-  "fav.is": "Favorite"
+  "home.pick": "Pick for us",
+  "home.pick.any": "Any game",
+  "home.pick.for": "A game for {n}",
+  "fav.is": "Favorite",
+  "home.scores": "Scoreboard",
+  "home.scores.hint": "Wins and rivals",
+  "scores.title": "Scoreboard",
+  "scores.none": "Nothing here yet. Play a game and the counting starts.",
+  "scores.games": "Games played",
+  "scores.duels": "Duels",
+  "scores.hearts": "Favorites",
+  "scores.played": "Most played",
+  "scores.rivals": "Head to head",
+  "scores.done": "Done"
 }

@@ -77,47 +77,47 @@ struct ContentView: View {
     private var content: some View {
         if let snap = model.snap {
             SnapRaceView(game: snap)
-                .transition(.opacity)
+                .transition(.gameIn)
         } else if let four = model.four {
             FourRowView(game: four)
-                .transition(.opacity)
+                .transition(.gameIn)
         } else if let showdown = model.showdown {
             ShowdownView(game: showdown)
-                .transition(.opacity)
+                .transition(.gameIn)
         } else if let yesno = model.yesno {
             YesNoView(game: yesno)
-                .transition(.opacity)
+                .transition(.gameIn)
         } else if let pairs = model.pairs {
             PairUpView(game: pairs)
-                .transition(.opacity)
+                .transition(.gameIn)
         } else if let boxes = model.boxes {
             BoxOutView(game: boxes)
-                .transition(.opacity)
+                .transition(.gameIn)
         } else if let vanish = model.vanish {
             VanishView(game: vanish)
-                .transition(.opacity)
+                .transition(.gameIn)
         } else if let flip = model.flip {
             FlipSideView(game: flip)
-                .transition(.opacity)
+                .transition(.gameIn)
         } else if let fuse = model.fuse {
             ShortFuseView(game: fuse)
-                .transition(.opacity)
+                .transition(.gameIn)
         } else if let pits = model.pits {
             PebblePitsView(game: pits)
-                .transition(.opacity)
+                .transition(.gameIn)
         } else if let faceoff = model.faceoff {
             // Face Off uses the whole screen: a player sits at each end of it.
             FaceOffView(game: faceoff)
-                .transition(.opacity)
+                .transition(.gameIn)
         } else if let party = model.party {
             // The room scales itself on an iPad, so its backdrop still fills the display.
             PartyRootView(room: party)
                 .frame(maxWidth: big ? nil : 700)
-                .transition(.opacity)
+                .transition(.gameIn)
         } else if let guess = model.guess {
             // No Peeking fills the whole screen while a word is up, so it sets its own width.
             GuessView(game: guess)
-                .transition(.opacity)
+                .transition(.gameIn)
         } else if let game = model.game {
             // On an iPad the game sits in a phone-width column instead of stretching edge to edge.
             // The dare game itself uses the whole iPad, with a side column when it is on its side.
@@ -131,13 +131,20 @@ struct ContentView: View {
                 }
             }
             .padCanvas()
-            .transition(.opacity)
+            .transition(.gameIn)
         } else {
             // The home screen's shelves use the whole width on an iPad.
             HomeView()
                 .padCanvas()
                 .transition(.opacity)
         }
+    }
+}
+
+extension AnyTransition {
+    /// A game arriving: it settles in from a little bigger. Leaving is a plain fade.
+    static var gameIn: AnyTransition {
+        .asymmetric(insertion: .scale(scale: 1.07).combined(with: .opacity), removal: .opacity)
     }
 }
 

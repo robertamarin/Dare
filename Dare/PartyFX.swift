@@ -322,6 +322,12 @@ extension View {
         modifier(PartySuspense(key: key, game: game, title: title, bad: bad))
     }
 
+    /// A slow swell and tilt that never stops, for the small things that want a glance: a New
+    /// tag, the discs of a winning line. Off for Reduce Motion and in the screenshot tests.
+    func pulse(_ on: Bool = true) -> some View {
+        modifier(Pulse(on: on))
+    }
+
     /// A band of light that crosses the view every few seconds, for the one button a page wants
     /// pressed. It is switched off for Reduce Motion and in the screenshot tests.
     func shine(radius: CGFloat = 20) -> some View {
@@ -338,6 +344,25 @@ extension View {
     /// instead, for the one result everyone is waiting for. Reduce Motion gets a plain fade.
     func partyPop(delay: Double = 0, slam: Bool = false) -> some View {
         modifier(PartyPop(delay: delay, slam: slam))
+    }
+}
+
+private struct Pulse: ViewModifier {
+    let on: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if on && !reduceMotion && !AppModel.isUITest {
+            content.phaseAnimator([false, true]) { view, big in
+                view
+                    .scaleEffect(big ? 1.1 : 1)
+                    .rotationEffect(.degrees(big ? -4 : 3))
+            } animation: { _ in
+                .easeInOut(duration: 0.85)
+            }
+        } else {
+            content
+        }
     }
 }
 

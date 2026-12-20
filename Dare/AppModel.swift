@@ -32,6 +32,8 @@ struct Preferences: Codable, Equatable {
     var rivalry: [String: Int] = [:]
     /// The games somebody gave a heart, the newest heart first, for the Favorites shelf on Home.
     var favorites: [String] = []
+    /// How many times each game has been started on this phone, for the Scoreboard.
+    var plays: [String: Int] = [:]
     /// The last What's new page this phone saw. A new install starts up to date.
     var seenNews = Preferences.news
 
@@ -66,6 +68,7 @@ struct Preferences: Codable, Equatable {
         seenWelcome = (try? values.decodeIfPresent(Bool.self, forKey: .seenWelcome)) ?? beenHere
         rivalry = (try? values.decodeIfPresent([String: Int].self, forKey: .rivalry)) ?? [:]
         favorites = (try? values.decodeIfPresent([String].self, forKey: .favorites)) ?? []
+        plays = (try? values.decodeIfPresent([String: Int].self, forKey: .plays)) ?? [:]
         // Settings saved before What's new existed: only a phone that has been here before has news.
         seenNews = (try? values.decodeIfPresent(String.self, forKey: .seenNews)) ?? (beenHere ? "" : Preferences.news)
     }
@@ -490,6 +493,71 @@ final class AppModel {
         var list = prefs.recent.filter { $0 != game.rawValue }
         list.insert(game.rawValue, at: 0)
         prefs.recent = Array(list.prefix(AppModel.maxRecent))
+        prefs.plays[game.rawValue, default: 0] += 1
+    }
+
+    // MARK: Scoreboard
+
+    /// A game and how often it has been started.
+    struct PlayCount: Identifiable, Equatable {
+        let game: HomeGame
+        let count: Int
+        var id: String { game.rawValue }
+    }
+
+    /// Two players and their all time score against each other, the one in front first.
+    struct Rivalry: Identifiable, Equatable {
+        let first: String
+        let second: String
+        let firstWins: Int
+        let secondWins: Int
+        var id: String { first + "|" + second }
+        var total: Int { firstWins + secondWins }
+    }
+
+    /// The games started on this phone, the most played first.
+    var mostPlayed: [PlayCount] {
+        prefs.plays
+            .compactMap { key, count -> PlayCount? in
+                guard let game = HomeGame(rawValue: key), count > 0 else { return nil }
+                return PlayCount(game: game, count: count)
+            }
+            .sorted { $0.count != $1.count ? $0.count > $1.count : $0.game.rawValue < $1.game.rawValue }
+    }
+
+    var totalPlays: Int {
+        prefs.plays.values.reduce(0, +)
+    }
+
+    /// A saved name as it is written on Home, or with a capital when that player has gone.
+    private func shownName(_ plain: String) -> String {
+        prefs.names.first { AppModel.plainName($0) == plain } ?? plain.capitalized
+    }
+
+    /// Every pair with a head to head score: the pair that has played most comes first, and
+    /// in each pair the player in front is named first.
+    var rivalries: [Rivalry] {
+        var pairs: Set<[String]> = []
+        for key in prefs.rivalry.keys {
+            let parts = key.split(separator: "|", maxSplits: 1).map(String.init)
+            if parts.count == 2 {
+                pairs.insert(parts.sorted())
+            }
+        }
+        return pairs
+            .map { pair -> Rivalry in
+                let a = prefs.rivalry[pair[0] + "|" + pair[1]] ?? 0
+                let b = prefs.rivalry[pair[1] + "|" + pair[0]] ?? 0
+                let lead = a >= b ? 0 : 1
+                return Rivalry(
+                    first: shownName(pair[lead]),
+                    second: shownName(pair[1 - lead]),
+                    firstWins: max(a, b),
+                    secondWins: min(a, b)
+                )
+            }
+            .filter { $0.total > 0 }
+            .sorted { $0.total != $1.total ? $0.total > $1.total : $0.id < $1.id }
     }
 
     /// Starts one of the one-phone games for two.

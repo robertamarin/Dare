@@ -474,6 +474,12 @@ final class CardGameShots: XCTestCase {
             pause()
             shot("home-pick")
         }
+        if tapIf("home-scores", 3), there("scores-done", 5) {
+            pause(1.0)
+            shot("scoreboard")
+            tapIf("scores-done")
+            pause(1.0)
+        }
         let recent = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recent-'")).firstMatch
         if recent.waitForExistence(timeout: 2) {
             reveal(recent)
