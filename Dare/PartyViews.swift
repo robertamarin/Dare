@@ -24,6 +24,7 @@ extension PartyGame {
         case .bus: return Color(hex: "#EAB308")
         case .cheat: return Color(hex: "#0F172A")
         case .sync: return Color(hex: "#0D9488")
+        case .mostly: return Color(hex: "#E11D48")
         }
     }
 
@@ -45,6 +46,7 @@ extension PartyGame {
         case .bus: return Color(hex: "#1D4ED8")
         case .cheat: return Color(hex: "#22D3EE")
         case .sync: return Color(hex: "#DB2777")
+        case .mostly: return Color(hex: "#FDE047")
         }
     }
 
@@ -861,6 +863,12 @@ struct PartyGameView: View {
         case .sync:
             if let view = PartyCoder.decode(SyncRules.View.self, data) {
                 SyncScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
+            }
+        case .mostly:
+            if let view = PartyCoder.decode(MostlyRules.View.self, data) {
+                MostlyScreen(view: view, ctx: ctx)
             } else {
                 mismatch
             }

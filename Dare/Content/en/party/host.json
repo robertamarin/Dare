@@ -1310,5 +1310,32 @@
   "Nobody has a single letter. Suspicious. Rematch.",
   "A clean table. Everyone was fast, or nobody played. Either way, run it back.",
   "No letters, no loser. That's not how Spoons works, but fine."
+ ],
+ "intro.mostly": [
+  "I ask who is most likely to. Everyone picks a name in secret, all at once. Vote with the room and you score.",
+  "No turns and no waiting. I ask, you all point at the same time, and somebody gets called out."
+ ],
+ "mostly.pick": [
+  "{name}. The room has spoken, and it did not hesitate.",
+  "It's {name}. Honestly, {name}, did you expect anything else?",
+  "{name} takes that one. I'm not sure it's a compliment.",
+  "The votes say {name}. Take a bow, {name}.",
+  "{name}, that is how these people see you. Sit with that.",
+  "Called it. {name} all day."
+ ],
+ "mostly.sweep": [
+  "Every single vote for {name}. That is not an opinion anymore, that is a fact.",
+  "Unanimous. {name}, even you saw that coming.",
+  "A clean sweep for {name}. This room has never agreed on anything this fast."
+ ],
+ "mostly.own": [
+  "{name} got the most votes, and one of them was {name}'s own. Respect.",
+  "{name} voted for {name}. Self awareness is a beautiful thing.",
+  "The room picked {name}, and {name} agrees."
+ ],
+ "mostly.split": [
+  "The room is split: {names}. Fight it out.",
+  "No clear winner. {names} can share that honor.",
+  "A tie between {names}. You know what you did."
  ]
 }

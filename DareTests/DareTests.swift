@@ -4408,11 +4408,13 @@ final class DareTests: XCTestCase {
         XCTAssertTrue(again.sent.contains(.welcome(seat: 1, room: room.roomName)))
         XCTAssertEqual(again.lastView()?.myVote, 3, "and the game on their phone is where they left it")
 
-        // A stranger who joins mid-game still waits for the next one.
+        // A stranger who joins mid-game is dealt in: a seat, and the game on their phone.
         let late = WireLink()
         room.addLink(late)
         late.onMessage?(.hello(name: "Eve", device: "phone-eve", version: PartyMessage.version))
-        XCTAssertTrue(late.sent.contains(.watching(game: "blend")))
+        XCTAssertFalse(late.sent.contains(.watching(game: "blend")))
+        XCTAssertEqual(room.players.count, 5)
+        XCTAssertEqual(late.lastView()?.phase, .vote)
 
         // The new messages travel.
         for message in [PartyMessage.act(id: 7, data: seen), PartyMessage.ack(7)] {
@@ -4498,7 +4500,7 @@ final class DareTests: XCTestCase {
         }
         // The games a crowd can play.
         let crowd = PartyGame.allCases.filter { $0.maxPlayers == PartyGame.roomSize }
-        for game in [PartyGame.blend, .fishbowl, .night, .links, .punch, .whosaid, .vibe, .buzz, .sync] {
+        for game in [PartyGame.blend, .fishbowl, .night, .links, .punch, .whosaid, .vibe, .buzz, .sync, .mostly] {
             XCTAssertTrue(crowd.contains(game), game.rawValue)
         }
         // And the ones that run out of cards, or of patience, past twelve.
@@ -4642,6 +4644,7 @@ final class DareTests: XCTestCase {
         back.onMessage?(.hello(name: "Bo", device: "phone-0", version: PartyMessage.version))
         XCTAssertFalse(room.players[1].connected, "the seat the host emptied stays empty")
         XCTAssertTrue(back.sent.contains(.watching(game: "blend")))
+        XCTAssertNil(back.lastView(), "a latecomer is dealt in, somebody the host sent out is not")
 
         // An answer goes out before anything else, so a slow screen never makes a tap look lost.
         links[1].sent = []

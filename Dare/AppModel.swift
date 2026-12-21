@@ -44,7 +44,7 @@ struct Preferences: Codable, Equatable {
     var usedRooms = false
 
     /// The name of the newest batch of games. Change it when the next batch arrives.
-    static let news = "eight-for-two"
+    static let news = "most-likely"
 
     init() {}
 
@@ -1036,7 +1036,7 @@ enum NightStat: String, CaseIterable {
         case "punch": return .laughs
         case "fib", "blend": return .lies
         case "buzz": return .brains
-        case "vibe", "whosaid", "sync": return .reads
+        case "vibe", "whosaid", "sync", "mostly": return .reads
         case "doodle": return .art
         default: return nil
         }

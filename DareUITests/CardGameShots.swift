@@ -573,6 +573,58 @@ final class CardGameShots: XCTestCase {
         shot("four-over")
     }
 
+    /// Most Likely To is second on the big carousel at the top of Home. Played with the pretend friends.
+    func testMostLikely() {
+        shotCount = 2000
+        ensurePlayers()
+        let first = app.buttons["hero-blend"]
+        let poster = app.buttons["hero-mostly"]
+        reveal(first)
+        if first.waitForExistence(timeout: 4), first.isHittable {
+            dragRow(y: first.frame.midY, from: 0.8, to: 0.2)
+            pause(0.6)
+        }
+        guard poster.waitForExistence(timeout: 4), poster.isHittable else { return }
+        shot("mostly-home")
+        poster.tap()
+        guard app.buttons["play-phones"].waitForExistence(timeout: 5) else { return }
+        pause()
+        shot("mostly-page")
+        guard tapIf("play-phones") else { return }
+        let go = app.buttons["party-start"]
+        guard go.waitForExistence(timeout: 6) else { return }
+        for _ in 0..<20 where !go.isEnabled {
+            pause(0.5)
+        }
+        guard go.isEnabled else { return }
+        go.tap()
+        pause(1.2)
+        playMostLikely()
+    }
+
+    // Sam hosts and votes for a different friend each round. The pretend friends vote too.
+    func playMostLikely() {
+        tapIf("party-intro-go", 4)
+        for round in 1...10 {
+            guard there("choice-1", 12) else { break }
+            pause(0.6)
+            if round == 1 { shot("mostly-vote") }
+            tapIf("choice-\(round % 3)")
+            pause(0.4)
+            if round == 1 { shot("mostly-picked") }
+            tapIf("choice-confirm")
+            guard there("mostly-next", 15) else { break }
+            pause(1.6)
+            if round <= 2 { shot("mostly-reveal-\(round)") }
+            tapIf("mostly-next")
+            if there("party-winner", 1) { break }
+        }
+        if there("party-winner", 10) {
+            pause(2.5)
+            shot("mostly-over")
+        }
+    }
+
     /// In Sync sits on the Just the two of us row. Opened in a room with the pretend friends.
     func testInSync() {
         shotCount = 700

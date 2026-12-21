@@ -484,6 +484,15 @@ ICONS = {
         detail('<path d="M18 40 C19 33 23 29 29 28" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.7),
         detail('<path d="M55 58 C56 53 59 50 63 49" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.6),
     ]),
+    # Most Likely To: three arrows all pointing at one person
+    "game-mostly": (-5, [
+        fill('<path d="M32 112 C32 92 44 84 60 84 C76 84 88 92 88 112 Z"/>', YELLOW),
+        fill('<circle cx="60" cy="66" r="16"/>', YELLOW),
+        fill('<path d="M52 4 L68 4 L68 22 L79 22 L60 42 L41 22 L52 22 Z"/>', PINK),
+        fill('<path transform="translate(2 34) rotate(24)" d="M0 -7 L18 -7 L18 -16 L36 0 L18 16 L18 7 L0 7 Z"/>', BLUE),
+        fill('<path transform="translate(118 34) rotate(156)" d="M0 -7 L18 -7 L18 -16 L36 0 L18 16 L18 7 L0 7 Z"/>', GREEN),
+        detail('<path d="M50 62 C51 57 54 54 58 53" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.7),
+    ]),
     # Buzz In: a big buzzer with a spark
     "game-buzz": (-4, [
         fill('<rect x="12" y="76" width="96" height="28" rx="10"/>', PURPLE),

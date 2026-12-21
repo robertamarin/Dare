@@ -35,13 +35,13 @@ enum HomeSheet: Identifiable {
 
 /// A game on the home screen. The deck games open their shelf of decks; the party games open a page.
 enum HomeGame: String, CaseIterable, Identifiable {
-    case blend, night, doodle, dares, buzz, peek, links, fishbowl, punch, vibe, whosaid, fib, never, sync, kings, spoons, derby, bus, cheat, faceoff, snap, four, showdown, yesno, pairs, boxes, vanish, flip, fuse, pits
+    case blend, night, doodle, dares, buzz, peek, links, fishbowl, punch, vibe, whosaid, fib, never, sync, mostly, kings, spoons, derby, bus, cheat, faceoff, snap, four, showdown, yesno, pairs, boxes, vanish, flip, fuse, pits
 
     var id: String { rawValue }
     var party: PartyGame? { PartyGame(rawValue: rawValue) }
 
     /// The games in the big carousel at the top.
-    static let featured: [HomeGame] = [.blend, .faceoff, .night, .doodle, .buzz, .peek, .links, .dares]
+    static let featured: [HomeGame] = [.blend, .mostly, .faceoff, .night, .doodle, .buzz, .peek, .links, .dares]
 
     /// Every game two people can play, the one made for two first.
     static let forTwo: [HomeGame] = [.faceoff, .showdown, .snap, .yesno, .fuse, .pairs, .vanish, .boxes, .four, .flip, .pits, .sync] + allCases.filter { !$0.isDuo && $0 != .sync && ($0.party?.minPlayers ?? 2) <= 2 }
@@ -89,7 +89,7 @@ enum HomeGame: String, CaseIterable, Identifiable {
     }
 
     /// The newest batch of games. They wear a New tag until the next batch arrives.
-    static let fresh: Set<HomeGame> = [.showdown, .yesno, .pairs, .boxes, .vanish, .flip, .fuse, .pits]
+    static let fresh: Set<HomeGame> = [.mostly, .showdown, .yesno, .pairs, .boxes, .vanish, .flip, .fuse, .pits]
 
     var isNew: Bool {
         HomeGame.fresh.contains(self)

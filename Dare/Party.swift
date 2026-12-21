@@ -42,6 +42,8 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
     case cheat
     /// One player answers a this-or-that about themselves, everyone else guesses what they picked.
     case sync
+    /// Who is most likely to? Everyone votes for a name at once and the room's pick is called out.
+    case mostly
 
     var id: String { rawValue }
     var title: String { L("party.\(rawValue).title") }
@@ -52,7 +54,7 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .buzz, .kings, .derby, .bus, .sync: return 2
         case .spoons, .cheat: return 3
-        case .blend, .punch, .whosaid, .doodle, .vibe, .fib: return 3
+        case .blend, .punch, .whosaid, .doodle, .vibe, .fib, .mostly: return 3
         case .links, .fishbowl: return 4
         case .night: return 5
         }
@@ -142,6 +144,9 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
         case .sync:
             let file = content.partyFile("sync", as: SyncFile.self)
             return SyncRules(players: players, questions: WildMix.mix(file?.questions ?? [], file?.wild, share: share), onePhone: settings.onePhone)
+        case .mostly:
+            let file = content.partyFile("mostly", as: PromptList.self)
+            return MostlyRules(players: players, prompts: WildMix.mix(file?.prompts ?? [], file?.wild, share: share))
         }
     }
 
@@ -195,6 +200,9 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
             return PartyCoder.encode(action)
         case .sync:
             guard let decoded = PartyCoder.decode(SyncRules.View.self, view), let action = SyncRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .mostly:
+            guard let decoded = PartyCoder.decode(MostlyRules.View.self, view), let action = MostlyRules.bot(decoded) else { return nil }
             return PartyCoder.encode(action)
         }
     }
@@ -503,6 +511,10 @@ final class PartyRoom {
     @ObservationIgnored private var goneSince: [String: Date] = [:]
     /// Host: seats the host took out during this game. They are not handed back by name.
     @ObservationIgnored private var removedSeats: Set<Int> = []
+    /// The phones the host took out of this game, and the new seats they came back to. Those
+    /// seats watch until the next game: a latecomer is dealt in, somebody sent out is not.
+    @ObservationIgnored private var benchedDevices: Set<String> = []
+    @ObservationIgnored private var benchedSeats: Set<Int> = []
     /// Counts the games started in this room. Guests hear it and keep the last one they heard.
     @ObservationIgnored private var gameNumber = 0
     /// Host: seats in the room being held for phones that dropped out, by device id.
@@ -678,6 +690,9 @@ final class PartyRoom {
             link.onMessage = nil
             if stage != .lobby {
                 // Coming back would give them this seat again; they start fresh instead.
+                if let device = devices[seat] {
+                    benchedDevices.insert(device)
+                }
                 devices[seat] = nil
                 removedSeats.insert(seat)
             }
@@ -687,6 +702,9 @@ final class PartyRoom {
             removeSeat(seat)
             sendRoster()
         } else {
+            if let device = devices[seat] {
+                benchedDevices.insert(device)
+            }
             devices[seat] = nil
             removedSeats.insert(seat)
             stopWaiting(for: seat)
@@ -816,6 +834,8 @@ final class PartyRoom {
         lastSent = [:]
         forgetDrops()
         removedSeats = []
+        benchedDevices = []
+        benchedSeats = []
         gameNumber += 1
         broadcast(.game(gameNumber))
         setForfeit("")
@@ -850,6 +870,8 @@ final class PartyRoom {
         stage = .lobby
         forgetDrops()
         removedSeats = []
+        benchedDevices = []
+        benchedSeats = []
         setForfeit("")
         views = [:]
         tableView = nil
@@ -952,6 +974,9 @@ final class PartyRoom {
                 seat = players.count
                 players.append(PartyPlayer(id: seat, name: uniqueName(name)))
                 devices[seat] = device
+                if benchedDevices.contains(device) {
+                    benchedSeats.insert(seat)
+                }
             }
             links[seat] = link
             lastSent[seat] = nil
@@ -1220,6 +1245,8 @@ final class PartyRoom {
         guard mode == .host, let rules = rules else { return }
         while rules.players.count < players.count {
             let seat = rules.players.count
+            // Seats are dealt in order, so a seat sent out of this game holds the ones after it too.
+            guard !benchedSeats.contains(seat) else { return }
             guard rules.admit(players[seat].name), rules.players.count == seat + 1 else { return }
             if !players[seat].connected {
                 rules.setAway(seat, true)
