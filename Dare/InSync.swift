@@ -87,7 +87,7 @@ final class SyncRules: PartyRules {
     }
 
     let game = PartyGame.sync
-    let players: [String]
+    private(set) var players: [String]
     private let questions: [SyncQuestion]
     private var used: [Int] = []
     private(set) var phase = Phase.pick
@@ -178,6 +178,14 @@ final class SyncRules: PartyRules {
     func stepTitle(for seat: Int) -> String {
         guard phase == .pick else { return "" }
         return seat == starSeat ? L("sync.step.star") : L("sync.step.guess", ["name": players[starSeat]])
+    }
+
+    /// A phone that walks in mid game takes the next seat and plays from here on.
+    func admit(_ name: String) -> Bool {
+        guard phase != .over, players.count < game.maxPlayers else { return false }
+        players.append(name)
+        scores.append(0)
+        return true
     }
 
     func setAway(_ seat: Int, _ isAway: Bool) {
@@ -456,6 +464,9 @@ struct SyncScreen: View {
                 color: view.guesses.contains(where: \.right) ? accent : Theme.danger,
                 icon: PartyGame.sync.icon
             )
+            if crowd {
+                hostNext
+            }
             if view.guesses.count > 1 {
                 PartySection(L("sync.guessed"))
                 ForEach(view.guesses) { guess in
@@ -471,6 +482,19 @@ struct SyncScreen: View {
         }
         PartySection(L("party.scores"))
         PartyScores(scores: view.scores, color: accent)
+        if !crowd || view.answer == nil {
+            hostNext
+        }
+    }
+
+    /// In a big room the host's button sits above the lists, so it is never a long scroll away.
+    private var crowd: Bool {
+        view.scores.count >= 8
+    }
+
+    /// The host's way on, or a word on who has it.
+    @ViewBuilder
+    private var hostNext: some View {
         if ctx.isHost {
             Button(L(view.round >= view.rounds ? "party.seeWinner" : "party.nextRound")) {
                 send(.next)

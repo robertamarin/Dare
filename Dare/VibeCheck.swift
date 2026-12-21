@@ -130,7 +130,7 @@ final class VibeRules: PartyRules {
     }
 
     let game = PartyGame.vibe
-    let players: [String]
+    private(set) var players: [String]
     private let scales: [VibeScale]
     private var used: [Int] = []
     private(set) var phase = Phase.answer
@@ -229,6 +229,14 @@ final class VibeRules: PartyRules {
             return seat == spot ? L("vibe.step.spot") : L("vibe.step.guess", ["name": players[spot]])
         }
         return L("vibe.step.answer")
+    }
+
+    /// A phone that walks in mid game takes the next seat and plays from here on.
+    func admit(_ name: String) -> Bool {
+        guard phase != .over, players.count < game.maxPlayers else { return false }
+        players.append(name)
+        scores.append(0)
+        return true
     }
 
     func setAway(_ seat: Int, _ isAway: Bool) {
@@ -802,6 +810,9 @@ struct VibeScreen: View {
                 }
             }
             Group {
+                if crowd {
+                    hostNext
+                }
                 PartySection(L("vibe.points"))
                 ForEach(view.dots.sorted { $0.points > $1.points }) { dot in
                     PartyRow(
@@ -829,6 +840,19 @@ struct VibeScreen: View {
         }
         PartySection(L("party.scores"))
         PartyScores(scores: view.scores, color: PartyGame.vibe.accent)
+        if !crowd || view.average == nil {
+            hostNext
+        }
+    }
+
+    /// In a big room the host's button sits above the lists, so it is never a long scroll away.
+    private var crowd: Bool {
+        view.scores.count >= 8
+    }
+
+    /// The host's way on, or a word on who has it.
+    @ViewBuilder
+    private var hostNext: some View {
         if ctx.isHost {
             Button(L(view.round >= view.rounds ? "party.seeWinner" : "party.nextRound")) {
                 send(.next)

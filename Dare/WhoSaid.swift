@@ -80,7 +80,7 @@ final class WhoSaidRules: PartyRules {
     static let mostAnswers = 10
 
     let game = PartyGame.whosaid
-    let players: [String]
+    private(set) var players: [String]
     /// One phone passed around: everyone guesses all the answers in one turn.
     let onePhone: Bool
     let rounds: Int
@@ -198,6 +198,14 @@ final class WhoSaidRules: PartyRules {
         case .guess, .guessAll: return L("whosaid.step.guess")
         default: return ""
         }
+    }
+
+    /// A phone that walks in mid game takes the next seat and plays from here on.
+    func admit(_ name: String) -> Bool {
+        guard phase != .over, players.count < game.maxPlayers else { return false }
+        players.append(name)
+        scores.append(0)
+        return true
     }
 
     func setAway(_ seat: Int, _ isAway: Bool) {
@@ -751,7 +759,8 @@ private struct WhoSaidReveal: View {
 
     /// The gap between guesses coming in.
     private var gap: Double {
-        PartyFX.slow ? 0.35 : 0
+        // A full house of guesses comes in quicker, so the name is never long in coming.
+        PartyFX.slow ? min(0.35, 3.0 / Double(max(view.guesses.count, 1))) : 0
     }
 
     /// When the writer is named: after the last guess is in and a held breath.
@@ -782,9 +791,15 @@ private struct WhoSaidReveal: View {
             // The line only exists once the writer is named, so its delay counts from then.
             HostLine(text: hostLine, delay: 0.7)
             if finished {
+                // In a big room the host's button comes before the long scoreboard.
+                if view.scores.count >= 8 {
+                    nextButton
+                }
                 PartySection(L("party.scores"))
                 PartyScores(scores: view.scores, color: PartyGame.whosaid.accent)
-                nextButton
+                if view.scores.count < 8 {
+                    nextButton
+                }
             }
         }
         .task {

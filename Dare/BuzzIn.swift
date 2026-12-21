@@ -135,7 +135,7 @@ final class BuzzRules: PartyRules {
     }
 
     let game = PartyGame.buzz
-    let players: [String]
+    private(set) var players: [String]
     let timed: Bool
     /// Questions in this game.
     let total: Int
@@ -242,6 +242,15 @@ final class BuzzRules: PartyRules {
 
     func stepTitle(for seat: Int) -> String {
         phase == .question ? L("buzz.step") : ""
+    }
+
+    /// A phone that walks in mid game takes the next seat and plays from here on.
+    func admit(_ name: String) -> Bool {
+        guard phase != .over, players.count < game.maxPlayers else { return false }
+        players.append(name)
+        scores.append(0)
+        streaks.append(0)
+        return true
     }
 
     func setAway(_ seat: Int, _ isAway: Bool) {
@@ -808,9 +817,15 @@ struct BuzzScreen: View {
             }
             HostLine(text: hostLine)
             HostLine(text: finalNextLine, delay: 1.4)
+            // In a big room the host's button comes before the long standings.
+            if view.scores.count >= 8 {
+                moveOn
+            }
             PartySection(L("buzz.standings", ["n": String(view.number), "of": String(view.total)]))
             BuzzStandings(scores: view.scores, results: view.results, fastest: view.fastest, big: false)
-            moveOn
+            if view.scores.count < 8 {
+                moveOn
+            }
         }
     }
 

@@ -625,6 +625,60 @@ final class CardGameShots: XCTestCase {
         }
     }
 
+    /// Most Likely To with a full room: eighteen names to vote between, and a long count.
+    func testCrowdMostLikely() {
+        app.terminate()
+        app.launchArguments += ["-crowd", "17"]
+        app.launch()
+        shotCount = 2100
+        ensurePlayers()
+        let join = app.buttons["home-join"]
+        reveal(join)
+        guard join.waitForExistence(timeout: 5), join.isHittable else { return }
+        join.tap()
+        guard there("join-host", 6), tapIf("join-host") else { return }
+        let go = app.buttons["party-start"]
+        guard go.waitForExistence(timeout: 6) else { return }
+        // The friends walk in one by one.
+        pause(5)
+        guard tapIf("pick-mostly") else { return }
+        pause()
+        shot("crowd-mostly-pick")
+        guard go.isEnabled else { return }
+        go.tap()
+        pause(1.5)
+        tapIf("party-intro-go", 4)
+        let names = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'choice-' AND identifier != 'choice-confirm'")
+        )
+        for round in 1...2 {
+            let choice = names.element(boundBy: round + 2)
+            guard choice.waitForExistence(timeout: 12) else { return }
+            pause()
+            if round == 1 { shot("crowd-mostly-vote") }
+            choice.tap()
+            pause(0.5)
+            if round == 1 { shot("crowd-mostly-picked") }
+            if !tapIf("choice-confirm") {
+                // The button sits under a long grid of names.
+                app.swipeUp()
+                pause(0.6)
+                tapIf("choice-confirm")
+            }
+            // The count waits behind a drumroll. Photograph whatever is there if it never comes.
+            guard there("mostly-next", 30) else {
+                shot("crowd-mostly-stuck")
+                return
+            }
+            pause(2)
+            shot("crowd-mostly-reveal-\(round)")
+            app.swipeUp()
+            pause(0.6)
+            shot("crowd-mostly-reveal-\(round)-more")
+            tapIf("mostly-next")
+        }
+    }
+
     /// In Sync sits on the Just the two of us row. Opened in a room with the pretend friends.
     func testInSync() {
         shotCount = 700

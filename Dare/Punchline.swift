@@ -78,7 +78,7 @@ final class PunchRules: PartyRules {
     static let sweepBonus = 250
 
     let game = PartyGame.punch
-    let players: [String]
+    private(set) var players: [String]
     /// One phone passed around: nobody plays against a clock.
     let onePhone: Bool
     private let prompts: [String]
@@ -190,6 +190,14 @@ final class PunchRules: PartyRules {
         case .vote: return L("punch.step.vote")
         default: return ""
         }
+    }
+
+    /// A phone that walks in mid game takes the next seat and plays from here on.
+    func admit(_ name: String) -> Bool {
+        guard phase != .over, players.count < game.maxPlayers else { return false }
+        players.append(name)
+        scores.append(0)
+        return true
     }
 
     func setAway(_ seat: Int, _ isAway: Bool) {
@@ -833,9 +841,15 @@ private struct PunchReveal: View {
             }
             HostLine(text: hostLine, delay: landed)
             if finished {
+                // In a big room the host's button comes before the long scoreboard.
+                if view.scores.count >= 8 {
+                    nextButton
+                }
                 PartySection(L("party.scores"))
                 PartyScores(scores: view.scores, color: PartyGame.punch.accent)
-                nextButton
+                if view.scores.count < 8 {
+                    nextButton
+                }
             }
         }
         .task {

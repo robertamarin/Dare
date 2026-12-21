@@ -4742,6 +4742,53 @@ final class DareTests: XCTestCase {
         XCTAssertLessThanOrEqual(PartyScores.podiumStep(24) * 24, 5.01)
     }
 
+    func testALatecomerIsDealtIntoTheQuickGamesToo() throws {
+        let three = ["Ann", "Bo", "Cy"]
+        let content = ContentStore.shared
+        for game in [PartyGame.vibe, .buzz, .punch, .whosaid, .sync, .mostly] {
+            let rules = try XCTUnwrap(game.makeRules(players: three, content: content), game.rawValue)
+            XCTAssertTrue(rules.admit("Di"), game.rawValue)
+            XCTAssertEqual(rules.players, three + ["Di"], game.rawValue)
+            XCTAssertFalse(rules.viewData(for: 3).isEmpty, game.rawValue)
+            XCTAssertFalse(rules.viewData(for: 0).isEmpty, game.rawValue)
+            XCTAssertFalse(rules.viewData(for: PartySeat.table).isEmpty, game.rawValue)
+            // The pretend players, the newcomer among them, carry the game on from there.
+            for _ in 0..<12 {
+                for seat in 0..<4 {
+                    if let action = game.botAction(view: rules.viewData(for: seat)) {
+                        rules.perform(action, from: seat)
+                    }
+                }
+            }
+            XCTAssertFalse(rules.viewData(for: 3).isEmpty, game.rawValue)
+            // A full room takes nobody else.
+            let full = try XCTUnwrap(game.makeRules(players: (0..<game.maxPlayers).map { "P\($0)" }, content: content), game.rawValue)
+            XCTAssertFalse(full.admit("Late"), game.rawValue)
+            // Nor does a game that is over.
+            if rules.canFinish {
+                rules.finishNow()
+                XCTAssertFalse(rules.admit("Eve"), game.rawValue)
+            }
+        }
+        // The games with teams, roles or hands still seat a latecomer at the next game.
+        for game in [PartyGame.night, .links, .doodle, .fib, .kings] {
+            let names = (0..<game.minPlayers).map { "P\($0)" }
+            let rules = try XCTUnwrap(game.makeRules(players: names, content: content), game.rawValue)
+            XCTAssertFalse(rules.admit("Late"), game.rawValue)
+        }
+        // Buzz In keeps a streak for the newcomer, and In Sync puts them in the guessing.
+        let trivia = (0..<40).map { TriviaQuestion(q: "Q\($0)?", a: ["Right", "B", "C", "D"], c: 0, cat: "Test") }
+        let buzz = try XCTUnwrap(BuzzRules(players: three, questions: trivia))
+        XCTAssertTrue(buzz.admit("Di"))
+        XCTAssertEqual(buzz.streaks.count, 4)
+        XCTAssertEqual(buzz.scores.count, 4)
+        let question = SyncQuestion(q: "Would {name} rather?", a: "This", b: "That")
+        let sync = try XCTUnwrap(SyncRules(players: ["Ann", "Bo"], questions: [question]))
+        XCTAssertTrue(sync.admit("Cy"))
+        XCTAssertTrue(sync.isWaiting(for: 2))
+        XCTAssertTrue(sync.view(for: 0).waitingFor.contains("Cy"))
+    }
+
     func testALatecomerIsDealtIntoImposterAndFishbowl() throws {
         // Imposter: a fifth player walks in mid-round, takes the next seat and can vote.
         let blend = try XCTUnwrap(BlendRules(players: ["Ann", "Bo", "Cy", "Di"], topics: topics))

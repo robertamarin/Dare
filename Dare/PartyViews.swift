@@ -408,7 +408,7 @@ struct PartyRootView: View {
     private var canReact: Bool {
         guard room.mode != .pass else { return false }
         let seat = room.mode == .host ? 0 : room.mySeat
-        return room.players.indices.contains(seat) && (room.stage == .lobby || room.stage == .playing)
+        return room.players.indices.contains(seat) && (room.stage == .lobby || room.stage == .playing || room.stage == .watching)
     }
 
     private var reactionTray: some View {
