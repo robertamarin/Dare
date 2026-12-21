@@ -4835,7 +4835,7 @@ final class DareTests: XCTestCase {
         })
 
         // A game that takes nobody mid-game still has them watch.
-        let other = PartyRoom(host: "Ann", device: "host", game: .punch, network: false)
+        let other = PartyRoom(host: "Ann", device: "host", game: .doodle, network: false)
         for (index, name) in ["Bo", "Cy", "Di"].enumerated() {
             let link = WireLink()
             other.addLink(link)
@@ -4845,7 +4845,7 @@ final class DareTests: XCTestCase {
         let watcher = WireLink()
         other.addLink(watcher)
         watcher.onMessage?(.hello(name: "Eve", device: "late", version: PartyMessage.version))
-        XCTAssertTrue(watcher.sent.contains(.watching(game: "punch")))
+        XCTAssertTrue(watcher.sent.contains(.watching(game: "doodle")))
     }
 
     func testHomeOnlyLooksForRoomsOnceAPhoneHasUsedOne() throws {
@@ -5129,14 +5129,35 @@ final class DareTests: XCTestCase {
         }
         room.start()
         XCTAssertEqual(room.stage, .playing)
-        // Cleo turns up mid-game and watches this one.
+        // Cleo turns up mid-game and is dealt straight in.
         room.addBot(BotLink(name: "Cleo", delay: 0))
         XCTAssertEqual(room.players.count, 4)
         let first = try XCTUnwrap(PartyCoder.decode(BuzzRules.View.self, try XCTUnwrap(room.views[0])))
-        XCTAssertEqual(first.scores.count, 3)
+        XCTAssertEqual(first.scores.count, 4)
         room.setForfeit("  Sing the anthem  ")
         XCTAssertEqual(room.forfeit, "Sing the anthem")
-        // The room changed, so Play again deals a fresh game with Cleo in it.
+        // A game that takes nobody mid-game: the room changed, so Play again deals a fresh
+        // game with the latecomer in it.
+        let draw = PartyRoom(host: "Host", device: "host", game: .doodle, network: false)
+        for (index, name) in ["Ava", "Ben"].enumerated() {
+            let link = WireLink()
+            draw.addLink(link)
+            link.onMessage?(.hello(name: name, device: "phone-\(index)", version: PartyMessage.version))
+        }
+        draw.start()
+        let cleo = WireLink()
+        draw.addLink(cleo)
+        cleo.onMessage?(.hello(name: "Cleo", device: "phone-cleo", version: PartyMessage.version))
+        XCTAssertTrue(cleo.sent.contains(.watching(game: "doodle")))
+        XCTAssertFalse(cleo.sent.contains(.game(2)))
+        draw.playAgain(Data())
+        XCTAssertEqual(draw.stage, .playing)
+        XCTAssertTrue(cleo.sent.contains(.game(2)), "a fresh game was dealt")
+        XCTAssertTrue(cleo.sent.contains { message in
+            if case .play = message { return true }
+            return false
+        }, "and Cleo is in it")
+        // Same faces in the trivia room: Play again goes to the game, and clears the forfeit.
         room.playAgain(PartyCoder.encode(BuzzRules.Action.again))
         XCTAssertEqual(room.stage, .playing)
         XCTAssertEqual(room.forfeit, "")
