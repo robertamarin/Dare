@@ -2,8 +2,9 @@ import SwiftUI
 
 // Code Words (Link Up in the code): two teams, Sun and Moon, and a board of twenty words.
 // Each team's captain sees which words belong to whom and gives a one-word clue and a number.
-// Teammates flip words. The Gold word flips one of your words for free. The Devil word loses
-// the game on the spot. Captains and guessers play against a clock, unless the host turns it off.
+// Teammates flip words, and a bigger team has to agree on each one. The Gold word flips one of
+// your words for free. The Devil word loses the game on the spot. Captains and guessers play
+// against a clock, unless the host turns it off.
 
 final class LinksRules: PartyRules {
     enum Team: Int, Codable {
@@ -72,6 +73,15 @@ final class LinksRules: PartyRules {
         var id: Int { seat }
     }
 
+    /// One guesser's pick: the word they want the team to flip.
+    struct Pick: Codable, Equatable, Identifiable {
+        let seat: Int
+        let name: String
+        /// The word's place on the board.
+        let index: Int
+        var id: Int { seat }
+    }
+
     struct View: Codable, Equatable {
         var phase: Phase
         var turn: Team
@@ -127,13 +137,20 @@ final class LinksRules: PartyRules {
         var sawKey: Bool
         var canClue: Bool
         var canGuess: Bool
+        /// What the guessers have picked so far. Only the team on turn and the table see it.
+        var picks: [Pick]?
+        /// Picks a word needs before it flips. Nil or 1 means one pick is enough.
+        var picksNeeded: Int?
     }
 
     enum Action: Codable, Equatable {
         case shuffle
         case start
         case clue(String, Int)
+        /// A guesser wants this word. It flips once enough of the team want it too.
         case pick(Int)
+        /// A guesser takes their pick back.
+        case takeBack
         case endTurn
         case again
         case skipWaiting
@@ -192,6 +209,8 @@ final class LinksRules: PartyRules {
     private(set) var lostSudden = false
     /// The host ended the board before anyone found every word.
     private(set) var endedEarly = false
+    /// The word each guesser wants to flip, by seat. Empty again after every flip.
+    private var picks: [Int: Int] = [:]
     private var lastFlip: String?
     private var lastFree: String?
     private(set) var handoff = false
@@ -247,6 +266,31 @@ final class LinksRules: PartyRules {
         return fresh.isEmpty ? here : fresh
     }
 
+    /// Picks a word needs to flip: more than half of the guessers who are here, so the fastest
+    /// thumb never decides for a big team. With one or two guessers, one pick is enough.
+    private var picksNeeded: Int {
+        let here = guessers.count
+        return onePhone || here <= 2 ? 1 : here / 2 + 1
+    }
+
+    private func pickCount(_ index: Int) -> Int {
+        picks.values.filter { $0 == index }.count
+    }
+
+    /// A phone left or came back while the team was picking. Picks from anyone who may not flip now
+    /// are dropped, and if more than half of those left already agree on a word, it flips.
+    private func recountPicks() {
+        guard phase == .guess, !picks.isEmpty else { return }
+        let here = guessers
+        picks = picks.filter { here.contains($0.key) }
+        if let index = picks.values.first(where: { pickCount($0) * 2 > here.count }) {
+            flip(index)
+        } else if picksNeeded == 1 {
+            // One pick flips a word now, so the old ones must not linger as if they still counted.
+            picks = [:]
+        }
+    }
+
     /// The team on turn never waits on a captain whose phone has gone: the next teammate takes over.
     /// True when the captain changed.
     @discardableResult
@@ -269,6 +313,7 @@ final class LinksRules: PartyRules {
 
     private func deal() {
         board = Array(words.shuffled().prefix(LinksRules.boardSize))
+        PartyMemory.remember(.links, board)
         var tiles = Array(repeating: Tile.of(starter), count: 7)
         tiles += Array(repeating: Tile.of(starter.other), count: 6)
         tiles += Array(repeating: Tile.plain, count: 5)
@@ -285,6 +330,7 @@ final class LinksRules: PartyRules {
         devilHit = false
         lostSudden = false
         endedEarly = false
+        picks = [:]
         lastFlip = nil
         lastFree = nil
         handoff = false
@@ -352,6 +398,7 @@ final class LinksRules: PartyRules {
         } else {
             away.remove(seat)
         }
+        recountPicks()
     }
 
     private func canGuess(_ seat: Int) -> Bool {
@@ -391,13 +438,25 @@ final class LinksRules: PartyRules {
             guessesLeft = number + 1
             flippedThisTurn = 0
             foundThisTurn = 0
+            picks = [:]
             lastFlip = nil
             lastFree = nil
             phase = .guess
             startClock(LinksRules.guessSeconds)
         case let .pick(index):
             guard canGuess(seat), board.indices.contains(index), !flipped[index] else { return }
-            flip(index)
+            guard seat != PartySeat.table, picksNeeded > 1 else {
+                flip(index)
+                return
+            }
+            // Picking another word moves the pick there.
+            picks[seat] = index
+            if pickCount(index) >= picksNeeded {
+                flip(index)
+            }
+        case .takeBack:
+            guard phase == .guess else { return }
+            picks[seat] = nil
         case .endTurn:
             // The host may also skip a team that has nobody here to flip, or nobody here to give a clue.
             if phase == .clue {
@@ -483,6 +542,8 @@ final class LinksRules: PartyRules {
         // Decided before this word turns over: a right word can start sudden death, not end it.
         let sudden = suddenDeath
         flipped[index] = true
+        // Every word starts from no picks.
+        picks = [:]
         flippedThisTurn += 1
         lastFlip = board[index]
         lastFree = nil
@@ -553,6 +614,7 @@ final class LinksRules: PartyRules {
             end: how,
             word: word
         )
+        picks = [:]
         turn = turn.other
         clue = nil
         count = 0
@@ -602,6 +664,7 @@ final class LinksRules: PartyRules {
         guessesLeft = 0
         flippedThisTurn = 0
         foundThisTurn = 0
+        picks = [:]
         lastFlip = nil
         lastFree = nil
         endedEarly = true
@@ -626,6 +689,9 @@ final class LinksRules: PartyRules {
         let list = seats.map { index in
             Member(seat: index, name: players[index], team: teams[index], captain: index == captain(of: teams[index]))
         }
+        // The other team does not get to watch the picks come in.
+        let seesPicks = phase == .guess && (!player || teams[seat] == turn)
+        let picked = picks.sorted { $0.key < $1.key }.map { Pick(seat: $0.key, name: players[$0.key], index: $0.value) }
         let cameBack = phase == .over && winner.map { worst[$0.rawValue] >= LinksRules.comebackGap } == true
         return View(
             phase: phase,
@@ -663,7 +729,9 @@ final class LinksRules: PartyRules {
             captain: isCaptain,
             sawKey: player && !isCaptain && keyHolders.contains(seat),
             canClue: phase == .clue && !handoff && player && seat == captain(of: turn),
-            canGuess: canGuess(seat)
+            canGuess: canGuess(seat),
+            picks: seesPicks ? picked : nil,
+            picksNeeded: phase == .guess ? picksNeeded : nil
         )
     }
 
@@ -677,6 +745,15 @@ final class LinksRules: PartyRules {
         if view.canGuess {
             if view.flippedThisTurn > 0 && Int.random(in: 0..<3) == 0 {
                 return .endTurn
+            }
+            // A bigger team has to agree, so go with the word most teammates want.
+            let picks = view.picks ?? []
+            if (view.picksNeeded ?? 1) > 1, !picks.isEmpty {
+                let counts = Dictionary(grouping: picks, by: { $0.index }).mapValues { $0.count }
+                let most = counts.values.max() ?? 0
+                guard let top = counts.filter({ $0.value == most }).map({ $0.key }).min() else { return nil }
+                let mine = picks.first { $0.seat == view.seat }?.index
+                return mine == top ? nil : .pick(top)
             }
             return view.cards.filter { !$0.flipped }.randomElement().map { .pick($0.index) }
         }
@@ -735,6 +812,10 @@ struct LinksScreen: View {
         .onChange(of: view.phase) { _, _ in
             armed = nil
         }
+        .onChange(of: needsAgreement) { _, _ in
+            // A tap means something else now, so a word lit up for the old way lets go.
+            armed = nil
+        }
         .onChange(of: view.clock, initial: true) { _, _ in
             startedAt = PartyClock.now()
         }
@@ -760,6 +841,23 @@ struct LinksScreen: View {
 
     private var flippedCount: Int {
         view.cards.filter(\.flipped).count
+    }
+
+    /// Three or more guessers: a tap is this person's pick, and the word flips when most of the team agree.
+    private var needsAgreement: Bool {
+        view.phase == .guess && (view.picksNeeded ?? 1) > 1
+    }
+
+    /// Who has picked this word so far.
+    private func picks(on index: Int) -> [LinksRules.Pick] {
+        guard needsAgreement else { return [] }
+        return (view.picks ?? []).filter { $0.index == index }
+    }
+
+    /// The word this phone's person has picked.
+    private var myPick: Int? {
+        guard needsAgreement else { return nil }
+        return view.picks?.first { $0.seat == view.seat }?.index
     }
 
     // MARK: Clock
@@ -1037,6 +1135,18 @@ struct LinksScreen: View {
                     // The clue card in the team's color says it on the big screen, with room to spare for the board.
                     return nil
                 }
+                if needsAgreement {
+                    let need = String(view.picksNeeded ?? 1)
+                    if let mine = myPick, let card = view.cards.first(where: { $0.index == mine }) {
+                        return Now(
+                            text: L("links.now.picked", ["word": card.word, "n": String(picks(on: mine).count), "need": need]),
+                            glyph: "tap",
+                            color: Theme.gold,
+                            dark: true
+                        )
+                    }
+                    return Now(text: L("links.now.agree", ["need": need]), glyph: "tap", color: team.color)
+                }
                 if let armed = armed, let card = view.cards.first(where: { $0.index == armed }) {
                     return Now(text: L("links.now.again", ["word": card.word]), glyph: "tap", color: Theme.gold, dark: true)
                 }
@@ -1287,14 +1397,20 @@ struct LinksScreen: View {
     }
 
     private func tile(_ card: LinksRules.Card) -> some View {
-        let isArmed = armed == card.index
+        let agreeing = needsAgreement
+        let isArmed = !card.flipped && (agreeing ? myPick == card.index : armed == card.index)
+        let pickers = card.flipped ? [] : picks(on: card.index)
         let isLanded = landed == card.index
         // The captain's key, or the whole key once the game is over.
         let keyShown = !card.flipped && card.tile != nil
         let light = card.flipped || (keyShown && card.tile == .devil)
         return Button {
             guard view.canGuess, !onTV, !card.flipped else { return }
-            if isArmed {
+            if agreeing {
+                // The pick shows on the whole team's phones. The same word again takes it back.
+                PartyFX.play(isArmed ? .pick : .send)
+                send(isArmed ? .takeBack : .pick(card.index))
+            } else if isArmed {
                 armed = nil
                 PartyFX.play(.send)
                 send(.pick(card.index))
@@ -1348,17 +1464,51 @@ struct LinksScreen: View {
                     .strokeBorder(Theme.gold, lineWidth: 4)
                     .opacity(isLanded ? 1 : 0)
             }
+            .overlay(alignment: .top) {
+                // On the tile's top edge, clear of the word and of the captain's color bar.
+                pickBadges(pickers)
+            }
             .offset(y: card.flipped ? 2 : 0)
             .padding(.bottom, 3)
             .rotation3DEffect(.degrees(card.flipped ? 360 : 0), axis: (x: 0, y: 1, z: 0))
             .scaleEffect(isLanded ? 1.12 : (isArmed ? 1.06 : 1))
             .animation(.spring(response: 0.6, dampingFraction: 0.7), value: card.flipped)
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isArmed)
+            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: pickers)
         }
         .buttonStyle(.plain)
         .zIndex(isLanded || isArmed ? 1 : 0)
         .accessibilityLabel(spoken(card))
         .accessibilityIdentifier("tile-\(card.index)")
+    }
+
+    /// Who wants this word: one initial each, this phone's own in gold. A big crowd ends in a count.
+    private func pickBadges(_ pickers: [LinksRules.Pick]) -> some View {
+        let most = 5
+        let shown = pickers.count > most ? Array(pickers.prefix(most - 1)) : pickers
+        let lift: CGFloat = wide ? -9 : -7
+        return HStack(spacing: -2) {
+            ForEach(shown) { pick in
+                pickBadge(String(pick.name.prefix(1)).uppercased(), fill: pick.seat == view.seat ? Theme.gold : Color.white)
+            }
+            if pickers.count > shown.count {
+                pickBadge("+" + String(pickers.count - shown.count), fill: Color.white)
+            }
+        }
+        .fixedSize()
+        .offset(y: lift)
+    }
+
+    private func pickBadge(_ text: String, fill: Color) -> some View {
+        let size: CGFloat = wide ? 22 : 16
+        return Text(text)
+            .font(Theme.rounded(wide ? 13 : 9.5, .black))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .foregroundStyle(Theme.ink)
+            .frame(width: size, height: size)
+            .background(Circle().fill(fill))
+            .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 1.5))
     }
 
     /// Long words a little smaller, so they still fit their tile.
@@ -1407,9 +1557,11 @@ struct LinksScreen: View {
         }
     }
 
-    /// What VoiceOver says for a word: the word, and whose it is when that is known.
+    /// What VoiceOver says for a word: the word, who has picked it, and whose it is when that is known.
     private func spoken(_ card: LinksRules.Card) -> String {
-        guard let tile = card.tile else { return card.word }
+        let names = card.flipped ? [] : picks(on: card.index).map { $0.name }
+        let word = names.isEmpty ? card.word : card.word + ", " + L("links.pickedBy", ["names": names.joined(separator: ", ")])
+        guard let tile = card.tile else { return word }
         let kind: String
         switch tile {
         case .sun: kind = LinksRules.Team.sun.title
@@ -1418,7 +1570,7 @@ struct LinksScreen: View {
         case .gold: kind = L("links.key.gold")
         case .devil: kind = L("links.key.devil")
         }
-        return card.word + ", " + kind
+        return word + ", " + kind
     }
 
     // MARK: How the last turn went

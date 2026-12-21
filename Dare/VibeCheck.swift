@@ -196,6 +196,7 @@ final class VibeRules: PartyRules {
         }
         let pick = choices.randomElement() ?? 0
         used.append(pick)
+        PartyMemory.remember(.vibe, scales[pick].q)
         scale = scales[pick]
         answers = [:]
         points = [:]

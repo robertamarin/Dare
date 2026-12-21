@@ -3,6 +3,9 @@ import SwiftUI
 // Punchline (Fill in the Blank): everyone finishes the same line in secret, then votes for the
 // funniest answer without knowing who wrote what. Votes are points. The last round counts double,
 // and opens with its own intro on every screen.
+//
+// A small room votes on every answer at once. From seven players the answers meet two at a time
+// instead: everyone but the two writers picks a side, the split comes up, and the next pair is on.
 
 final class PunchRules: PartyRules {
     enum Phase: String, Codable, CaseIterable {
@@ -27,6 +30,15 @@ final class PunchRules: PartyRules {
         var jinx: Bool?
     }
 
+    /// Which matchup of the round is on screen.
+    struct Matchup: Codable, Equatable {
+        /// Counts from one.
+        var number: Int
+        var of: Int
+        /// The votes are in, and the split and the writers are up.
+        var showing: Bool
+    }
+
     struct View: Codable, Equatable {
         var phase: Phase
         var round: Int
@@ -49,6 +61,9 @@ final class PunchRules: PartyRules {
         /// Seconds on the clock for this step, and which clock it is (bumped when time is added).
         var timeLimit: Int
         var clock: Int
+        /// Set in a round played as matchups, from the first vote to the results. While the votes are
+        /// on, `entries` holds only the answers in this matchup.
+        var matchup: Matchup?
     }
 
     enum Action: Codable, Equatable {
@@ -56,12 +71,30 @@ final class PunchRules: PartyRules {
         case vote(Int, step: Int)
         case next
         case again
+        /// Host: on without the stragglers, or on from a matchup's split to the next one.
         case skipWaiting(step: Int)
         /// Host: the clock for this step ran out.
         case timeUp(step: Int, clock: Int)
     }
 
+    /// Rounds in a normal game, and the fewest lines the game needs.
     static let rounds = 3
+    /// From this many players, two rounds. A round has a matchup for every two answers by then, and
+    /// a third one would keep the room at it for a quarter of an hour.
+    static let bigGroup = 13
+    static let bigRounds = 2
+
+    static func roundCount(players: Int, onePhone: Bool) -> Int {
+        !onePhone && players >= bigGroup ? bigRounds : rounds
+    }
+
+    /// From this many players in the room, the answers meet in matchups instead of on one long ballot.
+    static let matchupsFrom = 7
+    /// The clock on each matchup. Two short answers are quick to read.
+    static let matchSeconds = 12
+    /// How long a matchup's split stays up before the next pair. The host can move on sooner.
+    static let showSeconds = 6
+
     static let writeSeconds = 75
     static let voteSeconds = 30
 
@@ -85,11 +118,21 @@ final class PunchRules: PartyRules {
     private var used: [Int] = []
     private(set) var phase = Phase.write
     private(set) var round = 0
+    private(set) var rounds: Int
     private var prompt = ""
     private(set) var answers: [Int: String] = [:]
     /// The order answers are shown in, as seats.
     private var order: [Int] = []
+    /// Who voted for whom. In a round of matchups, only the votes in the matchup on screen.
     private(set) var votes: [Int: Int] = [:]
+    /// The answers that meet each other, as seats. Empty when everything is on one ballot.
+    private(set) var matches: [[Int]] = []
+    /// The matchup on screen.
+    private(set) var match = 0
+    /// The matchup's votes are closed and its split is up.
+    private(set) var showing = false
+    /// The votes from every matchup already closed, in order.
+    private var closed: [[Int: Int]] = []
     private(set) var scores: [Int]
     private var away: Set<Int> = []
     /// Players a "{name}" prompt has already put on the hook, so everyone gets a turn.
@@ -103,19 +146,22 @@ final class PunchRules: PartyRules {
         self.players = players
         self.onePhone = onePhone
         self.prompts = prompts
+        self.rounds = PunchRules.roundCount(players: players.count, onePhone: onePhone)
         self.scores = Array(repeating: 0, count: players.count)
         startRound()
     }
 
     private var seats: Range<Int> { 0..<players.count }
-    private var isDouble: Bool { round == PunchRules.rounds }
+    private var isDouble: Bool { round == rounds }
 
-    /// Where the game is: the round and the phase.
+    /// Where the game is: the round, the phase, and the matchup with its votes open or closed.
     var step: Int {
-        round * 10 + (Phase.allCases.firstIndex(of: phase) ?? 0)
+        let place = phase == .vote ? match * 2 + (showing ? 1 : 0) : 0
+        return round * 1000 + (Phase.allCases.firstIndex(of: phase) ?? 0) * 100 + place
     }
 
     /// The host may skip the stragglers: while writing only once there are two answers to vote between.
+    /// On a matchup's split there is nobody to skip, and the host's button brings on the next pair.
     var canSkip: Bool {
         switch phase {
         case .write: return answers.count >= 2
@@ -146,15 +192,25 @@ final class PunchRules: PartyRules {
         }
         let pick = choices.randomElement() ?? 0
         used.append(pick)
+        PartyMemory.remember(.punch, prompts[pick])
         // "{name}" in a prompt puts someone at the party on the hook.
         let line = prompts[pick]
         prompt = line.contains("{name}") ? line.replacingOccurrences(of: "{name}", with: players[nextNamed()]) : line
         answers = [:]
-        order = []
-        votes = [:]
+        clearVotes()
         phase = .write
         clock += 1
         extra = false
+    }
+
+    /// Takes every answer off the ballot, and every vote with it.
+    private func clearVotes() {
+        order = []
+        votes = [:]
+        matches = []
+        match = 0
+        showing = false
+        closed = []
     }
 
     /// Seconds on the clock right now. None when one phone is passed around.
@@ -164,14 +220,25 @@ final class PunchRules: PartyRules {
         case .write:
             if extra { return PunchRules.extraSeconds }
             return PartyTimer.seconds(PunchRules.writeSeconds) + (isDouble && PartyTimer.pace > 0 ? PunchRules.introSeconds : 0)
-        case .vote: return PartyTimer.seconds(PunchRules.voteSeconds(players: players.count))
+        case .vote:
+            // With no timer picked, the split waits for the host like everything else.
+            if showing { return PartyTimer.pace > 0 ? PunchRules.showSeconds : 0 }
+            if !matches.isEmpty { return PartyTimer.seconds(PunchRules.matchSeconds) }
+            return PartyTimer.seconds(PunchRules.voteSeconds(players: players.count))
         default: return 0
         }
     }
 
-    /// A seat can vote when there is at least one answer that is not its own.
+    /// The answers up for votes right now: the matchup on screen, or all of them.
+    private var ballot: [Int] {
+        matches.indices.contains(match) ? matches[match] : order
+    }
+
+    /// A seat can vote when there is at least one answer that is not its own. The writers in a
+    /// matchup sit it out: the only vote left to them would be one for the other side.
     private func canVote(_ seat: Int) -> Bool {
-        order.contains { $0 != seat }
+        if matches.isEmpty { return order.contains { $0 != seat } }
+        return !showing && !ballot.contains(seat)
     }
 
     func isWaiting(for seat: Int) -> Bool {
@@ -197,6 +264,11 @@ final class PunchRules: PartyRules {
         guard phase != .over, players.count < game.maxPlayers else { return false }
         players.append(name)
         scores.append(0)
+        // A room that fills up as it plays drops a round it no longer has time for. Never the one it
+        // is in, and that one never turns into the final round halfway through.
+        if round < rounds {
+            rounds = min(rounds, max(round + 1, PunchRules.roundCount(players: players.count, onePhone: onePhone)))
+        }
         return true
     }
 
@@ -220,7 +292,8 @@ final class PunchRules: PartyRules {
             answers[seat] = String(text.prefix(PunchRules.maxAnswer))
             moveOnIfReady()
         case let .vote(author, at):
-            guard phase == .vote, at == step, seats.contains(seat), author != seat, order.contains(author), votes[seat] == nil else { return }
+            guard phase == .vote, at == step, seats.contains(seat), canVote(seat),
+                  author != seat, ballot.contains(author), votes[seat] == nil else { return }
             votes[seat] = author
             moveOnIfReady()
         case let .skipWaiting(at):
@@ -228,7 +301,7 @@ final class PunchRules: PartyRules {
             if phase == .write {
                 startVote()
             } else if phase == .vote {
-                score()
+                moveVoteOn()
             }
         case let .timeUp(at, which):
             guard host, !onePhone, at == step, which == clock else { return }
@@ -241,16 +314,16 @@ final class PunchRules: PartyRules {
                     clock += 1
                 } else {
                     // Still not two answers after the extra time: show what there is and move on.
+                    clearVotes()
                     order = answers.keys.sorted()
-                    votes = [:]
                     score()
                 }
             } else if phase == .vote {
-                score()
+                moveVoteOn()
             }
         case .next:
             guard host, phase == .results else { return }
-            if round >= PunchRules.rounds {
+            if round >= rounds {
                 phase = .over
             } else {
                 startRound()
@@ -258,6 +331,7 @@ final class PunchRules: PartyRules {
         case .again:
             guard host, phase == .over else { return }
             scores = Array(repeating: 0, count: players.count)
+            rounds = PunchRules.roundCount(players: players.count, onePhone: onePhone)
             round = 0
             startRound()
         }
@@ -274,8 +348,7 @@ final class PunchRules: PartyRules {
         guard canFinish else { return }
         if phase != .results {
             answers = [:]
-            order = []
-            votes = [:]
+            clearVotes()
         }
         phase = .over
         // Stops every clock still running, so a late time up is ignored.
@@ -287,17 +360,73 @@ final class PunchRules: PartyRules {
         let here = seats.filter { !away.contains($0) }
         if phase == .write, here.allSatisfy({ answers[$0] != nil }) {
             startVote()
-        } else if phase == .vote, here.allSatisfy({ !isWaiting(for: $0) }) {
-            score()
+        } else if phase == .vote, !showing, here.allSatisfy({ !isWaiting(for: $0) }) {
+            moveVoteOn()
         }
     }
 
     private func startVote() {
+        clearVotes()
         order = answers.keys.shuffled()
-        votes = [:]
+        let here = seats.filter { !away.contains($0) }.count
+        if !onePhone && here >= PunchRules.matchupsFrom {
+            matches = dealMatches()
+        }
         phase = .vote
         clock += 1
         moveOnIfReady()
+    }
+
+    /// Pairs the answers off at random. Two people who wrote the very same thing are kept apart when
+    /// they can be, since a choice between twins is no choice.
+    private func dealMatches() -> [[Int]] {
+        var deal = PunchRules.paired(order)
+        for _ in 0..<12 where deal.contains(where: hasTwins) {
+            deal = PunchRules.paired(order.shuffled())
+        }
+        return deal
+    }
+
+    private func hasTwins(_ group: [Int]) -> Bool {
+        Set(group.map { PunchRules.normalized(answers[$0] ?? "") }).count < group.count
+    }
+
+    /// Two at a time. An odd one out makes the last matchup a three way one, so every answer
+    /// written gets its moment and its shot at votes.
+    static func paired(_ seats: [Int]) -> [[Int]] {
+        guard seats.count >= 2, let last = seats.last else { return [] }
+        var groups = stride(from: 0, to: seats.count - 1, by: 2).map { [seats[$0], seats[$0 + 1]] }
+        if seats.count % 2 == 1 {
+            groups[groups.count - 1].append(last)
+        }
+        return groups
+    }
+
+    /// The votes are done. One ballot goes straight to the results. A matchup shows its split first,
+    /// then the next pair is up, and the results come after the last one.
+    private func moveVoteOn() {
+        if matches.isEmpty {
+            score()
+        } else if !showing {
+            closed.append(votes)
+            showing = true
+            clock += 1
+        } else if match + 1 < matches.count {
+            match += 1
+            votes = [:]
+            showing = false
+            clock += 1
+            moveOnIfReady()
+        } else {
+            showing = false
+            score()
+        }
+    }
+
+    /// The votes cast on the ballot this answer was on.
+    private func cast(on author: Int) -> [Int: Int] {
+        guard let index = matches.firstIndex(where: { $0.contains(author) }) else { return votes }
+        return closed.indices.contains(index) ? closed[index] : [:]
     }
 
     private func score() {
@@ -314,7 +443,7 @@ final class PunchRules: PartyRules {
     private func gained(_ author: Int) -> Int {
         guard !isJinx(author) else { return 0 }
         let multiplier = isDouble ? 2 : 1
-        let votePoints = PartyTally.count(votes, for: author) * PunchRules.pointsPerVote
+        let votePoints = PartyTally.count(cast(on: author), for: author) * PunchRules.pointsPerVote
         let bonus = isSweep(author) ? PunchRules.sweepBonus : 0
         let total = (votePoints + bonus) * multiplier
         return isSafe(author) ? total / 2 : total
@@ -342,15 +471,23 @@ final class PunchRules: PartyRules {
         }
     }
 
-    /// Every other voter picked this answer, and there were at least three of them.
+    /// Every other voter picked this answer, and there were at least three of them. In a matchup
+    /// that means every vote cast in it.
     private func isSweep(_ author: Int) -> Bool {
+        let votes = cast(on: author)
         let voters = votes.keys.filter { $0 != author }
         return voters.count >= 3 && voters.allSatisfy { votes[$0] == author }
     }
 
     /// The names of everyone who voted for an answer, in seat order.
     private func voters(for author: Int) -> [String] {
-        votes.keys.sorted().filter { votes[$0] == author && players.indices.contains($0) }.map { players[$0] }
+        let votes = cast(on: author)
+        return votes.keys.sorted().filter { votes[$0] == author && players.indices.contains($0) }.map { players[$0] }
+    }
+
+    private var matchup: Matchup? {
+        guard !matches.isEmpty, phase == .vote || phase == .results else { return nil }
+        return Matchup(number: match + 1, of: matches.count, showing: showing)
     }
 
     func viewData(for seat: Int) -> Data {
@@ -358,14 +495,14 @@ final class PunchRules: PartyRules {
     }
 
     func view(for seat: Int) -> View {
-        let open = phase == .results
-        var entries = order.map { author in
+        let open = phase == .results || (phase == .vote && showing)
+        var entries = (phase == .vote ? ballot : order).map { author in
             Entry(
                 id: author,
                 text: answers[author] ?? "",
                 mine: author == seat,
                 author: open ? players[author] : nil,
-                votes: open ? PartyTally.count(votes, for: author) : nil,
+                votes: open ? PartyTally.count(cast(on: author), for: author) : nil,
                 sweep: open && isSweep(author),
                 gained: open ? gained(author) : nil,
                 voters: open ? voters(for: author) : nil,
@@ -373,7 +510,7 @@ final class PunchRules: PartyRules {
                 jinx: open ? isJinx(author) : nil
             )
         }
-        if open {
+        if phase == .results {
             // Most votes first. A tie keeps the order the answers were shown in, the same on every screen.
             entries = entries.enumerated()
                 .sorted { first, second in
@@ -386,7 +523,7 @@ final class PunchRules: PartyRules {
         return View(
             phase: phase,
             round: round,
-            rounds: PunchRules.rounds,
+            rounds: rounds,
             prompt: prompt,
             double: isDouble,
             entries: phase == .write ? [] : entries,
@@ -400,7 +537,8 @@ final class PunchRules: PartyRules {
             canSkip: canSkip,
             step: step,
             timeLimit: timeLimit,
-            clock: clock
+            clock: clock,
+            matchup: matchup
         )
     }
 
@@ -467,7 +605,14 @@ struct PunchScreen: View {
                 }
                 switch view.phase {
                 case .write: write
-                case .vote: vote
+                case .vote:
+                    if let matchup = view.matchup {
+                        // A fresh screen for every pair, so each one lands with its own entrance.
+                        PunchMatchup(view: view, ctx: ctx, matchup: matchup, big: big, quiet: onTV, skip: skip)
+                            .id(matchup.number)
+                    } else {
+                        vote
+                    }
                 case .results: PunchReveal(view: view, ctx: ctx, big: big, quiet: onTV)
                 case .over: PartyFinal(scores: view.scores, game: .punch, ctx: ctx) { ctx.playAgain(PartyCoder.encode(PunchRules.Action.again)) }
                 }
@@ -491,12 +636,21 @@ struct PunchScreen: View {
     /// A game on everyone's own phone plays against the clock, and every screen shows it, the TV too.
     /// One phone passed around has no clock.
     private var clockShown: Bool {
+        clockRuns && !showingSplit
+    }
+
+    private var clockRuns: Bool {
         !ctx.pass && (view.phase == .write || view.phase == .vote) && view.timeLimit > 0
+    }
+
+    /// A matchup's split is up. It moves on by itself, with no countdown to watch.
+    private var showingSplit: Bool {
+        view.phase == .vote && view.matchup?.showing == true
     }
 
     /// Only the phones act when time runs out. Never the TV, and never in the UI walkthrough.
     private var clockFires: Bool {
-        clockShown && !onTV && !AppModel.isUITest
+        clockRuns && !onTV && !AppModel.isUITest
     }
 
     /// When the clock runs out: send whatever is typed or picked, then the host moves the game on.
@@ -517,8 +671,10 @@ struct PunchScreen: View {
         } else if phase == .vote && view.canVote && view.myVote == nil, let picked = picked {
             send(.vote(picked, step: step))
         }
-        // A moment for the last answers to arrive before the host calls time.
-        guard await PartyClock.shared.wait(until: end.addingTimeInterval(1.5)), ctx.isHost else { return }
+        // A moment for the last answers to arrive before the host calls time. Nothing is on its way
+        // while a split is up.
+        let grace = showingSplit ? 0 : 1.5
+        guard await PartyClock.shared.wait(until: end.addingTimeInterval(grace)), ctx.isHost else { return }
         send(.timeUp(step: step, clock: clock))
     }
 
@@ -770,6 +926,162 @@ struct PunchScreen: View {
     }
 }
 
+// MARK: Matchup
+
+/// One matchup in a big room: two answers up big, one tap to vote, then the split and who wrote them.
+/// The writers see it too, and can only watch.
+private struct PunchMatchup: View {
+    let view: PunchRules.View
+    let ctx: PartyContext
+    let matchup: PunchRules.Matchup
+    let big: Bool
+    /// The TV stays quiet: sounds come from the phones.
+    let quiet: Bool
+    /// Host: on without the stragglers, or on to the next matchup.
+    let skip: () -> Void
+    @State private var picked: Int?
+
+    private var open: Bool {
+        view.canVote && view.myVote == nil
+    }
+
+    private var wroteOne: Bool {
+        view.entries.contains { $0.mine }
+    }
+
+    private var pointsPerVote: Int {
+        PunchRules.pointsPerVote * (view.double ? 2 : 1)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            PartySection(L("punch.match.of", ["n": String(matchup.number), "of": String(matchup.of)]))
+            if matchup.showing {
+                split
+            } else {
+                voting
+            }
+        }
+    }
+
+    // MARK: Voting
+
+    @ViewBuilder
+    private var voting: some View {
+        if big {
+            PartyHeadline(L("punch.table.vote"), detail: L("punch.match.points", ["n": String(pointsPerVote)]))
+        } else if wroteOne {
+            PartyHeadline(L("punch.match.yours"), detail: L("punch.match.yours.detail"))
+        } else if open {
+            PartyHeadline(L("punch.vote.title"), detail: L("punch.match.tap", ["n": String(pointsPerVote)]))
+        } else {
+            PartyHeadline(L("punch.voting"), detail: L("punch.voting.detail"))
+        }
+        ForEach(Array(view.entries.enumerated()), id: \.element.id) { item in
+            if item.offset > 0 {
+                versus
+            }
+            Button {
+                guard open else { return }
+                picked = item.element.id
+                PartyFX.play(.send)
+                ctx.send(PartyCoder.encode(PunchRules.Action.vote(item.element.id, step: view.step)))
+            } label: {
+                answer(item.element)
+            }
+            .buttonStyle(.plain)
+            // Not `disabled`, which would fade the answers for everyone who is only watching.
+            .allowsHitTesting(open)
+            .accessibilityIdentifier("entry-\(item.element.id)")
+            .partyPop(delay: PartyFX.slow ? Double(item.offset) * 0.2 : 0)
+        }
+        if !open {
+            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: view.canSkip ? skip : nil)
+        }
+    }
+
+    private var versus: some View {
+        Text(L("punch.match.vs"))
+            .font(Theme.rounded(big ? 24 : 18, .black))
+            .foregroundStyle(Theme.gold)
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
+    }
+
+    private func answer(_ entry: PunchRules.Entry) -> some View {
+        let chosen = (view.myVote ?? picked) == entry.id
+        return VStack(alignment: .leading, spacing: 6) {
+            if entry.mine {
+                Text(L("punch.mine"))
+                    .font(Theme.rounded(12, .black))
+                    .opacity(0.7)
+            }
+            Text(entry.text)
+                .font(Theme.rounded(big ? 34 : 24, .black))
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(chosen ? Theme.ink : .white)
+        .padding(big ? 26 : 20)
+        .frame(maxWidth: .infinity, minHeight: big ? 130 : 96, alignment: .leading)
+        .sticker(chosen ? Theme.gold : Theme.surface2, radius: 22, depth: 5)
+        .padding(.bottom, 4)
+    }
+
+    // MARK: Split
+
+    private var topVotes: Int {
+        view.entries.compactMap { $0.votes }.max() ?? 0
+    }
+
+    private var leaders: [PunchRules.Entry] {
+        topVotes > 0 ? view.entries.filter { $0.votes == topVotes } : []
+    }
+
+    /// The votes as a score, highest first: "7 to 2".
+    private var tally: String {
+        let counts = view.entries.map { $0.votes ?? 0 }.sorted(by: >)
+        return counts.map { String($0) }.joined(separator: " " + L("punch.match.to") + " ")
+    }
+
+    private var verdict: String {
+        guard let top = leaders.first else { return L("punch.match.none") }
+        if leaders.count > 1 { return L("punch.match.tie", ["split": tally]) }
+        return L(top.sweep ? "punch.match.sweep" : "punch.match.won", ["name": top.author ?? "", "split": tally])
+    }
+
+    private var isLast: Bool {
+        matchup.number >= matchup.of
+    }
+
+    @ViewBuilder
+    private var split: some View {
+        PartyHeadline(verdict, detail: view.entries.contains { $0.jinx == true } ? L("punch.match.jinx") : "")
+            .accessibilityIdentifier("punch-split")
+        // The answers stay where they were, so nobody has to find theirs again.
+        ForEach(view.entries) { entry in
+            PunchAnswerCard(
+                entry: entry,
+                won: topVotes > 0 && entry.votes == topVotes,
+                double: view.double,
+                big: big,
+                delay: 0,
+                landGap: PartyFX.slow ? 0.4 : 0,
+                quiet: quiet
+            )
+        }
+        if ctx.isHost {
+            Button(L(isLast ? "punch.match.results" : "punch.match.next")) {
+                skip()
+            }
+            .buttonStyle(BigButtonStyle.color(PartyGame.punch.accent))
+            .accessibilityIdentifier("punch-match-next")
+        } else if view.timeLimit == 0 {
+            PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
+        }
+    }
+}
+
 // MARK: Results
 
 /// A round's results, played as a show. The answers land from last place up, each one's votes and
@@ -796,10 +1108,16 @@ private struct PunchReveal: View {
         topVotes > 0 ? view.entries.filter { ($0.votes ?? 0) == topVotes }.count : 0
     }
 
+    /// The answers to list. After a round of matchups the room has already seen them all, so only
+    /// the best few come back.
+    private var shown: [PunchRules.Entry] {
+        view.matchup == nil ? view.entries : Array(view.entries.prefix(max(3, winners)))
+    }
+
     /// The gap between answers coming in. A big group goes a little quicker.
     private var gap: Double {
         guard PartyFX.slow else { return 0 }
-        return max(0.4, min(1.1, 5.0 / Double(max(view.entries.count - 1, 1))))
+        return max(0.4, min(1.1, 5.0 / Double(max(shown.count - 1, 1))))
     }
 
     /// How long after an answer's words its votes and author land.
@@ -810,7 +1128,7 @@ private struct PunchReveal: View {
     /// When an answer comes in. The list reads top down, winners first, but fills in bottom up:
     /// last place first, then the winners together after a held breath.
     private func delay(_ index: Int) -> Double {
-        let count = view.entries.count
+        let count = shown.count
         if index < winners {
             return gap * Double(count - winners) + (PartyFX.slow ? 0.5 : 0)
         }
@@ -827,7 +1145,10 @@ private struct PunchReveal: View {
             if view.entries.count < 2 {
                 PartyHeadline(L("punch.empty.title"), detail: L("punch.empty.detail"))
             }
-            ForEach(Array(view.entries.enumerated()), id: \.element.id) { item in
+            if view.matchup != nil {
+                PartySection(L("punch.match.best"))
+            }
+            ForEach(Array(shown.enumerated()), id: \.element.id) { item in
                 PunchAnswerCard(
                     entry: item.element,
                     won: item.offset < winners,
@@ -880,7 +1201,8 @@ private struct PunchReveal: View {
         let moment: String
         if topVotes == 0 {
             moment = "punch.silence"
-        } else if top?.sweep == true {
+        } else if top?.sweep == true && !tied {
+            // Two matchups can both be swept in one round, and then it's a tie.
             moment = "punch.sweep"
         } else if tied {
             moment = "punch.tie"
@@ -915,7 +1237,7 @@ private struct PunchReveal: View {
     }
 }
 
-/// One answer in the results: its words first, then its votes, its author and who voted for it.
+/// One answer in the results, or in a matchup's split: its words first, then its votes, its author and who voted for it.
 private struct PunchAnswerCard: View {
     let entry: PunchRules.Entry
     let won: Bool

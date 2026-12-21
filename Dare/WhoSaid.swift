@@ -68,22 +68,33 @@ final class WhoSaidRules: PartyRules {
         case timeUp(step: Int, clock: Int)
     }
 
-    static let rounds = 2
+    /// The fewest questions the game needs. Past the end of the list they come round again.
+    static let minQuestions = 2
     static let maxAnswer = 80
     static let writeSeconds = 60
-    static let guessSeconds = 20
+    static let guessSeconds = 25
     /// Added when the clock runs out before there are two answers to guess between.
     static let extraSeconds = 20
-    /// From this many players, one round is plenty.
-    static let bigGroup = 8
-    /// The most answers the room guesses in one round. Past this a round never ends.
-    static let mostAnswers = 10
+    /// From this many players, two rounds instead of three.
+    static let midGroup = 8
+    /// From this many players, one round is plenty: it already has an answer from everyone.
+    static let bigGroup = 14
+
+    /// How many rounds a room plays. Every answer written gets guessed, so a round grows with the
+    /// room, and the bigger the room the fewer rounds it takes to fill about ten to twelve minutes.
+    /// One passed phone goes round everybody twice a round, so it plays fewer.
+    static func roundCount(players: Int, onePhone: Bool) -> Int {
+        if onePhone { return players >= midGroup ? 1 : 2 }
+        if players >= bigGroup { return 1 }
+        if players >= midGroup { return 2 }
+        return 3
+    }
 
     let game = PartyGame.whosaid
     private(set) var players: [String]
     /// One phone passed around: everyone guesses all the answers in one turn.
     let onePhone: Bool
-    let rounds: Int
+    private(set) var rounds: Int
     private let questions: [String]
     private var used: [Int] = []
     private(set) var phase = Phase.write
@@ -105,11 +116,11 @@ final class WhoSaidRules: PartyRules {
     private var extra = false
 
     init?(players: [String], questions: [String], onePhone: Bool = false) {
-        guard players.count >= PartyGame.whosaid.minPlayers, questions.count >= WhoSaidRules.rounds else { return nil }
+        guard players.count >= PartyGame.whosaid.minPlayers, questions.count >= WhoSaidRules.minQuestions else { return nil }
         self.players = players
         self.questions = questions
         self.onePhone = onePhone
-        self.rounds = players.count >= WhoSaidRules.bigGroup ? 1 : WhoSaidRules.rounds
+        self.rounds = WhoSaidRules.roundCount(players: players.count, onePhone: onePhone)
         self.scores = Array(repeating: 0, count: players.count)
         startRound()
     }
@@ -140,6 +151,7 @@ final class WhoSaidRules: PartyRules {
         }
         let pick = choices.randomElement() ?? 0
         used.append(pick)
+        PartyMemory.remember(.whosaid, questions[pick])
         question = questions[pick]
         answers = [:]
         order = []
@@ -157,8 +169,8 @@ final class WhoSaidRules: PartyRules {
         guard !onePhone else { return 0 }
         switch phase {
         case .write: return extra ? WhoSaidRules.extraSeconds : PartyTimer.seconds(WhoSaidRules.writeSeconds)
-        // More names to pick from takes a little longer.
-        case .guess: return PartyTimer.seconds(WhoSaidRules.guessSeconds + (players.count > 12 ? 10 : 0))
+        // It ends sooner still once everyone in the room has picked.
+        case .guess: return PartyTimer.seconds(WhoSaidRules.guessSeconds)
         default: return 0
         }
     }
@@ -205,6 +217,8 @@ final class WhoSaidRules: PartyRules {
         guard phase != .over, players.count < game.maxPlayers else { return false }
         players.append(name)
         scores.append(0)
+        // A room that fills up as it plays drops the rounds it no longer has time for, never the one it is in.
+        rounds = max(round, WhoSaidRules.roundCount(players: players.count, onePhone: onePhone))
         return true
     }
 
@@ -292,6 +306,7 @@ final class WhoSaidRules: PartyRules {
         case .again:
             guard host, phase == .over else { return }
             scores = Array(repeating: 0, count: players.count)
+            rounds = WhoSaidRules.roundCount(players: players.count, onePhone: onePhone)
             round = 0
             startRound()
         }
@@ -329,8 +344,8 @@ final class WhoSaidRules: PartyRules {
     }
 
     private func startGuessing() {
-        // A full house: a handful of answers at random get guessed, not all two dozen.
-        order = Array(answers.keys.shuffled().prefix(onePhone ? answers.count : WhoSaidRules.mostAnswers))
+        // Every answer written gets its moment, once, in a random order. Nobody typed for nothing.
+        order = answers.keys.shuffled()
         current = 0
         guesses = [:]
         decoys = []

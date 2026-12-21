@@ -84,7 +84,7 @@ enum HomeGame: String, CaseIterable, Identifiable {
         }
         return paged.filter { game in
             guard let party = game.party else { return false }
-            return party.minPlayers <= players
+            return party.minPlayers <= players && party.suits(players)
         }
     }
 
@@ -907,7 +907,8 @@ struct HomeView: View {
     /// Every party game once, as a poster that opens its page: a strip on a phone, a grid on an iPad.
     /// The card games get a shelf of their own under the party games.
     private func partyShelf(_ proxy: ScrollViewProxy, cards: Bool = false) -> some View {
-        let games = HomeGame.allCases.filter { $0.party != nil && $0.isCardGame == cards }
+        // In Sync is made for two, so it lives on the shelf for two.
+        let games = HomeGame.allCases.filter { $0.party != nil && $0.isCardGame == cards && $0 != .sync }
         let shelf = cards ? "shelf-cards" : "shelf-party"
         return VStack(alignment: .leading, spacing: 12) {
             shelfHeader(L(cards ? "home.shelf.cards" : "home.shelf.party"), hint: L(cards ? "home.shelf.cards.hint" : "home.shelf.party.hint"), accent: cards ? Color(hex: "#F43F5E") : Theme.gold, all: cards ? .cards : .party)

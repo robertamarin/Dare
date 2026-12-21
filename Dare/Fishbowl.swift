@@ -452,6 +452,7 @@ final class FishbowlRules: PartyRules {
             slips = kept
         }
         bowl = slips
+        PartyMemory.remember(.fishbowl, bowl)
         remaining = Array(bowl.indices).shuffled()
         current = nil
         round = 1

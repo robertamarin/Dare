@@ -1045,7 +1045,7 @@ struct PartyLobby: View {
                     if pad != nil {
                         // On an iPad the games sit two to a row, the switch under them.
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 6) {
-                            ForEach(PartyGame.allCases) { game in
+                            ForEach(offered) { game in
                                 gameRow(game, even: true)
                             }
                         }
@@ -1053,7 +1053,7 @@ struct PartyLobby: View {
                             undercoverSwitch
                         }
                     } else {
-                        ForEach(PartyGame.allCases) { game in
+                        ForEach(offered) { game in
                             gameRow(game)
                             if game == .blend && room.game == .blend {
                                 undercoverSwitch
@@ -1280,16 +1280,35 @@ struct PartyLobby: View {
             .sticker(picked ? game.accent : Theme.surface2, radius: 20, depth: picked ? 2 : 4)
             .offset(y: picked ? 2 : 0)
             .padding(.bottom, 4)
-            // A game that cannot seat everyone in the room is still there, but it sits back.
-            .opacity(room.isHost && room.players.count > game.maxPlayers ? 0.5 : 1)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("pick-" + game.rawValue)
     }
 
+    /// The games this room is offered. The picked one always shows, so the room never looks empty handed.
+    private var offered: [PartyGame] {
+        PartyGame.allCases.filter { $0.suits(room.players.count) || $0 == room.game }
+    }
+
     private var startBar: some View {
         let missing = max(0, room.game.minPlayers - room.players.filter(\.connected).count)
-        return Button {
+        return VStack(spacing: 8) {
+            if room.tooManyForGame && missing == 0 {
+                Text(L("party.crowdWatch", ["max": String(room.game.maxPlayers), "n": String(room.sittingOut)]))
+                    .font(Theme.rounded(13, .bold))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("party-sit-out")
+            }
+            startButton(missing: missing)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+        .background(Theme.backgroundDeep.opacity(0.9).ignoresSafeArea())
+    }
+
+    private func startButton(missing: Int) -> some View {
+        Button {
             model.tap()
             model.playSound("Start")
             // A game picked in the room counts as played too, for Play again and the Scoreboard.
@@ -1298,20 +1317,11 @@ struct PartyLobby: View {
             }
             room.start()
         } label: {
-            if room.tooManyForGame {
-                Text(L("party.tooMany", ["game": room.game.title, "max": String(room.game.maxPlayers)]))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-            } else {
-                Text(missing > 0 ? L("party.needMore", ["n": String(missing)]) : L("party.start", ["game": room.game.title]))
-            }
+            Text(missing > 0 ? L("party.needMore", ["n": String(missing)]) : L("party.start", ["game": room.game.title]))
         }
         .buttonStyle(room.canStart ? BigButtonStyle.color(room.game.accent) : BigButtonStyle.off)
         .disabled(!room.canStart)
         .accessibilityIdentifier("party-start")
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-        .background(Theme.backgroundDeep.opacity(0.9).ignoresSafeArea())
     }
 }
 

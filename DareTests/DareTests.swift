@@ -2716,9 +2716,9 @@ final class DareTests: XCTestCase {
             act(rules, WhoSaidRules.Action.next, from: 0)
             answered += 1
         }
-        XCTAssertEqual(answered, 6, "two rounds of three answers")
+        XCTAssertEqual(answered, 9, "three rounds of three answers")
         XCTAssertEqual(rules.phase, .over)
-        XCTAssertEqual(rules.scores.reduce(0, +), 12)
+        XCTAssertEqual(rules.scores.reduce(0, +), 18)
     }
 
     func testWhoSaidThatGivesNoFreePointsAndWaitsForTwoAnswers() throws {
@@ -4467,12 +4467,23 @@ final class DareTests: XCTestCase {
         XCTAssertEqual(room.players.count, 24)
         XCTAssertTrue(extra.sent.contains(.refused(reason: "full")))
 
-        // A card game cannot seat this many, and the host is told so instead of nothing happening.
+        // Four Kings deals everyone in. Spoons runs out of cards, so twelve play and twelve watch.
+        XCTAssertFalse(room.tooManyForGame)
+        room.pick(.spoons)
         XCTAssertTrue(room.tooManyForGame)
-        XCTAssertFalse(room.canStart)
+        XCTAssertEqual(room.sittingOut, 12)
+        XCTAssertTrue(room.canStart)
         room.start()
-        XCTAssertFalse(room.isPlaying)
-        // Imposter can.
+        XCTAssertTrue(room.isPlaying)
+        let watching = links.map { link in
+            link.sent.contains { if case .watching = $0 { return true } else { return false } }
+        }
+        XCTAssertEqual(watching.filter { $0 }.count, 12)
+        XCTAssertFalse(watching[0], "a dealt phone plays")
+        XCTAssertTrue(watching[22], "the last phone in watches")
+        room.backToLobby()
+        XCTAssertEqual(room.players.count, 24)
+        // Imposter has room for all of them.
         room.pick(.blend)
         XCTAssertFalse(room.tooManyForGame)
         XCTAssertTrue(room.canStart)
@@ -4480,7 +4491,7 @@ final class DareTests: XCTestCase {
         XCTAssertTrue(room.isPlaying)
         XCTAssertEqual(links[0].lastView()?.imposters, 3)
         XCTAssertEqual(links[22].lastView()?.voters.count, 24)
-        for key in ["party.tooMany", "blend.many", "blend.many.detail"] {
+        for key in ["party.crowdWatch", "blend.many", "blend.many.detail"] {
             XCTAssertFalse(L(key).hasPrefix(key), key)
         }
     }
@@ -4500,11 +4511,11 @@ final class DareTests: XCTestCase {
         }
         // The games a crowd can play.
         let crowd = PartyGame.allCases.filter { $0.maxPlayers == PartyGame.roomSize }
-        for game in [PartyGame.blend, .fishbowl, .night, .links, .punch, .whosaid, .vibe, .buzz, .sync, .mostly] {
+        for game in [PartyGame.blend, .fishbowl, .night, .links, .punch, .whosaid, .vibe, .buzz, .sync, .mostly, .kings, .derby] {
             XCTAssertTrue(crowd.contains(game), game.rawValue)
         }
         // And the ones that run out of cards, or of patience, past twelve.
-        for game in [PartyGame.kings, .spoons, .derby, .bus, .cheat, .doodle, .fib] {
+        for game in [PartyGame.spoons, .bus, .cheat, .doodle, .fib] {
             XCTAssertEqual(game.maxPlayers, 12, game.rawValue)
         }
     }
@@ -4771,22 +4782,28 @@ final class DareTests: XCTestCase {
 
     func testABigRoomDoesNotDragOn() throws {
         let names = (0..<18).map { "P\($0)" }
-        // Imposter: eight people give a clue each round, the starter among them, and over
-        // the rounds the turns go round the room.
+        // Imposter: eighteen people type their clue at once. Twelve take turns, eight a lap, and
+        // the turns go round the room.
         let blend = try XCTUnwrap(BlendRules(players: names, topics: topics))
         XCTAssertEqual(blend.rounds, 5)
         for seat in 0..<18 {
             act(blend, BlendRules.Action.seen, from: seat)
         }
         XCTAssertEqual(blend.phase, .clues)
-        let first = blend.view(for: 0)
+        XCTAssertEqual(blend.view(for: 0).writing, true, "eighteen people type at the same time")
+        XCTAssertEqual(blend.view(for: 0).voters.count, 18, "everyone still votes")
+        // Twelve still take turns, eight of them each lap.
+        let twelve = try XCTUnwrap(BlendRules(players: Array(names.prefix(12)), topics: topics))
+        for seat in 0..<12 {
+            act(twelve, BlendRules.Action.seen, from: seat)
+        }
+        let first = twelve.view(for: 0)
         XCTAssertEqual(first.order.count, BlendRules.speakerCap)
         XCTAssertEqual(first.order.first, first.starter)
-        XCTAssertEqual(first.voters.count, 18, "everyone still votes")
-        act(blend, BlendRules.Action.anotherLap, from: 0)
-        let second = blend.view(for: 0)
+        act(twelve, BlendRules.Action.anotherLap, from: 0)
+        let second = twelve.view(for: 0)
         XCTAssertEqual(second.order.count, BlendRules.speakerCap)
-        XCTAssertGreaterThanOrEqual(Set(first.order + second.order).count, 15, "a second lap is mostly new voices")
+        XCTAssertEqual(Set(first.order + second.order).count, 12, "a second lap brings in everyone else")
         // A room of ten still goes all the way round.
         let ten = try XCTUnwrap(BlendRules(players: Array(names.prefix(10)), topics: topics))
         for seat in 0..<10 {
@@ -4794,12 +4811,13 @@ final class DareTests: XCTestCase {
         }
         XCTAssertEqual(ten.view(for: 0).order.count, 10)
 
-        // Who Said That: a handful of the answers get guessed, not all eighteen.
+        // Who Said That: all eighteen answers get guessed, in one round.
         let said = try XCTUnwrap(WhoSaidRules(players: names, questions: ["Q1?", "Q2?", "Q3?"]))
         for seat in 0..<18 {
             act(said, WhoSaidRules.Action.answer("Answer \(seat)"), from: seat)
         }
-        XCTAssertEqual(said.view(for: 0).total, WhoSaidRules.mostAnswers)
+        XCTAssertEqual(said.view(for: 0).total, 18)
+        XCTAssertEqual(said.rounds, 1)
 
         // In Sync: never more than a dozen rounds.
         let question = SyncQuestion(q: "Would {name} rather?", a: "This", b: "That")
@@ -5620,5 +5638,1143 @@ final class DareTests: XCTestCase {
         XCTAssertNil(table.word)
         XCTAssertEqual(try roundTrip(frame), frame)
         model.endParty()
+    }
+}
+
+/// The big room changes: everyone busy, every answer shown, and no line twice in a night.
+final class BigRoomTests: XCTestCase {
+
+    func testNextGameTonightBringsOutLinesNobodyHasSeen() throws {
+        PartyMemory.forget(.mostly)
+        defer { PartyMemory.forget(.mostly) }
+        let pool = (0..<10).map { "Line \($0)" }
+        XCTAssertEqual(PartyMemory.fresh(pool, .mostly, enough: 4) { $0 }, pool, "nothing seen yet")
+        PartyMemory.remember(.mostly, ["Line 2", "Line 3"])
+        PartyMemory.remember(.mostly, "Line 0")
+        let next = PartyMemory.fresh(pool, .mostly, enough: 4) { $0 }
+        XCTAssertEqual(next.count, 7)
+        XCTAssertTrue(Set(next).isDisjoint(with: ["Line 0", "Line 2", "Line 3"]))
+        // Down to the last few: the ones shown longest ago come back first.
+        PartyMemory.remember(.mostly, (4..<10).map { "Line \($0)" })
+        XCTAssertEqual(PartyMemory.fresh(pool, .mostly, enough: 3) { $0 }, ["Line 1", "Line 2", "Line 3"])
+        // Shown again moves it to the back of the line.
+        PartyMemory.remember(.mostly, "Line 2")
+        XCTAssertEqual(PartyMemory.fresh(pool, .mostly, enough: 3) { $0 }, ["Line 1", "Line 3", "Line 0"])
+    }
+
+    func testPlayingAGameIsRemembered() throws {
+        PartyMemory.forget(.mostly)
+        defer { PartyMemory.forget(.mostly) }
+        let rules = try XCTUnwrap(PartyGame.mostly.makeRules(players: ["Ann", "Bo", "Cy", "Di"], content: .shared) as? MostlyRules)
+        XCTAssertEqual(PartyMemory.recent(.mostly).count, 1)
+        XCTAssertEqual(rules.round, 1)
+        _ = PartyGame.mostly.makeRules(players: ["Ann", "Bo", "Cy", "Di"], content: .shared)
+        XCTAssertEqual(PartyMemory.recent(.mostly).count, 2, "the second game opened on a different line")
+    }
+
+    func testABigRoomIsNotOfferedTheOneAtATimeGames() {
+        XCTAssertTrue(PartyGame.bus.suits(6))
+        XCTAssertFalse(PartyGame.bus.suits(7))
+        XCTAssertTrue(PartyGame.sync.suits(2))
+        XCTAssertFalse(PartyGame.sync.suits(5))
+        XCTAssertFalse(HomeGame.picks(players: 12).contains(.bus))
+        XCTAssertFalse(HomeGame.picks(players: 12).contains(.sync))
+        XCTAssertTrue(HomeGame.forTwo.contains(.sync))
+        XCTAssertFalse(GameShelf.party.games.contains(.sync))
+        for game in PartyGame.allCases where game != .bus && game != .sync {
+            XCTAssertTrue(game.suits(PartyGame.roomSize), game.rawValue)
+        }
+    }
+
+    func testWhoSaidShowsEveryAnswerOnceInARoomOfTwenty() throws {
+        let names = (0..<20).map { "P\($0)" }
+        let rules = try XCTUnwrap(WhoSaidRules(players: names, questions: ["Q1?", "Q2?", "Q3?"]))
+        XCTAssertEqual(rules.rounds, 1)
+        for seat in 0..<20 {
+            rules.perform(PartyCoder.encode(WhoSaidRules.Action.answer("Answer \(seat)")), from: seat)
+        }
+        XCTAssertEqual(rules.view(for: 0).total, 20)
+        XCTAssertEqual(rules.view(for: 0).timeLimit, WhoSaidRules.guessSeconds)
+        var shown: [String] = []
+        for _ in 0..<20 {
+            XCTAssertEqual(rules.phase, .guess)
+            let author = rules.order[rules.current]
+            shown.append(try XCTUnwrap(rules.view(for: PartySeat.table).answer))
+            let step = rules.step
+            // The writer's pretend pick, then everyone else gets it right. The last pick ends the clock early.
+            for seat in 0..<20 {
+                XCTAssertEqual(rules.phase, .guess)
+                let target = seat == author ? (author + 1) % 20 : author
+                rules.perform(PartyCoder.encode(WhoSaidRules.Action.guess(target, step: step)), from: seat)
+                XCTAssertFalse(rules.isWaiting(for: seat))
+            }
+            XCTAssertEqual(rules.phase, .reveal)
+            XCTAssertEqual(rules.guesses.count, 19)
+            rules.perform(PartyCoder.encode(WhoSaidRules.Action.next), from: 0)
+        }
+        XCTAssertEqual(shown.count, 20)
+        XCTAssertEqual(Set(shown), Set((0..<20).map { "Answer \($0)" }), "every answer gets its moment")
+        XCTAssertEqual(rules.phase, .over)
+        XCTAssertEqual(rules.scores, Array(repeating: 19, count: 20))
+    }
+
+    func testWhoSaidWritersCannotGuessTheirOwn() throws {
+        let rules = try XCTUnwrap(WhoSaidRules(players: ["Ann", "Bo", "Cy", "Di"], questions: ["Q1?", "Q2?"]))
+        for seat in 0..<4 {
+            rules.perform(PartyCoder.encode(WhoSaidRules.Action.answer("Answer \(seat)")), from: seat)
+        }
+        let author = rules.order[rules.current]
+        XCTAssertFalse(rules.view(for: author).choices.contains { $0.seat == author })
+        rules.perform(PartyCoder.encode(WhoSaidRules.Action.guess(author, step: rules.step)), from: author)
+        XCTAssertNil(rules.guesses[author])
+        XCTAssertFalse(rules.view(for: author).decoyDone)
+        // The pretend pick keeps the secret and scores nothing.
+        rules.perform(PartyCoder.encode(WhoSaidRules.Action.guess((author + 1) % 4, step: rules.step)), from: author)
+        XCTAssertNil(rules.guesses[author])
+        XCTAssertFalse(rules.isWaiting(for: author))
+        // One guesses and the other two leave: nobody still here can guess, so the answer is revealed.
+        let others = (0..<4).filter { $0 != author }
+        rules.perform(PartyCoder.encode(WhoSaidRules.Action.guess(author, step: rules.step)), from: others[0])
+        rules.setAway(others[1], true)
+        XCTAssertFalse(rules.isWaiting(for: others[1]))
+        XCTAssertEqual(rules.phase, .guess)
+        rules.setAway(others[2], true)
+        XCTAssertEqual(rules.phase, .reveal)
+        XCTAssertEqual(rules.scores[author], 0)
+        XCTAssertEqual(rules.scores[others[0]], 1)
+    }
+
+    func testWhoSaidRoundsGoByRoomSize() throws {
+        for (count, rounds) in [(3, 3), (7, 3), (8, 2), (13, 2), (14, 1), (24, 1)] {
+            let names = (0..<count).map { "P\($0)" }
+            let rules = try XCTUnwrap(WhoSaidRules(players: names, questions: ["Q1?", "Q2?"]))
+            XCTAssertEqual(rules.rounds, rounds, "\(count) players")
+            // One passed phone takes longer, so it plays fewer.
+            let passed = try XCTUnwrap(WhoSaidRules(players: names, questions: ["Q1?", "Q2?"], onePhone: true))
+            XCTAssertEqual(passed.rounds, count < 8 ? 2 : 1, "\(count) on one phone")
+        }
+        // A room that grows as it plays drops the rounds it has no time for.
+        let growing = try XCTUnwrap(WhoSaidRules(players: (0..<7).map { "P\($0)" }, questions: ["Q1?", "Q2?"]))
+        XCTAssertTrue(growing.admit("Late"))
+        XCTAssertEqual(growing.rounds, 2)
+    }
+
+    func testWhoSaidOnOnePhoneStillShowsEveryAnswer() throws {
+        let rules = try XCTUnwrap(WhoSaidRules(players: (0..<12).map { "P\($0)" }, questions: ["Q1?", "Q2?"], onePhone: true))
+        for seat in 0..<12 {
+            rules.perform(PartyCoder.encode(WhoSaidRules.Action.answer("Answer \(seat)")), from: seat)
+        }
+        XCTAssertEqual(rules.phase, .guessAll)
+        XCTAssertEqual(rules.view(for: 0).timeLimit, 0)
+        XCTAssertEqual(rules.view(for: 0).cards.count, 11, "every answer but your own")
+        for seat in 0..<12 {
+            rules.perform(PartyCoder.encode(WhoSaidRules.Action.guessAll(rules.order, step: rules.step)), from: seat)
+        }
+        var shown: Set<String> = []
+        for _ in 0..<12 {
+            XCTAssertEqual(rules.phase, .reveal)
+            shown.insert(try XCTUnwrap(rules.view(for: PartySeat.table).answer))
+            rules.perform(PartyCoder.encode(WhoSaidRules.Action.next), from: PartySeat.table)
+        }
+        XCTAssertEqual(shown.count, 12)
+        XCTAssertEqual(rules.phase, .over)
+    }
+
+    // MARK: Mafia ghosts
+
+    private func ghostAct(_ rules: NightRules, _ action: NightRules.Action, from seat: Int) {
+        rules.perform(PartyCoder.encode(action), from: seat)
+    }
+
+    /// A game on the morning after night one, with a Civilian whacked: the first ghost.
+    private func gameWithAGhost() throws -> (rules: NightRules, devil: Int, ghost: Int) {
+        let rules = try XCTUnwrap(NightRules(players: ["Ann", "Bo", "Cy", "Di", "Ed"]))
+        for seat in 0..<5 {
+            ghostAct(rules, .seen, from: seat)
+        }
+        let devil = try XCTUnwrap(rules.roles.firstIndex(of: .devil))
+        let ghost = try XCTUnwrap(rules.roles.firstIndex(of: .guest))
+        ghostAct(rules, .pick(ghost), from: devil)
+        ghostAct(rules, .skipWaiting, from: 0)
+        XCTAssertEqual(rules.phase, .morning)
+        XCTAssertFalse(rules.alive[ghost])
+        return (rules, devil, ghost)
+    }
+
+    func testMafiaGhostScoresARightGuessOnceTheRoleIsOut() throws {
+        let (rules, devil, ghost) = try gameWithAGhost()
+        XCTAssertEqual(rules.view(for: ghost).ghostPoints, 0)
+        // Between rounds there is nothing to guess.
+        ghostAct(rules, .ghost(devil), from: ghost)
+        XCTAssertEqual(rules.view(for: ghost).ghostLog, [])
+
+        // Day one: a right guess. Only one a round, and it stays unmarked while the role is secret.
+        ghostAct(rules, .startVote, from: 0)
+        XCTAssertEqual(rules.view(for: ghost).ghostChoices, (0..<5).filter { $0 != ghost })
+        ghostAct(rules, .ghost(devil), from: ghost)
+        ghostAct(rules, .ghost(devil), from: ghost)
+        let guessed = rules.view(for: ghost)
+        XCTAssertEqual(guessed.ghostChoices, [])
+        XCTAssertEqual(guessed.ghostPoints, 0)
+        XCTAssertNil(guessed.seats[devil].role)
+        let day = L("night.kicker.day", ["n": "1"])
+        XCTAssertEqual(guessed.ghostLog, [L("night.ghost.line.open", ["when": day, "name": rules.players[devil]])])
+        ghostAct(rules, .skipWaiting, from: 0)
+        XCTAssertEqual(rules.phase, .verdict)
+
+        // Night two: a wrong guess. Day two: another right one.
+        ghostAct(rules, .nextNight, from: 0)
+        let innocent = try XCTUnwrap((0..<5).first { rules.alive[$0] && $0 != devil })
+        ghostAct(rules, .ghost(innocent), from: ghost)
+        ghostAct(rules, .skipWaiting, from: 0)
+        ghostAct(rules, .startVote, from: 0)
+        ghostAct(rules, .ghost(devil), from: ghost)
+        XCTAssertEqual(rules.view(for: ghost).ghostPoints, 0)
+        XCTAssertNil(rules.view(for: ghost).bestGhost)
+        ghostAct(rules, .pick(devil), from: innocent)
+        ghostAct(rules, .skipWaiting, from: 0)
+
+        XCTAssertEqual(rules.phase, .over)
+        let end = rules.view(for: ghost)
+        XCTAssertEqual(end.ghostPoints, 2)
+        XCTAssertEqual(end.ghostLog?.count, 3)
+        XCTAssertEqual(end.ghostLog?.first, L("night.ghost.line.right", ["when": day, "name": rules.players[devil]]))
+        // The whole room hears who the best ghost was.
+        let best = L("night.ghost.best", ["name": rules.players[ghost], "n": "2"])
+        XCTAssertEqual(end.bestGhost, best)
+        XCTAssertEqual(rules.view(for: PartySeat.table).bestGhost, best)
+        // A new game starts with no ghosts.
+        ghostAct(rules, .again, from: 0)
+        XCTAssertNil(rules.view(for: ghost).ghostPoints)
+    }
+
+    func testMafiaNeverWaitsForAGhost() throws {
+        let (rules, _, ghost) = try gameWithAGhost()
+        ghostAct(rules, .startVote, from: 0)
+        XCTAssertFalse(rules.isWaiting(for: ghost))
+        XCTAssertFalse(rules.view(for: 0).waitingFor.contains(rules.players[ghost]))
+        // Everyone still in votes, the ghost never guesses, and the vote ends.
+        for seat in 0..<5 where seat != ghost {
+            XCTAssertEqual(rules.phase, .vote)
+            ghostAct(rules, .skip, from: seat)
+        }
+        XCTAssertEqual(rules.phase, .verdict)
+        // The same at night.
+        ghostAct(rules, .nextNight, from: 0)
+        XCTAssertFalse(rules.isWaiting(for: ghost))
+        XCTAssertEqual(rules.view(for: ghost).nightLeft, 4)
+        for seat in 0..<5 where seat != ghost {
+            XCTAssertEqual(rules.phase, .night)
+            let target = try XCTUnwrap(rules.view(for: seat).choices.first)
+            ghostAct(rules, .pick(target), from: seat)
+            ghostAct(rules, .ack, from: seat)
+        }
+        XCTAssertNotEqual(rules.phase, .night)
+    }
+
+    func testMafiaGhostGuessesDoNotTouchTheVoteOrTheNight() throws {
+        let (rules, devil, ghost) = try gameWithAGhost()
+        let innocent = try XCTUnwrap((0..<5).first { rules.alive[$0] && $0 != devil })
+        ghostAct(rules, .startVote, from: 0)
+        ghostAct(rules, .ghost(innocent), from: ghost)
+        // A ghost has no vote either.
+        ghostAct(rules, .pick(innocent), from: ghost)
+        XCTAssertTrue(rules.votes.isEmpty)
+        XCTAssertEqual(rules.phase, .vote)
+        ghostAct(rules, .skipWaiting, from: 0)
+        XCTAssertEqual(rules.view(for: 0).news?.noneReason, .noVotes)
+        XCTAssertTrue(rules.alive[innocent])
+        // At night the guess whacks nobody, suspects nobody and leaves the head count alone.
+        ghostAct(rules, .nextNight, from: 0)
+        ghostAct(rules, .ghost(innocent), from: ghost)
+        XCTAssertEqual(rules.view(for: 0).nightLeft, 4)
+        ghostAct(rules, .skipWaiting, from: 0)
+        XCTAssertEqual(rules.phase, .morning)
+        XCTAssertTrue(rules.alive[innocent])
+        XCTAssertNil(rules.view(for: 0).news?.suspect)
+    }
+
+    func testOnlyPlayersWhoAreOutAndNotMafiaAreGhosts() throws {
+        let (first, devil, ghost) = try gameWithAGhost()
+        ghostAct(first, .startVote, from: 0)
+        XCTAssertNil(first.view(for: devil).ghostPoints)
+        XCTAssertNil(first.view(for: PartySeat.table).ghostPoints)
+        XCTAssertNotNil(NightRules.bot(first.view(for: ghost)))
+
+        // Two Mafia: the one voted out still knows the other, so they don't get to guess.
+        let rules = try XCTUnwrap(NightRules(players: (0..<7).map { "P\($0)" }))
+        for seat in 0..<7 {
+            ghostAct(rules, .seen, from: seat)
+        }
+        ghostAct(rules, .skipWaiting, from: 0)
+        ghostAct(rules, .startVote, from: 0)
+        let out = try XCTUnwrap(rules.roles.firstIndex(of: .devil))
+        let partner = try XCTUnwrap(rules.roles.lastIndex(of: .devil))
+        ghostAct(rules, .pick(out), from: partner)
+        ghostAct(rules, .skipWaiting, from: 0)
+        XCTAssertEqual(rules.phase, .verdict)
+        XCTAssertFalse(rules.alive[out])
+        ghostAct(rules, .nextNight, from: 0)
+        ghostAct(rules, .ghost(partner), from: out)
+        XCTAssertNil(rules.view(for: out).ghostPoints)
+        XCTAssertNil(rules.view(for: out).ghostLog)
+
+        // One phone passed around has no ghosts.
+        let pass = try XCTUnwrap(NightRules(players: ["Ann", "Bo", "Cy", "Di", "Ed"], onePhone: true))
+        for seat in 0..<5 {
+            ghostAct(pass, .seen, from: seat)
+        }
+        let mafia = try XCTUnwrap(pass.roles.firstIndex(of: .devil))
+        let gone = try XCTUnwrap(pass.roles.firstIndex(of: .guest))
+        ghostAct(pass, .pick(gone), from: mafia)
+        ghostAct(pass, .skipWaiting, from: PartySeat.table)
+        XCTAssertFalse(pass.alive[gone])
+        XCTAssertNil(pass.view(for: gone).ghostPoints)
+    }
+
+    /// A Code Words board with Sun's clue in. Even seats are Sun and seat 0 is their captain,
+    /// so ten players make four Sun guessers: seats 2, 4, 6 and 8.
+    private func linksGuessing(_ count: Int, onePhone: Bool = false) throws -> LinksRules {
+        let names = (0..<count).map { "P\($0)" }
+        let rules = try XCTUnwrap(LinksRules(players: names, words: (0..<40).map { "Word\($0)" }, onePhone: onePhone))
+        links(rules, .start, from: onePhone ? PartySeat.table : 0)
+        links(rules, .clue("Zigzag", 3), from: 0)
+        XCTAssertEqual(rules.phase, .guess)
+        return rules
+    }
+
+    private func links(_ rules: LinksRules, _ action: LinksRules.Action, from seat: Int) {
+        rules.perform(PartyCoder.encode(action), from: seat)
+    }
+
+    func testCodeWordsABigTeamHasToAgreeOnAWord() throws {
+        let rules = try linksGuessing(10)
+        let sun = rules.key.indices.filter { rules.key[$0] == .sun }
+        XCTAssertEqual(rules.view(for: 2).picksNeeded, 3)
+        // The captain and the other team have no say.
+        links(rules, .pick(sun[0]), from: 0)
+        links(rules, .pick(sun[0]), from: 1)
+        XCTAssertEqual(rules.view(for: 2).picks, [])
+        links(rules, .pick(sun[0]), from: 2)
+        links(rules, .pick(sun[0]), from: 4)
+        // Picking the same word twice is still one pick.
+        links(rules, .pick(sun[0]), from: 4)
+        links(rules, .pick(sun[1]), from: 6)
+        XCTAssertFalse(rules.flipped[sun[0]], "two of four is not more than half")
+        // The whole team and the table see who picked what. The other team does not.
+        let team = rules.view(for: 8)
+        XCTAssertEqual(team.picks?.map(\.seat), [2, 4, 6])
+        XCTAssertEqual(team.picks?.map(\.index), [sun[0], sun[0], sun[1]])
+        XCTAssertEqual(team.picks?.first?.name, "P2")
+        XCTAssertEqual(rules.view(for: PartySeat.table).picks?.count, 3)
+        XCTAssertNil(rules.view(for: 1).picks)
+        // The third pick flips it, and the picks on other words start over.
+        links(rules, .pick(sun[0]), from: 8)
+        XCTAssertTrue(rules.flipped[sun[0]])
+        XCTAssertFalse(rules.flipped[sun[1]])
+        XCTAssertEqual(rules.guessesLeft, 3)
+        XCTAssertEqual(rules.view(for: 2).picks, [])
+        // Ending the turn works as before, and leaves no picks behind.
+        links(rules, .pick(sun[1]), from: 6)
+        links(rules, .endTurn, from: 2)
+        XCTAssertEqual(rules.turn, .moon)
+        links(rules, .clue("Orbit", 2), from: rules.captain(of: .moon))
+        XCTAssertEqual(rules.view(for: 3).picks, [])
+        XCTAssertNil(rules.view(for: 2).picks)
+    }
+
+    func testCodeWordsOneOrTwoGuessersFlipAtOnce() throws {
+        for count in [4, 6] {
+            let rules = try linksGuessing(count)
+            let sun = try XCTUnwrap(rules.key.firstIndex(of: .sun))
+            XCTAssertEqual(rules.view(for: 2).picksNeeded, 1)
+            links(rules, .pick(sun), from: 2)
+            XCTAssertTrue(rules.flipped[sun], "\(count) players")
+        }
+        // Three guessers is where the team starts to agree: two of them flip a word.
+        let three = try linksGuessing(8)
+        let sun = try XCTUnwrap(three.key.firstIndex(of: .sun))
+        links(three, .pick(sun), from: 2)
+        XCTAssertFalse(three.flipped[sun])
+        links(three, .pick(sun), from: 4)
+        XCTAssertTrue(three.flipped[sun])
+    }
+
+    func testCodeWordsAPickCanMoveOrBeTakenBack() throws {
+        let rules = try linksGuessing(10)
+        let sun = rules.key.indices.filter { rules.key[$0] == .sun }
+        links(rules, .pick(sun[0]), from: 2)
+        links(rules, .pick(sun[0]), from: 4)
+        // Seat 4 changes their mind, so seat 6 only makes two.
+        links(rules, .pick(sun[1]), from: 4)
+        links(rules, .pick(sun[0]), from: 6)
+        XCTAssertFalse(rules.flipped[sun[0]])
+        XCTAssertEqual(rules.view(for: 4).picks?.first { $0.seat == 4 }?.index, sun[1])
+        // Seat 2 takes theirs back, so seat 8 only makes two again.
+        links(rules, .takeBack, from: 2)
+        XCTAssertEqual(rules.view(for: 4).picks?.map(\.seat), [4, 6])
+        links(rules, .pick(sun[0]), from: 8)
+        XCTAssertFalse(rules.flipped[sun[0]])
+        links(rules, .pick(sun[0]), from: 4)
+        XCTAssertTrue(rules.flipped[sun[0]])
+    }
+
+    func testCodeWordsAwayGuessersDoNotCount() throws {
+        // Four guessers, two agree, and a third phone leaves: two of three is enough now.
+        let rules = try linksGuessing(10)
+        let sun = rules.key.indices.filter { rules.key[$0] == .sun }
+        links(rules, .pick(sun[0]), from: 2)
+        links(rules, .pick(sun[0]), from: 4)
+        XCTAssertFalse(rules.flipped[sun[0]])
+        rules.setAway(8, true)
+        XCTAssertTrue(rules.flipped[sun[0]])
+        XCTAssertEqual(rules.view(for: 2).picksNeeded, 2)
+        // A pick leaves with its phone.
+        links(rules, .pick(sun[1]), from: 6)
+        rules.setAway(8, false)
+        rules.setAway(6, true)
+        XCTAssertEqual(rules.view(for: 2).picks, [])
+        links(rules, .pick(sun[1]), from: 2)
+        XCTAssertFalse(rules.flipped[sun[1]])
+        // Down to two guessers, one old pick never flips a word by itself. The next tap does.
+        rules.setAway(8, true)
+        XCTAssertFalse(rules.flipped[sun[1]])
+        XCTAssertEqual(rules.view(for: 2).picksNeeded, 1)
+        XCTAssertEqual(rules.view(for: 2).picks, [])
+        links(rules, .pick(sun[1]), from: 4)
+        XCTAssertTrue(rules.flipped[sun[1]])
+    }
+
+    func testCodeWordsOnOnePhoneStillFlipsWithOnePick() throws {
+        let rules = try linksGuessing(10, onePhone: true)
+        let sun = try XCTUnwrap(rules.key.firstIndex(of: .sun))
+        XCTAssertEqual(rules.view(for: PartySeat.table).picksNeeded, 1)
+        links(rules, .pick(sun), from: PartySeat.table)
+        XCTAssertTrue(rules.flipped[sun])
+    }
+
+    func testCodeWordsBotsAgreeOnAWord() throws {
+        let rules = try linksGuessing(10)
+        for _ in 0..<2 {
+            for seat in [2, 4, 6, 8] where !rules.flipped.contains(true) {
+                if let action = LinksRules.bot(rules.view(for: seat)) {
+                    links(rules, action, from: seat)
+                }
+            }
+        }
+        XCTAssertTrue(rules.flipped.contains(true))
+    }
+
+    /// A Sketchy game with every page filled in, at the start of its replay. Nobody nails a guess.
+    private func sketchyReplay(players count: Int, onePhone: Bool = false) throws -> DoodleRules {
+        let names = (0..<count).map { "P\($0)" }
+        let rules = try XCTUnwrap(DoodleRules(players: names, prompts: (0..<count).map { "Prompt \($0)" }, onePhone: onePhone))
+        for step in 0..<rules.steps {
+            for seat in 0..<count {
+                let action: DoodleRules.Action = rules.task(at: step) == .draw
+                    ? .draw(DoodleRules.botDrawing())
+                    : .write("Step\(step)seat\(seat)")
+                rules.perform(PartyCoder.encode(action), from: seat)
+            }
+        }
+        XCTAssertEqual(rules.phase, .reveal)
+        return rules
+    }
+
+    func testSketchyReplayTurnsItsOwnPages() throws {
+        let rules = try sketchyReplay(players: 5)
+        var clock = Date()
+        rules.now = { clock }
+        // Start the first page's time over on the test's clock: end the first book, open the second.
+        rules.perform(PartyCoder.encode(DoodleRules.Action.skipBook(rules.position)), from: 0)
+        XCTAssertEqual(rules.revealChain, 1)
+        XCTAssertEqual(rules.view(for: 2).timeLimit, DoodleRules.wordsPageSeconds)
+        let timeUp = PartyCoder.encode(DoodleRules.Action.timeUp)
+
+        rules.perform(timeUp, from: 0)
+        XCTAssertEqual(rules.revealCount, 1, "too early to turn the page")
+        clock = clock.addingTimeInterval(DoodleRules.wordsPageSeconds)
+        rules.perform(timeUp, from: 2)
+        XCTAssertEqual(rules.revealCount, 1, "only the host's phone keeps time")
+        rules.perform(timeUp, from: 0)
+        XCTAssertEqual(rules.revealCount, 2)
+        XCTAssertEqual(rules.view(for: 2).timeLimit, DoodleRules.drawingPageSeconds, "a drawing stays up longer")
+
+        // Nobody is waited for, and nobody taps: the pages run on to the ending.
+        var turns = 0
+        while rules.phase == .reveal && turns < 10 {
+            XCTAssertTrue((0..<5).allSatisfy { !rules.isWaiting(for: $0) })
+            XCTAssertNil(rules.view(for: 0).shown.last?.jumped, "a small room sees every page")
+            clock = clock.addingTimeInterval(DoodleRules.drawingPageSeconds)
+            rules.perform(timeUp, from: 0)
+            turns += 1
+        }
+        XCTAssertEqual(turns, 3)
+        XCTAssertEqual(rules.phase, .pick)
+        rules.perform(PartyCoder.encode(DoodleRules.Action.skipWaiting), from: 0)
+        XCTAssertEqual(rules.phase, .results)
+        XCTAssertEqual(rules.view(for: 3).timeLimit, DoodleRules.resultsSeconds)
+        clock = clock.addingTimeInterval(DoodleRules.resultsSeconds)
+        rules.perform(timeUp, from: 0)
+        XCTAssertEqual(rules.phase, .reveal)
+        XCTAssertEqual(rules.revealChain, 2)
+        rules.finishNow()
+        XCTAssertEqual(rules.phase, .over)
+        XCTAssertNil(rules.view(for: 0).timeLeft)
+    }
+
+    func testSketchyShowsAShortCutOfEachBookInABigRoom() throws {
+        XCTAssertEqual(try sketchyReplay(players: 8).pages(in: 0), Array(0..<9), "eight books play in full")
+        let rules = try sketchyReplay(players: 12)
+        XCTAssertEqual(rules.chains[0].count, 9)
+        XCTAssertEqual(rules.pages(in: 0), [0, 3, 8])
+        XCTAssertEqual(rules.view(for: 5).chainLength, 3)
+        XCTAssertEqual(rules.view(for: 5).shown.map(\.index), [0])
+        rules.perform(PartyCoder.encode(DoodleRules.Action.next(rules.position)), from: 0)
+        let middle = rules.view(for: 5).shown
+        XCTAssertEqual(middle.map(\.index), [0, 3])
+        XCTAssertNotNil(middle.last?.drawing, "the middle page is a drawing")
+        XCTAssertEqual(middle.last?.jumped, 2)
+        rules.perform(PartyCoder.encode(DoodleRules.Action.next(rules.position)), from: 0)
+        XCTAssertEqual(rules.phase, .pick)
+        let ending = rules.view(for: 5)
+        XCTAssertEqual(ending.finale?.index, 8)
+        XCTAssertEqual(ending.finale?.jumped, 4)
+        XCTAssertEqual(ending.moments.count, 8, "the owner still picks from the whole book")
+    }
+
+    func testSketchyHostAndOwnerCanSkipABook() throws {
+        let rules = try sketchyReplay(players: 3)
+        let at = rules.position
+        rules.perform(PartyCoder.encode(DoodleRules.Action.skipBook(at)), from: 1)
+        XCTAssertEqual(rules.revealChain, 0, "it isn't their book")
+        rules.perform(PartyCoder.encode(DoodleRules.Action.skipBook(at)), from: 0)
+        rules.perform(PartyCoder.encode(DoodleRules.Action.skipBook(at)), from: 0)
+        XCTAssertEqual(rules.revealChain, 1, "a second tap from an older screen is ignored")
+        rules.perform(PartyCoder.encode(DoodleRules.Action.skipBook(rules.position)), from: 1)
+        XCTAssertEqual(rules.revealChain, 2)
+        rules.perform(PartyCoder.encode(DoodleRules.Action.skipBook(rules.position)), from: 0)
+        XCTAssertEqual(rules.phase, .over)
+        XCTAssertNil(rules.view(for: 0).timeLeft)
+    }
+
+    func testSketchyReplayWaitsForATapOnOnePhone() throws {
+        let rules = try sketchyReplay(players: 3, onePhone: true)
+        XCTAssertNil(rules.view(for: PartySeat.table).timeLeft)
+        rules.now = { Date().addingTimeInterval(600) }
+        rules.perform(PartyCoder.encode(DoodleRules.Action.timeUp), from: PartySeat.table)
+        XCTAssertEqual(rules.revealCount, 1)
+        rules.perform(PartyCoder.encode(DoodleRules.Action.next(rules.position)), from: PartySeat.table)
+        XCTAssertEqual(rules.revealCount, 2)
+    }
+
+    func testKingsRightCallScoresAndNeverBlocksTheDraw() throws {
+        let first = PlayingCard(rank: 4, suit: .hearts)
+        let second = PlayingCard(rank: 7, suit: .clubs)
+        let deck = [first, second] + PlayingCard.fullDeck.filter { $0 != first && $0 != second }
+        let rules = try XCTUnwrap(KingsRules(players: ["Ann", "Bo", "Cy", "Di"], content: .shared, settings: PartySettings(), deck: deck))
+        func act(_ action: KingsRules.Action, _ seat: Int) {
+            rules.perform(PartyCoder.encode(action), from: seat)
+        }
+        XCTAssertEqual(rules.current, 0)
+        XCTAssertEqual(rules.view(for: 0).canBet, false, "the drawer can't call their own card")
+        XCTAssertEqual(rules.view(for: 1).canBet, true)
+        XCTAssertEqual(rules.view(for: PartySeat.table).canBet, false)
+        act(.callIt(red: true, turn: rules.turn), 0)
+        act(.callIt(red: true, turn: rules.turn + 1), 1)
+        act(.callIt(red: true, turn: rules.turn), PartySeat.table)
+        XCTAssertTrue(rules.bets.isEmpty, "no calls from the drawer, the shared screen or for another turn")
+
+        act(.callIt(red: false, turn: rules.turn), 1)
+        act(.callIt(red: true, turn: rules.turn), 1)
+        act(.callIt(red: false, turn: rules.turn), 2)
+        XCTAssertEqual(rules.view(for: 1).myBet, true, "a call can change until the card is out")
+        XCTAssertNil(rules.view(for: 3).myBet)
+        XCTAssertEqual(rules.view(for: 3).betCount, 2)
+        for seat in 1...3 {
+            XCTAssertFalse(rules.isWaiting(for: seat), "nobody waits on a call")
+        }
+        XCTAssertTrue(rules.isWaiting(for: 0))
+
+        // Di never called, and the card comes out anyway.
+        act(.draw(turn: rules.turn), 0)
+        XCTAssertEqual(rules.phase, .card)
+        XCTAssertEqual(rules.calls, [0, 1, 0, 0])
+        XCTAssertEqual(rules.view(for: 1).calledIt, true)
+        XCTAssertEqual(rules.view(for: 2).calledIt, false)
+        XCTAssertNil(rules.view(for: 3).calledIt)
+        XCTAssertEqual(rules.view(for: 3).calledRight, ["Bo"])
+        XCTAssertEqual(rules.view(for: 3).bestCallers, ["Bo"])
+        XCTAssertEqual(rules.view(for: 3).bestCalls, 1)
+        act(.callIt(red: true, turn: rules.turn), 3)
+        XCTAssertTrue(rules.bets.isEmpty, "calls close when the card is out")
+        let decoded = try XCTUnwrap(PartyCoder.decode(KingsRules.View.self, rules.viewData(for: 1)))
+        XCTAssertEqual(decoded, rules.view(for: 1))
+
+        // The next turn starts clean, and it is Bo who can't call now.
+        act(.next(turn: rules.turn), 0)
+        XCTAssertNil(rules.view(for: 1).calledIt)
+        XCTAssertEqual(rules.view(for: 1).canBet, false)
+        XCTAssertEqual(rules.view(for: 0).canBet, true)
+        act(.callIt(red: false, turn: rules.turn), 0)
+        act(.draw(turn: rules.turn), 1)
+        XCTAssertEqual(rules.calls, [1, 1, 0, 0])
+        XCTAssertEqual(rules.strikes, [0, 0, 0, 0], "a call never costs anything")
+
+        // The leaders are on the last screen, and Play again wipes them.
+        rules.finishNow()
+        XCTAssertEqual(rules.view(for: 2).bestCallers, ["Ann", "Bo"])
+        act(.again, 0)
+        XCTAssertEqual(rules.calls, [0, 0, 0, 0])
+        XCTAssertEqual(rules.view(for: 2).bestCallers, [])
+    }
+
+    func testKingsCallsExpireOnASkippedTurnAndHideOnOnePhone() throws {
+        let rules = try XCTUnwrap(KingsRules(players: ["Ann", "Bo", "Cy"], content: .shared, settings: PartySettings()))
+        rules.perform(PartyCoder.encode(KingsRules.Action.callIt(red: true, turn: rules.turn)), from: 1)
+        XCTAssertEqual(rules.bets.count, 1)
+        rules.perform(PartyCoder.encode(KingsRules.Action.skip(turn: rules.turn)), from: 0)
+        XCTAssertEqual(rules.phase, .draw)
+        XCTAssertTrue(rules.bets.isEmpty)
+        XCTAssertEqual(rules.calls, [0, 0, 0])
+
+        let passed = try XCTUnwrap(KingsRules(players: ["Ann", "Bo", "Cy"], content: .shared, settings: PartySettings(onePhone: true)))
+        passed.perform(PartyCoder.encode(KingsRules.Action.callIt(red: true, turn: passed.turn)), from: 1)
+        XCTAssertTrue(passed.bets.isEmpty)
+        XCTAssertEqual(passed.view(for: 1).canBet, false)
+        passed.perform(PartyCoder.encode(KingsRules.Action.draw(turn: passed.turn)), from: PartySeat.table)
+        XCTAssertNotNil(passed.drawn, "one phone still draws as before")
+    }
+
+    func testCheatRightBetScoresWhenSomeoneCalls() throws {
+        let rules = try XCTUnwrap(CheatRules(players: ["Ann", "Bo", "Cy", "Di"], content: .shared, settings: PartySettings()))
+        func act(_ action: CheatRules.Action, _ seat: Int) {
+            rules.perform(PartyCoder.encode(action), from: seat)
+        }
+        let player = rules.current
+        XCTAssertEqual(player, 0)
+        XCTAssertEqual(rules.view(for: player).canBet, false, "nobody bets on their own play")
+        XCTAssertEqual(rules.view(for: PartySeat.table).canBet, false)
+        act(.bet(lie: true, turn: rules.turn), player)
+        act(.bet(lie: true, turn: rules.turn - 1), 1)
+        XCTAssertTrue(rules.bets.isEmpty)
+
+        // One bet before the cards go down, one after.
+        act(.bet(lie: true, turn: rules.turn), 1)
+        XCTAssertFalse(rules.isWaiting(for: 1))
+        XCTAssertFalse(rules.isWaiting(for: 2), "nobody waits on a bet")
+        act(.play([try XCTUnwrap(rules.hands[player].first)], turn: rules.turn), player)
+        XCTAssertEqual(rules.phase, .call)
+        XCTAssertEqual(rules.view(for: 1).myBet, true, "the bet stays on this play")
+        act(.bet(lie: false, turn: rules.turn), 2)
+        act(.bet(lie: true, turn: rules.turn), player)
+        XCTAssertEqual(rules.bets.count, 2)
+        XCTAssertNil(rules.view(for: 3).myBet)
+        XCTAssertEqual(rules.view(for: 3).betCount, 2)
+        XCTAssertNil(rules.view(for: 1).betRight)
+
+        let lied = rules.lastWasLie
+        act(.call(turn: rules.turn), 3)
+        XCTAssertEqual(rules.phase, .reveal)
+        XCTAssertEqual(rules.reads, lied ? [0, 1, 0, 0] : [0, 0, 1, 0])
+        XCTAssertEqual(rules.view(for: 1).betRight, lied)
+        XCTAssertEqual(rules.view(for: 2).betRight, !lied)
+        XCTAssertNil(rules.view(for: 3).betRight)
+        XCTAssertEqual(rules.view(for: 3).readRight, [lied ? "Bo" : "Cy"])
+        XCTAssertEqual(rules.view(for: 1).canBet, false, "bets close when the cards turn over")
+        let decoded = try XCTUnwrap(PartyCoder.decode(CheatRules.View.self, rules.viewData(for: 1)))
+        XCTAssertEqual(decoded, rules.view(for: 1))
+
+        rules.finishNow()
+        let end = rules.view(for: 0)
+        XCTAssertEqual(end.bestReaders, [lied ? "Bo" : "Cy"])
+        XCTAssertEqual(end.bestReads, 1)
+        act(.again, 0)
+        XCTAssertEqual(rules.reads, [0, 0, 0, 0])
+    }
+
+    func testCheatBetsExpireWhenNobodyCallsAndNeverHoldUpThePlay() throws {
+        let rules = try XCTUnwrap(CheatRules(players: ["Ann", "Bo", "Cy"], content: .shared, settings: PartySettings()))
+        func act(_ action: CheatRules.Action, _ seat: Int) {
+            rules.perform(PartyCoder.encode(action), from: seat)
+        }
+        act(.bet(lie: true, turn: rules.turn), 1)
+        act(.bet(lie: false, turn: rules.turn), 2)
+        act(.play([try XCTUnwrap(rules.hands[0].first)], turn: rules.turn), 0)
+        let turn = rules.turn
+        act(.pass(turn: turn), 1)
+        XCTAssertEqual(rules.phase, .call)
+        act(.pass(turn: turn), 2)
+        XCTAssertEqual(rules.phase, .turn, "the play stands as soon as everyone lets it go")
+        XCTAssertTrue(rules.bets.isEmpty)
+        XCTAssertEqual(rules.reads, [0, 0, 0])
+        for seat in 0...2 {
+            XCTAssertNil(rules.view(for: seat).betRight, "nobody learns if an unchecked play was a lie")
+        }
+        // No bets at all: the next play still goes through.
+        act(.play([try XCTUnwrap(rules.hands[1].first)], turn: rules.turn), 1)
+        act(.timeUp(turn: rules.turn), 0)
+        XCTAssertEqual(rules.phase, .turn)
+        XCTAssertEqual(rules.current, 2)
+
+        let passed = try XCTUnwrap(CheatRules(players: ["Ann", "Bo", "Cy"], content: .shared, settings: PartySettings(onePhone: true)))
+        passed.perform(PartyCoder.encode(CheatRules.Action.bet(lie: true, turn: passed.turn)), from: 1)
+        XCTAssertTrue(passed.bets.isEmpty)
+        XCTAssertEqual(passed.view(for: 1).canBet, false)
+    }
+
+    private func punchAct(_ rules: PunchRules, _ action: PunchRules.Action, from seat: Int) {
+        rules.perform(PartyCoder.encode(action), from: seat)
+    }
+
+    /// A game with everyone's answer in, at the first matchup of round one.
+    private func punchAtTheVote(_ count: Int, onePhone: Bool = false) throws -> PunchRules {
+        let names = (0..<count).map { "P\($0)" }
+        let rules = try XCTUnwrap(PunchRules(players: names, prompts: ["One ____", "Two ____", "Three ____"], onePhone: onePhone))
+        for seat in 0..<count {
+            punchAct(rules, .answer("Answer \(seat)"), from: seat)
+        }
+        XCTAssertEqual(rules.phase, .vote)
+        return rules
+    }
+
+    func testPunchBigRoomsVoteInMatchups() throws {
+        // Six players still get the one ballot, and so does a phone passed around.
+        for small in [try punchAtTheVote(6), try punchAtTheVote(8, onePhone: true)] {
+            XCTAssertTrue(small.matches.isEmpty)
+            XCTAssertNil(small.view(for: 0).matchup)
+            XCTAssertEqual(small.view(for: 0).entries.count, small.players.count)
+        }
+        // Seven: two pairs and a three way matchup, with every answer in exactly one of them.
+        let seven = try punchAtTheVote(7)
+        XCTAssertEqual(seven.matches.map(\.count), [2, 2, 3])
+        XCTAssertEqual(seven.matches.flatMap { $0 }.sorted(), Array(0..<7))
+        let table = seven.view(for: PartySeat.table)
+        XCTAssertEqual(table.matchup, PunchRules.Matchup(number: 1, of: 3, showing: false))
+        XCTAssertEqual(table.entries.map(\.id), seven.matches[0])
+        XCTAssertTrue(table.entries.allSatisfy { $0.author == nil && $0.votes == nil })
+        XCTAssertFalse(table.canVote)
+        // A crowd: a dozen pairs, and two rounds instead of three.
+        let crowd = try punchAtTheVote(24)
+        XCTAssertEqual(crowd.matches.count, 12)
+        XCTAssertTrue(crowd.matches.allSatisfy { $0.count == 2 })
+        XCTAssertEqual(crowd.rounds, 2)
+        XCTAssertEqual(seven.rounds, 3)
+    }
+
+    func testPunchWritersSitOutTheirOwnMatchup() throws {
+        let rules = try punchAtTheVote(8)
+        let pair = rules.matches[0]
+        for seat in 0..<8 {
+            let writer = pair.contains(seat)
+            XCTAssertEqual(rules.isWaiting(for: seat), !writer)
+            XCTAssertEqual(rules.view(for: seat).canVote, !writer)
+        }
+        XCTAssertEqual(rules.view(for: 0).waitingFor.count, 6)
+        // Not for themselves, and not for the other side either.
+        punchAct(rules, .vote(pair[0], step: rules.step), from: pair[0])
+        punchAct(rules, .vote(pair[1], step: rules.step), from: pair[0])
+        XCTAssertTrue(rules.votes.isEmpty)
+        // An answer from a later matchup can't be voted for yet.
+        let voter = try XCTUnwrap((0..<8).first { !pair.contains($0) })
+        punchAct(rules, .vote(rules.matches[1][0], step: rules.step), from: voter)
+        XCTAssertTrue(rules.votes.isEmpty)
+        punchAct(rules, .vote(pair[1], step: rules.step), from: voter)
+        XCTAssertEqual(rules.votes, [voter: pair[1]])
+        XCTAssertFalse(rules.isWaiting(for: voter))
+        // Someone who left is not waited for.
+        let gone = try XCTUnwrap((0..<8).first { !pair.contains($0) && $0 != voter })
+        rules.setAway(gone, true)
+        XCTAssertFalse(rules.isWaiting(for: gone))
+        XCTAssertEqual(rules.view(for: 0).waitingFor.count, 4)
+    }
+
+    func testPunchMatchupEndsWhenEveryoneVotedAndShowsTheSplit() throws {
+        let rules = try punchAtTheVote(8)
+        let pair = rules.matches[0]
+        let voters = (0..<8).filter { !pair.contains($0) }
+        let voting = rules.step
+        let clock = rules.clock
+        for (index, seat) in voters.enumerated() {
+            XCTAssertFalse(rules.showing)
+            punchAct(rules, .vote(index == 0 ? pair[1] : pair[0], step: rules.step), from: seat)
+        }
+        // The last vote closes it, on a new clock, with the split and the writers up.
+        XCTAssertTrue(rules.showing)
+        XCTAssertEqual(rules.phase, .vote)
+        XCTAssertNotEqual(rules.clock, clock)
+        let split = rules.view(for: PartySeat.table)
+        XCTAssertEqual(split.entries.map(\.id), pair)
+        XCTAssertEqual(split.entries.map(\.votes), [5, 1])
+        XCTAssertEqual(split.entries.map(\.author), ["P\(pair[0])", "P\(pair[1])"])
+        XCTAssertTrue(split.waitingFor.isEmpty)
+        // A late skip or time up meant for the vote does not skip the split. A guest can't move it on.
+        punchAct(rules, .skipWaiting(step: voting), from: 0)
+        punchAct(rules, .timeUp(step: voting, clock: clock), from: 0)
+        punchAct(rules, .skipWaiting(step: rules.step), from: 3)
+        XCTAssertTrue(rules.showing)
+        XCTAssertEqual(rules.match, 0)
+        // The split moves on by itself, to a matchup nobody has voted in.
+        punchAct(rules, .timeUp(step: rules.step, clock: rules.clock), from: 0)
+        XCTAssertEqual(rules.match, 1)
+        XCTAssertFalse(rules.showing)
+        XCTAssertTrue(rules.votes.isEmpty)
+        XCTAssertEqual(rules.view(for: 0).entries.map(\.id), rules.matches[1])
+    }
+
+    func testPunchMatchupClocks() throws {
+        let pace = PartyTimer.pace
+        defer { PartyTimer.pace = pace }
+        PartyTimer.pace = 1
+        let rules = try punchAtTheVote(9)
+        XCTAssertEqual(rules.timeLimit, PunchRules.matchSeconds)
+        // Time runs out with one vote in: that vote decides it.
+        let voter = try XCTUnwrap((0..<9).first { !rules.matches[0].contains($0) })
+        punchAct(rules, .vote(rules.matches[0][0], step: rules.step), from: voter)
+        punchAct(rules, .timeUp(step: rules.step, clock: rules.clock), from: 0)
+        XCTAssertTrue(rules.showing)
+        XCTAssertEqual(rules.timeLimit, PunchRules.showSeconds)
+        // With no timer the host moves it on.
+        PartyTimer.pace = 0
+        XCTAssertEqual(rules.timeLimit, 0)
+        punchAct(rules, .skipWaiting(step: rules.step), from: 0)
+        XCTAssertEqual(rules.match, 1)
+        XCTAssertEqual(rules.timeLimit, 0)
+    }
+
+    func testPunchMatchupVotesAddUpToTheScore() throws {
+        let rules = try punchAtTheVote(8)
+        var expected = Array(repeating: 0, count: 8)
+        for index in 0..<4 {
+            XCTAssertEqual(rules.match, index)
+            let pair = rules.matches[index]
+            let voters = (0..<8).filter { !pair.contains($0) }
+            for (place, seat) in voters.enumerated() {
+                // The first matchup is a sweep. The others go four to two.
+                let target = index == 0 || place < 4 ? pair[0] : pair[1]
+                punchAct(rules, .vote(target, step: rules.step), from: seat)
+            }
+            XCTAssertEqual(rules.view(for: 0).entries.map(\.sweep), [index == 0, false])
+            expected[pair[0]] = (index == 0 ? 6 : 4) * PunchRules.pointsPerVote + (index == 0 ? PunchRules.sweepBonus : 0)
+            expected[pair[1]] = index == 0 ? 0 : 2 * PunchRules.pointsPerVote
+            punchAct(rules, .skipWaiting(step: rules.step), from: 0)
+        }
+        XCTAssertEqual(rules.phase, .results)
+        XCTAssertEqual(rules.scores, expected)
+        // The results still hold every answer, the most votes first.
+        let view = rules.view(for: 0)
+        XCTAssertEqual(view.entries.count, 8)
+        XCTAssertEqual(view.entries.first?.id, rules.matches[0][0])
+        XCTAssertEqual(view.entries.first?.votes, 6)
+        XCTAssertNotNil(view.matchup)
+        punchAct(rules, .next, from: 0)
+        XCTAssertEqual(rules.round, 2)
+        XCTAssertTrue(rules.matches.isEmpty)
+    }
+
+    func testPunchCrowdPlaysThroughWithBots() throws {
+        for count in [7, 13, 24] {
+            let rules = try punchAtTheVote(count)
+            var turns = 0
+            while rules.phase != .over && turns < 300 {
+                turns += 1
+                for seat in 0..<count {
+                    if let action = PunchRules.bot(rules.view(for: seat)) {
+                        punchAct(rules, action, from: seat)
+                    }
+                }
+                if rules.phase == .vote && rules.showing {
+                    punchAct(rules, .skipWaiting(step: rules.step), from: 0)
+                } else if rules.phase == .results {
+                    punchAct(rules, .next, from: 0)
+                }
+            }
+            XCTAssertEqual(rules.phase, .over, "\(count) players")
+            XCTAssertEqual(rules.round, count >= PunchRules.bigGroup ? 2 : 3)
+        }
+    }
+
+    func testPunchLatecomersNeverMakeThisRoundTheLast() throws {
+        let names = (0..<12).map { "P\($0)" }
+        let rules = try XCTUnwrap(PunchRules(players: names, prompts: ["One ____", "Two ____", "Three ____"]))
+        XCTAssertEqual(rules.rounds, 3)
+        XCTAssertTrue(rules.admit("Late"))
+        XCTAssertEqual(rules.rounds, 2)
+        XCTAssertFalse(rules.view(for: 0).double)
+        // In round two of three it stays three, so the round being played doesn't turn into the final.
+        let later = try XCTUnwrap(PunchRules(players: names, prompts: ["One ____", "Two ____", "Three ____"]))
+        punchAct(later, .answer("Only me"), from: 1)
+        punchAct(later, .answer("Me too"), from: 2)
+        punchAct(later, .skipWaiting(step: later.step), from: 0)
+        punchAct(later, .skipWaiting(step: later.step), from: 0)
+        punchAct(later, .skipWaiting(step: later.step), from: 0)
+        punchAct(later, .next, from: 0)
+        XCTAssertEqual(later.round, 2)
+        XCTAssertTrue(later.admit("Late"))
+        XCTAssertEqual(later.rounds, 3)
+        XCTAssertFalse(later.view(for: 0).double)
+    }
+
+    func testPunchKeepsTwinsApart() throws {
+        let names = (0..<8).map { "P\($0)" }
+        let rules = try XCTUnwrap(PunchRules(players: names, prompts: ["One ____", "Two ____", "Three ____"]))
+        for seat in 0..<8 {
+            punchAct(rules, .answer(seat < 2 ? "Same old thing" : "Answer \(seat)"), from: seat)
+        }
+        XCTAssertEqual(rules.matches.count, 4)
+        XCTAssertFalse(rules.matches.contains { $0.contains(0) && $0.contains(1) })
+    }
+
+    func testPunchMatchupStringsAreThere() {
+        for key in ["of", "tap", "points", "vs", "yours", "yours.detail", "to", "won", "sweep", "tie", "none", "jinx", "next", "results", "best"] {
+            XCTAssertNotEqual(L("punch.match." + key), "punch.match." + key)
+        }
+    }
+
+    // MARK: Imposter in a big room
+
+    /// A round of Imposter with every card looked at, so the clues are up.
+    private func blendRoom(_ count: Int, onePhone: Bool = false) throws -> BlendRules {
+        let topics = [
+            BlendTopic(name: "Fruit", words: ["Apple", "Pear", "Plum", "Kiwi", "Lime", "Fig", "Date", "Peach", "Mango"]),
+            BlendTopic(name: "Tools", words: ["Hammer", "Saw", "Drill", "Wrench", "Level", "Chisel", "Clamp", "File", "Rake"]),
+        ]
+        let names = (0..<count).map { "P\($0)" }
+        let rules = try XCTUnwrap(BlendRules(players: names, topics: topics, onePhone: onePhone))
+        for seat in 0..<count {
+            blendAct(rules, .seen, from: seat)
+        }
+        XCTAssertEqual(rules.phase, .clues)
+        return rules
+    }
+
+    private func blendAct(_ rules: BlendRules, _ action: BlendRules.Action, from seat: Int) {
+        rules.perform(PartyCoder.encode(action), from: seat)
+    }
+
+    func testABigRoomTypesItsCluesAtTheSameTime() throws {
+        let rules = try blendRoom(BlendRules.togetherFrom)
+        let start = rules.view(for: 1)
+        XCTAssertEqual(start.writing, true)
+        XCTAssertNil(start.speaker, "nobody takes turns")
+        XCTAssertNil(start.wall)
+        XCTAssertEqual(start.timeLimit, PartyTimer.seconds(BlendRules.writeSeconds))
+        XCTAssertEqual(start.waitingFor.count, 13)
+
+        // Everyone but the last player sends a word. Nobody sees any of them yet.
+        for seat in 0..<12 {
+            XCTAssertTrue(rules.isWaiting(for: seat))
+            blendAct(rules, .clue("word\(seat)"), from: seat)
+            XCTAssertFalse(rules.isWaiting(for: seat))
+        }
+        XCTAssertTrue(rules.writing)
+        XCTAssertTrue(rules.isWaiting(for: 12))
+        for seat in 0..<13 {
+            XCTAssertNil(rules.view(for: seat).wall, "no word shows before the last one is in")
+        }
+        XCTAssertNil(rules.view(for: PartySeat.table).wall)
+        XCTAssertEqual(rules.view(for: 3).myClue, "word3")
+        XCTAssertNil(rules.view(for: 12).myClue)
+
+        // The last word turns the whole wall over, on every screen, and the talk starts.
+        blendAct(rules, .clue("word12"), from: 12)
+        XCTAssertFalse(rules.writing)
+        XCTAssertEqual(rules.phase, .clues)
+        for seat in [PartySeat.table, 0, 7, 12] {
+            let wall = try XCTUnwrap(rules.view(for: seat).wall)
+            XCTAssertEqual(wall.count, 13)
+            for clue in wall {
+                XCTAssertEqual(clue.word, "word\(clue.seat)")
+                XCTAssertEqual(clue.name, "P\(clue.seat)")
+            }
+        }
+        let talk = rules.view(for: 0)
+        XCTAssertEqual(talk.wall?.first?.name, talk.starter)
+        XCTAssertEqual(talk.writing, false)
+        XCTAssertGreaterThan(talk.clock, start.clock, "the talk gets its own clock")
+        XCTAssertEqual(talk.timeLimit, PartyTimer.seconds(BlendRules.debateSeconds(players: 13)))
+        XCTAssertTrue(talk.waitingFor.isEmpty)
+
+        // The words stay up for the vote, and the view survives the trip between phones.
+        blendAct(rules, .timeUp(step: talk.step, clock: talk.clock), from: 0)
+        XCTAssertEqual(rules.phase, .vote)
+        let vote = rules.view(for: 5)
+        XCTAssertEqual(vote.wall?.count, 13)
+        XCTAssertNil(vote.writing)
+        XCTAssertEqual(PartyCoder.decode(BlendRules.View.self, rules.viewData(for: 5)), vote)
+    }
+
+    func testASmallerRoomAndOnePhoneStillTakeTurns() throws {
+        let twelve = try blendRoom(12)
+        let onePhone = try blendRoom(16, onePhone: true)
+        for rules in [twelve, onePhone] {
+            let view = rules.view(for: 0)
+            XCTAssertNil(view.writing)
+            XCTAssertNil(view.wall)
+            XCTAssertNotNil(view.speaker)
+            blendAct(rules, .clue("early"), from: 0)
+            XCTAssertTrue(rules.written.isEmpty, "words are said out loud here")
+            XCTAssertFalse(rules.isWaiting(for: 0))
+        }
+    }
+
+    func testTypedCluesAreOneWordAndNeverTheSecret() throws {
+        XCTAssertEqual(BlendRules.tidy("  crunchy  red\n"), "crunchy")
+        XCTAssertNil(BlendRules.tidy(" \n "))
+        XCTAssertEqual(BlendRules.tidy(String(repeating: "a", count: 60))?.count, BlendRules.maxClue)
+        XCTAssertTrue(BlendRules.givesAway("apples!", word: "Apple"))
+        XCTAssertTrue(BlendRules.givesAway("ice cream", word: "Ice Cream"))
+        XCTAssertFalse(BlendRules.givesAway("crunchy", word: "Apple"))
+        XCTAssertFalse(BlendRules.givesAway("apple", word: nil))
+
+        let rules = try blendRoom(14)
+        let innocent = try XCTUnwrap((0..<14).first { !rules.fakers.contains($0) })
+        blendAct(rules, .clue(rules.secret), from: innocent)
+        XCTAssertNil(rules.written[innocent])
+        XCTAssertTrue(rules.isWaiting(for: innocent))
+        // Once sent, a word stays sent.
+        blendAct(rules, .clue("crunchy red"), from: innocent)
+        blendAct(rules, .clue("changed"), from: innocent)
+        XCTAssertEqual(rules.written[innocent], "crunchy")
+        // An Imposter who types the secret by luck is not told so.
+        let faker = rules.fakers[0]
+        blendAct(rules, .clue(rules.secret), from: faker)
+        XCTAssertEqual(rules.written[faker], rules.secret)
+    }
+
+    func testTheWordsGoUpWhenTimeRunsOutOrSomeoneLeaves() throws {
+        // The clock: whoever sent nothing has an empty card on the wall. Only the host calls time.
+        let timed = try blendRoom(13)
+        blendAct(timed, .clue("quick"), from: 4)
+        let view = timed.view(for: 0)
+        blendAct(timed, .timeUp(step: view.step, clock: view.clock), from: 3)
+        XCTAssertTrue(timed.writing)
+        blendAct(timed, .timeUp(step: view.step, clock: view.clock), from: 0)
+        blendAct(timed, .timeUp(step: view.step, clock: view.clock), from: 0)
+        XCTAssertFalse(timed.writing)
+        XCTAssertEqual(timed.phase, .clues, "the same time-up does not also end the talk")
+        let wall = try XCTUnwrap(timed.view(for: 0).wall)
+        XCTAssertEqual(wall.count, 13)
+        XCTAssertEqual(wall.compactMap(\.word), ["quick"])
+
+        // The host does not have to wait, but can't skip the talk that way by tapping twice.
+        let skipped = try blendRoom(13)
+        blendAct(skipped, .clue("quick"), from: 4)
+        blendAct(skipped, .skipWaiting(step: skipped.step), from: 0)
+        blendAct(skipped, .skipWaiting(step: skipped.step), from: 0)
+        XCTAssertFalse(skipped.writing)
+        XCTAssertEqual(skipped.phase, .clues)
+
+        // The last one everybody is waiting for drops out: the words go up without them.
+        let left = try blendRoom(13)
+        for seat in 0..<12 {
+            blendAct(left, .clue("word\(seat)"), from: seat)
+        }
+        left.setAway(12, true)
+        XCTAssertFalse(left.writing)
+        XCTAssertEqual(left.view(for: 0).wall?.count, 12)
+    }
+
+    func testAnotherLapTypesAgainAndKeepsTheFirstWords() throws {
+        let rules = try blendRoom(13)
+        // Not while the room is still typing.
+        blendAct(rules, .anotherLap, from: 0)
+        XCTAssertEqual(rules.view(for: 0).lap, 1)
+        for seat in 0..<13 {
+            blendAct(rules, .clue("one\(seat)"), from: seat)
+        }
+        blendAct(rules, .anotherLap, from: 0)
+        XCTAssertTrue(rules.writing)
+        XCTAssertNil(rules.view(for: 0).wall)
+        for seat in 0..<13 {
+            blendAct(rules, .clue("two\(seat)"), from: seat)
+        }
+        let wall = try XCTUnwrap(rules.view(for: 0).wall)
+        for clue in wall {
+            XCTAssertEqual(clue.word, "two\(clue.seat)")
+            XCTAssertEqual(clue.before, ["one\(clue.seat)"])
+        }
+    }
+
+    func testTheNumberOfImpostersGrowsWithTheRoom() throws {
+        for (players, count) in [(3, 1), (6, 1), (7, 2), (12, 2), (13, 3), (24, 3)] {
+            XCTAssertEqual(BlendRules.imposterCount(players: players), count, "\(players) players")
+            let rules = try blendRoom(players)
+            XCTAssertEqual(rules.fakers.count, count, "\(players) players")
+            // Each Imposter knows how many there are, and never who the others are.
+            for faker in rules.fakers {
+                let view = rules.view(for: faker)
+                XCTAssertTrue(view.isFaker)
+                XCTAssertNil(view.word)
+                XCTAssertEqual(view.imposters, count)
+                XCTAssertTrue(view.fakerSeats.isEmpty)
+                XCTAssertNil(view.fakerName)
+            }
+        }
+    }
+
+    func testEitherSideCanWinABigRoomWithThreeImposters() throws {
+        /// Plays a round up to the count, with everyone voting for `target`.
+        func voted(for pick: (BlendRules) -> Int) throws -> BlendRules {
+            let rules = try blendRoom(15)
+            for seat in 0..<15 {
+                blendAct(rules, .clue("word\(seat)"), from: seat)
+            }
+            blendAct(rules, .startVote, from: 0)
+            let target = pick(rules)
+            let other = (0..<15).first { $0 != target } ?? 0
+            for seat in 0..<15 {
+                blendAct(rules, .vote(seat == target ? other : target), from: seat)
+            }
+            return rules
+        }
+
+        // The room catches one, who misses the word: the room wins, and no Imposter scores.
+        let room = try voted { $0.fakers[1] }
+        XCTAssertEqual(room.phase, .guess)
+        XCTAssertEqual(room.caughtSeat, room.fakers[1])
+        XCTAssertEqual((0..<15).filter { room.isWaiting(for: $0) }, [room.fakers[1]], "only the caught one guesses")
+        XCTAssertEqual(room.view(for: room.fakers[1]).wall?.count, 15, "the words are there to guess from")
+        blendAct(room, .guess("not it"), from: room.fakers[1])
+        XCTAssertEqual(room.view(for: 0).verdict, .room)
+        for faker in room.fakers {
+            XCTAssertEqual(room.scores[faker], 0)
+        }
+        XCTAssertEqual(room.scores.reduce(0, +), 12 * BlendRules.findPoints)
+
+        // The caught one guesses the word: all three win.
+        let stolen = try voted { $0.fakers[0] }
+        blendAct(stolen, .guess(stolen.secret), from: stolen.fakers[0])
+        XCTAssertEqual(stolen.view(for: 0).verdict, .imposters)
+        XCTAssertEqual(stolen.scores[stolen.fakers[0]], BlendRules.stealPoints)
+        XCTAssertEqual(stolen.scores[stolen.fakers[1]], BlendRules.escapePoints)
+        XCTAssertEqual(stolen.scores[stolen.fakers[2]], BlendRules.escapePoints)
+
+        // The room throws out someone who knew the word: all three win.
+        let escaped = try voted { rules in (0..<15).first { !rules.fakers.contains($0) } ?? 0 }
+        XCTAssertEqual(escaped.phase, .result)
+        XCTAssertEqual(escaped.view(for: 0).verdict, .imposters)
+        for faker in escaped.fakers {
+            XCTAssertEqual(escaped.scores[faker], BlendRules.escapePoints)
+        }
+
+        // The next round starts with a clean wall.
+        blendAct(escaped, .next, from: 0)
+        XCTAssertEqual(escaped.phase, .reveal)
+        XCTAssertTrue(escaped.written.isEmpty)
+        XCTAssertNil(escaped.view(for: 0).wall)
+    }
+
+    func testThePretendPlayersTypeTheirClues() throws {
+        let rules = try blendRoom(18)
+        for _ in 0..<5 {
+            for seat in 0..<18 where rules.writing {
+                if let action = BlendRules.bot(rules.view(for: seat)) {
+                    blendAct(rules, action, from: seat)
+                }
+            }
+        }
+        XCTAssertFalse(rules.writing)
+        XCTAssertEqual(rules.view(for: 0).wall?.count, 18)
     }
 }

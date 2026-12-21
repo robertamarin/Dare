@@ -5,6 +5,7 @@ import SwiftUI
 // picks who gets whacked, the Doctor saves someone, the Detective checks someone, and
 // everyone else marks who they suspect. In the day the town talks and votes someone out.
 // The night, the talk and the vote each run against a clock, so nobody can stall the game.
+// Anyone who is out plays on as a ghost, guessing who is Mafia, and the best ghost is named at the end.
 
 final class NightRules: PartyRules {
     enum Role: String, Codable {
@@ -102,6 +103,16 @@ final class NightRules: PartyRules {
         /// The Detective's notes from every night so far.
         var findings: [String]
         var votedFor: String?
+        // This seat only, and only for a ghost: a player who is out and still guessing who is Mafia.
+        // Optional, so a phone on an older build still reads the rest.
+        /// Who the ghost may guess right now. Empty between rounds and once this round's guess is in.
+        var ghostChoices: [Int]? = nil
+        /// Right guesses that are public by now, because that player's role came out. Nil for anyone who is not a ghost.
+        var ghostPoints: Int? = nil
+        /// Every guess so far, oldest first.
+        var ghostLog: [String]? = nil
+        /// At the end, for everyone: the ghost with the most right guesses.
+        var bestGhost: String? = nil
     }
 
     enum Action: Codable, Equatable {
@@ -117,11 +128,20 @@ final class NightRules: PartyRules {
         case timeUp(step: Int, clock: Int)
         /// Host: thirty more seconds to talk before the vote.
         case moreTime
+        /// A ghost's guess at who is Mafia. It never touches the night or the vote.
+        case ghost(Int)
     }
 
     /// One night's investigation.
     private struct Check {
         let day: Int
+        let seat: Int
+    }
+
+    /// One ghost's guess at who is Mafia, made at night or during a day's vote.
+    private struct GhostGuess {
+        let day: Int
+        let atNight: Bool
         let seat: Int
     }
 
@@ -170,6 +190,8 @@ final class NightRules: PartyRules {
     private var votedOut: Set<Int> = []
     /// Nights the Doctor saved the Mafia's pick.
     private(set) var saves = 0
+    /// What every ghost has guessed this game, by the ghost's seat.
+    private var ghostGuesses: [Int: [GhostGuess]] = [:]
 
     init?(players: [String], onePhone: Bool = false) {
         guard players.count >= PartyGame.night.minPlayers else { return nil }
@@ -214,6 +236,7 @@ final class NightRules: PartyRules {
         outOn = [:]
         votedOut = []
         saves = 0
+        ghostGuesses = [:]
         openVote = false
         enter(.reveal)
     }
@@ -281,6 +304,56 @@ final class NightRules: PartyRules {
         }
     }
 
+    // MARK: Ghosts
+
+    /// Someone who is out and still has something to guess. A Mafia member who is out already knows
+    /// the others, so they only watch. On one phone nobody hands the phone to a ghost.
+    private func isGhost(_ seat: Int) -> Bool {
+        !onePhone && seats.contains(seat) && !alive[seat] && roles[seat] != .devil
+    }
+
+    /// Who a ghost may guess right now: anyone still in, once a night and once a vote.
+    private func ghostChoices(for seat: Int) -> [Int] {
+        guard isGhost(seat), phase == .night || phase == .vote else { return [] }
+        let atNight = phase == .night
+        let guessed = (ghostGuesses[seat] ?? []).contains { $0.day == day && $0.atNight == atNight }
+        return guessed ? [] : living
+    }
+
+    /// A guess is only marked once the role is public. Marking it any sooner would tell the ghost who is Mafia.
+    private func isOpen(_ guess: GhostGuess) -> Bool {
+        phase == .over || !alive[guess.seat]
+    }
+
+    private func ghostPoints(for seat: Int) -> Int {
+        (ghostGuesses[seat] ?? []).filter { isOpen($0) && roles[$0.seat] == .devil }.count
+    }
+
+    /// One line of a ghost's guesses: who, when, and whether it was right if that is out by now.
+    private func ghostLine(_ guess: GhostGuess) -> String {
+        let when = L(guess.atNight ? "night.kicker.night" : "night.kicker.day", ["n": String(guess.day)])
+        let key: String
+        if !isOpen(guess) {
+            key = "night.ghost.line.open"
+        } else if roles[guess.seat] == .devil {
+            key = "night.ghost.line.right"
+        } else {
+            key = "night.ghost.line.wrong"
+        }
+        return L(key, ["when": when, "name": players[guess.seat]])
+    }
+
+    /// The most right guesses of any ghost, once the game is over. Nobody if no ghost got one.
+    private var bestGhost: String? {
+        guard phase == .over else { return nil }
+        let points = seats.map { ghostPoints(for: $0) }
+        let top = points.max() ?? 0
+        guard top > 0 else { return nil }
+        let names = seats.filter { points[$0] == top }.map { players[$0] }
+        return L(names.count == 1 ? "night.ghost.best" : "night.ghost.best.tie", ["name": PartyNames.list(names), "n": String(top)])
+    }
+
+    /// Ghosts are never waited for: only players still in hold up a night or a vote.
     func isWaiting(for seat: Int) -> Bool {
         guard seats.contains(seat), !away.contains(seat) else { return false }
         switch phase {
@@ -388,6 +461,10 @@ final class NightRules: PartyRules {
             // The same clock with more on it, so every screen keeps counting from where it was.
             guard host, phase == .morning, !onePhone else { return }
             added += NightRules.moreSeconds
+        case let .ghost(target):
+            // Kept apart from the picks and votes, and the game never moves on because of it.
+            guard ghostChoices(for: seat).contains(target) else { return }
+            ghostGuesses[seat, default: []].append(GhostGuess(day: day, atNight: phase == .night, seat: target))
         case .again:
             guard host, phase == .over else { return }
             deal()
@@ -590,6 +667,8 @@ final class NightRules: PartyRules {
         let mine: Int? = player ? (phase == .night ? picks[seat] : votes[seat]) : nil
         let waiting = seats.filter { isWaiting(for: $0) }
         let daytime = phase == .morning || phase == .vote
+        let ghost = isGhost(seat)
+        let guesses = ghost ? ghostGuesses[seat] ?? [] : []
         return View(
             phase: phase,
             day: day,
@@ -621,11 +700,19 @@ final class NightRules: PartyRules {
             snooped: snooped,
             snoopedDevil: snoopedDevil,
             findings: findings,
-            votedFor: mine.map { players[$0] }
+            votedFor: mine.map { players[$0] },
+            ghostChoices: ghost ? ghostChoices(for: seat) : nil,
+            ghostPoints: ghost ? ghostPoints(for: seat) : nil,
+            ghostLog: ghost ? guesses.map { ghostLine($0) } : nil,
+            bestGhost: bestGhost
         )
     }
 
     static func bot(_ view: View) -> Action? {
+        // A pretend player who is out guesses like any other ghost.
+        if let guess = view.ghostChoices?.randomElement() {
+            return .ghost(guess)
+        }
         switch view.phase {
         case .reveal:
             return view.seen ? nil : .seen
@@ -948,13 +1035,20 @@ struct NightScreen: View {
             }
             myRoleStrip
         } else {
-            // The big screen, and anyone who is out: nothing to do but watch the dark.
-            PartyHeadline(L(view.role == nil ? "night.table" : "night.out"), detail: L(view.role == nil ? "night.table.detail" : "night.out.detail"))
+            // The big screen watches the dark. Anyone who is out guesses as a ghost, except the Mafia.
+            if ghostTurn {
+                ghostPicker
+            } else if isGhost {
+                PartyHeadline(L("night.ghost.done"), detail: L("night.ghost.done.detail"))
+            } else {
+                PartyHeadline(L(view.role == nil ? "night.table" : "night.out"), detail: L(view.role == nil ? "night.table.detail" : "night.out.detail"))
+            }
             HostLine(text: nightLine)
             NightWaiting(left: view.nightLeft, ctx: ctx, skip: { send(.skipWaiting) })
             if isTable {
                 townBoard
             }
+            ghostCard
             myRoleStrip
         }
     }
@@ -975,6 +1069,7 @@ struct NightScreen: View {
         PartyHeadline(L("night.talk"), detail: talkDetail)
         stakesPill
         townBoard
+        ghostCard
         myRoleStrip
         if ctx.isHost {
             Button(L("night.vote.start")) {
@@ -1044,6 +1139,9 @@ struct NightScreen: View {
             return L("night.vote.table")
         }
         if !view.alive {
+            if isGhost {
+                return L("night.ghost.done.detail")
+            }
             return L("night.vote.out")
         }
         return view.votedFor.map { L("night.vote.mine", ["name": $0]) } ?? L("night.vote.secret")
@@ -1068,13 +1166,18 @@ struct NightScreen: View {
             }
             .buttonStyle(BigButtonStyle.plain)
         } else {
-            PartyHeadline(L("night.vote.waiting"), detail: voteDetail)
+            if ghostTurn {
+                ghostPicker
+            } else {
+                PartyHeadline(L("night.vote.waiting"), detail: voteDetail)
+            }
             HostLine(text: voteLine)
             ballotList
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
             if isTable {
                 townBoard
             }
+            ghostCard
             myRoleStrip
         }
     }
@@ -1105,6 +1208,7 @@ struct NightScreen: View {
         }
         ballotList
         townBoard
+        ghostCard
         myRoleStrip
         if ctx.isHost {
             Button(L("night.next")) {
@@ -1180,6 +1284,7 @@ struct NightScreen: View {
                 color: NightRules.Role.angel.color
             )
         }
+        ghostEnding
         if !onTV {
             NightAwardsButton(result: NightResult.mafia(view))
         }
@@ -1221,6 +1326,64 @@ struct NightScreen: View {
             return L("night.fate.alive")
         }
         return L(seat.outByVote == true ? "night.fate.voted" : "night.fate.whacked", ["n": String(day)])
+    }
+
+    // MARK: Ghosts
+
+    /// This phone's player is out and guessing who is Mafia.
+    private var isGhost: Bool {
+        view.ghostPoints != nil
+    }
+
+    /// The ghost still has this round's guess to make.
+    private var ghostTurn: Bool {
+        !(view.ghostChoices ?? []).isEmpty
+    }
+
+    @ViewBuilder
+    private var ghostPicker: some View {
+        PartyHeadline(L("night.ghost.title"), detail: L("night.ghost.detail"))
+        PartyPicker(
+            choices: (view.ghostChoices ?? []).map { PartyChoice(seat: $0, name: name($0)) },
+            accent: PartyGame.night.accent,
+            confirmKey: "night.ghost.confirm"
+        ) { seat in
+            send(.ghost(seat))
+        }
+    }
+
+    /// At the end: the best ghost for the whole room, then this ghost's own guesses, all marked.
+    @ViewBuilder
+    private var ghostEnding: some View {
+        if let best = view.bestGhost {
+            PartyPill(text: best, color: PartyGame.night.accent)
+                .accessibilityIdentifier("night-best-ghost")
+        }
+        ghostCard
+    }
+
+    /// The ghost's points and every guess so far. Nobody else's phone shows this.
+    @ViewBuilder
+    private var ghostCard: some View {
+        if let points = view.ghostPoints {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("night.ghost.points", ["n": String(points)]))
+                    .font(Theme.rounded(16, .black))
+                    .accessibilityIdentifier("night-ghost-points")
+                ForEach(view.ghostLog ?? [], id: \.self) { line in
+                    Text(line)
+                        .font(Theme.rounded(13, .bold))
+                        .opacity(0.85)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .sticker(Theme.surface2, radius: 16, depth: 3, line: 2.5)
+            .padding(.bottom, 3)
+        }
     }
 
     // MARK: Pieces
@@ -1291,7 +1454,7 @@ struct NightScreen: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
                     StickerIcon(name: role.icon, size: 34)
-                    Text(view.alive ? L("night.stillA", ["role": role.title]) : L("night.youreOut"))
+                    Text(view.alive ? L("night.stillA", ["role": role.title]) : L(isGhost ? "night.ghost.strip" : "night.youreOut"))
                         .font(Theme.rounded(14, .heavy))
                     Spacer(minLength: 0)
                 }

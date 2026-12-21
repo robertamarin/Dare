@@ -807,7 +807,13 @@ final class CardGameShots: XCTestCase {
             shot("crowd-card-open")
             tapIf("blend-seen")
         }
-        guard there("blend-ring", 15) else { return }
+        // A room this big types its words all at once, then the wall turns over.
+        if there("blend-clue-field", 15) {
+            shot("crowd-write")
+            tapIf("blend-clue-field")
+            app.typeText("Round\n")
+        }
+        guard there("blend-wall", 15) || there("blend-ring", 2) else { return }
         pause()
         shot("crowd-clues")
         // The host moves the turns along, then calls the vote.

@@ -170,6 +170,7 @@ final class FibRules: PartyRules {
         for seat in seats {
             seatIdeas[seat] = Array(ideas.shuffled().prefix(3))
         }
+        PartyMemory.remember(.fib, seatIdeas.values.flatMap { $0 })
     }
 
     /// Where the lie sits in the order the current writer's three are shown.

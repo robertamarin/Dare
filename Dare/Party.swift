@@ -63,12 +63,24 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
     /// The most phones one room holds.
     static let roomSize = 24
 
-    /// The most players this game works with. The card games run out of cards, and the games
+    /// The most players this game deals in. Spoons and Cheat run out of cards, and the games
     /// where every player takes the stage in turn run too long, so those stay at twelve.
+    /// In a bigger room the first twelve play and the rest watch until the next game.
     var maxPlayers: Int {
         switch self {
-        case .kings, .spoons, .derby, .bus, .cheat, .doodle, .fib: return 12
+        case .spoons, .bus, .cheat, .doodle, .fib: return 12
         default: return PartyGame.roomSize
+        }
+    }
+
+    /// Whether the room offers this game to a group of this size. Ride the Bus and In Sync are
+    /// one player at a time while everyone else watches, so a bigger room is not offered them.
+    /// They keep their places on Home.
+    func suits(_ people: Int) -> Bool {
+        switch self {
+        case .bus: return people <= 6
+        case .sync: return people <= 4
+        default: return true
         }
     }
 
@@ -95,25 +107,25 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .blend:
             let file = content.partyFile("blend", as: BlendFile.self)
-            return BlendRules(players: players, topics: WildMix.mix(file?.topics ?? [], file?.wild, share: share), undercover: settings.undercover, onePhone: settings.onePhone)
+            return BlendRules(players: players, topics: PartyMemory.fresh(WildMix.mix(file?.topics ?? [], file?.wild, share: share), .blend, enough: 12) { $0.name }, undercover: settings.undercover, onePhone: settings.onePhone)
         case .night:
             return NightRules(players: players, onePhone: settings.onePhone)
         case .links:
             let file = content.partyFile("links", as: WordList.self)
             // A board needs plenty of words, so wild words join the regular ones rather than replace them.
-            return LinksRules(players: players, words: WildMix.mix(file?.words ?? [], file?.wild, share: min(share, 0.5)), onePhone: settings.onePhone)
+            return LinksRules(players: players, words: PartyMemory.fresh(WildMix.mix(file?.words ?? [], file?.wild, share: min(share, 0.5)), .links, enough: 80) { $0 }, onePhone: settings.onePhone)
         case .punch:
             let file = content.partyFile("punch", as: PromptList.self)
-            return PunchRules(players: players, prompts: WildMix.mix(file?.prompts ?? [], file?.wild, share: share), onePhone: settings.onePhone)
+            return PunchRules(players: players, prompts: PartyMemory.fresh(WildMix.mix(file?.prompts ?? [], file?.wild, share: share), .punch, enough: 24) { $0 }, onePhone: settings.onePhone)
         case .whosaid:
             let file = content.partyFile("whosaid", as: PromptList.self)
-            return WhoSaidRules(players: players, questions: WildMix.mix(file?.prompts ?? [], file?.wild, share: share), onePhone: settings.onePhone)
+            return WhoSaidRules(players: players, questions: PartyMemory.fresh(WildMix.mix(file?.prompts ?? [], file?.wild, share: share), .whosaid, enough: 16) { $0 }, onePhone: settings.onePhone)
         case .doodle:
             let file = content.partyFile("doodle", as: PromptList.self)
-            return DoodleRules(players: players, prompts: WildMix.mix(file?.prompts ?? [], file?.wild, share: share), onePhone: settings.onePhone)
+            return DoodleRules(players: players, prompts: PartyMemory.fresh(WildMix.mix(file?.prompts ?? [], file?.wild, share: share), .doodle, enough: 48) { $0 }, onePhone: settings.onePhone)
         case .vibe:
             let file = content.partyFile("vibe", as: VibeFile.self)
-            return VibeRules(players: players, scales: WildMix.mix(file?.scales ?? [], file?.wild, share: share))
+            return VibeRules(players: players, scales: PartyMemory.fresh(WildMix.mix(file?.scales ?? [], file?.wild, share: share), .vibe, enough: 16) { $0.q })
         case .buzz:
             let file = content.partyFile("buzz", as: TriviaFile.self)
             return BuzzRules(
@@ -124,13 +136,13 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
             )
         case .fib:
             let file = content.partyFile("fib", as: PromptList.self)
-            return FibRules(players: players, ideas: WildMix.mix(file?.prompts ?? [], file?.wild, share: share), onePhone: settings.onePhone)
+            return FibRules(players: players, ideas: PartyMemory.fresh(WildMix.mix(file?.prompts ?? [], file?.wild, share: share), .fib, enough: 40) { $0 }, onePhone: settings.onePhone)
         case .fishbowl:
             let file = content.partyFile("fishbowl", as: WordList.self)
             // "Fill it for me" draws from these, so the heat setting decides how wild the bowl gets.
             return FishbowlRules(
                 players: players,
-                words: WildMix.mix(file?.words ?? [], file?.wild, share: share),
+                words: PartyMemory.fresh(WildMix.mix(file?.words ?? [], file?.wild, share: share), .fishbowl, enough: max(120, players.count * 8)) { $0 },
                 seconds: settings.onePhone ? FishbowlRules.turnSeconds : PartyTimer.always(FishbowlRules.turnSeconds),
                 waitsForPhones: !settings.onePhone
             )
@@ -146,10 +158,10 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
             return CheatRules(players: players, content: content, settings: settings)
         case .sync:
             let file = content.partyFile("sync", as: SyncFile.self)
-            return SyncRules(players: players, questions: WildMix.mix(file?.questions ?? [], file?.wild, share: share), onePhone: settings.onePhone)
+            return SyncRules(players: players, questions: PartyMemory.fresh(WildMix.mix(file?.questions ?? [], file?.wild, share: share), .sync, enough: 20) { $0.q }, onePhone: settings.onePhone)
         case .mostly:
             let file = content.partyFile("mostly", as: PromptList.self)
-            return MostlyRules(players: players, prompts: WildMix.mix(file?.prompts ?? [], file?.wild, share: share))
+            return MostlyRules(players: players, prompts: PartyMemory.fresh(WildMix.mix(file?.prompts ?? [], file?.wild, share: share), .mostly, enough: 24) { $0 })
         }
     }
 
@@ -255,6 +267,53 @@ enum WildMix {
         // Not enough wild content: keep all of it, take part of the regular.
         let take = max(1, Int((grown * (1 - share) / share).rounded()))
         return (wild + normal.shuffled().prefix(take)).shuffled()
+    }
+}
+
+/// What each game has shown on this phone lately, oldest first, so tonight's next game brings
+/// out lines nobody has seen yet. Trivia keeps a list of its own.
+enum PartyMemory {
+    /// More than any one game's whole file, so everything gets a turn before anything comes back.
+    static let keep = 700
+
+    private static func key(_ game: PartyGame) -> String { "party.seen." + game.rawValue }
+
+    static func recent(_ game: PartyGame) -> [String] {
+        UserDefaults.standard.stringArray(forKey: key(game)) ?? []
+    }
+
+    static func remember(_ game: PartyGame, _ items: [String]) {
+        guard !items.isEmpty else { return }
+        let new = Set(items)
+        var list = recent(game).filter { !new.contains($0) }
+        list.append(contentsOf: items)
+        if list.count > keep {
+            list.removeFirst(list.count - keep)
+        }
+        UserDefaults.standard.set(list, forKey: key(game))
+    }
+
+    static func remember(_ game: PartyGame, _ item: String) {
+        remember(game, [item])
+    }
+
+    static func forget(_ game: PartyGame) {
+        UserDefaults.standard.removeObject(forKey: key(game))
+    }
+
+    /// What to deal from: everything not shown lately. When fewer than `enough` of those are left,
+    /// the ones shown longest ago make up the number.
+    static func fresh<T>(_ pool: [T], _ game: PartyGame, enough: Int, name: (T) -> String) -> [T] {
+        var seen: [String: Int] = [:]
+        for (place, text) in recent(game).enumerated() {
+            seen[text] = place
+        }
+        guard !seen.isEmpty else { return pool }
+        let unseen = pool.filter { seen[name($0)] == nil }
+        guard unseen.count < enough else { return unseen }
+        let old = pool.filter { seen[name($0)] != nil }
+            .sorted { (seen[name($0)] ?? 0) < (seen[name($1)] ?? 0) }
+        return unseen + old.prefix(enough - unseen.count)
     }
 }
 
@@ -834,12 +893,16 @@ final class PartyRoom {
     }
 
     var canStart: Bool {
-        mode == .host && stage == .lobby && players.filter(\.connected).count >= game.minPlayers && !tooManyForGame
+        mode == .host && stage == .lobby && players.filter(\.connected).count >= game.minPlayers
     }
 
-    /// More people are in the room than the picked game can seat.
-    var tooManyForGame: Bool {
-        players.count > game.maxPlayers
+    /// More people are in the room than the picked game deals in. The first ones in play it, and
+    /// the rest watch this one.
+    var tooManyForGame: Bool { sittingOut > 0 }
+
+    /// How many people would only watch the picked game.
+    var sittingOut: Int {
+        max(0, players.count - game.maxPlayers)
     }
 
     /// Host: pauses the game on every phone, or picks it back up. Every clock stands still
@@ -852,7 +915,8 @@ final class PartyRoom {
     }
 
     func start() {
-        guard canStart, let rules = game.makeRules(players: players.map(\.name), content: content, settings: settings) else { return }
+        let dealt = players.prefix(game.maxPlayers).map(\.name)
+        guard canStart, let rules = game.makeRules(players: dealt, content: content, settings: settings) else { return }
         self.rules = rules
         stage = .playing
         lastSent = [:]
@@ -867,7 +931,7 @@ final class PartyRoom {
         setForfeit("")
         // A phone that blinked out just as the game started is dealt in. The game stops
         // waiting for it only if it stays gone.
-        for seat in players.indices where seat > 0 && !players[seat].connected {
+        for seat in players.indices where seat > 0 && seat < rules.players.count && !players[seat].connected {
             if network {
                 waitThenAway(seat)
             } else {
@@ -875,6 +939,10 @@ final class PartyRoom {
             }
         }
         refresh()
+        // Past the game's last seat, a phone is told it is watching this one.
+        for (seat, link) in links where seat >= rules.players.count {
+            link.send(.watching(game: game.rawValue))
+        }
     }
 
     /// Host or one phone: this game can end now and show its final scores.

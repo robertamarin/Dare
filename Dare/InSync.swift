@@ -134,9 +134,17 @@ final class SyncRules: PartyRules {
         return Int((Double(guessesRight) * 100 / Double(guessesMade)).rounded())
     }
 
-    /// The host may skip the stragglers once the hot seat has answered and someone has guessed.
+    /// The host may skip the stragglers once the hot seat has answered and someone has guessed,
+    /// or pass the hot seat on when it is the only one everybody is waiting for.
     var canSkip: Bool {
-        phase == .pick && picks[starSeat] != nil && (picks.count >= 2 || alone)
+        phase == .pick && (picks[starSeat] != nil ? (picks.count >= 2 || alone) : starHoldsUp)
+    }
+
+    /// Everyone else who is here has guessed, and the hot seat still has not answered.
+    private var starHoldsUp: Bool {
+        guard phase == .pick, picks[starSeat] == nil else { return false }
+        let others = seats.filter { $0 != starSeat && !away.contains($0) }
+        return !others.isEmpty && others.allSatisfy { picks[$0] != nil }
     }
 
     /// The hot seat has answered and there is nobody at the table left to guess.
@@ -154,6 +162,7 @@ final class SyncRules: PartyRules {
         }
         let pick = choices.randomElement() ?? 0
         used.append(pick)
+        PartyMemory.remember(.sync, questions[pick].q)
         question = questions[pick]
         picks = [:]
         phase = .pick
@@ -227,7 +236,11 @@ final class SyncRules: PartyRules {
             startRound()
         case let .skipWaiting(at):
             guard host, at == step, canSkip else { return }
-            if picks.count >= 2 {
+            if picks[starSeat] == nil {
+                // The hot seat went quiet: the next one along takes it, on the same question.
+                starSeat = nextStar(from: (starSeat + 1) % players.count)
+                picks = [:]
+            } else if picks.count >= 2 {
                 score()
             } else {
                 // Nobody guessed and nobody is left to: the round is dropped and the game ends.

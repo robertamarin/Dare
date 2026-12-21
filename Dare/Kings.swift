@@ -8,6 +8,7 @@ import SwiftUI
 // does every punishment in it, and that is the finale. Losing a round costs a strike, and the
 // player with the most strikes at the end also does the stakes. Nothing is secret, so one phone in the
 // middle of the table works without a curtain.
+// While someone is about to draw, every other phone can call the color of the card for a point.
 
 /// Content for Four Kings, from Content/<language>/party/kings.json. Every list is optional,
 /// so the game still runs (with plainer cards) if the file is missing.
@@ -145,6 +146,20 @@ final class KingsRules: PartyRules {
         var waitingFor: [String]
         /// Games finished before this one.
         var games: Int
+        // Side bets. All optional, so a phone on an older version still reads the view.
+        /// This seat may call the color of the next card.
+        var canBet: Bool?
+        /// What this seat called for the next card: true for red. Nil for no call.
+        var myBet: Bool?
+        /// How many phones have called the next card. Never what they called.
+        var betCount: Int?
+        /// How this seat's call on the card on the table went. Nil for no call.
+        var calledIt: Bool?
+        /// Everyone who called the card on the table right.
+        var calledRight: [String]?
+        /// Whoever has the most right calls this game, and how many.
+        var bestCallers: [String]?
+        var bestCalls: Int?
     }
 
     enum Action: Codable, Equatable {
@@ -161,6 +176,8 @@ final class KingsRules: PartyRules {
         /// The host moves past a player who isn't playing their turn.
         case skip(turn: Int)
         case again
+        /// Anyone but the drawer calls the color of the next card.
+        case callIt(red: Bool, turn: Int)
     }
 
     static let kingsToEnd = 4
@@ -209,6 +226,12 @@ final class KingsRules: PartyRules {
     private(set) var endedEarly = false
     private(set) var gamesPlayed = 0
     private var away: Set<Int> = []
+    /// Side bets on the next card, by seat: true for red. The game never waits on these.
+    private(set) var bets: [Int: Bool] = [:]
+    /// How each bet on the card on the table went, by seat.
+    private var betResults: [Int: Bool] = [:]
+    /// Cards called right this game, by seat.
+    private(set) var calls: [Int]
     /// Content already used, by list, so the same dare doesn't come up twice in a night.
     private var used: [String: Set<String>] = [:]
 
@@ -221,6 +244,7 @@ final class KingsRules: PartyRules {
         self.file = content.partyFile("kings", as: KingsFile.self) ?? KingsFile()
         self.fixedDeck = deck
         self.strikes = Array(repeating: 0, count: players.count)
+        self.calls = Array(repeating: 0, count: players.count)
         reset(starting: 0)
     }
 
@@ -243,6 +267,9 @@ final class KingsRules: PartyRules {
         mates = []
         strikes = Array(repeating: 0, count: players.count)
         turnLog = []
+        bets = [:]
+        betResults = [:]
+        calls = Array(repeating: 0, count: players.count)
         crowned = []
         endedEarly = false
         phase = .draw
@@ -266,6 +293,11 @@ final class KingsRules: PartyRules {
     /// The player whose turn it is, or the host (the passed phone counts as the host), may act.
     private func canAct(_ seat: Int) -> Bool {
         seat == current || PartySeat.isHost(seat)
+    }
+
+    /// Everyone but the drawer may call the next card, on their own phone, until it is drawn.
+    private func canBet(_ seat: Int) -> Bool {
+        phase == .draw && !onePhone && seats.contains(seat) && seat != current && !away.contains(seat)
     }
 
     // MARK: Party rules
@@ -309,6 +341,7 @@ final class KingsRules: PartyRules {
         crowned = top > 0 ? seats.filter { strikes[$0] == top } : []
         endedEarly = true
         turnLog = []
+        bets = [:]
         turn += 1
         phase = .over
     }
@@ -378,6 +411,9 @@ final class KingsRules: PartyRules {
             gamesPlayed += 1
             turn += 1
             reset(starting: starter)
+        case let .callIt(red, number):
+            guard number == turn, canBet(seat) else { return }
+            bets[seat] = red
         }
     }
 
@@ -398,6 +434,7 @@ final class KingsRules: PartyRules {
         let card = deck.removeFirst()
         history.append(card)
         turnLog = []
+        settleBets(on: card)
         let kind = Kind(rank: card.rank)
         if kind == .crown {
             kings += 1
@@ -421,6 +458,15 @@ final class KingsRules: PartyRules {
         } else {
             phase = .card
         }
+    }
+
+    /// The card is out, so the calls close and the right ones score.
+    private func settleBets(on card: PlayingCard) {
+        betResults = bets.mapValues { $0 == card.isRed }
+        for (seat, right) in betResults where right && calls.indices.contains(seat) {
+            calls[seat] += 1
+        }
+        bets = [:]
     }
 
     private func makeDrawn(_ card: PlayingCard, kind: Kind) -> Drawn {
@@ -537,6 +583,9 @@ final class KingsRules: PartyRules {
         turn += 1
         drawn = nil
         turnLog = []
+        // Calls on a turn that was passed over simply expire.
+        bets = [:]
+        betResults = [:]
         phase = .draw
     }
 
@@ -550,6 +599,9 @@ final class KingsRules: PartyRules {
         let isPlayer = seats.contains(seat)
         let top = strikes.max() ?? 0
         let most: [String] = phase == .over && top > 0 ? seats.filter { strikes[$0] == top }.map { players[$0] } : []
+        let bestCalls = calls.max() ?? 0
+        let bestCallers: [String] = bestCalls > 0 ? seats.filter { calls[$0] == bestCalls }.map { players[$0] } : []
+        let calledRight: [String] = seats.filter { betResults[$0] == true }.map { players[$0] }
         return View(
             phase: phase,
             seat: seat,
@@ -575,7 +627,14 @@ final class KingsRules: PartyRules {
             endedEarly: endedEarly,
             mostStrikes: most,
             waitingFor: seats.filter { isWaiting(for: $0) }.map { players[$0] },
-            games: gamesPlayed
+            games: gamesPlayed,
+            canBet: canBet(seat),
+            myBet: bets[seat],
+            betCount: bets.count,
+            calledIt: betResults[seat],
+            calledRight: calledRight,
+            bestCallers: bestCallers,
+            bestCalls: bestCalls
         )
     }
 
@@ -800,6 +859,33 @@ private struct KingsDrop: ViewModifier {
     }
 }
 
+/// "Called it!" on the phone of whoever got the color right, once the card has turned over.
+private struct KingsCallFlash: View {
+    let right: Bool
+    @Environment(\.partyOnTV) private var onTV
+
+    private var delay: Double { PartyFX.slow ? 0.9 : 0 }
+
+    var body: some View {
+        Text(L(right ? "kings.call.right" : "kings.call.wrong"))
+            .font(Theme.rounded(right ? 24 : 15, .black))
+            .foregroundStyle(right ? Theme.ink : Color.white)
+            .padding(.horizontal, right ? 20 : 14)
+            .padding(.vertical, 8)
+            .stickerCapsule(right ? Theme.gold : Theme.surface2, depth: 3, line: 2.5)
+            .padding(.bottom, 3)
+            .frame(maxWidth: .infinity)
+            .partyPop(delay: delay, slam: right)
+            .accessibilityIdentifier("kings-called")
+            .onAppear {
+                guard right, !onTV else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                    PartyFX.play(.land)
+                }
+            }
+    }
+}
+
 struct KingsScreen: View {
     let view: KingsRules.View
     let ctx: PartyContext
@@ -893,12 +979,96 @@ struct KingsScreen: View {
             cue(L("kings.cue.stage", ["name": view.currentName]), glyph: "phone")
         } else {
             cue(L("kings.cue.wait", ["name": view.currentName]), glyph: "hourglass")
+            callPanel
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skip(turn: view.turn)) })
         }
         HostLine(text: drawLine)
         potCard
         powersPanel
         strikeBoard
+    }
+
+    // MARK: Calling the card
+
+    /// Something to tap while someone else draws: the color of the next card. It closes by itself
+    /// when the card comes out.
+    @ViewBuilder
+    private var callPanel: some View {
+        if view.canBet == true && !ctx.pass && !onTV {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Text(L("kings.call.title"))
+                        .font(Theme.rounded(20, .black))
+                    Spacer(minLength: 0)
+                    if let count = view.betCount, count > 0 {
+                        Text(L(count == 1 ? "kings.call.count.one" : "kings.call.count", ["n": String(count)]))
+                            .font(Theme.rounded(13, .heavy))
+                            .opacity(0.8)
+                    }
+                }
+                Text(view.myBet == nil ? L("kings.call.detail", ["name": view.currentName]) : L("kings.call.made"))
+                    .font(Theme.rounded(14, .bold))
+                    .opacity(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 10) {
+                    callButton(red: true)
+                    callButton(red: false)
+                }
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .sticker(Theme.surface2, radius: 22, depth: 4)
+            .padding(.bottom, 4)
+        }
+    }
+
+    private func callButton(red: Bool) -> some View {
+        let chosen = view.myBet == red
+        let suit: PlayingCard.Suit = red ? .hearts : .spades
+        let fill: Color = red ? Color(hex: "#E11D48") : Theme.ink
+        return Button {
+            guard !chosen else { return }
+            PartyFX.play(.pick)
+            send(.callIt(red: red, turn: view.turn))
+        } label: {
+            HStack(spacing: 8) {
+                SuitMark(suit: suit, size: 32, chip: true)
+                    .accessibilityHidden(true)
+                Text(L(red ? "kings.call.red" : "kings.call.black"))
+                    .font(Theme.rounded(22, .black))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(chosen ? Theme.ink : Color.white)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 62)
+            .sticker(chosen ? Theme.gold : fill, radius: 18, depth: 4)
+            .padding(.bottom, 4)
+            .opacity(view.myBet == nil || chosen ? 1 : 0.65)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityIdentifier(red ? "kings-call-red" : "kings-call-black")
+    }
+
+    /// How the calls went, right under the card. The names wait for the flip, so they never spoil it.
+    @ViewBuilder
+    private var callResult: some View {
+        if !onTV, let right = view.calledIt {
+            KingsCallFlash(right: right)
+                .id("called-\(view.turn)")
+        }
+        if let names = view.calledRight, !names.isEmpty {
+            Text(names.count > 4 ? L("kings.call.many", ["n": String(names.count)]) : L("kings.call.who", ["names": PartyNames.list(names)]))
+                .font(Theme.rounded(stage ? 20 : 14, .heavy))
+                .foregroundStyle(Theme.gold)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .partyPop(delay: PartyFX.slow ? 1.1 : 0)
+                .id("called-who-\(view.turn)")
+        }
     }
 
     /// The Host opens the game, and calls out how close the fourth King is after that.
@@ -985,6 +1155,7 @@ struct KingsScreen: View {
     private var cardStage: some View {
         if let drawn = view.drawn {
             cardHero(drawn)
+            callResult
             ruleCard(drawn)
             HostLine(text: cardLine(drawn))
             choice(drawn)
@@ -1443,6 +1614,10 @@ struct KingsScreen: View {
                     strikeChip(player)
                 }
             }
+            // A crowded tie isn't worth a line yet, and the last card's names wait for the next turn.
+            if view.phase == .draw, let best = view.bestCallers, !best.isEmpty, best.count <= 3 {
+                PartyNote(L("kings.call.leader", ["names": PartyNames.list(best), "n": String(view.bestCalls ?? 0)]))
+            }
         }
         .padding(.top, 4)
     }
@@ -1520,6 +1695,12 @@ struct KingsScreen: View {
         HostLine(text: finaleLine, delay: 0.9)
         finalePot
         standings
+        if let best = view.bestCallers, !best.isEmpty {
+            PartySection(L("kings.call.best"))
+            PartyRow(title: PartyNames.list(best), detail: "", value: L("kings.call.points", ["n": String(view.bestCalls ?? 0)]))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("kings-best-caller")
+        }
         if !stakesLosers.isEmpty {
             PartySection(L("kings.final.stakes"))
             PunishmentCard(

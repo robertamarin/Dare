@@ -143,6 +143,7 @@ final class MostlyRules: PartyRules {
         }
         let pick = choices.randomElement() ?? 0
         used.append(pick)
+        PartyMemory.remember(.mostly, prompts[pick])
         prompt = prompts[pick]
         picks = [:]
         gains = [:]

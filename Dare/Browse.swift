@@ -17,7 +17,7 @@ enum GameShelf: String, CaseIterable, Identifiable {
                 $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
             }
         case .party:
-            return HomeGame.allCases.filter { $0.party != nil && !$0.isCardGame }
+            return HomeGame.allCases.filter { $0.party != nil && !$0.isCardGame && $0 != .sync }
         case .cards:
             return HomeGame.allCases.filter { $0.isCardGame }
         case .two:

@@ -133,12 +133,17 @@ final class InSyncTests: XCTestCase {
         let step = rules.step
         act(rules, .pick(0), from: 1)
         act(rules, .pick(0), from: 2)
-        // Not without the hot seat's own answer.
-        XCTAssertFalse(rules.canSkip)
+        // Everyone is waiting on the hot seat, so the host passes it to the next one along.
+        XCTAssertTrue(rules.canSkip)
         act(rules, .skipWaiting(step: step), from: 0)
         XCTAssertEqual(rules.phase, .pick)
+        XCTAssertEqual(rules.starSeat, 1)
+        XCTAssertTrue(rules.picks.isEmpty)
         act(rules, .next, from: 0)
         XCTAssertEqual(rules.round, 1)
+        // With the new hot seat still thinking and a guesser missing, there is nothing to skip.
+        act(rules, .pick(0), from: 0)
+        XCTAssertFalse(rules.canSkip)
 
         let second = try XCTUnwrap(SyncRules(players: ["Ann", "Bo", "Cy"], questions: questions))
         act(second, .pick(1), from: 0)

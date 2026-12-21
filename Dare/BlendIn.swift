@@ -2,11 +2,13 @@ import SwiftUI
 
 // Blend In, the imposter game: everyone gets the same secret word except the Imposter, who
 // only knows the topic. Everyone says one word about it in turn, the room talks it over, then
-// votes. The Imposter wins the round by not being voted out, or by guessing the word after
-// getting caught. Otherwise the room wins. Groups of seven or
-// more get two Imposters, thirteen or more get three, and in Undercover mode the Imposters get a near-miss word and don't
-// know it. A game is a set number of rounds, and the last one is Double Agent: nobody knows
-// whether there are zero, one or two Imposters, and points count double.
+// votes. In a room of thirteen or more the turns would take all night, so everyone types their
+// word at the same time and the words flip over together on a wall. The Imposter wins the round
+// by not being voted out, or by guessing the word after getting caught. Otherwise the room wins.
+// Groups of seven or more get two Imposters, thirteen or more get three, and in Undercover mode
+// the Imposters get a near-miss word and don't know it. A game is a set number of rounds, and
+// the last one is Double Agent: nobody knows whether there are zero, one or two Imposters, and
+// points count double.
 //
 // On everyone's phone every turn, the talk, the vote and the caught Imposter's guess run on a
 // clock, so nobody can stall the room. One phone passed around is never timed.
@@ -105,6 +107,17 @@ final class BlendRules: PartyRules {
         var id: String { kind }
     }
 
+    /// One player's card on the wall of words.
+    struct Clue: Codable, Equatable, Identifiable {
+        let seat: Int
+        let name: String
+        /// What they typed. Nil when they sent nothing in time.
+        let word: String?
+        /// Their words from the laps before this one.
+        let before: [String]
+        var id: Int { seat }
+    }
+
     struct View: Codable, Equatable {
         var phase: Phase
         var round: Int
@@ -179,6 +192,14 @@ final class BlendRules: PartyRules {
         var gains: [Gain]
         /// The case files, at the end of a game.
         var awards: [Award]
+        // Big rooms. Optional, so a phone on an older build still reads the rest.
+        /// True while everyone types their word at the same time, false once the words are up.
+        /// Nil when the words are said out loud in turn.
+        var writing: Bool? = nil
+        /// Everyone's words, from the moment they flip over until the round is settled.
+        var wall: [Clue]? = nil
+        /// The word this phone sent.
+        var myClue: String? = nil
     }
 
     enum Action: Codable, Equatable {
@@ -200,6 +221,8 @@ final class BlendRules: PartyRules {
         case spoke(clock: Int)
         /// Host: the clock for this step ran out.
         case timeUp(step: Int, clock: Int)
+        /// Big rooms: this player's one word, typed.
+        case clue(String)
     }
 
     /// Groups this big get two Imposters.
@@ -227,6 +250,13 @@ final class BlendRules: PartyRules {
     static let finalTimes = 2
     /// A soft clock for each speaker's one word. When it runs out the next one is up.
     static let speakSeconds = 15
+    /// From this many players everyone types their word at the same time instead of taking turns.
+    static let togetherFrom = 13
+    /// The clock for typing it.
+    static let writeSeconds = 30
+    /// The longest word that is kept, and the most the text box takes.
+    static let maxClue = 20
+    static let maxDraft = 24
     static let voteSeconds = 30
     static let guessSeconds = 25
 
@@ -240,7 +270,7 @@ final class BlendRules: PartyRules {
 
     /// From this many players a game is six rounds, and five once there are three Imposters.
     static let crowdRoundsFrom = 9
-    /// In a big room only this many give a clue each round. Everyone still talks and votes.
+    /// Taking turns in a big room, only this many give a clue each round. Everyone still talks and votes.
     static let speakerCap = 8
     /// The room size from which that cap applies.
     static let crowdSpeakersFrom = 11
@@ -248,6 +278,23 @@ final class BlendRules: PartyRules {
     /// The talk after everyone has said a word. Bigger rooms get longer.
     static func debateSeconds(players: Int) -> Int {
         players >= threeImpostersFrom ? 90 : players >= twoImpostersFrom ? 75 : 60
+    }
+
+    /// A typed clue the way the room sees it: the first word only, and not a long one.
+    /// Nil when nothing was typed.
+    static func tidy(_ text: String) -> String? {
+        guard let first = text.split(whereSeparator: { $0.isWhitespace }).first else { return nil }
+        return String(first.prefix(maxClue))
+    }
+
+    /// True when a clue is the player's own word, or that word with an ending stuck on.
+    static func givesAway(_ clue: String, word: String?) -> Bool {
+        let secret = plain(word ?? "")
+        return !secret.isEmpty && plain(clue).hasPrefix(secret)
+    }
+
+    private static func plain(_ text: String) -> String {
+        text.lowercased().filter { $0.isLetter || $0.isNumber }
     }
 
     let game = PartyGame.blend
@@ -280,6 +327,13 @@ final class BlendRules: PartyRules {
     /// How many clues each seat has given this game, so the turns go round a big room fairly.
     private var spoken: [Int] = []
     private(set) var speaking: Int?
+    /// This lap's words are typed by everyone at the same time.
+    private var together = false
+    /// Everyone is typing right now.
+    private(set) var writing = false
+    /// The words typed this lap, and the ones from the laps before it.
+    private(set) var written: [Int: String] = [:]
+    private var past: [Int: [String]] = [:]
     private var seen: Set<Int> = []
     private(set) var votes: [Int: Int] = [:]
     private(set) var scores: [Int]
@@ -347,7 +401,11 @@ final class BlendRules: PartyRules {
     var timeLimit: Int {
         guard !onePhone else { return 0 }
         switch phase {
-        case .clues: return PartyTimer.seconds(speaking != nil ? BlendRules.speakSeconds : BlendRules.debateSeconds(players: players.count))
+        case .clues:
+            if writing {
+                return PartyTimer.seconds(BlendRules.writeSeconds)
+            }
+            return PartyTimer.seconds(speaking != nil ? BlendRules.speakSeconds : BlendRules.debateSeconds(players: players.count))
         case .vote: return PartyTimer.seconds(BlendRules.voteSeconds)
         case .guess: return PartyTimer.seconds(BlendRules.guessSeconds)
         default: return 0
@@ -370,6 +428,7 @@ final class BlendRules: PartyRules {
         }
         topic = choices.randomElement() ?? 0
         recent.append(topic)
+        PartyMemory.remember(.blend, topics[topic].name)
         if recent.count > min(6, topics.count - 1) {
             recent.removeFirst()
         }
@@ -405,6 +464,10 @@ final class BlendRules: PartyRules {
         lap = 1
         lapOrder = []
         speaking = nil
+        together = false
+        writing = false
+        written = [:]
+        past = [:]
         seen = []
         votes = [:]
         options = []
@@ -439,12 +502,45 @@ final class BlendRules: PartyRules {
         return room.filter { picked.contains($0) }
     }
 
-    /// Everyone has their card: the first speaker is up.
+    /// Everyone has their card: the first speaker is up, or the whole room starts typing.
     private func startClues() {
         recheck = nil
-        lapOrder = speakers()
-        speaking = lapOrder.first
+        startLap()
         go(.clues)
+    }
+
+    /// Deals out the lap. A big room types its words all at once; a smaller one takes turns.
+    private func startLap() {
+        together = !onePhone && players.count >= BlendRules.togetherFrom
+        written = [:]
+        writing = together
+        lapOrder = together ? aroundTheRoom() : speakers()
+        speaking = together ? nil : lapOrder.first
+    }
+
+    /// The typing is over: every word goes up at once, and the talk starts.
+    private func showWall() {
+        guard writing else { return }
+        writing = false
+        clock += 1
+    }
+
+    /// The wall of words, around the room from the starter. Nil while people are still typing,
+    /// and when nobody sent anything.
+    private var wall: [Clue]? {
+        let shown: [Phase] = [.clues, .vote, .guess]
+        guard together, !writing, shown.contains(phase), !(written.isEmpty && past.isEmpty) else { return nil }
+        // Someone who walked in while the room was typing goes last.
+        let late = seats.filter { !lapOrder.contains($0) }
+        // A phone that dropped out without a word is not on the wall: an empty card looks guilty.
+        let up = (lapOrder + late).filter { written[$0] != nil || !away.contains($0) }
+        return up.map { Clue(seat: $0, name: players[$0], word: written[$0], before: past[$0] ?? []) }
+    }
+
+    /// The word on a player's card. An Imposter has none, or the near miss in Undercover mode.
+    private func card(for seat: Int) -> String? {
+        guard fakers.contains(seat) else { return secret }
+        return undercover ? decoy : nil
     }
 
     /// The next speaker in this lap who is still here, or the talk once everyone has spoken.
@@ -461,7 +557,7 @@ final class BlendRules: PartyRules {
         guard seats.contains(seat), !away.contains(seat) else { return false }
         switch phase {
         case .reveal: return !seen.contains(seat)
-        case .clues: return seat == recheck
+        case .clues: return seat == recheck || (writing && written[seat] == nil)
         case .vote: return votes[seat] == nil
         case .guess: return seat == caughtSeat && fakerGuess == nil && guessReady
         default: return false
@@ -496,6 +592,7 @@ final class BlendRules: PartyRules {
         }
         recheck = nil
         speaking = nil
+        writing = false
         guessReady = true
         go(.over)
     }
@@ -550,11 +647,20 @@ final class BlendRules: PartyRules {
             // The speaker or the host, once per turn: a double tap does not skip anyone.
             guard phase == .clues, which == clock, let now = speaking, host || seat == now else { return }
             nextSpeaker()
+        case let .clue(text):
+            // Once per lap. The word itself is refused, judged only by the card this player holds,
+            // so an Imposter who types the secret by luck learns nothing from it.
+            guard phase == .clues, writing, seats.contains(seat), written[seat] == nil,
+                  let word = BlendRules.tidy(text), !BlendRules.givesAway(text, word: card(for: seat)) else { return }
+            written[seat] = word
+            moveOnIfReady()
         case .anotherLap:
-            guard host, phase == .clues else { return }
+            guard host, phase == .clues, !writing else { return }
+            for (author, word) in written {
+                past[author, default: []].append(word)
+            }
             lap += 1
-            lapOrder = speakers()
-            speaking = lapOrder.first
+            startLap()
             clock += 1
         case .startVote:
             guard host, phase == .clues else { return }
@@ -564,6 +670,9 @@ final class BlendRules: PartyRules {
             switch phase {
             case .reveal:
                 startClues()
+            case .clues:
+                // Only the typing has anyone to wait for. The talk has its own button.
+                showWall()
             case .vote:
                 countVotes()
             case .guess:
@@ -577,7 +686,9 @@ final class BlendRules: PartyRules {
             guard host, at == step, which == clock else { return }
             switch phase {
             case .clues:
-                if speaking != nil {
+                if writing {
+                    showWall()
+                } else if speaking != nil {
                     nextSpeaker()
                 } else {
                     startVote()
@@ -630,6 +741,10 @@ final class BlendRules: PartyRules {
             if let seat = speaking, away.contains(seat) {
                 nextSpeaker()
             }
+            // The last word is in.
+            if writing, present.allSatisfy({ written[$0] != nil }) {
+                showWall()
+            }
         case .vote:
             if present.allSatisfy({ votes[$0] != nil }) {
                 countVotes()
@@ -649,6 +764,7 @@ final class BlendRules: PartyRules {
     private func startVote() {
         recheck = nil
         speaking = nil
+        writing = false
         go(.vote)
         // One player left has nobody to vote for.
         if present.count < 2 {
@@ -781,7 +897,7 @@ final class BlendRules: PartyRules {
         let imposter = player && fakers.contains(seat)
         // In Undercover mode an Imposter only finds out when caught, or when the round ends.
         let knows = imposter && (!undercover || phase == .guess || open)
-        let word: String? = !player ? nil : imposter ? (undercover ? decoy : nil) : secret
+        let word: String? = player ? card(for: seat) : nil
         let escaped = fakers.filter { $0 != caughtSeat }.map { players[$0] }
         let leaders = PartyTally.leaders(votes)
         let wrong: String? = open && leaders.count == 1 && seats.contains(leaders[0]) && !fakers.contains(leaders[0]) ? players[leaders[0]] : nil
@@ -835,15 +951,24 @@ final class BlendRules: PartyRules {
             verdict: open ? verdict : nil,
             fakerGuess: open ? fakerGuess : nil,
             gains: open ? gained : [],
-            awards: phase == .over ? awards : []
+            awards: phase == .over ? awards : [],
+            writing: phase == .clues && together ? writing : nil,
+            wall: wall,
+            myClue: player && phase == .clues ? written[seat] : nil
         )
     }
+
+    /// Words that fit almost anything, for the pretend players.
+    static let botClues = ["Classic", "Weekend", "Expensive", "Childhood", "Loud", "Tiny", "Fancy", "Summer", "Messy", "Dangerous", "Everyday", "Overrated"]
 
     static func bot(_ view: View) -> Action? {
         switch view.phase {
         case .reveal:
             return view.seen ? nil : .seen
         case .clues:
+            if view.writing == true {
+                return view.myClue == nil ? .clue(botClues.randomElement() ?? "Classic") : nil
+            }
             return view.myTurn ? .spoke(clock: view.clock) : nil
         case .vote:
             guard view.myVote == nil else { return nil }
@@ -870,6 +995,9 @@ struct BlendScreen: View {
     @State private var picked: Int?
     /// When this screen saw the current clock start.
     @State private var startedAt = PartyClock.now()
+    /// Big rooms: the word being typed. Sent by itself if time runs out.
+    @State private var draft = ""
+    @FocusState private var typing: Bool
     @Environment(\.partyOnTV) private var onTV
 
     private func send(_ action: BlendRules.Action) {
@@ -908,6 +1036,7 @@ struct BlendScreen: View {
         }
         .onChange(of: view.clock, initial: true) { _, _ in
             startedAt = PartyClock.now()
+            draft = ""
         }
         .partyClock(key: "blend-\(view.clock)-\(firesClock)", seconds: firesClock ? view.timeLimit : 0) {
             timeRanOut()
@@ -946,15 +1075,18 @@ struct BlendScreen: View {
         showsClock && !onTV && !AppModel.isUITest
     }
 
-    /// Time is up: this phone sends the name it picked, then the host moves the game on.
+    /// Time is up: this phone sends the name it picked or the word it typed, then the host moves the game on.
     private func timeRanOut() {
         let step = view.step
         let clock = view.clock
         if view.phase == .vote, ctx.seat >= 0, view.myVote == nil, let pick = picked {
             send(.vote(pick))
         }
+        if view.writing == true, ctx.seat >= 0, view.myClue == nil, BlendRules.tidy(draft) != nil {
+            send(.clue(draft))
+        }
         guard ctx.isHost else { return }
-        // A moment for the last votes to arrive before the host calls time.
+        // A moment for the last votes and words to arrive before the host calls time.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             send(.timeUp(step: step, clock: clock))
         }
@@ -1059,9 +1191,94 @@ struct BlendScreen: View {
                 .accessibilityIdentifier("blend-seen")
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+        } else if view.writing == true {
+            writeTogether
         } else {
             cluesTable
         }
+    }
+
+    /// Big rooms: everyone types one word at the same time. The same screen for everyone,
+    /// Imposter or not, so a glance at a phone gives nothing away.
+    @ViewBuilder
+    private var writeTogether: some View {
+        if ctx.seat >= 0 && view.myClue == nil {
+            PartyHeadline(L("blend.write.title"), detail: L("blend.write.detail"))
+            clockBar
+            peekCard
+            clueBox
+            clueCount
+            topicCard
+        } else {
+            PartyHeadline(L("blend.write.waiting"), detail: L("blend.write.secret"))
+            if let mine = view.myClue {
+                PartyPill(text: L("blend.write.yours", ["word": mine]), color: Theme.surface2)
+            }
+            clueCount
+            clockBar
+            topicCard
+            PartyWaiting(names: view.waitingFor, ctx: ctx, skip: skip)
+        }
+    }
+
+    /// The text box, and a button that shows exactly what will be sent.
+    @ViewBuilder
+    private var clueBox: some View {
+        let word = BlendRules.tidy(draft)
+        let secret = BlendRules.givesAway(draft, word: view.word)
+        let ready = word != nil && !secret
+        PartyField(
+            text: $draft,
+            placeholder: L("blend.write.placeholder"),
+            limit: BlendRules.maxDraft,
+            id: "blend-clue-field",
+            lines: 1,
+            typing: $typing,
+            onReturn: { sendClue() }
+        )
+        .autocorrectionDisabled()
+        if secret {
+            Text(L("blend.write.same"))
+                .font(Theme.rounded(14, .bold))
+                .foregroundStyle(Theme.danger)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        Button(ready ? L("blend.write.send", ["word": word ?? ""]) : L("blend.write.empty")) {
+            sendClue()
+        }
+        .buttonStyle(ready ? BigButtonStyle.color(PartyGame.blend.accent2) : BigButtonStyle.off)
+        .disabled(!ready)
+        .accessibilityIdentifier("blend-clue-send")
+    }
+
+    private func sendClue() {
+        guard BlendRules.tidy(draft) != nil, !BlendRules.givesAway(draft, word: view.word) else { return }
+        typing = false
+        PartyFX.play(.send)
+        send(.clue(draft))
+    }
+
+    /// How many words are in, big enough to read from the couch.
+    private var clueCount: some View {
+        let here = view.voters.filter { !$0.away }.count
+        let done = max(0, here - view.waitingFor.count)
+        return Text(L("blend.write.count", ["n": String(done), "of": String(here)]))
+            .font(Theme.rounded(onTable ? 30 : 22, .black))
+            .monospacedDigit()
+            .hardShadow(2)
+            .contentTransition(.numericText())
+            .animation(.spring(response: 0.4, dampingFraction: 0.7), value: done)
+            .accessibilityIdentifier("blend-clue-count")
+    }
+
+    /// The words are up: the wall first, with the host's buttons right under it.
+    @ViewBuilder
+    private func wallTalk(_ wall: [BlendRules.Clue]) -> some View {
+        clockBar
+        BlendWall(clues: wall, mine: view.seat, big: onTable)
+            // A new wall turns its cards over again.
+            .id("wall-\(view.games)-\(view.round)-\(view.lap)")
+        talkControls
     }
 
     /// The turn ring: one word each, in order, then the room talks it over.
@@ -1077,50 +1294,20 @@ struct BlendScreen: View {
             if onTable {
                 spotlight(speaker)
             }
+        } else if view.wall != nil {
+            PartyHeadline(L("blend.wall.title"), detail: L(showsClock ? "blend.wall.detail.clock" : "blend.wall.detail"))
         } else {
             PartyHeadline(L("blend.debate.title"), detail: L(showsClock ? "blend.debate.detail.clock" : "blend.debate.detail"))
+        }
+        if let wall = view.wall {
+            wallTalk(wall)
         }
         topicCard
         if ctx.seat >= 0 {
             peekCard
         }
-        turnRing
-        clockBar
-        if view.myTurn {
-            let clock = view.clock
-            Button(L("blend.turn.done")) {
-                PartyFX.play(.send)
-                send(.spoke(clock: clock))
-            }
-            .buttonStyle(BigButtonStyle.color(PartyGame.blend.accent2))
-            .accessibilityIdentifier("blend-spoke")
-        }
-        if ctx.isHost {
-            if let speaker = view.speaker {
-                if !view.myTurn {
-                    let clock = view.clock
-                    Button(L("blend.turn.next", ["name": speaker])) {
-                        send(.spoke(clock: clock))
-                    }
-                    .buttonStyle(BigButtonStyle.color(PartyGame.blend.accent))
-                    .accessibilityIdentifier("blend-next-speaker")
-                }
-                Button(L("blend.vote.start")) {
-                    send(.startVote)
-                }
-                .buttonStyle(BigButtonStyle.plain)
-            } else {
-                Button(L("blend.vote.start")) {
-                    send(.startVote)
-                }
-                .buttonStyle(BigButtonStyle.color(PartyGame.blend.accent))
-                Button(L("blend.lap.again")) {
-                    send(.anotherLap)
-                }
-                .buttonStyle(BigButtonStyle.plain)
-            }
-        } else if !onTV {
-            PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
+        if view.wall == nil {
+            turnTalk
         }
         if ctx.pass && ctx.seat < 0 {
             // One phone: whoever forgot their word gets the phone back for another look.
@@ -1151,6 +1338,58 @@ struct BlendScreen: View {
         }
     }
 
+    /// Taking turns: who speaks when, the clock, and the speaker's own button.
+    @ViewBuilder
+    private var turnTalk: some View {
+        // A big room where nobody typed anything has no turns to show.
+        if view.writing == nil {
+            turnRing
+        }
+        clockBar
+        if view.myTurn {
+            let clock = view.clock
+            Button(L("blend.turn.done")) {
+                PartyFX.play(.send)
+                send(.spoke(clock: clock))
+            }
+            .buttonStyle(BigButtonStyle.color(PartyGame.blend.accent2))
+            .accessibilityIdentifier("blend-spoke")
+        }
+        talkControls
+    }
+
+    /// The host moves the turns along, calls the vote or asks for another lap.
+    @ViewBuilder
+    private var talkControls: some View {
+        if ctx.isHost {
+            if let speaker = view.speaker {
+                if !view.myTurn {
+                    let clock = view.clock
+                    Button(L("blend.turn.next", ["name": speaker])) {
+                        send(.spoke(clock: clock))
+                    }
+                    .buttonStyle(BigButtonStyle.color(PartyGame.blend.accent))
+                    .accessibilityIdentifier("blend-next-speaker")
+                }
+                Button(L("blend.vote.start")) {
+                    send(.startVote)
+                }
+                .buttonStyle(BigButtonStyle.plain)
+            } else {
+                Button(L("blend.vote.start")) {
+                    send(.startVote)
+                }
+                .buttonStyle(BigButtonStyle.color(PartyGame.blend.accent))
+                Button(L("blend.lap.again")) {
+                    send(.anotherLap)
+                }
+                .buttonStyle(BigButtonStyle.plain)
+            }
+        } else if !onTV {
+            PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
+        }
+    }
+
     @ViewBuilder
     private var vote: some View {
         if ctx.seat >= 0 && view.myVote == nil {
@@ -1167,6 +1406,7 @@ struct BlendScreen: View {
             voteCount
             clockBar
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: skip)
+            stillWall
             if onTable {
                 HostLine(text: HostSays("blend.voting", [:], salt: "voting" + String(view.round) + view.topic), delay: 0.3)
             }
@@ -1194,6 +1434,7 @@ struct BlendScreen: View {
                     .accessibilityIdentifier("blend-option")
                 }
             }
+            stillWall
         } else {
             // The count first, then the stamp comes down on whoever the room picked.
             let wait = tallyTime
@@ -1425,6 +1666,15 @@ struct BlendScreen: View {
 
     // MARK: Pieces
 
+    /// The words again, already turned over, for looking back during the vote and the guess.
+    @ViewBuilder
+    private var stillWall: some View {
+        if let wall = view.wall {
+            PartySection(L("blend.wall.again"))
+            BlendWall(clues: wall, mine: view.seat, big: onTable, still: true)
+        }
+    }
+
     private var secretCard: some View {
         VStack(spacing: 14) {
             StickerIcon(name: view.isFaker ? "Icon-game-blend" : "Icon-fearless", size: 92)
@@ -1637,7 +1887,7 @@ struct BlendScreen: View {
         return VStack(spacing: 12) {
             LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(choices) { voter in
-                    pickButton(voter.name, seat: voter.seat)
+                    pickButton(voter.name, clue: clueLine(voter.seat), seat: voter.seat)
                         .accessibilityIdentifier("choice-\(voter.seat)")
                 }
             }
@@ -1658,21 +1908,38 @@ struct BlendScreen: View {
         }
     }
 
-    private func pickButton(_ title: String, seat: Int) -> some View {
+    /// What this player typed, to go under their name in the vote. Nil when words were said out loud.
+    private func clueLine(_ seat: Int) -> String? {
+        guard let clue = view.wall?.first(where: { $0.seat == seat }) else { return nil }
+        let all = clue.before + (clue.word.map { [$0] } ?? [])
+        return all.isEmpty ? L("blend.wall.blank") : all.joined(separator: ", ")
+    }
+
+    private func pickButton(_ title: String, clue: String? = nil, seat: Int) -> some View {
         let chosen = picked == seat
         return Button {
             PartyFX.play(.pick)
             picked = seat
         } label: {
-            Text(title)
-                .font(Theme.rounded(17, .heavy))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .foregroundStyle(chosen ? Theme.ink : .white)
-                .frame(maxWidth: .infinity, minHeight: 54)
-                .sticker(chosen ? Theme.gold : Theme.surface2, radius: 16, depth: chosen ? 1 : 4)
-                .offset(y: chosen ? 3 : 0)
-                .padding(.bottom, 4)
+            VStack(spacing: 1) {
+                Text(title)
+                    .font(Theme.rounded(17, .heavy))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if let clue = clue {
+                    Text(clue)
+                        .font(Theme.rounded(13, .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .opacity(0.8)
+                }
+            }
+            .foregroundStyle(chosen ? Theme.ink : .white)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .sticker(chosen ? Theme.gold : Theme.surface2, radius: 16, depth: chosen ? 1 : 4)
+            .offset(y: chosen ? 3 : 0)
+            .padding(.bottom, 4)
         }
         .buttonStyle(.plain)
     }
@@ -1902,6 +2169,162 @@ struct BlendScreen: View {
         .sticker(mine ? Theme.gold : Theme.surface2, radius: 16, depth: 3, line: 2.5)
         .padding(.bottom, 3)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The wall of words: a card for everyone, turned over one after another.
+private struct BlendWall: View {
+    let clues: [BlendRules.Clue]
+    /// This phone's seat, or below zero on a shared screen.
+    let mine: Int
+    let big: Bool
+    /// Already turned over, for a second look.
+    var still = false
+    /// How many cards have been turned over so far.
+    @State private var turned = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The wait between two cards. A full house still gets through the wall in about six seconds.
+    private var gap: Double {
+        min(0.4, 6 / Double(max(1, clues.count)))
+    }
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: big ? 140 : 100), spacing: 8)], spacing: 8) {
+            ForEach(Array(clues.enumerated()), id: \.element.id) { item in
+                BlendWallCard(
+                    clue: item.element,
+                    mine: item.element.seat == mine,
+                    big: big,
+                    up: still || item.offset < turned,
+                    calm: reduceMotion
+                )
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("blend-wall")
+        .task {
+            await turnThemOver()
+        }
+    }
+
+    @MainActor
+    private func turnThemOver() async {
+        guard !still else { return }
+        guard PartyFX.slow else {
+            turned = clues.count
+            return
+        }
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        while turned < clues.count, !Task.isCancelled {
+            // Each phone only sounds for its own card, so the flips run around the room.
+            if clues[turned].seat == mine {
+                PartyFX.sound("flip")
+                PartyFX.tap()
+            }
+            turned += 1
+            try? await Task.sleep(nanoseconds: UInt64(gap * 1_000_000_000))
+        }
+    }
+}
+
+/// One card on the wall: a name on the cover, their word underneath.
+private struct BlendWallCard: View {
+    let clue: BlendRules.Clue
+    let mine: Bool
+    let big: Bool
+    let up: Bool
+    /// Reduce Motion: the word fades in instead of turning over.
+    let calm: Bool
+
+    private var word: String {
+        clue.word ?? L("blend.wall.blank")
+    }
+
+    private var tall: CGFloat {
+        (big ? 84 : 64) + (clue.before.isEmpty ? 0 : 18)
+    }
+
+    var body: some View {
+        let angle: Double = up ? 180 : 0
+        Group {
+            if calm {
+                ZStack {
+                    cover.opacity(up ? 0 : 1)
+                    face.opacity(up ? 1 : 0)
+                }
+                .animation(.easeOut(duration: 0.25), value: up)
+            } else {
+                ZStack {
+                    cover
+                        .modifier(BlendCardSide(angle: angle, front: true))
+                    face
+                        .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
+                        .modifier(BlendCardSide(angle: angle, front: false))
+                }
+                .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+                .animation(.spring(response: 0.5, dampingFraction: 0.72), value: up)
+            }
+        }
+        .padding(.bottom, 3)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(up ? clue.name + ", " + (clue.before + [word]).joined(separator: ", ") : clue.name)
+    }
+
+    private var cover: some View {
+        VStack(spacing: 4) {
+            Glyph("masks", size: big ? 24 : 18)
+                .opacity(0.8)
+            Text(clue.name)
+                .font(Theme.rounded(big ? 18 : 14, .heavy))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, minHeight: tall)
+        .sticker(PartyGame.blend.accent, radius: 14, depth: 3, line: 2.5)
+    }
+
+    private var face: some View {
+        VStack(spacing: 2) {
+            Text(word)
+                .font(Theme.rounded(big ? 26 : 19, .black))
+                .opacity(clue.word == nil ? 0.45 : 1)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+            if !clue.before.isEmpty {
+                Text(clue.before.joined(separator: ", "))
+                    .font(Theme.rounded(big ? 15 : 12, .bold))
+                    .opacity(0.6)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            Text(clue.name)
+                .font(Theme.rounded(big ? 16 : 12.5, .heavy))
+                .opacity(0.7)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, minHeight: tall)
+        .sticker(mine ? Theme.gold : Theme.paper, radius: 14, depth: 3, line: 2.5)
+    }
+}
+
+/// Shows each side of a wall card only while that side faces the room.
+private struct BlendCardSide: ViewModifier, Animatable {
+    var angle: Double
+    let front: Bool
+
+    var animatableData: Double {
+        get { angle }
+        set { angle = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.opacity((angle < 90) == front ? 1 : 0)
     }
 }
 

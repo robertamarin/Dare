@@ -8,6 +8,7 @@ import SwiftUI
 // the stakes. Seven or more players play with two decks shuffled together.
 // On one phone passed around, each player sees their hand behind the curtain, and the phone
 // in the middle asks the table whether anyone calls Cheat.
+// While a play is on, the other phones can quietly bet Truth or Lie. It pays only if someone calls.
 
 /// Dares for a busted liar, from Content/<language>/party/cheat.json.
 struct CheatFile: Codable {
@@ -122,6 +123,20 @@ final class CheatRules: PartyRules {
         var myTurn: Bool
         var canCall: Bool
         var passed: Bool
+        // Side bets. All optional, so a phone on an older version still reads the view.
+        /// This seat may bet on whether this turn's play is a lie.
+        var canBet: Bool?
+        /// This seat's bet: true for a lie. Nil for no bet.
+        var myBet: Bool?
+        /// How many phones have a bet in. Never which way.
+        var betCount: Int?
+        /// How this seat's bet on the turned-over cards went. Nil for no bet.
+        var betRight: Bool?
+        /// Everyone who read the turned-over cards right.
+        var readRight: [String]?
+        /// Whoever has the most right reads this game, and how many.
+        var bestReaders: [String]?
+        var bestReads: Int?
     }
 
     enum Action: Codable, Equatable {
@@ -141,6 +156,8 @@ final class CheatRules: PartyRules {
         case next(turn: Int)
         case skipWaiting
         case again
+        /// Anyone but the player on turn bets on this turn's play.
+        case bet(lie: Bool, turn: Int)
     }
 
     /// The most cards in one play.
@@ -188,6 +205,12 @@ final class CheatRules: PartyRules {
     private var caught: [Int]
     private var bluffs: [Int]
     private var gamesPlayed = 0
+    /// Side bets on this turn's play, by seat: true for a lie. The game never waits on these.
+    private(set) var bets: [Int: Bool] = [:]
+    /// How each bet on the last turned-over cards went, by seat.
+    private var betResults: [Int: Bool] = [:]
+    /// Plays read right this game, by seat.
+    private(set) var reads: [Int]
 
     init?(players: [String], content: ContentStore, settings: PartySettings) {
         guard players.count >= PartyGame.cheat.minPlayers, players.count <= PartyGame.cheat.maxPlayers else { return nil }
@@ -199,6 +222,7 @@ final class CheatRules: PartyRules {
         self.hands = Array(repeating: [], count: players.count)
         self.caught = Array(repeating: 0, count: players.count)
         self.bluffs = Array(repeating: 0, count: players.count)
+        self.reads = Array(repeating: 0, count: players.count)
         deal()
     }
 
@@ -230,6 +254,9 @@ final class CheatRules: PartyRules {
         firstTurn = turn
         caught = Array(repeating: 0, count: players.count)
         bluffs = Array(repeating: 0, count: players.count)
+        bets = [:]
+        betResults = [:]
+        reads = Array(repeating: 0, count: players.count)
         current = away.contains(start) ? nextSeat(after: start) : start
         phase = .turn
     }
@@ -269,6 +296,16 @@ final class CheatRules: PartyRules {
     private func canCall(_ seat: Int) -> Bool {
         guard phase == .call, seats.contains(seat), !away.contains(seat), let play = lastPlay else { return false }
         return seat != play.seat
+    }
+
+    /// Everyone but the player on turn may bet, on their own phone, until the cards turn over or stand.
+    private func canBet(_ seat: Int) -> Bool {
+        guard !onePhone, seats.contains(seat), !away.contains(seat) else { return false }
+        switch phase {
+        case .turn: return seat != current
+        case .call: return seat != lastPlay?.seat
+        case .reveal, .over: return false
+        }
     }
 
     func isWaiting(for seat: Int) -> Bool {
@@ -346,6 +383,9 @@ final class CheatRules: PartyRules {
             guard host, phase == .over else { return }
             gamesPlayed += 1
             deal()
+        case let .bet(lie, at):
+            guard at == turn, canBet(seat) else { return }
+            bets[seat] = lie
         }
     }
 
@@ -356,6 +396,7 @@ final class CheatRules: PartyRules {
         lastCards = ids
         lastPlay = Play(seat: seat, name: players[seat], count: ids.count, rank: rank, turn: turn)
         reveal = nil
+        betResults = [:]
         passes = []
         phase = .call
         closeIfEveryonePassed()
@@ -386,6 +427,7 @@ final class CheatRules: PartyRules {
         if lied {
             caught[play.seat] += 1
         }
+        settleBets(lied: lied)
         reveal = Reveal(
             player: play.name,
             playerSeat: play.seat,
@@ -401,6 +443,15 @@ final class CheatRules: PartyRules {
             turn: turn
         )
         phase = .reveal
+    }
+
+    /// The cards are face up, so the bets close and the right ones score.
+    private func settleBets(lied: Bool) {
+        betResults = bets.mapValues { $0 == lied }
+        for (seat, right) in betResults where right && reads.indices.contains(seat) {
+            reads[seat] += 1
+        }
+        bets = [:]
     }
 
     private func nextDare(for seat: Int) -> String {
@@ -438,6 +489,8 @@ final class CheatRules: PartyRules {
         rank = rank % 13 + 1
         turn += 1
         passes = []
+        // Bets on a play nobody checked expire: paying them would give the secret away.
+        bets = [:]
         if turn - firstTurn >= CheatRules.maxTurns {
             finishOnCounts()
             return
@@ -450,6 +503,7 @@ final class CheatRules: PartyRules {
     private func skipTurn() {
         guard phase == .turn else { return }
         turn += 1
+        bets = [:]
         if turn - firstTurn >= CheatRules.maxTurns {
             finishOnCounts()
             return
@@ -461,6 +515,7 @@ final class CheatRules: PartyRules {
         winner = seat
         endedEarly = false
         passes = []
+        bets = [:]
         phase = .over
     }
 
@@ -469,6 +524,7 @@ final class CheatRules: PartyRules {
         winner = seats.first { hands[$0].isEmpty }
         endedEarly = true
         passes = []
+        bets = [:]
         phase = .over
     }
 
@@ -530,6 +586,9 @@ final class CheatRules: PartyRules {
         if phase == .call && onePhone {
             callers = seats.filter({ canCall($0) }).map({ PartyChoice(seat: $0, name: players[$0]) })
         }
+        let bestReads = reads.max() ?? 0
+        let bestReaders: [String] = bestReads > 0 ? seats.filter { reads[$0] == bestReads }.map { players[$0] } : []
+        let readRight: [String] = seats.filter { betResults[$0] == true }.map { players[$0] }
         return View(
             phase: phase,
             seats: seats.map { Seat(seat: $0, name: players[$0], cards: hands[$0].count, away: away.contains($0)) },
@@ -555,7 +614,14 @@ final class CheatRules: PartyRules {
             hand: mine,
             myTurn: player && phase == .turn && seat == current,
             canCall: !onePhone && canCall(seat),
-            passed: passes.contains(seat)
+            passed: passes.contains(seat),
+            canBet: canBet(seat),
+            myBet: bets[seat],
+            betCount: bets.count,
+            betRight: betResults[seat],
+            readRight: readRight,
+            bestReaders: bestReaders,
+            bestReads: bestReads
         )
     }
 
@@ -874,6 +940,7 @@ struct CheatScreen: View {
             myTurnStage
         } else {
             boardCard
+            betPanel
             lastCallRecap
             HostLine(text: turnLine)
             seatsStrip
@@ -1037,8 +1104,99 @@ struct CheatScreen: View {
             }
             PartyWaiting(names: view.waitingFor, ctx: ctx, skip: { send(.skipWaiting) })
         }
+        betPanel
         pileRow
         seatsStrip
+    }
+
+    // MARK: Side bets
+
+    /// Something to tap while someone else plays: will these cards be true or not?
+    /// It closes by itself when the cards turn over or stand.
+    @ViewBuilder
+    private var betPanel: some View {
+        if view.canBet == true && !ctx.pass && !onTV {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Text(L("cheat.bet.title"))
+                        .font(Theme.rounded(18, .black))
+                    Spacer(minLength: 0)
+                    if let count = view.betCount, count > 0 {
+                        Text(L(count == 1 ? "cheat.bet.count.one" : "cheat.bet.count", ["n": String(count)]))
+                            .font(Theme.rounded(13, .heavy))
+                            .opacity(0.8)
+                    }
+                }
+                Text(betDetail)
+                    .font(Theme.rounded(13.5, .bold))
+                    .opacity(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 10) {
+                    betButton(lie: false)
+                    betButton(lie: true)
+                }
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .sticker(Theme.surface2, radius: 22, depth: 4)
+            .padding(.bottom, 4)
+        }
+    }
+
+    private var betDetail: String {
+        if view.myBet != nil {
+            return L("cheat.bet.made")
+        }
+        return L(view.phase == .call ? "cheat.bet.detail.call" : "cheat.bet.detail.turn", ["name": view.currentName])
+    }
+
+    private func betButton(lie: Bool) -> some View {
+        let chosen = view.myBet == lie
+        let fill: Color = lie ? Theme.danger : Theme.success
+        return Button {
+            guard !chosen else { return }
+            PartyFX.play(.pick)
+            send(.bet(lie: lie, turn: view.turn))
+        } label: {
+            HStack(spacing: 8) {
+                StickerIcon(name: lie ? "Icon-cheat-lie" : "Icon-cheat-true", size: 38)
+                    .accessibilityHidden(true)
+                Text(L(lie ? "cheat.bet.lie" : "cheat.bet.truth"))
+                    .font(Theme.rounded(21, .black))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(chosen ? Theme.ink : Color.white)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 60)
+            .sticker(chosen ? Theme.gold : fill, radius: 18, depth: 4)
+            .padding(.bottom, 4)
+            .opacity(view.myBet == nil || chosen ? 1 : 0.65)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityIdentifier(lie ? "cheat-bet-lie" : "cheat-bet-truth")
+    }
+
+    /// How the bets went, once the verdict has landed.
+    @ViewBuilder
+    private func betResult(_ reveal: CheatRules.Reveal) -> some View {
+        let shownAt = verdictAt(reveal) + (PartyFX.slow ? 0.5 : 0)
+        if !onTV, let right = view.betRight {
+            CheatBetFlash(right: right, delay: shownAt)
+                .id("bet-\(reveal.turn)")
+        }
+        if let names = view.readRight, !names.isEmpty {
+            Text(names.count > 4 ? L("cheat.bet.many", ["n": String(names.count)]) : L("cheat.bet.who", ["names": PartyNames.list(names)]))
+                .font(Theme.rounded(stage ? 20 : 14, .heavy))
+                .foregroundStyle(Theme.gold)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .partyPop(delay: shownAt)
+                .id("bet-who-\(reveal.turn)")
+        }
     }
 
     private var callLine: String? {
@@ -1091,6 +1249,7 @@ struct CheatScreen: View {
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
             revealCards(reveal)
+            betResult(reveal)
             pickupCard(reveal)
             if reveal.lied && !reveal.dare.isEmpty {
                 dareCard(reveal)
@@ -1285,6 +1444,12 @@ struct CheatScreen: View {
             )
             .partyPop(delay: PartyFX.slow ? Double(min(item.offset, 10)) * 0.12 : 0)
         }
+        if let best = view.bestReaders, !best.isEmpty {
+            PartySection(L("cheat.bet.best"))
+            PartyRow(title: PartyNames.list(best), detail: "", value: L("cheat.bet.points", ["n": String(view.bestReads ?? 0)]))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("cheat-best-reader")
+        }
         if !losers.isEmpty {
             HStack(spacing: 12) {
                 StickerIcon(name: "Icon-cheat-pickup", size: 70)
@@ -1334,6 +1499,31 @@ struct CheatScreen: View {
 }
 
 // MARK: Pieces
+
+/// "Called it!" on the phone of whoever read the play right, once the verdict is in.
+private struct CheatBetFlash: View {
+    let right: Bool
+    let delay: Double
+
+    var body: some View {
+        Text(L(right ? "cheat.bet.right" : "cheat.bet.wrong"))
+            .font(Theme.rounded(right ? 24 : 15, .black))
+            .foregroundStyle(right ? Theme.ink : Color.white)
+            .padding(.horizontal, right ? 20 : 14)
+            .padding(.vertical, 8)
+            .stickerCapsule(right ? Theme.gold : Theme.surface2, depth: 3, line: 2.5)
+            .padding(.bottom, 3)
+            .frame(maxWidth: .infinity)
+            .partyPop(delay: delay, slam: right)
+            .accessibilityIdentifier("cheat-bet-result")
+            .onAppear {
+                guard right else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                    PartyFX.play(.land)
+                }
+            }
+    }
+}
 
 /// The pile in the middle: card backs dropped at odd angles, one per card up to a handful.
 /// A bigger pile sits on the heap sticker, so it keeps looking bigger as it grows.
