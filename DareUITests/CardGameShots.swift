@@ -719,6 +719,82 @@ final class CardGameShots: XCTestCase {
             shot("crowd-mostly-reveal-\(round)-more")
             tapIf("mostly-next")
         }
+        // Finish it early, then end the night: the board in the lobby and the whole ending.
+        pause()
+        guard tapIf("party-exit") else { return }
+        let finish = app.buttons["Finish now and see the scores"]
+        guard finish.waitForExistence(timeout: 4) else {
+            shot("crowd-finish-missing")
+            return
+        }
+        finish.tap()
+        pause(3)
+        shot("crowd-mostly-final")
+        guard tapIf("party-pick-another", 8) else { return }
+        pause(1.5)
+        shot("night-lobby")
+        guard tapIf("end-night", 6) else {
+            shot("night-end-missing")
+            return
+        }
+        pause()
+        shot("night-confirm")
+        let sure = app.buttons.matching(NSPredicate(format: "label == 'End the night' AND identifier != 'end-night'")).firstMatch
+        guard sure.waitForExistence(timeout: 4) else { return }
+        sure.tap()
+        shot("night-intro")
+        if there("finale-bonus", 6) {
+            shot("night-bonus")
+        }
+        guard there("finale-done", 25) else {
+            shot("night-stuck")
+            return
+        }
+        pause(1.5)
+        shot("night-winner")
+        app.swipeUp()
+        pause()
+        shot("night-everyone")
+        app.swipeUp()
+        app.swipeUp()
+        pause()
+        shot("night-picture")
+        tapIf("finale-done")
+        pause()
+        shot("night-back")
+    }
+
+    /// What a guest sees in somebody else's room: tonight's points, the votes, and a buzz.
+    func testGuestLobby() {
+        app.terminate()
+        app.launchArguments += ["-guest"]
+        app.launch()
+        shotCount = 2300
+        ensurePlayers()
+        let join = app.buttons["home-join"]
+        reveal(join)
+        guard join.waitForExistence(timeout: 5), join.isHittable else { return }
+        join.tap()
+        guard there("vote-fishbowl", 8) else {
+            shot("guest-missing")
+            return
+        }
+        pause()
+        shot("guest-lobby")
+        tapIf("vote-fishbowl")
+        pause()
+        shot("guest-voted")
+        if there("party-nudged", 16) {
+            shot("guest-buzzed")
+        }
+        guard tapIf("party-react") else { return }
+        pause()
+        shot("guest-tray")
+        for _ in 0..<4 {
+            tapIf("hype", 1)
+        }
+        tapIf("react-applause", 1)
+        shot("guest-sounds")
     }
 
     /// In Sync sits on the Just the two of us row. Opened in a room with the pretend friends.

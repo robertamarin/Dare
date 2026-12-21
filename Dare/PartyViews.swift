@@ -74,6 +74,8 @@ struct PartyContext {
     var again: ((Data) -> Void)?
     /// Host: back to the room to pick another game.
     var toLobby: (() -> Void)?
+    /// Host: buzzes the phone of somebody everyone is waiting for. False when it was just buzzed.
+    var nudge: ((String) -> Bool)?
     let send: (Data) -> Void
 
     init(
@@ -86,6 +88,7 @@ struct PartyContext {
         setForfeit: ((String) -> Void)? = nil,
         again: ((Data) -> Void)? = nil,
         toLobby: (() -> Void)? = nil,
+        nudge: ((String) -> Bool)? = nil,
         send: @escaping (Data) -> Void
     ) {
         self.seat = seat
@@ -97,6 +100,7 @@ struct PartyContext {
         self.setForfeit = setForfeit
         self.again = again
         self.toLobby = toLobby
+        self.nudge = nudge
         self.send = send
     }
 
@@ -139,9 +143,9 @@ struct ReactionSticker: View {
 
     static func color(_ kind: String) -> Color {
         switch kind {
-        case "haha", "yes": return Theme.gold
-        case "sus", "boo": return Theme.pink
-        case "noway": return Theme.paper
+        case "haha", "yes", "legend": return Theme.gold
+        case "sus", "boo", "liar": return Theme.pink
+        case "noway", "oof": return Theme.paper
         default: return Theme.success
         }
     }
@@ -267,6 +271,8 @@ struct PartyRootView: View {
     @State private var showPeople = false
     /// The row of reactions under the top bar.
     @State private var showReactions = false
+    /// The host just buzzed this phone: the room is waiting for it.
+    @State private var nudged = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -291,8 +297,19 @@ struct PartyRootView: View {
             }
         }
         .overlay {
+            HypeLayer(level: room.hype, bursts: room.hypeBursts)
+        }
+        .overlay {
             ReactionLayer(reactions: room.reactions)
         }
+        .overlay(alignment: .top) {
+            if nudged {
+                nudgeBanner
+                    .padColumn(PartyPageWidth.wide)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: nudged)
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: showReactions)
         // On an iPad the room is laid out at phone size and scaled up; the backdrop stays outside
         // so it still fills the display.
@@ -309,6 +326,18 @@ struct PartyRootView: View {
         }
         .onDisappear {
             Feedback.keepAwake(false)
+        }
+        .onChange(of: room.nudges) { _, count in
+            nudged = true
+            PartyFX.sound("ding")
+            Task { @MainActor in
+                await PartyFX.rumble(0.9)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
+                if room.nudges == count {
+                    nudged = false
+                }
+            }
         }
         .onChange(of: room.waiting) { _, now in
             guard room.mode == .pass, let seat = handed, now.first != seat else { return }
@@ -433,17 +462,55 @@ struct PartyRootView: View {
         return room.players.indices.contains(seat) && (room.stage == .lobby || room.stage == .playing || room.stage == .watching)
     }
 
+    /// "Everyone's waiting for you!", over whatever this phone was showing.
+    private var nudgeBanner: some View {
+        HStack(spacing: 12) {
+            StickerIcon(name: "Icon-megaphone", size: 46)
+            Text(L("party.nudged"))
+                .font(Theme.rounded(20, .black))
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .sticker(Theme.gold, radius: 22, depth: 5)
+        .padding(.horizontal, 20)
+        .padding(.top, 54)
+        .allowsHitTesting(false)
+        .accessibilityIdentifier("party-nudged")
+    }
+
     private var reactionTray: some View {
-        FlowLayout(spacing: 8) {
-            ForEach(PartyReaction.kinds, id: \.self) { kind in
-                Button {
-                    PartyFX.play(.pick)
-                    room.react(kind)
-                } label: {
-                    ReactionSticker(kind: kind, size: 15)
+        VStack(alignment: .leading, spacing: 10) {
+            FlowLayout(spacing: 8) {
+                ForEach(PartyReaction.kinds, id: \.self) { kind in
+                    Button {
+                        PartyFX.play(.pick)
+                        room.react(kind)
+                    } label: {
+                        ReactionSticker(kind: kind, size: 15)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("react-" + kind)
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("react-" + kind)
+            }
+            Text(L("react.sounds"))
+                .font(Theme.rounded(12, .black))
+                .foregroundStyle(Theme.muted)
+            FlowLayout(spacing: 8) {
+                ForEach(PartyReaction.sounds, id: \.self) { kind in
+                    Button {
+                        PartyFX.play(.pick)
+                        room.react(kind)
+                    } label: {
+                        ReactionSticker(kind: kind, size: 15)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("react-" + kind)
+                }
+            }
+            HypeButton {
+                room.cheer()
             }
         }
         .padding(12)
@@ -493,7 +560,9 @@ struct PartyRootView: View {
         case .pass:
             passContent
         case .host:
-            if room.stage == .lobby {
+            if room.stage == .lobby, let finale = room.finale {
+                ending(finale)
+            } else if room.stage == .lobby {
                 PartyLobby(room: room)
             } else {
                 VStack(spacing: 0) {
@@ -506,6 +575,17 @@ struct PartyRootView: View {
         case .guest:
             guestContent
         }
+    }
+
+    /// The end of the night, the same on every phone.
+    private func ending(_ finale: NightFinale) -> some View {
+        NightFinaleView(
+            finale: finale,
+            me: room.name(room.mode == .host ? 0 : room.mySeat),
+            isHost: room.mode == .host,
+            onHype: { room.cheer() },
+            onDone: { room.closeFinale() }
+        )
     }
 
     /// Host: other phones can't see the room right now, so nobody can get back in.
@@ -595,7 +675,11 @@ struct PartyRootView: View {
                 .accessibilityIdentifier("party-find-other")
             }
         case .lobby:
-            PartyLobby(room: room)
+            if let finale = room.finale {
+                ending(finale)
+            } else {
+                PartyLobby(room: room)
+            }
         case .playing:
             gameView(seat: room.mySeat, host: false)
         case .watching:
@@ -674,6 +758,7 @@ struct PartyRootView: View {
             let setForfeit: ((String) -> Void)? = runsGame ? { text in room.setForfeit(text) } : nil
             let again: ((Data) -> Void)? = runsGame ? { action in room.playAgain(action) } : nil
             let toLobby: (() -> Void)? = room.mode == .host ? { room.backToLobby() } : nil
+            let nudge: ((String) -> Bool)? = room.mode == .host ? { name in room.nudge(name) } : nil
             let context = PartyContext(
                 seat: seat,
                 isHost: host,
@@ -684,6 +769,7 @@ struct PartyRootView: View {
                 setForfeit: setForfeit,
                 again: again,
                 toLobby: toLobby,
+                nudge: nudge,
                 send: { action in
                     room.send(action, seat: seat)
                 }
@@ -1023,6 +1109,9 @@ struct PartyLobby: View {
                     ),
                     delay: 0.3
                 )
+                if !room.tonight.isEmpty {
+                    TonightCard(room: room)
+                }
                 PartySection(L("party.inRoom", ["n": String(room.players.count)]))
                 FlowLayout(spacing: 8) {
                     ForEach(room.players) { player in
@@ -1041,6 +1130,10 @@ struct PartyLobby: View {
                     }
                 }
                 if room.isHost {
+                    if !room.mostWanted.isEmpty {
+                        PartySection(L("vote.host"))
+                        wantedPicks
+                    }
                     PartySection(L("party.pickGame"))
                     if pad != nil {
                         // On an iPad the games sit two to a row, the switch under them.
@@ -1087,6 +1180,11 @@ struct PartyLobby: View {
                         PartyPill(text: room.stakes, color: Theme.danger)
                     }
                     PartyNote(L("party.waitHost", ["name": room.name(0)]))
+                    PartySection(L("vote.title"))
+                    PartyNote(L("vote.detail", ["name": room.name(0)]))
+                    ForEach(offered) { game in
+                        voteRow(game)
+                    }
                 }
             }
             .padding(.horizontal, 20)
@@ -1270,6 +1368,9 @@ struct PartyLobby: View {
                         .opacity(0.7)
                 }
                 Spacer(minLength: 0)
+                if room.isHost, let votes = room.gameVotes[game.rawValue], votes > 0 {
+                    votesBadge(votes)
+                }
                 if picked {
                     Glyph("check", size: 27)
                 }
@@ -1286,8 +1387,85 @@ struct PartyLobby: View {
     }
 
     /// The games this room is offered. The picked one always shows, so the room never looks empty handed.
+    /// The ones that are best with this many people come first.
     private var offered: [PartyGame] {
-        PartyGame.allCases.filter { $0.suits(room.players.count) || $0 == room.game }
+        let games = PartyGame.allCases.filter { $0.suits(room.players.count) || $0 == room.game }
+        return games.filter { $0.shines(room.players.count) } + games.filter { !$0.shines(room.players.count) }
+    }
+
+    /// Host: the games the room asked for. One tap picks one.
+    private var wantedPicks: some View {
+        FlowLayout(spacing: 8) {
+            ForEach(Array(room.mostWanted.prefix(3))) { game in
+                let picked = room.game == game
+                Button {
+                    model.tap()
+                    room.pick(game)
+                } label: {
+                    HStack(spacing: 8) {
+                        StickerIcon(name: game.icon, size: 34)
+                        Text(game.title)
+                            .font(Theme.rounded(16, .black))
+                        votesBadge(room.gameVotes[game.rawValue] ?? 0)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.leading, 8)
+                    .padding(.trailing, 12)
+                    .padding(.vertical, 6)
+                    .stickerCapsule(picked ? game.accent : Theme.surface2)
+                    .padding(.bottom, 3)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("wanted-" + game.rawValue)
+            }
+        }
+    }
+
+    private func votesBadge(_ count: Int) -> some View {
+        Text(String(count))
+            .font(Theme.rounded(14, .black))
+            .monospacedDigit()
+            .foregroundStyle(Theme.ink)
+            .frame(minWidth: 26, minHeight: 26)
+            .background(Theme.gold, in: Circle())
+            .overlay(Circle().stroke(Theme.ink, lineWidth: 2))
+            .accessibilityLabel(L(count == 1 ? "vote.one" : "vote.many", ["n": String(count)]))
+    }
+
+    /// Guest: a game to ask the host for. Tap again to take it back.
+    private func voteRow(_ game: PartyGame) -> some View {
+        let mine = room.myVote == game
+        let count = room.gameVotes[game.rawValue] ?? 0
+        return Button {
+            PartyFX.play(.pick)
+            room.vote(for: game)
+        } label: {
+            HStack(spacing: 10) {
+                StickerIcon(name: game.icon, size: 40)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(game.title)
+                        .font(Theme.rounded(17, .black))
+                    Text(mine ? L("vote.mine") : game.players)
+                        .font(Theme.rounded(12, .bold))
+                        .opacity(0.75)
+                }
+                Spacer(minLength: 0)
+                if count > 0 {
+                    votesBadge(count)
+                }
+                Glyph("thumbsup", size: 20)
+                    .opacity(mine ? 1 : 0.45)
+            }
+            .foregroundStyle(mine ? Theme.ink : .white)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .sticker(mine ? Theme.gold : Theme.surface2, radius: 18, depth: mine ? 2 : 4)
+            .offset(y: mine ? 2 : 0)
+            .padding(.bottom, 4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(mine ? .isSelected : [])
+        .accessibilityIdentifier("vote-" + game.rawValue)
     }
 
     private var startBar: some View {
@@ -1304,7 +1482,7 @@ struct PartyLobby: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
-        .background(Theme.backgroundDeep.opacity(0.9).ignoresSafeArea())
+        .background(Theme.backgroundDeep.opacity(0.97).ignoresSafeArea())
     }
 
     private func startButton(missing: Int) -> some View {
@@ -1880,8 +2058,13 @@ struct PartyWaiting: View {
     /// Everyone this screen has waited on, in the order they first showed up. Those no longer
     /// in `names` are done.
     @State private var seen: [String] = []
+    /// The last name the host buzzed.
+    @State private var buzzed: String?
     @Environment(\.partyOnTV) private var onTV
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The host's own name: there is no phone to buzz but this one.
+    private var myName: String { ctx.isHost ? ctx.hostName : "" }
 
     /// The chips to show: everyone seen so far, plus anyone new to the list.
     private var chips: [String] {
@@ -1905,12 +2088,31 @@ struct PartyWaiting: View {
                 }
                 FlowLayout(spacing: 8) {
                     ForEach(chips, id: \.self) { name in
-                        WaitingChip(name: name, done: !names.contains(name), calm: reduceMotion)
-                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                        let done = !names.contains(name)
+                        if !done, name != myName, let nudge = ctx.nudge {
+                            // The host can buzz a phone that everyone is waiting for.
+                            Button {
+                                if nudge(name) {
+                                    PartyFX.play(.strike)
+                                    buzzed = name
+                                }
+                            } label: {
+                                WaitingChip(name: buzzed == name ? L("party.nudge.sent", ["name": name]) : name, done: false, calm: reduceMotion)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(L("party.nudge", ["name": name]))
+                            .accessibilityIdentifier("nudge-" + name)
+                        } else {
+                            WaitingChip(name: name, done: done, calm: reduceMotion)
+                                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                                .accessibilityHidden(true)
+                        }
                     }
                 }
                 .animation(chipAnimation, value: names)
-                .accessibilityHidden(true)
+                if ctx.nudge != nil && names.contains(where: { $0 != myName }) {
+                    PartyNote(L("party.nudge.hint"))
+                }
                 if ctx.isHost && !ctx.pass, let skip = skip {
                     Button(L("party.dontWait")) {
                         skip()

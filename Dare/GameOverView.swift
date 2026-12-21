@@ -802,7 +802,7 @@ struct NightAwardsCard: View {
 }
 
 /// The app's violet and dots, with a gold glow at the top like a stage light.
-private struct NightAwardsBackdrop: View {
+struct NightAwardsBackdrop: View {
     var body: some View {
         ZStack {
             LinearGradient(

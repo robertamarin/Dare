@@ -6778,3 +6778,244 @@ final class BigRoomTests: XCTestCase {
         XCTAssertEqual(rules.view(for: 0).wall?.count, 18)
     }
 }
+
+/// The livelier room: votes for the next game, buzzed phones, the Hype meter and the end of the night.
+final class LiveRoomTests: XCTestCase {
+    private final class Wire: PartyLink {
+        var onMessage: ((PartyMessage) -> Void)?
+        var onClose: (() -> Void)?
+        var sent: [PartyMessage] = []
+
+        func send(_ message: PartyMessage) {
+            sent.append(message)
+        }
+
+        func close() {}
+    }
+
+    private func openRoom(_ guests: [String]) -> (PartyRoom, [Wire]) {
+        let room = PartyRoom(host: "Ann", device: "host", game: .mostly, network: false)
+        let wires = guests.map { _ in Wire() }
+        for (index, wire) in wires.enumerated() {
+            room.addLink(wire)
+            wire.onMessage?(.hello(name: guests[index], device: "phone-\(index)", version: PartyMessage.version))
+        }
+        return (room, wires)
+    }
+
+    private func evening(_ results: [NightResult]) -> NightStats {
+        var night = NightStats()
+        for result in results {
+            night.record(result)
+        }
+        return night
+    }
+
+    func testGuestsVoteForTheNextGame() throws {
+        let (room, wires) = openRoom(["Bo", "Cy", "Di"])
+        wires[0].onMessage?(.vote("fishbowl"))
+        wires[1].onMessage?(.vote("punch"))
+        wires[2].onMessage?(.vote("fishbowl"))
+        XCTAssertEqual(room.gameVotes, ["fishbowl": 2, "punch": 1])
+        XCTAssertEqual(room.mostWanted, [.fishbowl, .punch])
+        XCTAssertTrue(wires.allSatisfy { $0.sent.last == .votes(["fishbowl": 2, "punch": 1]) }, "every phone sees the count")
+        // One vote a phone: a change of mind moves it, an empty one takes it back.
+        wires[2].onMessage?(.vote("punch"))
+        XCTAssertEqual(room.gameVotes, ["fishbowl": 1, "punch": 2])
+        wires[1].onMessage?(.vote(""))
+        XCTAssertEqual(room.gameVotes, ["fishbowl": 1, "punch": 1])
+        // A phone that leaves takes its vote along, and the others keep theirs as seats move up.
+        room.remove(seat: 1)
+        XCTAssertEqual(room.gameVotes, ["punch": 1])
+        // Somebody new hears the count, and a new game starts the vote over.
+        let late = Wire()
+        room.addLink(late)
+        late.onMessage?(.hello(name: "Ed", device: "late", version: PartyMessage.version))
+        XCTAssertTrue(late.sent.contains(.votes(["punch": 1])))
+        room.start()
+        XCTAssertTrue(room.isPlaying)
+        XCTAssertTrue(room.gameVotes.isEmpty)
+    }
+
+    func testAGuestTakesAVoteBack() {
+        let guest = PartyRoom(guest: "Bo", device: "bo", network: false)
+        guest.hearForTests(.welcome(seat: 1, room: "Ann #1234"))
+        guest.hearForTests(.lobby(game: "blend"))
+        guest.vote(for: .punch)
+        XCTAssertEqual(guest.myVote, .punch)
+        guest.vote(for: .vibe)
+        XCTAssertEqual(guest.myVote, .vibe)
+        guest.vote(for: .vibe)
+        XCTAssertNil(guest.myVote)
+        guest.vote(for: .vibe)
+        guest.hearForTests(.game(7))
+        XCTAssertNil(guest.myVote, "a new game starts the vote over")
+    }
+
+    func testTheHostBuzzesASlowPhone() {
+        let (room, wires) = openRoom(["Bo", "Cy"])
+        XCTAssertTrue(room.nudge("Cy"))
+        XCTAssertEqual(wires[1].sent.last, .nudge)
+        XCTAssertFalse(wires[0].sent.contains(.nudge), "only the slow one buzzes")
+        XCTAssertFalse(room.nudge("Cy"), "not again straight away")
+        XCTAssertFalse(room.nudge("Ann"), "the host has no other phone to buzz")
+        XCTAssertFalse(room.nudge("Nobody"))
+        let guest = PartyRoom(guest: "Cy", device: "cy", network: false)
+        guest.hearForTests(.nudge)
+        guest.hearForTests(.nudge)
+        XCTAssertEqual(guest.nudges, 2)
+    }
+
+    func testTheRoomFillsTheHypeMeterTogether() {
+        let (room, wires) = openRoom(["Bo", "Cy", "Di"])
+        XCTAssertEqual(room.hypeNeeded, 20)
+        // One phone's message only counts for so much.
+        wires[0].onMessage?(.cheer(500))
+        XCTAssertEqual(room.hype, 40)
+        XCTAssertEqual(room.hypeBursts, 0)
+        wires[1].onMessage?(.cheer(8))
+        wires[2].onMessage?(.cheer(8))
+        XCTAssertEqual(room.hype, 100)
+        XCTAssertEqual(room.hypeBursts, 1)
+        XCTAssertTrue(wires.allSatisfy { $0.sent.contains(.hype(100)) }, "every phone goes off")
+        // Right after, it rests.
+        wires[0].onMessage?(.cheer(8))
+        XCTAssertEqual(room.hypeBursts, 1)
+        wires[0].onMessage?(.cheer(-5))
+        XCTAssertEqual(room.hypeBursts, 1)
+        // A guest's phone does the same when it hears.
+        let guest = PartyRoom(guest: "Bo", device: "bo", network: false)
+        guest.hearForTests(.hype(55))
+        XCTAssertEqual(guest.hype, 55)
+        guest.hearForTests(.hype(100))
+        XCTAssertEqual(guest.hypeBursts, 1)
+    }
+
+    func testEverySoundInTheTrayIsInTheApp() {
+        for kind in PartyReaction.sounds {
+            let found = Bundle.main.url(forResource: kind, withExtension: "wav", subdirectory: "Content/sounds")
+            XCTAssertNotNil(found, kind)
+            XCTAssertNotEqual(L("react." + kind), "react." + kind)
+            XCTAssertTrue(PartyReaction.known(kind))
+            XCTAssertGreaterThan(PartyReaction.gap(for: kind), PartyReaction.gap(for: "haha"))
+        }
+    }
+
+    func testTonightsPoints() {
+        let night = evening([
+            NightResult(game: "party.mostly", players: ["Ann", "Bo", "Cy"], winners: ["Bo"], losers: ["Cy"]),
+            NightResult(game: "party.vibe", players: ["Ann", "Bo", "Cy"], winners: ["Ann"], losers: ["Cy"]),
+            NightResult(game: "party.punch", players: ["Ann", "Bo", "Cy"], winners: ["Ann"], losers: ["Bo"])
+        ])
+        // A win is 3, the middle is 1, last is nothing.
+        XCTAssertEqual(night.standings.map(\.name), ["Ann", "Bo", "Cy"])
+        XCTAssertEqual(night.standings.map(\.points), [7, 4, 1])
+        XCTAssertEqual(night.standings.map(\.won), [2, 1, 0])
+        XCTAssertTrue(NightStats().standings.isEmpty)
+    }
+
+    func testTheEndOfTheNightAddsUp() throws {
+        XCTAssertNil(NightFinale.make(NightStats()))
+        let night = evening([
+            NightResult(game: "party.mostly", players: ["Ann", "Bo", "Cy", "Di"], winners: ["Ann"], losers: ["Di"]),
+            NightResult(game: "party.vibe", players: ["Ann", "Bo", "Cy", "Di"], winners: ["Bo"], losers: ["Di"])
+        ])
+        // The awards are drawn at random, so look at plenty of endings.
+        for _ in 0..<60 {
+            let finale = try XCTUnwrap(NightFinale.make(night))
+            XCTAssertEqual(finale.games, 2)
+            XCTAssertTrue((2...NightFinale.most).contains(finale.bonuses.count))
+            XCTAssertEqual(Set(finale.bonuses.map(\.name)).count, finale.bonuses.count, "a different person each time")
+            XCTAssertFalse(finale.bonuses.contains { $0.kind == "mvp" })
+            XCTAssertTrue(finale.bonuses.allSatisfy { !$0.title.isEmpty && !$0.line.isEmpty })
+            XCTAssertEqual(Set(finale.places.map(\.name)), ["Ann", "Bo", "Cy", "Di"])
+            for place in finale.places {
+                let won = finale.bonuses.filter { $0.name == place.name }.count
+                XCTAssertEqual(place.bonus, won * NightFinale.bonusPoints)
+                XCTAssertEqual(place.points, night.standings.first { $0.name == place.name }?.points)
+                XCTAssertEqual(place.place, 1 + finale.places.filter { $0.total > place.total }.count)
+            }
+            XCTAssertEqual(finale.places.map(\.total), finale.places.map(\.total).sorted(by: >))
+            XCTAssertFalse(finale.winners.isEmpty)
+        }
+    }
+
+    func testTheBonusesCanFlipTheNight() {
+        func finale(_ places: [NightFinale.Place]) -> NightFinale {
+            NightFinale(bonuses: [], places: places, games: 3, date: Date())
+        }
+        let flipped = finale([
+            .init(place: 1, name: "Bo", points: 5, bonus: 3),
+            .init(place: 2, name: "Ann", points: 7, bonus: 0)
+        ])
+        XCTAssertTrue(flipped.flipped)
+        XCTAssertEqual(flipped.winners, ["Bo"])
+        let caught = finale([
+            .init(place: 1, name: "Ann", points: 6, bonus: 0),
+            .init(place: 1, name: "Bo", points: 3, bonus: 3)
+        ])
+        XCTAssertFalse(caught.flipped, "the leader is still on top, just not alone")
+        XCTAssertEqual(caught.winners, ["Ann", "Bo"])
+    }
+
+    func testEveryPhonePlaysTheSameEnding() throws {
+        let (room, wires) = openRoom(["Bo", "Cy"])
+        let night = evening([NightResult(game: "party.mostly", players: ["Ann", "Bo", "Cy"], winners: ["Ann"], losers: ["Cy"])])
+        room.share(tonight: night.standings)
+        XCTAssertTrue(wires.allSatisfy { $0.sent.last == .tonight(night.standings) })
+        let finale = try XCTUnwrap(NightFinale.make(night))
+        room.endNight(finale)
+        XCTAssertEqual(room.finale, finale)
+        XCTAssertTrue(wires.allSatisfy { $0.sent.last == .finale(finale) })
+        // A phone that comes in halfway goes straight to the podium.
+        let late = Wire()
+        room.addLink(late)
+        late.onMessage?(.hello(name: "Di", device: "late", version: PartyMessage.version))
+        XCTAssertTrue(late.sent.contains(.tonight(night.standings)))
+        guard case let .finale(shown)? = late.sent.last else {
+            return XCTFail("the late phone sees the ending too")
+        }
+        XCTAssertTrue(shown.ready)
+        XCTAssertEqual(shown.places, finale.places)
+        // The big screen shows it as well.
+        XCTAssertEqual(RoomScreen(room: room).finale, finale)
+        // The host brings everyone back, and the points stay.
+        room.closeFinale()
+        XCTAssertNil(room.finale)
+        XCTAssertTrue(wires.allSatisfy { $0.sent.last == .lobby(game: "mostly") })
+        XCTAssertEqual(room.tonight, night.standings)
+        // A guest can leave it early without waiting for the host.
+        let guest = PartyRoom(guest: "Bo", device: "bo", network: false)
+        guest.hearForTests(.lobby(game: "mostly"))
+        guest.hearForTests(.finale(finale))
+        XCTAssertEqual(guest.finale, finale)
+        guest.closeFinale()
+        XCTAssertNil(guest.finale)
+        guest.hearForTests(.finale(finale))
+        guest.hearForTests(.lobby(game: "mostly"))
+        XCTAssertNil(guest.finale)
+    }
+
+    func testTheNewMessagesSurviveTheTrip() throws {
+        let line = NightLine(name: "Ann", points: 7, won: 2, played: 3)
+        let night = evening([NightResult(game: "party.mostly", players: ["Ann", "Bo"], winners: ["Ann"], losers: ["Bo"])])
+        let finale = try XCTUnwrap(NightFinale.make(night))
+        let messages: [PartyMessage] = [
+            .vote("punch"), .votes(["punch": 2]), .nudge, .cheer(4), .hype(60), .tonight([line]), .finale(finale)
+        ]
+        for message in messages {
+            XCTAssertEqual(try JSONDecoder().decode(PartyMessage.self, from: JSONEncoder().encode(message)), message)
+        }
+    }
+
+    func testTheRoomOffersTheRightGamesFirst() {
+        XCTAssertTrue(PartyGame.sync.shines(2))
+        XCTAssertFalse(PartyGame.sync.shines(12))
+        XCTAssertTrue(PartyGame.fishbowl.shines(18))
+        XCTAssertTrue(PartyGame.mostly.shines(18))
+        XCTAssertFalse(PartyGame.cheat.shines(18))
+        for people in 2...PartyGame.roomSize {
+            XCTAssertTrue(PartyGame.allCases.contains { $0.shines(people) && $0.minPlayers <= people }, "\(people) people")
+        }
+    }
+}

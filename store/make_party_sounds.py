@@ -133,6 +133,85 @@ def pop():
     return out
 
 
+# The air horn: a stack of buzzy tones, two short blasts and a long one.
+def airhorn():
+    def blast(length):
+        out = []
+        for i in range(int(length * RATE)):
+            t = i / RATE
+            bend = 1 - 0.06 * math.exp(-t / 0.03)
+            v = 0.0
+            for freq in (466.2, 587.3, 698.5):
+                phase = (freq * bend * t) % 1.0
+                v += 2 * phase - 1
+            edge = min(1.0, t / 0.01, (length - t) / 0.03)
+            out.append(math.tanh(v * 0.9) * max(0.0, edge))
+        return out
+    return mix(blast(0.16), blast(0.16), blast(0.7), offsets=[0, 0.22, 0.44])
+
+
+# A room clapping: hundreds of little claps that swell and thin out.
+def applause():
+    claps = []
+    offsets = []
+    length = 2.2
+    for _ in range(260):
+        t = random.random() ** 1.2 * length
+        loud = min(1.0, t / 0.2) * (1 - t / length) ** 0.7 * random.uniform(0.4, 1)
+        claps.append([v * loud for v in noise_burst(0.05, 0.012, low=random.uniform(0.1, 0.5))])
+        offsets.append(t)
+    return mix(*claps, offsets=offsets)
+
+
+# Somebody lost: four falling notes on a sad horn, the last one wobbling away.
+def womp():
+    parts = []
+    offsets = []
+    at = 0.0
+    for index, freq in enumerate((311.1, 293.7, 277.2, 261.6)):
+        last = index == 3
+        length = 1.0 if last else 0.28
+        out = []
+        phase = 0.0
+        for i in range(int(length * RATE)):
+            t = i / RATE
+            wobble = 1 + (0.025 * math.sin(2 * math.pi * 6 * t) if last else 0)
+            phase += freq * wobble * (1 - (0.06 * t if last else 0)) / RATE
+            v = sum(a * math.sin(2 * math.pi * phase * (k + 1)) for k, a in enumerate((1, 0.7, 0.5, 0.3, 0.15)))
+            out.append(v * min(1.0, t / 0.02, (length - t) / 0.05))
+        parts.append(out)
+        offsets.append(at)
+        at += length + 0.03
+    return mix(*parts, offsets=offsets)
+
+
+# The bad joke: two drum taps and a cymbal.
+def rimshot():
+    def drum(freq):
+        return mix(tone(freq, 0.14, attack=0.002, decay=0.05, harmonics=(1, 0.4)),
+                   [v * 0.7 for v in noise_burst(0.1, 0.03, low=0.4)])
+    crash = [v * 0.8 for v in noise_burst(0.9, 0.28, low=0.02)]
+    return mix(drum(210), drum(160), crash, offsets=[0, 0.16, 0.42])
+
+
+# Nobody laughed: three chirps from a cricket.
+def crickets():
+    parts = []
+    offsets = []
+    for chirp in range(3):
+        for pulse in range(4):
+            out = []
+            length = 0.035
+            for i in range(int(length * RATE)):
+                t = i / RATE
+                out.append(math.sin(2 * math.pi * 4300 * t) * math.sin(math.pi * t / length))
+            parts.append(out)
+            offsets.append(chirp * 0.55 + pulse * 0.05)
+    return mix(*parts, offsets=offsets)
+
+
 for name, make in [("flip", flip), ("whoosh", whoosh), ("drumroll", drumroll),
-                   ("reveal", reveal), ("fanfare", fanfare), ("pop", pop)]:
+                   ("reveal", reveal), ("fanfare", fanfare), ("pop", pop),
+                   ("airhorn", airhorn), ("applause", applause), ("womp", womp),
+                   ("rimshot", rimshot), ("crickets", crickets)]:
     save(name, make())

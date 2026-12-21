@@ -74,6 +74,26 @@ enum PartyFX {
         }
     }
 
+    /// A buzz that gets harder and closer together for this long, for the wait before a result.
+    /// Every phone runs the same one from the same message, so the whole room shakes together.
+    @MainActor
+    static func rumble(_ seconds: Double) async {
+        guard slow else {
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            return
+        }
+        let haptics = AppModel.current?.prefs.haptics ?? false
+        let began = Date()
+        while !Task.isCancelled {
+            let part = Date().timeIntervalSince(began) / max(seconds, 0.1)
+            if part >= 1 { return }
+            if haptics {
+                Feedback.buzz(part < 0.45 ? .light : (part < 0.8 ? .medium : .heavy))
+            }
+            try? await Task.sleep(nanoseconds: UInt64((0.17 - 0.09 * part) * 1_000_000_000))
+        }
+    }
+
     /// Plays a moment's sound and buzz, each only when its switch in Options is on.
     static func play(_ moment: Moment) {
         guard let model = AppModel.current else { return }
@@ -224,15 +244,18 @@ private struct PartySuspense: ViewModifier {
     let title: String
     /// Bad news under the drumroll gets its own sting.
     let bad: Bool
+    /// Who did not make it, lowest first, called out one by one under the drumroll.
+    let climb: [String]
     @Environment(\.partyOnTV) private var onTV
     @State private var shown: String?
     @State private var waiting: Bool
 
-    init(key: String?, game: PartyGame, title: String, bad: Bool = false) {
+    init(key: String?, game: PartyGame, title: String, bad: Bool = false, climb: [String] = []) {
         self.key = key
         self.game = game
         self.title = title
         self.bad = bad
+        self.climb = climb
         _waiting = State(initialValue: key != nil)
     }
 
@@ -241,7 +264,7 @@ private struct PartySuspense: ViewModifier {
         // (pops, growing score bars, host lines) play when everyone is looking.
         Group {
             if waiting {
-                SuspenseCard(game: game, title: title)
+                SuspenseCard(game: game, title: title, climb: climb)
                     .padding(.top, 60)
                     .frame(maxWidth: .infinity, minHeight: 420, alignment: .top)
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
@@ -266,6 +289,9 @@ private struct PartySuspense: ViewModifier {
         let moment: PartyFX.Moment = bad ? .twist : .reveal
         if !quiet {
             PartyFX.sound("drumroll")
+            Task { @MainActor in
+                await PartyFX.rumble(1.7)
+            }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + (PartyFX.slow ? 1.9 : 0.2)) {
             withAnimation(.spring(response: 0.5, dampingFraction: 0.68)) {
@@ -281,6 +307,8 @@ private struct PartySuspense: ViewModifier {
 private struct SuspenseCard: View {
     let game: PartyGame
     let title: String
+    var climb: [String] = []
+    @State private var at = 0
 
     var body: some View {
         VStack(spacing: 18) {
@@ -309,17 +337,42 @@ private struct SuspenseCard: View {
                         }
                 }
             }
+            if climb.indices.contains(at) {
+                Text(climb[at])
+                    .font(Theme.rounded(22, .black))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 9)
+                    .stickerCapsule(Theme.paper)
+                    .id(at)
+                    .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
+            }
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity)
+        .task {
+            guard climb.count > 1, PartyFX.slow else { return }
+            // The last one stands alone for a beat before the winner drops.
+            let step = 1.7 / Double(climb.count)
+            for next in 1..<climb.count {
+                try? await Task.sleep(nanoseconds: UInt64(step * 1_000_000_000))
+                if Task.isCancelled { return }
+                withAnimation(.spring(response: 0.22, dampingFraction: 0.7)) {
+                    at = next
+                }
+            }
+        }
     }
 }
 
 extension View {
     /// Plays a drumroll the first time `key` turns up, before showing the result underneath.
     /// `bad` swaps the reveal for a sting and an error buzz, for news the room won't like.
-    func partySuspense(_ key: String?, game: PartyGame, title: String = L("party.counting"), bad: Bool = false) -> some View {
-        modifier(PartySuspense(key: key, game: game, title: title, bad: bad))
+    /// `climb` calls out who did not make it, lowest first, while the drums roll.
+    func partySuspense(_ key: String?, game: PartyGame, title: String = L("party.counting"), bad: Bool = false, climb: [String] = []) -> some View {
+        modifier(PartySuspense(key: key, game: game, title: title, bad: bad, climb: climb))
     }
 
     /// A slow swell and tilt that never stops, for the small things that want a glance: a New

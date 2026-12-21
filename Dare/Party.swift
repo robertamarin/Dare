@@ -84,6 +84,19 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// The games to offer first to a group of this size. Small groups get the quick duels and
+    /// card games, a houseful gets the ones where everybody plays at once.
+    func shines(_ people: Int) -> Bool {
+        switch self {
+        case .sync, .bus: return people <= 4
+        case .cheat, .spoons: return (3...8).contains(people)
+        case .buzz, .kings, .derby: return people <= 8
+        case .blend, .punch, .whosaid, .doodle, .fib: return (4...12).contains(people)
+        case .vibe, .mostly: return people >= 4
+        case .links, .fishbowl, .night: return people >= 6
+        }
+    }
+
     /// One player at a time holds the phone in pass mode, so handing it back means "your turn is over".
     var isTurnBased: Bool {
         switch self {
@@ -391,7 +404,14 @@ struct PartyReaction: Identifiable, Equatable {
     let kind: String
 
     /// The words a phone can throw. Each has a line in the strings file under "react.".
-    static let kinds = ["haha", "noway", "sus", "boo", "yes", "wow"]
+    static let kinds = ["haha", "noway", "sus", "liar", "boo", "yes", "wow", "oof", "legend"]
+    /// The ones that make a noise, each with a sound file of the same name. They play on the
+    /// host's phone (or its TV) and on the phone that threw them, not on every phone at once.
+    static let sounds = ["airhorn", "applause", "womp", "rimshot", "crickets"]
+    static func known(_ kind: String) -> Bool { kinds.contains(kind) || sounds.contains(kind) }
+    /// A noise waits longer, or one phone would run the whole room.
+    static let soundGap: TimeInterval = 3
+    static func gap(for kind: String) -> TimeInterval { sounds.contains(kind) ? soundGap : gap }
     /// How long one stays on screen.
     static let life: TimeInterval = 2.6
     /// One phone can throw this often, so nobody floods the room.
@@ -441,6 +461,20 @@ enum PartyMessage: Codable, Equatable {
     /// Host to guests: the game is paused (true) or back on (false). Every clock stands still
     /// while it is paused. A phone too old to know this message skips it.
     case hold(Bool)
+    /// Guest to host: the game this phone would like next. Empty takes the vote back.
+    case vote(String)
+    /// Host to guests: how many phones want each game, by the game's raw name.
+    case votes([String: Int])
+    /// Host to one guest: everybody is waiting for you.
+    case nudge
+    /// Guest to host: this many taps on the Hype button since the last message.
+    case cheer(Int)
+    /// Host to guests: how loud the room is, 0 to 100. At 100 every phone goes off.
+    case hype(Int)
+    /// Host to guests: tonight's points so far, best first.
+    case tonight([NightLine])
+    /// Host to guests: the night is over. Every phone plays the same ending.
+    case finale(NightFinale)
     case bye
     /// The host closed the room.
     case closed
@@ -508,6 +542,31 @@ final class PartyRoom {
     private(set) var reactions: [PartyReaction] = []
     /// The host paused the game: every phone shows it, and every clock stands still.
     private(set) var held = false
+    /// How many phones want each game next, by the game's raw name.
+    private(set) var gameVotes: [String: Int] = [:]
+    /// Guest: the game this phone voted for.
+    private(set) var myVote: PartyGame?
+    /// Goes up every time the host buzzes this phone because the room is waiting for it.
+    private(set) var nudges = 0
+    /// How loud the room is, 0 to 100. Falls back to 0 when the tapping stops.
+    private(set) var hype = 0
+    /// Goes up every time the room fills the Hype meter.
+    private(set) var hypeBursts = 0
+    /// Tonight's points so far, best first. Empty until a game has been finished in this room.
+    private(set) var tonight: [NightLine] = []
+    /// The end of the night, while it is on screen.
+    private(set) var finale: NightFinale?
+    /// Host: what each phone voted for, by device id, so a vote follows its phone when seats move.
+    @ObservationIgnored private var wanted: [String: PartyGame] = [:]
+    /// Host: when each seat was last buzzed.
+    @ObservationIgnored private var lastNudge: [Int: Date] = [:]
+    /// Host: the taps of the last few seconds.
+    @ObservationIgnored private var cheers: [(at: Date, taps: Int)] = []
+    @ObservationIgnored private var hypeRest = Date.distantPast
+    @ObservationIgnored private var hypeSentAt = Date.distantPast
+    /// Taps on this phone that have not been sent yet.
+    @ObservationIgnored private var unsentCheers = 0
+    @ObservationIgnored private var hypeStamp = 0
     @ObservationIgnored private var reactionCount = 0
     /// When each seat last threw one: the host's guard against a flood.
     @ObservationIgnored private var lastReaction: [Int: Date] = [:]
@@ -700,6 +759,11 @@ final class PartyRoom {
     /// For the tests, guest: the connection to the host breaks right now.
     func cutLineForTests() {
         (hostLink as? NetLink)?.drop()
+    }
+
+    /// For the tests and the screenshot walkthrough, guest: takes a message as if the host sent it.
+    func hearForTests(_ message: PartyMessage) {
+        heard(message)
     }
 
     /// Lets a connection into the room directly, for the tests.
@@ -919,7 +983,11 @@ final class PartyRoom {
         guard canStart, let rules = game.makeRules(players: dealt, content: content, settings: settings) else { return }
         self.rules = rules
         stage = .playing
+        finale = nil
         lastSent = [:]
+        // The next game is picked. Everyone votes afresh for the one after it.
+        wanted = [:]
+        gameVotes = [:]
         forgetDrops()
         removedSeats = []
         benchedDevices = []
@@ -1098,6 +1166,17 @@ final class PartyRoom {
             } else {
                 link.send(.lobby(game: game.rawValue))
             }
+            if !tonight.isEmpty {
+                link.send(.tonight(tonight))
+            }
+            if !gameVotes.isEmpty {
+                link.send(.votes(gameVotes))
+            }
+            if stage == .lobby, var ending = finale {
+                // Too late for the drumrolls: this phone goes straight to who won.
+                ending.ready = true
+                link.send(.finale(ending))
+            }
         case let .action(data):
             guard let seat = seat(of: link), let rules = rules, seat < rules.players.count else { return }
             rules.perform(data, from: seat)
@@ -1116,10 +1195,17 @@ final class PartyRoom {
                     refresh()
                 }
             }
+        case let .vote(raw):
+            guard let seat = seat(of: link), let device = devices[seat] else { return }
+            wanted[device] = PartyGame(rawValue: raw)
+            countVotes()
+        case let .cheer(taps):
+            guard seat(of: link) != nil else { return }
+            addCheers(taps)
         case let .react(kind):
-            guard let seat = seat(of: link), PartyReaction.kinds.contains(kind) else { return }
+            guard let seat = seat(of: link), PartyReaction.known(kind) else { return }
             let now = Date()
-            if let last = lastReaction[seat], now.timeIntervalSince(last) < PartyReaction.gap { return }
+            if let last = lastReaction[seat], now.timeIntervalSince(last) < PartyReaction.gap(for: kind) { return }
             lastReaction[seat] = now
             show(reaction: kind, from: seat)
             // The phone that threw it is already showing it.
@@ -1139,13 +1225,16 @@ final class PartyRoom {
 
     /// Throws a reaction into the room from this phone. Everyone sees it float up their screen.
     func react(_ kind: String) {
-        guard mode != .pass, PartyReaction.kinds.contains(kind) else { return }
+        guard mode != .pass, PartyReaction.known(kind) else { return }
         let seat = mode == .host ? 0 : mySeat
         guard players.indices.contains(seat) else { return }
         let now = Date()
-        if let last = lastReaction[seat], now.timeIntervalSince(last) < PartyReaction.gap { return }
+        if let last = lastReaction[seat], now.timeIntervalSince(last) < PartyReaction.gap(for: kind) { return }
         lastReaction[seat] = now
         show(reaction: kind, from: seat)
+        if mode == .guest && PartyReaction.sounds.contains(kind) {
+            PartyFX.sound(kind)
+        }
         if mode == .host {
             broadcast(.reaction(seat: 0, kind: kind))
         } else {
@@ -1155,6 +1244,9 @@ final class PartyRoom {
 
     private func show(reaction kind: String, from seat: Int) {
         reactionCount += 1
+        if mode == .host && PartyReaction.sounds.contains(kind) {
+            PartyFX.sound(kind)
+        }
         let shown = PartyReaction(id: reactionCount, name: name(seat), kind: kind)
         reactions.append(shown)
         if reactions.count > PartyReaction.most {
@@ -1162,6 +1254,133 @@ final class PartyRoom {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + PartyReaction.life) { [weak self] in
             self?.reactions.removeAll { $0.id == shown.id }
+        }
+    }
+
+    // MARK: Votes, buzzes and hype
+
+    /// Guest: asks for a game. Tapping the same one again takes the vote back.
+    func vote(for game: PartyGame) {
+        guard mode == .guest, stage == .lobby else { return }
+        myVote = myVote == game ? nil : game
+        hostLink?.send(.vote(myVote?.rawValue ?? ""))
+    }
+
+    /// The games the room asked for, most wanted first.
+    var mostWanted: [PartyGame] {
+        PartyGame.allCases
+            .filter { (gameVotes[$0.rawValue] ?? 0) > 0 }
+            .sorted { (gameVotes[$0.rawValue] ?? 0) > (gameVotes[$1.rawValue] ?? 0) }
+    }
+
+    /// Host: counts the votes of the phones still in the room and tells everyone.
+    private func countVotes() {
+        let here = Set(devices.values)
+        var counts: [String: Int] = [:]
+        for (device, game) in wanted where here.contains(device) {
+            counts[game.rawValue, default: 0] += 1
+        }
+        guard counts != gameVotes else { return }
+        gameVotes = counts
+        broadcast(.votes(counts))
+    }
+
+    /// Host: how long before the same phone can be buzzed again.
+    static let nudgeGap: TimeInterval = 4
+
+    /// Host: buzzes the phone of somebody the room is waiting for.
+    @discardableResult
+    func nudge(_ name: String) -> Bool {
+        guard mode == .host, let seat = players.firstIndex(where: { $0.name == name }), let link = links[seat] else { return false }
+        let now = Date()
+        if let last = lastNudge[seat], now.timeIntervalSince(last) < PartyRoom.nudgeGap { return false }
+        lastNudge[seat] = now
+        link.send(.nudge)
+        return true
+    }
+
+    /// Taps count toward the meter for this long.
+    static let hypeWindow: TimeInterval = 4
+    /// After the meter fills, it stays quiet for a moment.
+    static let hypeBreak: TimeInterval = 6
+
+    /// How many taps fill the meter: a few from everybody.
+    var hypeNeeded: Int {
+        max(12, players.filter(\.connected).count * 5)
+    }
+
+    /// Somebody hit the Hype button on this phone.
+    func cheer() {
+        guard mode != .pass else { return }
+        guard mode == .guest else {
+            addCheers(1)
+            return
+        }
+        unsentCheers += 1
+        guard unsentCheers == 1 else { return }
+        // Taps go out in bundles, so a room full of thumbs does not flood the line.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            guard let self = self else { return }
+            self.hostLink?.send(.cheer(self.unsentCheers))
+            self.unsentCheers = 0
+        }
+    }
+
+    /// Host: adds taps to the meter, and sets every phone off when it is full.
+    private func addCheers(_ taps: Int) {
+        let now = Date()
+        guard taps > 0, now >= hypeRest else { return }
+        cheers.removeAll { now.timeIntervalSince($0.at) > PartyRoom.hypeWindow }
+        // Nobody taps faster than this, so nobody fills it alone with one message.
+        cheers.append((at: now, taps: min(taps, 8)))
+        let sum = cheers.reduce(0) { $0 + $1.taps }
+        let level = min(100, sum * 100 / hypeNeeded)
+        if level >= 100 {
+            cheers = []
+            hypeRest = now.addingTimeInterval(PartyRoom.hypeBreak)
+        } else if now.timeIntervalSince(hypeSentAt) < 0.25 {
+            return
+        }
+        hypeSentAt = now
+        setHype(level)
+        broadcast(.hype(level))
+    }
+
+    private func setHype(_ level: Int) {
+        hype = max(0, min(100, level))
+        if hype == 100 {
+            hypeBursts += 1
+        }
+        hypeStamp += 1
+        let stamp = hypeStamp
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            guard let self = self, self.hypeStamp == stamp else { return }
+            self.hype = 0
+        }
+    }
+
+    // MARK: The night
+
+    /// Host: tonight's points, for every lobby in the room.
+    func share(tonight lines: [NightLine]) {
+        guard mode == .host, lines != tonight else { return }
+        tonight = lines
+        broadcast(.tonight(lines))
+    }
+
+    /// Host: ends the night. Every phone plays the same ending at the same moment.
+    func endNight(_ ending: NightFinale) {
+        guard mode == .host, stage == .lobby else { return }
+        finale = ending
+        broadcast(.finale(ending))
+    }
+
+    /// Leaves the ending. On the host it brings every phone back to the room.
+    func closeFinale() {
+        guard finale != nil else { return }
+        finale = nil
+        if mode == .host {
+            broadcast(.lobby(game: game.rawValue))
         }
     }
 
@@ -1280,6 +1499,9 @@ final class PartyRoom {
             link.send(.welcome(seat: index, room: roomName))
         }
         lastSent = [:]
+        // Seats moved up, so the notes kept by seat number start over.
+        lastNudge = [:]
+        countVotes()
     }
 
     private func uniqueName(_ raw: String) -> String {
@@ -1430,6 +1652,10 @@ final class PartyRoom {
         pending = []
         lagging = false
         forfeit = ""
+        finale = nil
+        tonight = []
+        gameVotes = [:]
+        myVote = nil
         stage = .finding
         finder?.wake()
     }
@@ -1503,6 +1729,8 @@ final class PartyRoom {
                 pending = []
                 lagging = false
                 held = false
+                myVote = nil
+                gameVotes = [:]
                 PartyClock.shared.reset()
             }
         case let .hold(on):
@@ -1514,8 +1742,18 @@ final class PartyRoom {
                 lagging = false
             }
         case let .reaction(seat, kind):
-            guard PartyReaction.kinds.contains(kind) else { return }
+            guard PartyReaction.known(kind) else { return }
             show(reaction: kind, from: seat)
+        case let .votes(counts):
+            gameVotes = counts
+        case .nudge:
+            nudges += 1
+        case let .hype(level):
+            setHype(level)
+        case let .tonight(lines):
+            tonight = lines
+        case let .finale(ending):
+            finale = ending
         case let .refused(reason):
             refusal = reason
             stage = .refused
@@ -1530,6 +1768,7 @@ final class PartyRoom {
             pending = []
             lagging = false
             stage = .lobby
+            finale = nil
             held = false
             PartyClock.shared.hold(false)
         case let .watching(raw):
@@ -1538,6 +1777,7 @@ final class PartyRoom {
         case let .play(raw, view):
             game = PartyGame(rawValue: raw) ?? game
             views = [mySeat: view]
+            finale = nil
             stage = .playing
         case let .stakes(text):
             stakes = text
@@ -1562,6 +1802,8 @@ final class BotLink: PartyLink {
     let device = UUID().uuidString
     /// Seconds before a bot answers. Zero answers at once, which the tests use.
     var delay: TimeInterval
+    /// The game this one asks for as soon as it is in the room. Nil for a bot with no opinion.
+    var wants: PartyGame?
     var onMessage: ((PartyMessage) -> Void)?
     var onClose: (() -> Void)?
 
@@ -1575,6 +1817,11 @@ final class BotLink: PartyLink {
     }
 
     func send(_ message: PartyMessage) {
+        if case .lobby = message, let wants = wants {
+            self.wants = nil
+            reply(.vote(wants.rawValue))
+            return
+        }
         guard case let .play(raw, view) = message, let game = PartyGame(rawValue: raw),
               let action = game.botAction(view: view) else { return }
         reply(.action(action))

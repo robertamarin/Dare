@@ -384,6 +384,11 @@ struct RoomScreen: Codable, Equatable {
     var players: [String]
     var stakes: String
     var forfeit: String
+    /// The end of the night, while the room is watching it.
+    var finale: NightFinale?
+    /// How loud the room is, and how many times it has gone off.
+    var hype: Int?
+    var hypeBursts: Int?
 
     init(room: PartyRoom) {
         let lobby = room.stage == .lobby || room.stage == .finding
@@ -404,6 +409,9 @@ struct RoomScreen: Codable, Equatable {
         self.players = room.players.map { $0.name }
         self.stakes = room.stakes
         self.forfeit = room.forfeit
+        self.finale = lobby ? room.finale : nil
+        self.hype = room.hype
+        self.hypeBursts = room.hypeBursts
     }
 }
 
@@ -459,7 +467,9 @@ private struct TVRoomView: View {
             GeometryReader { box in
                 let scale = max(1, min(box.size.height / 720, 2.2))
                 Group {
-                    if room.lobby {
+                    if let finale = room.finale {
+                        NightFinaleView(finale: finale)
+                    } else if room.lobby {
                         TVLobby(room: room)
                     } else if let data = room.table {
                         PartyGameView(
@@ -482,6 +492,9 @@ private struct TVRoomView: View {
                     } else {
                         TVIdle()
                     }
+                }
+                .overlay {
+                    HypeLayer(level: room.hype ?? 0, bursts: room.hypeBursts ?? 0, quiet: true)
                 }
                 .frame(width: min(760, box.size.width / scale), height: box.size.height / scale)
                 .scaleEffect(scale)

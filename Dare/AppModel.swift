@@ -781,13 +781,20 @@ final class AppModel {
         let room = PartyRoom(host: hostName, device: partyDeviceID, game: partyGame, network: !AppModel.isUITest)
         room.settings = partySettings
         room.setStakes(stakes)
+        if !roomNight.isEmpty && Date().timeIntervalSince(roomNightAt) <= AppModel.nightLength {
+            // The room was closed and opened again: the night carries on.
+            room.share(tonight: roomNight.standings)
+        }
         party = room
         if AppModel.isUITest {
             // The walkthrough has one simulator, so pretend friends join the room.
             let friends = AppModel.crowdSize > 0 ? Array(AppModel.crowdNames.prefix(AppModel.crowdSize)) : ["Ava", "Ben", "Cleo", "Dev"]
             for (index, name) in friends.enumerated() {
                 DispatchQueue.main.asyncAfter(deadline: .now() + (AppModel.crowdSize > 0 ? 0.15 : 0.3) * Double(index + 1)) { [weak room] in
-                    room?.addBot(BotLink(name: name, delay: 0.4))
+                    let bot = BotLink(name: name, delay: 0.4)
+                    let likes: [PartyGame] = [.fishbowl, .mostly, .fishbowl, .punch, .fishbowl, .mostly]
+                    bot.wants = likes[index % likes.count]
+                    room?.addBot(bot)
                 }
             }
         }
@@ -802,7 +809,22 @@ final class AppModel {
         prefs.usedRooms = true
         game = nil
         guess = nil
-        party = PartyRoom(guest: prefs.myName, device: partyDeviceID, network: !AppModel.isUITest)
+        let room = PartyRoom(guest: prefs.myName, device: partyDeviceID, network: !AppModel.isUITest)
+        party = room
+        if AppModel.isUITest && ProcessInfo.processInfo.arguments.contains("-guest") {
+            // The walkthrough can sit in somebody else's room, to photograph what a guest sees.
+            let names = ["Ava", "Ben", "Cleo", prefs.myName.isEmpty ? "Sam" : prefs.myName, "Dev", "Elle", "Finn"]
+            room.hearForTests(.roster(names.enumerated().map { PartyPlayer(id: $0.offset, name: $0.element) }))
+            room.hearForTests(.welcome(seat: 3, room: "Ava #4821"))
+            room.hearForTests(.lobby(game: PartyGame.blend.rawValue))
+            room.hearForTests(.votes([PartyGame.fishbowl.rawValue: 3, PartyGame.mostly.rawValue: 1]))
+            room.hearForTests(.tonight(names.enumerated().map {
+                NightLine(name: $0.element, points: max(0, 11 - $0.offset * 2), won: max(0, 3 - $0.offset), played: 5)
+            }))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 14) { [weak room] in
+                room?.hearForTests(.nudge)
+            }
+        }
     }
 
     // MARK: Rooms nearby, from Home
@@ -913,6 +935,28 @@ final class AppModel {
         lastNightResult = result
         night.record(result)
         noteHeadToHead(result)
+        if let room = party, room.mode == .host {
+            // A phone can sit in a pocket for days with the app open. Points from another
+            // night don't count toward this one.
+            if Date().timeIntervalSince(roomNightAt) > AppModel.nightLength {
+                roomNight = NightStats()
+            }
+            roomNightAt = Date()
+            roomNight.record(result)
+            room.share(tonight: roomNight.standings)
+        }
+    }
+
+    /// The games finished in rooms on this phone tonight: the points on the lobby's board.
+    private(set) var roomNight = NightStats()
+    @ObservationIgnored private var roomNightAt = Date.distantPast
+    /// This long without a finished game and it is a new night.
+    static let nightLength: TimeInterval = 6 * 3600
+
+    /// Host: hands out the bonus awards and plays the ending on every phone in the room.
+    func endNight() {
+        guard let room = party, let ending = NightFinale.make(roomNight, filmed: filmedTonight) else { return }
+        room.endNight(ending)
     }
 
     // MARK: Head to head

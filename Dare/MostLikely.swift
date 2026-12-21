@@ -386,7 +386,8 @@ struct MostlyScreen: View {
         .partySuspense(
             view.phase == .reveal ? "reveal\(view.round)" : nil,
             game: .mostly,
-            title: L("mostly.suspense")
+            title: L("mostly.suspense"),
+            climb: climb
         )
         .onChange(of: clockKey, initial: true) { _, _ in
             startedAt = PartyClock.now()
@@ -502,6 +503,15 @@ struct MostlyScreen: View {
         } else {
             PartyNote(L("party.hostMovesOn", ["name": ctx.hostName]))
         }
+    }
+
+    /// The runners-up, fewest votes first, called out before the room's pick.
+    private var climb: [String] {
+        view.tally
+            .filter { !view.top.contains($0.name) }
+            .sorted { $0.votes < $1.votes }
+            .suffix(4)
+            .map { L("mostly.climb", ["name": $0.name, "n": String($0.votes)]) }
     }
 
     /// The names worth a row of their own. In a small count that is everyone with a vote.

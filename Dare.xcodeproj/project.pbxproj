@@ -17,6 +17,7 @@
 		DA7E00100000000000000000 /* OptionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E000F0000000000000000 /* OptionsView.swift */; };
 		DA7E00120000000000000000 /* GameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00110000000000000000 /* GameView.swift */; };
 		DA7E00140000000000000000 /* GameOverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00130000000000000000 /* GameOverView.swift */; };
+		DA7E0F110000000000000000 /* NightFinale.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E0F100000000000000000 /* NightFinale.swift */; };
 		DA7E00180000000000000000 /* GuessGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00170000000000000000 /* GuessGame.swift */; };
 		DA7E001A0000000000000000 /* GuessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00190000000000000000 /* GuessView.swift */; };
 		DA7E001C0000000000000000 /* Party.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E001B0000000000000000 /* Party.swift */; };
@@ -109,6 +110,7 @@
 		DA7E000F0000000000000000 /* OptionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OptionsView.swift; sourceTree = "<group>"; };
 		DA7E00110000000000000000 /* GameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameView.swift; sourceTree = "<group>"; };
 		DA7E00130000000000000000 /* GameOverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameOverView.swift; sourceTree = "<group>"; };
+		DA7E0F100000000000000000 /* NightFinale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NightFinale.swift; sourceTree = "<group>"; };
 		DA7E00170000000000000000 /* GuessGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuessGame.swift; sourceTree = "<group>"; };
 		DA7E00190000000000000000 /* GuessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuessView.swift; sourceTree = "<group>"; };
 		DA7E001B0000000000000000 /* Party.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Party.swift; sourceTree = "<group>"; };
@@ -236,6 +238,7 @@
 				DA7E000F0000000000000000 /* OptionsView.swift */,
 				DA7E00110000000000000000 /* GameView.swift */,
 				DA7E00130000000000000000 /* GameOverView.swift */,
+				DA7E0F100000000000000000 /* NightFinale.swift */,
 				DA7E00170000000000000000 /* GuessGame.swift */,
 				DA7E00190000000000000000 /* GuessView.swift */,
 				DA7E001B0000000000000000 /* Party.swift */,
@@ -467,6 +470,7 @@
 				DA7E00100000000000000000 /* OptionsView.swift in Sources */,
 				DA7E00120000000000000000 /* GameView.swift in Sources */,
 				DA7E00140000000000000000 /* GameOverView.swift in Sources */,
+				DA7E0F110000000000000000 /* NightFinale.swift in Sources */,
 				DA7E00180000000000000000 /* GuessGame.swift in Sources */,
 				DA7E001A0000000000000000 /* GuessView.swift in Sources */,
 				DA7E001C0000000000000000 /* Party.swift in Sources */,
