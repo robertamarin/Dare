@@ -208,10 +208,13 @@ struct HomeView: View {
             // A group that saved 18+ picks and opens the app already at Chill or Classic loses them too.
             if spicyHidden { dropHiddenDecks() }
             Parallax.shared.start()
+            model.watchForRooms()
         }
         .onDisappear {
             Parallax.shared.stop()
+            model.stopWatchingForRooms()
         }
+        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: model.nearby)
         .task {
             // Home never stays hidden: if the opening moment has not lifted in three seconds,
             // the pieces arrive anyway.
@@ -317,6 +320,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     topBar
                         .entrance(model.splashDone, 0)
+                    nearbyCard
                     heroCarousel(proxy)
                         .entrance(model.splashDone, 1)
                     tonightCard
@@ -335,6 +339,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 0) {
             topBar
                 .entrance(model.splashDone, 0)
+            nearbyCard
             HStack(alignment: .top, spacing: 0) {
                 ScrollView {
                     tonightCard
@@ -421,6 +426,50 @@ struct HomeView: View {
     }
 
     // MARK: Top
+
+    /// A friend's room is open nearby: one tap and this phone is in it.
+    @ViewBuilder
+    private var nearbyCard: some View {
+        if let room = model.nearby.first {
+            let many = model.nearby.count > 1
+            Button {
+                model.tap()
+                model.join(nearby: room)
+            } label: {
+                HStack(spacing: 12) {
+                    Glyph("antenna", size: 24)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(Theme.ink.opacity(0.12)))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(many ? L("home.nearby.many", ["n": String(model.nearby.count)]) : L("home.nearby.title", ["name": room.host]))
+                            .font(Theme.rounded(18, .black))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Text(L(many ? "home.nearby.pick" : "home.nearby.detail"))
+                            .font(Theme.rounded(13, .bold))
+                            .opacity(0.75)
+                    }
+                    Spacer(minLength: 0)
+                    Text(L("home.nearby.join"))
+                        .font(Theme.rounded(15, .black))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .frame(height: 38)
+                        .background(Theme.ink, in: Capsule())
+                }
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .sticker(Theme.gold, radius: 22, depth: 5)
+            }
+            .buttonStyle(.press)
+            .padding(.horizontal, 20)
+            .padding(.top, 4)
+            .padding(.bottom, 14)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .accessibilityIdentifier("home-nearby")
+        }
+    }
 
     private var topBar: some View {
         // One slim row: the logo on the left, then Join and the icons together on the right.

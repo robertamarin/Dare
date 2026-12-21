@@ -1980,5 +1980,20 @@
   "blend.many.detail": "None of them knows who the others are. You win or lose together.",
   "blend.result.partner": "{name} was an Imposter too, and goes down with them.",
   "party.sending": "Sending",
-  "fishbowl.got.sent": "Got it, sending"
+  "fishbowl.got.sent": "Got it, sending",
+  "react.haha": "HA!",
+  "react.noway": "NO WAY",
+  "react.sus": "SUS",
+  "react.boo": "BOO",
+  "react.yes": "YES!",
+  "react.wow": "WOW",
+  "party.react": "React",
+  "home.nearby.title": "{name}'s room is open",
+  "home.nearby.detail": "Right here, right now. Tap to jump in",
+  "home.nearby.many": "{n} rooms are open nearby",
+  "home.nearby.pick": "Tap to pick one",
+  "home.nearby.join": "Join",
+  "party.getApp": "Someone needs the app?",
+  "party.getApp.detail": "Point a phone camera at this to get Dare Daddy. It's free.",
+  "tv.getApp": "No app yet? Point your camera here. It's free."
 }

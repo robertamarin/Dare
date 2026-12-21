@@ -306,6 +306,22 @@ enum PartyCoder {
     }
 }
 
+/// A reaction somebody threw into the room. It floats up every screen for a moment.
+struct PartyReaction: Identifiable, Equatable {
+    let id: Int
+    let name: String
+    let kind: String
+
+    /// The words a phone can throw. Each has a line in the strings file under "react.".
+    static let kinds = ["haha", "noway", "sus", "boo", "yes", "wow"]
+    /// How long one stays on screen.
+    static let life: TimeInterval = 2.6
+    /// One phone can throw this often, so nobody floods the room.
+    static let gap: TimeInterval = 0.7
+    /// More than this at once and the oldest goes.
+    static let most = 10
+}
+
 /// One person in a room.
 struct PartyPlayer: Codable, Identifiable, Equatable {
     var id: Int
@@ -340,6 +356,10 @@ enum PartyMessage: Codable, Equatable {
     /// Host to guest: which game the room is on, counted up with every start. A phone that
     /// was away when a new game began forgets the taps it still had waiting for the old one.
     case game(Int)
+    /// Guest to host: this phone threw a reaction into the room.
+    case react(String)
+    /// Host to guests: somebody's reaction, to show on every screen.
+    case reaction(seat: Int, kind: String)
     case bye
     /// The host closed the room.
     case closed
@@ -403,6 +423,11 @@ final class PartyRoom {
     /// Guest: a tap went out and the host has not answered yet. The room says so, so nobody
     /// has to wonder whether a button worked.
     private(set) var lagging = false
+    /// The reactions floating up the screen right now.
+    private(set) var reactions: [PartyReaction] = []
+    @ObservationIgnored private var reactionCount = 0
+    /// When each seat last threw one: the host's guard against a flood.
+    @ObservationIgnored private var lastReaction: [Int: Date] = [:]
     private(set) var mySeat: Int
     private(set) var myName: String
     private(set) var roomName = ""
@@ -961,12 +986,52 @@ final class PartyRoom {
                     refresh()
                 }
             }
+        case let .react(kind):
+            guard let seat = seat(of: link), PartyReaction.kinds.contains(kind) else { return }
+            let now = Date()
+            if let last = lastReaction[seat], now.timeIntervalSince(last) < PartyReaction.gap { return }
+            lastReaction[seat] = now
+            show(reaction: kind, from: seat)
+            // The phone that threw it is already showing it.
+            for (other, line) in links where other != seat {
+                line.send(.reaction(seat: seat, kind: kind))
+            }
         case .bye:
             link.onClose = nil
             dropped(link, now: true)
             link.close()
         default:
             break
+        }
+    }
+
+    // MARK: Reactions
+
+    /// Throws a reaction into the room from this phone. Everyone sees it float up their screen.
+    func react(_ kind: String) {
+        guard mode != .pass, PartyReaction.kinds.contains(kind) else { return }
+        let seat = mode == .host ? 0 : mySeat
+        guard players.indices.contains(seat) else { return }
+        let now = Date()
+        if let last = lastReaction[seat], now.timeIntervalSince(last) < PartyReaction.gap { return }
+        lastReaction[seat] = now
+        show(reaction: kind, from: seat)
+        if mode == .host {
+            broadcast(.reaction(seat: 0, kind: kind))
+        } else {
+            hostLink?.send(.react(kind))
+        }
+    }
+
+    private func show(reaction kind: String, from seat: Int) {
+        reactionCount += 1
+        let shown = PartyReaction(id: reactionCount, name: name(seat), kind: kind)
+        reactions.append(shown)
+        if reactions.count > PartyReaction.most {
+            reactions.removeFirst(reactions.count - PartyReaction.most)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + PartyReaction.life) { [weak self] in
+            self?.reactions.removeAll { $0.id == shown.id }
         }
     }
 
@@ -1295,6 +1360,9 @@ final class PartyRoom {
             if pending.isEmpty {
                 lagging = false
             }
+        case let .reaction(seat, kind):
+            guard PartyReaction.kinds.contains(kind) else { return }
+            show(reaction: kind, from: seat)
         case let .refused(reason):
             refusal = reason
             stage = .refused

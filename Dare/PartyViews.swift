@@ -1,3 +1,4 @@
+import CoreImage
 import SwiftUI
 import UIKit
 
@@ -115,6 +116,139 @@ struct PartyChoice: Codable, Equatable, Identifiable {
     var id: Int { seat }
 }
 
+// MARK: Reactions
+
+/// One reaction, as a word on a sticker. No pictures: the word is the joke.
+struct ReactionSticker: View {
+    let kind: String
+    var size: CGFloat = 16
+
+    var body: some View {
+        Text(L("react." + kind))
+            .font(Theme.rounded(size, .black))
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, size * 0.8)
+            .padding(.vertical, size * 0.42)
+            .stickerCapsule(ReactionSticker.color(kind))
+            .padding(.bottom, 3)
+    }
+
+    static func color(_ kind: String) -> Color {
+        switch kind {
+        case "haha", "yes": return Theme.gold
+        case "sus", "boo": return Theme.pink
+        case "noway": return Theme.paper
+        default: return Theme.success
+        }
+    }
+}
+
+/// The reactions people threw, floating up over the game. Touches go straight through.
+struct ReactionLayer: View {
+    let reactions: [PartyReaction]
+
+    var body: some View {
+        GeometryReader { box in
+            ZStack {
+                ForEach(reactions) { item in
+                    FloatingReaction(item: item, rise: min(box.size.height * 0.5, 380))
+                        .position(x: box.size.width * ReactionLayer.lane(item.id), y: box.size.height - 110)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// Where across the screen each one comes up, so two in a row do not sit on each other.
+    static func lane(_ id: Int) -> CGFloat {
+        let lanes: [CGFloat] = [0.24, 0.66, 0.42, 0.8, 0.3, 0.72, 0.52]
+        return lanes[abs(id) % lanes.count]
+    }
+}
+
+private struct FloatingReaction: View {
+    let item: PartyReaction
+    let rise: CGFloat
+    @State private var popped = false
+    @State private var risen = false
+    @State private var gone = false
+
+    var body: some View {
+        VStack(spacing: 4) {
+            ReactionSticker(kind: item.kind, size: 24)
+                .rotationEffect(.degrees(item.id % 2 == 0 ? -7 : 7))
+            Text(item.name)
+                .font(Theme.rounded(12, .heavy))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 2)
+                .background(Theme.ink.opacity(0.65), in: Capsule())
+        }
+        .scaleEffect(popped ? 1 : 0.3)
+        .offset(y: risen ? -rise : 0)
+        .opacity(gone ? 0 : 1)
+        .onAppear {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.55)) {
+                popped = true
+            }
+            withAnimation(.easeOut(duration: PartyReaction.life)) {
+                risen = true
+            }
+            withAnimation(.easeIn(duration: 0.5).delay(PartyReaction.life - 0.6)) {
+                gone = true
+            }
+        }
+    }
+}
+
+// MARK: Getting the app
+
+/// The way to the app for a friend who does not have it yet.
+enum AppLink {
+    /// The app's page on the App Store.
+    static let store = "https://apps.apple.com/app/id6742521615"
+    /// That address as a code a phone camera can read. Made once.
+    static let storeCode: UIImage? = code(store)
+
+    static func code(_ text: String) -> UIImage? {
+        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(Data(text.utf8), forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let small = filter.outputImage else { return nil }
+        let big = small.transformed(by: CGAffineTransform(scaleX: 12, y: 12))
+        guard let made = CIContext().createCGImage(big, from: big.extent) else { return nil }
+        return UIImage(cgImage: made)
+    }
+}
+
+/// The code on a white card, with a line saying what it is for.
+struct GetAppCode: View {
+    var size: CGFloat = 150
+    var caption: String
+
+    var body: some View {
+        if let code = AppLink.storeCode {
+            HStack(spacing: 14) {
+                Image(uiImage: code)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: size, height: size)
+                    .padding(8)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityLabel(L("party.getApp"))
+                Text(caption)
+                    .font(Theme.rounded(max(14, size * 0.1), .heavy))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
 // MARK: Root
 
 /// Everything while a room is open: the lobby, the game, the curtain, or a guest's status.
@@ -129,6 +263,8 @@ struct PartyRootView: View {
     @State private var confirmExit = false
     /// The list of who's in the room, opened from the head count.
     @State private var showPeople = false
+    /// The row of reactions under the top bar.
+    @State private var showReactions = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -139,6 +275,17 @@ struct PartyRootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .transition(.opacity)
         }
+        .overlay(alignment: .top) {
+            if showReactions && canReact {
+                reactionTray
+                    .padColumn(PartyPageWidth.wide)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .overlay {
+            ReactionLayer(reactions: room.reactions)
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: showReactions)
         // On an iPad the room is laid out at phone size and scaled up; the backdrop stays outside
         // so it still fills the display.
         .padCanvas()
@@ -212,6 +359,21 @@ struct PartyRootView: View {
             if !room.stakes.isEmpty {
                 StakesBadge(text: room.stakes)
             }
+            if canReact {
+                // Something for everyone to do while it is somebody else's turn.
+                Button {
+                    model.tap()
+                    showReactions.toggle()
+                } label: {
+                    Glyph("thumbsup", size: 17)
+                        .foregroundStyle(showReactions ? Theme.ink : .white)
+                        .frame(width: 44, height: 40)
+                        .stickerCapsule(showReactions ? Theme.gold : Theme.surface2)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("party.react"))
+                .accessibilityIdentifier("party-react")
+            }
             if room.mode != .pass && !room.roomName.isEmpty {
                 let count = room.players.filter(\.connected).count
                 // Tap the head count to see who's in, and who dropped out.
@@ -238,6 +400,33 @@ struct PartyRootView: View {
         .padding(.horizontal, 20)
         .padding(.top, 6)
         .padding(.bottom, 4)
+    }
+
+    /// Phones in a room can throw reactions, in the lobby and during a game.
+    private var canReact: Bool {
+        guard room.mode != .pass else { return false }
+        let seat = room.mode == .host ? 0 : room.mySeat
+        return room.players.indices.contains(seat) && (room.stage == .lobby || room.stage == .playing)
+    }
+
+    private var reactionTray: some View {
+        FlowLayout(spacing: 8) {
+            ForEach(PartyReaction.kinds, id: \.self) { kind in
+                Button {
+                    PartyFX.play(.pick)
+                    room.react(kind)
+                } label: {
+                    ReactionSticker(kind: kind, size: 15)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("react-" + kind)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sticker(Theme.surface, radius: 20, depth: 4)
+        .padding(.horizontal, 20)
+        .padding(.top, 54)
     }
 
     @ViewBuilder
@@ -788,6 +977,8 @@ struct PartyLobby: View {
     @Environment(\.padCanvas) private var pad
     let room: PartyRoom
     @State private var askAge = false
+    /// The code that takes a friend to the app, opened from the room card.
+    @State private var showGetApp = false
 
     var body: some View {
         ScrollView {
@@ -932,6 +1123,27 @@ struct PartyLobby: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(Theme.ink.opacity(0.12), in: Capsule())
+            }
+            // For the friend who turns up without the app.
+            Button {
+                model.tap()
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                    showGetApp.toggle()
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Glyph("phone", size: 15)
+                    Text(L("party.getApp"))
+                        .font(Theme.rounded(14, .black))
+                    Glyph(showGetApp ? "up" : "down", size: 12)
+                }
+                .padding(.vertical, 4)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("party-get-app")
+            if showGetApp {
+                GetAppCode(size: 132, caption: L("party.getApp.detail"))
+                    .transition(.opacity)
             }
         }
         .foregroundStyle(Theme.ink)

@@ -64,6 +64,10 @@ struct ContentView: View {
         .onChange(of: phase) { _, now in
             if now == .active {
                 TVScreen.register()
+                // Back on Home after a while away: look for rooms again.
+                if model.party == nil, model.homeIsWatching {
+                    model.watchForRooms()
+                }
             }
         }
     }

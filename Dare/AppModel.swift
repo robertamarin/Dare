@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Observation
 
 /// Everything the app remembers between launches.
@@ -38,6 +39,9 @@ struct Preferences: Codable, Equatable {
     var badges: [String] = []
     /// The last What's new page this phone saw. A new install starts up to date.
     var seenNews = Preferences.news
+    /// True once this phone has opened or looked for a room. From then on Home can watch for
+    /// rooms nearby, without asking about the local network out of the blue.
+    var usedRooms = false
 
     /// The name of the newest batch of games. Change it when the next batch arrives.
     static let news = "eight-for-two"
@@ -72,6 +76,7 @@ struct Preferences: Codable, Equatable {
         favorites = (try? values.decodeIfPresent([String].self, forKey: .favorites)) ?? []
         plays = (try? values.decodeIfPresent([String: Int].self, forKey: .plays)) ?? [:]
         badges = (try? values.decodeIfPresent([String].self, forKey: .badges)) ?? []
+        usedRooms = (try? values.decodeIfPresent(Bool.self, forKey: .usedRooms)) ?? false
         // Settings saved before What's new existed: only a phone that has been here before has news.
         seenNews = (try? values.decodeIfPresent(String.self, forKey: .seenNews)) ?? (beenHere ? "" : Preferences.news)
     }
@@ -134,6 +139,9 @@ final class AppModel {
     private(set) var guess: GuessGame?
     /// A party room: one phone passed around, a room on this phone, or someone else's room.
     private(set) var party: PartyRoom?
+    /// Rooms open nearby, seen from Home, so getting in takes one tap.
+    private(set) var nearby: [FoundRoom] = []
+    @ObservationIgnored private var homeFinder: PartyFinder?
     /// A match of Face Off in progress: two players on this one phone.
     private(set) var faceoff: FaceOffGame?
     private(set) var snap: SnapGame?
@@ -765,6 +773,8 @@ final class AppModel {
     func openRoom(with picked: PartyGame? = nil) {
         let partyGame = picked ?? openingGame
         party?.close()
+        stopWatchingForRooms()
+        prefs.usedRooms = true
         let room = PartyRoom(host: hostName, device: partyDeviceID, game: partyGame, network: !AppModel.isUITest)
         room.settings = partySettings
         room.setStakes(stakes)
@@ -785,9 +795,56 @@ final class AppModel {
     /// Looks for a friend's room nearby.
     func joinParty() {
         party?.close()
+        stopWatchingForRooms()
+        prefs.usedRooms = true
         game = nil
         guess = nil
         party = PartyRoom(guest: prefs.myName, device: partyDeviceID, network: !AppModel.isUITest)
+    }
+
+    // MARK: Rooms nearby, from Home
+
+    /// Home looks for rooms while it is on screen, once this phone has used rooms before.
+    func watchForRooms() {
+        guard party == nil, homeFinder == nil else {
+            homeFinder?.wake()
+            return
+        }
+        if AppModel.isUITest {
+            // The walkthrough can ask for a pretend room, to photograph the card on Home.
+            if ProcessInfo.processInfo.arguments.contains("-nearby") {
+                let endpoint = NWEndpoint.service(name: "Sam #4821", type: PartyNet.service, domain: "local.", interface: nil)
+                nearby = [FoundRoom(name: "Sam #4821", endpoint: endpoint)]
+            }
+            return
+        }
+        guard prefs.usedRooms else { return }
+        let finder = PartyFinder()
+        finder.onRooms = { [weak self] rooms in
+            self?.nearby = rooms
+        }
+        finder.start()
+        homeFinder = finder
+    }
+
+    /// True while Home is looking for rooms.
+    var homeIsWatching: Bool { homeFinder != nil }
+
+    func stopWatchingForRooms() {
+        homeFinder?.stop()
+        homeFinder = nil
+        if !nearby.isEmpty {
+            nearby = []
+        }
+    }
+
+    /// One tap on Home: straight into the room when this phone already has a name and there
+    /// is one room to pick, otherwise to the page that asks.
+    func join(nearby room: FoundRoom) {
+        let only = nearby.count == 1
+        joinParty()
+        guard only, !prefs.myName.isEmpty, !AppModel.isUITest else { return }
+        party?.join(room, as: prefs.myName)
     }
 
     func endParty() {

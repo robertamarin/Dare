@@ -1,3 +1,4 @@
+import Network
 import XCTest
 @testable import Dare
 
@@ -4645,6 +4646,64 @@ final class DareTests: XCTestCase {
         XCTAssertTrue(links[1].sent.contains(.game(2)))
         let decoded = try JSONDecoder().decode(PartyMessage.self, from: JSONEncoder().encode(PartyMessage.game(7)))
         XCTAssertEqual(decoded, .game(7))
+    }
+
+    func testAReactionReachesEveryoneOnceAndCannotFloodTheRoom() throws {
+        let room = PartyRoom(host: "Ann", device: "host", game: .blend, network: false)
+        let links = ["Bo", "Cy"].enumerated().map { item -> WireLink in
+            let link = WireLink()
+            room.addLink(link)
+            link.onMessage?(.hello(name: item.element, device: "phone-\(item.offset)", version: PartyMessage.version))
+            return link
+        }
+        links.forEach { $0.sent = [] }
+
+        // Bo throws one: the host shows it under Bo's name, Cy is told, and Bo is not told twice.
+        links[0].onMessage?(.react("haha"))
+        XCTAssertEqual(room.reactions.map(\.name), ["Bo"])
+        XCTAssertEqual(room.reactions.map(\.kind), ["haha"])
+        XCTAssertTrue(links[1].sent.contains(.reaction(seat: 1, kind: "haha")))
+        XCTAssertFalse(links[0].sent.contains(.reaction(seat: 1, kind: "haha")))
+
+        // Straight away again, and a word that is not on the list: neither counts.
+        links[0].onMessage?(.react("boo"))
+        links[1].onMessage?(.react("not a reaction"))
+        XCTAssertEqual(room.reactions.count, 1)
+
+        // The host's own goes to every phone.
+        room.react("yes")
+        XCTAssertEqual(room.reactions.map(\.name), ["Bo", "Ann"])
+        XCTAssertTrue(links.allSatisfy { $0.sent.contains(.reaction(seat: 0, kind: "yes")) })
+
+        // They clear themselves off the screen.
+        XCTAssertTrue(waitUntil(PartyReaction.life + 2) { room.reactions.isEmpty })
+
+        // Every word has its line, and the messages survive the trip between phones.
+        for kind in PartyReaction.kinds {
+            XCTAssertNotEqual(L("react." + kind), "react." + kind)
+        }
+        for message in [PartyMessage.react("wow"), .reaction(seat: 3, kind: "sus")] {
+            XCTAssertEqual(try JSONDecoder().decode(PartyMessage.self, from: JSONEncoder().encode(message)), message)
+        }
+    }
+
+    func testHomeOnlyLooksForRoomsOnceAPhoneHasUsedOne() throws {
+        // Settings saved before this existed read as "never used a room".
+        let old = try JSONDecoder().decode(Preferences.self, from: Data("{}".utf8))
+        XCTAssertFalse(old.usedRooms)
+        var prefs = Preferences()
+        prefs.usedRooms = true
+        let back = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(prefs))
+        XCTAssertTrue(back.usedRooms)
+
+        // A room's name on the network splits into the host and the number.
+        let found = FoundRoom(name: "Sam #4821", endpoint: .service(name: "Sam #4821", type: PartyNet.service, domain: "local.", interface: nil))
+        XCTAssertEqual(found.host, "Sam")
+        XCTAssertEqual(found.code, "4821")
+
+        // The code that takes a friend to the app can be drawn.
+        XCTAssertNotNil(AppLink.storeCode)
+        XCTAssertTrue(AppLink.store.hasPrefix("https://apps.apple.com/"))
     }
 
     // MARK: Real rooms on the network

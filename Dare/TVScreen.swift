@@ -960,6 +960,10 @@ private struct TVLobby: View {
                 }
             }
             .padding(.top, 8)
+            // Whoever walks in without the app points a camera at the screen.
+            GetAppCode(size: 120, caption: L("tv.getApp"))
+                .frame(maxWidth: 420)
+                .padding(.top, 10)
             Spacer(minLength: 0)
         }
         .padding(30)
