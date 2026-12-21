@@ -6838,6 +6838,33 @@ final class LiveRoomTests: XCTestCase {
         XCTAssertTrue(room.gameVotes.isEmpty)
     }
 
+    func testTheHostHandsTheRoomToAnotherPhone() {
+        let (room, wires) = openRoom(["Bo", "Cy", "Di"])
+        room.handOff(to: 2)
+        XCTAssertEqual(room.handedTo, "Cy")
+        guard case let .promote(game, _)? = wires[1].sent.last else { return XCTFail("Cy gets the room") }
+        XCTAssertEqual(game, PartyGame.mostly.rawValue)
+        XCTAssertEqual(wires[0].sent.last, .moving(host: "Cy"))
+        XCTAssertEqual(wires[2].sent.last, .moving(host: "Cy"))
+        // The new host opens the room, and the others go looking for it.
+        let cy = PartyRoom(guest: "Cy", device: "cy", network: false)
+        cy.hearForTests(.welcome(seat: 2, room: "Ann #1234"))
+        let lines = [NightLine(name: "Ann", points: 7, won: 2, played: 3)]
+        cy.hearForTests(.promote(game: "fishbowl", tonight: lines))
+        XCTAssertEqual(cy.promoted, .fishbowl)
+        XCTAssertEqual(cy.handedTonight, lines)
+        let bo = PartyRoom(guest: "Bo", device: "bo", network: false)
+        bo.hearForTests(.welcome(seat: 1, room: "Ann #1234"))
+        bo.hearForTests(.moving(host: "Cy"))
+        XCTAssertEqual(bo.following, "Cy")
+        XCTAssertEqual(bo.stage, .finding)
+        bo.findAgain()
+        XCTAssertNil(bo.following, "giving up looks for any room again")
+        // Tonight's points come along: two wins and one game finished is seven points.
+        let night = NightStats(carrying: lines)
+        XCTAssertEqual(night.standings, lines)
+    }
+
     func testAGuestTakesAVoteBack() {
         let guest = PartyRoom(guest: "Bo", device: "bo", network: false)
         guest.hearForTests(.welcome(seat: 1, room: "Ann #1234"))

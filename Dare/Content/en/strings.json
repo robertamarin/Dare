@@ -2544,5 +2544,9 @@
   "oneclue.history.by": "{name} guessed",
   "oneclue.history.right": "Got it",
   "oneclue.history.wrong": "Missed",
-  "oneclue.history.pass": "Passed"
+  "oneclue.history.pass": "Passed",
+  "party.makeHost": "Make {name} the host",
+  "party.moving": "Moving to {name}'s phone",
+  "party.moving.detail": "They're the host now. Your phone jumps into their room by itself the moment it shows up.",
+  "party.handHint": "Press and hold a name to make them the host or take them out."
 }

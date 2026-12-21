@@ -526,6 +526,10 @@ enum PartyMessage: Codable, Equatable {
     case tonight([NightLine])
     /// Host to guests: the night is over. Every phone plays the same ending.
     case finale(NightFinale)
+    /// Host to one guest: the room is yours now. Open it on your phone, with tonight's points.
+    case promote(game: String, tonight: [NightLine])
+    /// Host to the other guests: the room is moving to this person's phone. Follow it there.
+    case moving(host: String)
     case bye
     /// The host closed the room.
     case closed
@@ -607,6 +611,14 @@ final class PartyRoom {
     private(set) var tonight: [NightLine] = []
     /// The end of the night, while it is on screen.
     private(set) var finale: NightFinale?
+    /// Guest: the host handed this phone the room. The app opens it here, on this game.
+    private(set) var promoted: PartyGame?
+    /// Guest: tonight's points that come along with the room.
+    private(set) var handedTonight: [NightLine] = []
+    /// Host: the room was handed to this person. The app follows them as a guest.
+    private(set) var handedTo: String?
+    /// Guest: the room is moving to this person's phone. It is joined the moment it shows up.
+    private(set) var following: String?
     /// Host: what each phone voted for, by device id, so a vote follows its phone when seats move.
     @ObservationIgnored private var wanted: [String: PartyGame] = [:]
     /// Host: when each seat was last buzzed.
@@ -780,6 +792,7 @@ final class PartyRoom {
             let finder = PartyFinder()
             finder.onRooms = { [weak self] rooms in
                 self?.found = rooms
+                self?.followIfFound()
             }
             finder.onBlocked = { [weak self] blocked in
                 guard let self = self, self.blocked != blocked else { return }
@@ -1426,6 +1439,35 @@ final class PartyRoom {
         broadcast(.finale(ending))
     }
 
+    // MARK: Handing the room over
+
+    /// Host, in the room: hands the room to another phone. That phone opens it, everyone
+    /// else's phone follows by itself, and this phone joins it as a guest. Tonight's points go too.
+    func handOff(to seat: Int) {
+        guard mode == .host, stage == .lobby, seat > 0, players.indices.contains(seat), let link = links[seat] else { return }
+        let name = players[seat].name
+        link.send(.promote(game: game.rawValue, tonight: tonight))
+        for (other, line) in links where other != seat {
+            line.send(.moving(host: name))
+        }
+        handedTo = name
+    }
+
+    /// Guest: looks for the room that moved, and goes in as soon as it is listed.
+    func follow(_ host: String) {
+        guard mode == .guest else { return }
+        following = host
+        followIfFound()
+    }
+
+    /// The room that moved is the one named after its new host.
+    private func followIfFound() {
+        guard mode == .guest, let host = following, stage == .finding,
+              let room = found.first(where: { $0.name.hasPrefix(host + " #") }) else { return }
+        following = nil
+        join(room, as: myName)
+    }
+
     /// Leaves the ending. On the host it brings every phone back to the room.
     func closeFinale() {
         guard finale != nil else { return }
@@ -1707,6 +1749,7 @@ final class PartyRoom {
         tonight = []
         gameVotes = [:]
         myVote = nil
+        following = nil
         stage = .finding
         finder?.wake()
     }
@@ -1805,6 +1848,20 @@ final class PartyRoom {
             tonight = lines
         case let .finale(ending):
             finale = ending
+        case let .promote(raw, lines):
+            // The old room closes in a moment. This phone opens the new one.
+            retryWork?.cancel()
+            retryWork = nil
+            hostLink?.onClose = nil
+            hostLink?.onMessage = nil
+            hostLink?.close()
+            hostLink = nil
+            joined = nil
+            handedTonight = lines
+            promoted = PartyGame(rawValue: raw) ?? game
+        case let .moving(host):
+            findAgain()
+            follow(host)
         case let .refused(reason):
             refusal = reason
             stage = .refused

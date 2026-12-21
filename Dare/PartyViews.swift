@@ -339,6 +339,14 @@ struct PartyRootView: View {
         .onDisappear {
             Feedback.keepAwake(false)
         }
+        .onChange(of: room.promoted) { _, picked in
+            guard picked != nil else { return }
+            model.takeOverRoom(from: room)
+        }
+        .onChange(of: room.handedTo) { _, name in
+            guard let name = name else { return }
+            model.followRoom(to: name)
+        }
         .onChange(of: room.nudges) { _, count in
             nudged = true
             PartyFX.sound("ding")
@@ -677,7 +685,16 @@ struct PartyRootView: View {
     private var guestStatus: some View {
         switch room.stage {
         case .finding:
-            PartyJoin(room: room)
+            if let host = room.following {
+                PartyStatus(icon: "Icon-radar", title: L("party.moving", ["name": host]), detail: L("party.moving.detail"), busy: true) {
+                    Button(L("party.lost.other")) {
+                        room.findAgain()
+                    }
+                    .buttonStyle(BigButtonStyle.plain)
+                }
+            } else {
+                PartyJoin(room: room)
+            }
         case .connecting:
             PartyStatus(icon: "Icon-radar", title: L("party.connecting"), detail: room.roomName, busy: true) {
                 Button(L("party.lost.other")) {
@@ -1167,6 +1184,12 @@ struct PartyLobby: View {
                             // Host: press and hold a name to take that phone out of the room.
                             playerChip(player)
                                 .contextMenu {
+                                    if player.connected {
+                                        Button(L("party.makeHost", ["name": player.name])) {
+                                            model.tap()
+                                            room.handOff(to: player.id)
+                                        }
+                                    }
                                     Button(L("party.remove", ["name": player.name]), role: .destructive) {
                                         model.tap()
                                         room.remove(seat: player.id)
@@ -1176,6 +1199,11 @@ struct PartyLobby: View {
                             playerChip(player)
                         }
                     }
+                }
+                if room.isHost && room.players.count > 1 {
+                    Text(L("party.handHint"))
+                        .font(Theme.rounded(12.5, .semibold))
+                        .foregroundStyle(.white.opacity(0.6))
                 }
                 if room.isHost {
                     if !room.mostWanted.isEmpty {

@@ -95,7 +95,8 @@ enum DeckTapResult {
 /// The app's state: players, chosen decks, options and the game in progress.
 @Observable
 final class AppModel {
-    static let maxPlayers = 12
+    /// Names on the card for games on this one phone. Big groups are the point.
+    static let maxPlayers = 24
     static let maxNameLength = 14
     static let maxHouseCards = 60
     static let maxHouseCardLength = 140
@@ -732,7 +733,9 @@ final class AppModel {
         if phones {
             openRoom(with: partyGame)
         } else {
-            guard let room = PartyRoom(pass: partyGame, names: prefs.names, content: content, settings: partySettings) else { return }
+            // A game that deals fewer seats takes the first names on the card.
+            let names = Array(prefs.names.prefix(partyGame.maxPlayers))
+            guard partyGame.canPass, let room = PartyRoom(pass: partyGame, names: names, content: content, settings: partySettings) else { return }
             room.setStakes(stakes)
             party = room
             playSound("Start")
@@ -952,6 +955,33 @@ final class AppModel {
     @ObservationIgnored private var roomNightAt = Date.distantPast
     /// This long without a finished game and it is a new night.
     static let nightLength: TimeInterval = 6 * 3600
+
+    /// The host handed this phone the room: it opens the room here, with tonight's points.
+    func takeOverRoom(from old: PartyRoom) {
+        guard let picked = old.promoted else { return }
+        // Everyone else looks for the room under this phone's name in that room.
+        if !old.myName.isEmpty {
+            prefs.myName = old.myName
+        }
+        if roomNight.isEmpty || Date().timeIntervalSince(roomNightAt) > AppModel.nightLength {
+            roomNight = NightStats(carrying: old.handedTonight)
+            roomNightAt = Date()
+        }
+        openRoom(with: picked)
+    }
+
+    /// This phone handed its room to someone else: it follows the room to their phone as a guest.
+    func followRoom(to host: String) {
+        if prefs.myName.isEmpty {
+            prefs.myName = hostName
+        }
+        // A moment for the goodbyes to reach every phone before this room closes.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self = self else { return }
+            self.joinParty()
+            self.party?.follow(host)
+        }
+    }
 
     /// Host: hands out the bonus awards and plays the ending on every phone in the room.
     func endNight() {
@@ -1239,6 +1269,17 @@ struct NightStats: Equatable {
 
     init(started: Date = Date()) {
         self.started = started
+    }
+
+    /// A night picked up from the points another phone sent along when it handed over the room.
+    /// Points are wins times three plus one for each game finished without coming last.
+    init(carrying lines: [NightLine], started: Date = Date()) {
+        self.started = started
+        players = lines.map { line in
+            let stayed = max(0, line.points - line.won * NightStats.winPoints)
+            return NightPlayer(name: line.name, played: line.played, won: line.won, lost: max(0, line.played - line.won - stayed))
+        }
+        games = lines.map(\.played).max() ?? 0
     }
 
     var isEmpty: Bool { players.isEmpty }
