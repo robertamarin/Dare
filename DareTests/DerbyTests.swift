@@ -49,11 +49,12 @@ final class DerbyTests: XCTestCase {
         )
     }
 
-    func testNeedsTwoToTwelvePlayers() {
+    func testSeatsFromTwoUpToAFullRoom() {
         XCTAssertNil(DerbyRules(players: ["Solo"], content: .shared, settings: PartySettings()))
         XCTAssertNotNil(DerbyRules(players: ["Ann", "Bo"], content: .shared, settings: PartySettings()))
-        let thirteen = (1...13).map { "P\($0)" }
-        XCTAssertNil(DerbyRules(players: thirteen, content: .shared, settings: PartySettings()))
+        let full = (1...PartyGame.roomSize).map { "P\($0)" }
+        XCTAssertNotNil(DerbyRules(players: full, content: .shared, settings: PartySettings()))
+        XCTAssertNil(DerbyRules(players: full + ["One more"], content: .shared, settings: PartySettings()))
         let rules = DerbyRules(players: ["Ann", "Bo"], content: .shared, settings: PartySettings())
         XCTAssertEqual(rules?.game, .derby)
     }
