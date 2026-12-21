@@ -626,6 +626,48 @@ final class CardGameShots: XCTestCase {
     }
 
     /// Most Likely To with a full room: eighteen names to vote between, and a long count.
+    /// The timer choice in the room, then Pause and Keep playing in the middle of a game.
+    func testPauseAndTimer() {
+        app.terminate()
+        app.launchArguments += ["-crowd", "5"]
+        app.launch()
+        shotCount = 2200
+        ensurePlayers()
+        let join = app.buttons["home-join"]
+        reveal(join)
+        guard join.waitForExistence(timeout: 5), join.isHittable else { return }
+        join.tap()
+        guard there("join-host", 6), tapIf("join-host") else { return }
+        let go = app.buttons["party-start"]
+        guard go.waitForExistence(timeout: 6) else { return }
+        pause(3)
+        guard tapIf("pick-punch") else { return }
+        let longer = app.buttons["timer-15"]
+        reveal(longer)
+        guard longer.waitForExistence(timeout: 4) else {
+            shot("timer-missing")
+            return
+        }
+        longer.tap()
+        pause()
+        shot("timer-longer")
+        guard go.isEnabled else { return }
+        go.tap()
+        pause(1.5)
+        tapIf("party-intro-go", 4)
+        pause(3)
+        shot("timer-game")
+        guard tapIf("party-pause", 6) else {
+            shot("pause-missing")
+            return
+        }
+        pause()
+        shot("paused")
+        guard tapIf("party-resume", 4) else { return }
+        pause()
+        shot("resumed")
+    }
+
     func testCrowdMostLikely() {
         app.terminate()
         app.launchArguments += ["-crowd", "17"]

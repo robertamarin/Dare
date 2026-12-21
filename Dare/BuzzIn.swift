@@ -153,7 +153,11 @@ final class BuzzRules: PartyRules {
     private(set) var number = 0
     private var question: TriviaQuestion
     private var order: [Int] = [0, 1, 2, 3]
-    private var askedAt = Date()
+    private var askedAt = PartyClock.now()
+    /// Seconds to answer, at the host's chosen pace.
+    private var limit: Int {
+        PartyTimer.always(BuzzRules.timeLimit)
+    }
     private var asks = 0
     private var picks: [Int: (answer: Int, time: Double, double: Bool)] = [:]
     private var usedDouble: Set<Int> = []
@@ -231,7 +235,7 @@ final class BuzzRules: PartyRules {
         picks = [:]
         gained = [:]
         broke = [:]
-        askedAt = Date()
+        askedAt = PartyClock.now()
         phase = .question
     }
 
@@ -268,9 +272,9 @@ final class BuzzRules: PartyRules {
         switch action {
         case let .answer(index, double):
             guard phase == .question, seats.contains(seat), picks[seat] == nil, (0..<4).contains(index) else { return }
-            let time = max(0, Date().timeIntervalSince(askedAt))
+            let time = max(0, PartyClock.now().timeIntervalSince(askedAt))
             // A little grace for the trip across the room.
-            guard !timed || time <= Double(BuzzRules.timeLimit) + 1.5 else { return }
+            guard !timed || time <= Double(limit) + 1.5 else { return }
             let doubling = double && !usedDouble.contains(seat)
             if doubling {
                 usedDouble.insert(seat)
@@ -278,7 +282,7 @@ final class BuzzRules: PartyRules {
             picks[seat] = (answer: index, time: time, double: doubling)
             moveOnIfReady()
         case .timeUp:
-            guard host, timed, phase == .question, Date().timeIntervalSince(askedAt) >= Double(BuzzRules.timeLimit) - 1 else { return }
+            guard host, timed, phase == .question, PartyClock.now().timeIntervalSince(askedAt) >= Double(limit) - 1 else { return }
             score()
         case .next:
             guard host, phase == .reveal else { return }
@@ -396,7 +400,7 @@ final class BuzzRules: PartyRules {
         let rightPicks = picks.filter { open && $0.value.answer == correct }
         let first = open && timed ? rightPicks.min { $0.value.time < $1.value.time } : nil
         // Tenths of a second, so the view only changes when there is something new to send.
-        let elapsed = phase == .question ? (max(0, Date().timeIntervalSince(askedAt)) * 10).rounded(.down) / 10 : 0
+        let elapsed = phase == .question ? (max(0, PartyClock.now().timeIntervalSince(askedAt)) * 10).rounded(.down) / 10 : 0
         let lockedIn = phase == .question ? picks.sorted { $0.value.time < $1.value.time }.map { players[$0.key] } : []
         return View(
             phase: phase,
@@ -408,7 +412,7 @@ final class BuzzRules: PartyRules {
             question: question.q,
             answers: shown,
             category: question.cat,
-            timeLimit: timed ? BuzzRules.timeLimit : 0,
+            timeLimit: timed ? limit : 0,
             elapsed: elapsed,
             waitingFor: seats.filter { isWaiting(for: $0) }.map { players[$0] },
             lockedIn: lockedIn,
@@ -482,23 +486,22 @@ struct BuzzScreen: View {
         )
         .onAppear {
             // A phone that joins or rejoins mid-question picks up the clock where it is.
-            askedAt = Date().addingTimeInterval(-view.elapsed)
+            askedAt = PartyClock.now().addingTimeInterval(-view.elapsed)
         }
         .onChange(of: view.asks ?? view.number) { _, _ in
             double = false
             boardScores = false
-            askedAt = Date().addingTimeInterval(-view.elapsed)
+            askedAt = PartyClock.now().addingTimeInterval(-view.elapsed)
             if view.phase == .question && ctx.seat >= 0 && view.myAnswer == nil && !onTV {
                 PartyFX.sound(view.finale ? "reveal" : "whoosh")
                 PartyFX.tap()
             }
         }
-        .task(id: view.asks ?? view.number) {
+        .partyTask(id: "buzz-\(view.asks ?? view.number)") {
             // The host's phone calls time when the clock runs out.
             guard ctx.isHost, !onTV, view.timeLimit > 0, view.phase == .question else { return }
             let left = max(0, Double(view.timeLimit) - view.elapsed) + 0.3
-            try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000))
-            if !Task.isCancelled {
+            if await PartyClock.shared.wait("buzz-\(view.asks ?? view.number)", seconds: left) {
                 send(.timeUp)
             }
         }
@@ -1002,7 +1005,7 @@ private struct BuzzBigClock: View {
     var body: some View {
         let total = Double(max(1, limit))
         TimelineView(.periodic(from: .now, by: 0.1)) { timeline in
-            let left = max(0, min(total, total - timeline.date.timeIntervalSince(startedAt)))
+            let left = max(0, min(total, total - PartyClock.shared.time(timeline.date).timeIntervalSince(startedAt)))
             let share = left / total
             ZStack {
                 Circle()

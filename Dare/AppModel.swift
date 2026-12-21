@@ -23,6 +23,8 @@ struct Preferences: Codable, Equatable {
     var deviceID = UUID().uuidString
     /// Blend In's Undercover mode, remembered for next time.
     var undercover = false
+    /// How long the party game clocks run, as a share of the normal time: 0 for no timer.
+    var timer = 1.0
     /// The game modes ("strikes", "fingers", "chat") whose how to play sheet has already opened by itself.
     var seenHowTo: [String] = []
     /// The games played lately, newest first, for the Play again shelf on Home.
@@ -66,6 +68,7 @@ struct Preferences: Codable, Equatable {
         myName = (try? values.decodeIfPresent(String.self, forKey: .myName)) ?? ""
         deviceID = (try? values.decodeIfPresent(String.self, forKey: .deviceID)) ?? UUID().uuidString
         undercover = (try? values.decodeIfPresent(Bool.self, forKey: .undercover)) ?? false
+        timer = (try? values.decodeIfPresent(Double.self, forKey: .timer)) ?? 1
         seenHowTo = (try? values.decodeIfPresent([String].self, forKey: .seenHowTo)) ?? []
         recent = (try? values.decodeIfPresent([String].self, forKey: .recent)) ?? []
         // Settings saved before the welcome pages existed: a phone with names or finished games
@@ -739,7 +742,7 @@ final class AppModel {
     }
 
     var partySettings: PartySettings {
-        PartySettings(undercover: prefs.undercover, wild: wildShare)
+        PartySettings(undercover: prefs.undercover, wild: wildShare, timer: prefs.timer)
     }
 
     /// How much grown-up content the party games mix in at this heat. None until

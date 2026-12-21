@@ -276,6 +276,12 @@ struct PartyRootView: View {
                 .padColumn(PartyPageWidth.wide)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .transition(.opacity)
+                .overlay {
+                    if room.held && room.isPlaying {
+                        PartyHoldCover(room: room)
+                            .transition(.opacity)
+                    }
+                }
         }
         .overlay(alignment: .top) {
             if showReactions && canReact {
@@ -297,6 +303,7 @@ struct PartyRootView: View {
         }
         .animation(.easeInOut(duration: 0.2), value: room.stage)
         .animation(.easeInOut(duration: 0.2), value: handed)
+        .animation(.easeInOut(duration: 0.25), value: room.held)
         .onAppear {
             Feedback.keepAwake(true)
         }
@@ -340,6 +347,21 @@ struct PartyRootView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(L("party.exit"))
             .accessibilityIdentifier("party-exit")
+            if room.mode == .host && room.isPlaying {
+                // The host can stop every clock in the room, and start them again.
+                Button {
+                    model.tap()
+                    room.hold(!room.held)
+                } label: {
+                    Glyph(room.held ? "play" : "pause", size: 16)
+                        .foregroundStyle(room.held ? Theme.ink : .white)
+                        .frame(width: 44, height: 40)
+                        .stickerCapsule(room.held ? Theme.gold : Theme.surface2)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L(room.held ? "party.hold.resume" : "party.hold"))
+                .accessibilityIdentifier("party-pause")
+            }
             Spacer(minLength: 0)
             // Small and tidy: the stakes are a flame you tap to read, the room is just a head count.
             if room.lagging && room.stage == .playing {
@@ -1038,6 +1060,10 @@ struct PartyLobby: View {
                             }
                         }
                     }
+                    if PartyTimer.hasClock(room.game) {
+                        PartySection(L("party.timer"))
+                        timerPicker
+                    }
                     PartySection(L("home.heat"))
                     HeatPicker(heat: model.prefs.heat) { heat in
                         if model.setHeat(heat) == .needsAgeCheck {
@@ -1171,6 +1197,56 @@ struct PartyLobby: View {
         ))
     }
 
+    /// How long the clocks run in the game picked, or no clock at all. A game whose clock is
+    /// the game (Fishbowl, Cheat) can run longer but never without one.
+    private var timerPicker: some View {
+        let needsClock = PartyTimer.needsClock(room.game)
+        let choices = PartyTimer.choices.filter { $0 > 0 || !needsClock }
+        let current = needsClock && room.settings.timer <= 0 ? 1 : room.settings.timer
+        let note: String
+        if needsClock {
+            note = L("party.timer.note.needs")
+        } else if current <= 0 {
+            note = L("party.timer.note.off")
+        } else if current < 1.25 {
+            note = L("party.timer.note.normal")
+        } else if current < 1.75 {
+            note = L("party.timer.note.longer")
+        } else {
+            note = L("party.timer.note.longest")
+        }
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                ForEach(choices, id: \.self) { pace in
+                    let on = abs(current - pace) < 0.01
+                    Button {
+                        model.tap()
+                        room.settings.timer = pace
+                        model.prefs.timer = pace
+                    } label: {
+                        Text(PartyTimer.title(pace))
+                            .font(Theme.rounded(14, .black))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .foregroundStyle(on ? Theme.ink : .white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 42)
+                            .stickerCapsule(on ? Theme.gold : Theme.surface2)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                    .accessibilityIdentifier("timer-" + String(Int(pace * 10)))
+                }
+            }
+            Text(note)
+                .font(Theme.rounded(13, .semibold))
+                .foregroundStyle(.white)
+                .opacity(0.8)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.bottom, 4)
+    }
+
     /// `even` gives every row the same height, for the iPad's grid of games.
     private func gameRow(_ game: PartyGame, even: Bool = false) -> some View {
         let picked = room.game == game
@@ -1236,6 +1312,51 @@ struct PartyLobby: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
         .background(Theme.backgroundDeep.opacity(0.9).ignoresSafeArea())
+    }
+}
+
+/// What every phone shows while the host has the game paused. The game stays put behind it,
+/// and every clock stands still until the host picks it back up.
+struct PartyHoldCover: View {
+    @Environment(AppModel.self) private var model
+    let room: PartyRoom
+
+    var body: some View {
+        ZStack {
+            Theme.backgroundDeep.opacity(0.95)
+                .ignoresSafeArea()
+            VStack(spacing: 16) {
+                Glyph("pause", size: 50)
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 104, height: 104)
+                    .background(StickerPlate(shape: Circle(), fill: AnyShapeStyle(Theme.gold), depth: 5, line: 3))
+                    .partyPop()
+                Text(L("party.hold.title"))
+                    .font(Theme.rounded(34, .black))
+                Text(room.isHost ? L("party.hold.host") : L("party.hold.guest", ["name": room.name(0)]))
+                    .font(Theme.rounded(17, .bold))
+                    .multilineTextAlignment(.center)
+                    .opacity(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
+                if room.isHost {
+                    Button {
+                        model.tap()
+                        room.hold(false)
+                    } label: {
+                        Label(L("party.hold.resume"), glyph: "play")
+                    }
+                    .buttonStyle(BigButtonStyle.color(room.game.accent))
+                    .accessibilityIdentifier("party-resume")
+                    .padding(.top, 8)
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(28)
+        }
+        // Taps stop here: nothing in the game moves while it is paused.
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("party-paused")
     }
 }
 

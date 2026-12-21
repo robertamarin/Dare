@@ -90,6 +90,8 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
 
     func makeRules(players: [String], content: ContentStore, settings: PartySettings = PartySettings()) -> PartyRules? {
         let share = settings.wild
+        // One phone passed around has no clocks anyway; on everyone's phones the host picked how long they run.
+        PartyTimer.pace = settings.onePhone ? 1 : settings.timer
         switch self {
         case .blend:
             let file = content.partyFile("blend", as: BlendFile.self)
@@ -117,7 +119,7 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
             return BuzzRules(
                 players: players,
                 questions: WildMix.mix(file?.questions ?? [], file?.wild, share: share),
-                timed: !settings.onePhone,
+                timed: !settings.onePhone && PartyTimer.pace > 0,
                 questionsPerGame: BuzzRules.questionCount(players: players.count, onePhone: settings.onePhone)
             )
         case .fib:
@@ -129,6 +131,7 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
             return FishbowlRules(
                 players: players,
                 words: WildMix.mix(file?.words ?? [], file?.wild, share: share),
+                seconds: settings.onePhone ? FishbowlRules.turnSeconds : PartyTimer.always(FishbowlRules.turnSeconds),
                 waitsForPhones: !settings.onePhone
             )
         case .kings:
@@ -216,11 +219,14 @@ struct PartySettings: Codable, Equatable {
     var onePhone = false
     /// How much of the grown-up ("wild") content to mix in: 0 for none, 1 for nothing else.
     var wild = 0.0
+    /// How long the clocks run, as a share of the normal time: 0 for no timer. See `PartyTimer`.
+    var timer = 1.0
 
-    init(undercover: Bool = false, onePhone: Bool = false, wild: Double = 0) {
+    init(undercover: Bool = false, onePhone: Bool = false, wild: Double = 0, timer: Double = 1) {
         self.undercover = undercover
         self.onePhone = onePhone
         self.wild = wild
+        self.timer = timer
     }
 
     // Field by field, so a phone on an older version can still read the room.
@@ -229,6 +235,7 @@ struct PartySettings: Codable, Equatable {
         undercover = (try? values.decodeIfPresent(Bool.self, forKey: .undercover)) ?? false
         onePhone = (try? values.decodeIfPresent(Bool.self, forKey: .onePhone)) ?? false
         wild = (try? values.decodeIfPresent(Double.self, forKey: .wild)) ?? 0
+        timer = (try? values.decodeIfPresent(Double.self, forKey: .timer)) ?? 1
     }
 }
 
@@ -372,6 +379,9 @@ enum PartyMessage: Codable, Equatable {
     case react(String)
     /// Host to guests: somebody's reaction, to show on every screen.
     case reaction(seat: Int, kind: String)
+    /// Host to guests: the game is paused (true) or back on (false). Every clock stands still
+    /// while it is paused. A phone too old to know this message skips it.
+    case hold(Bool)
     case bye
     /// The host closed the room.
     case closed
@@ -437,6 +447,8 @@ final class PartyRoom {
     private(set) var lagging = false
     /// The reactions floating up the screen right now.
     private(set) var reactions: [PartyReaction] = []
+    /// The host paused the game: every phone shows it, and every clock stands still.
+    private(set) var held = false
     @ObservationIgnored private var reactionCount = 0
     /// When each seat last threw one: the host's guard against a flood.
     @ObservationIgnored private var lastReaction: [Int: Date] = [:]
@@ -561,6 +573,7 @@ final class PartyRoom {
         self.device = ""
         self.players = names.enumerated().map { PartyPlayer(id: $0.offset, name: $0.element) }
         self.rules = rules
+        PartyClock.shared.reset()
         refresh()
     }
 
@@ -577,6 +590,7 @@ final class PartyRoom {
         let code = String(Int.random(in: 1000...9999))
         self.roomName = name + " #" + code
         self.network = network
+        PartyClock.shared.reset()
         if network {
             openServer()
         }
@@ -592,6 +606,7 @@ final class PartyRoom {
         self.content = content
         self.device = device
         self.network = network
+        PartyClock.shared.reset()
         if network {
             let finder = PartyFinder()
             finder.onRooms = { [weak self] rooms in
@@ -827,6 +842,15 @@ final class PartyRoom {
         players.count > game.maxPlayers
     }
 
+    /// Host: pauses the game on every phone, or picks it back up. Every clock stands still
+    /// while it is paused and carries on with the time it had left.
+    func hold(_ on: Bool) {
+        guard mode == .host, stage == .playing, on != held else { return }
+        held = on
+        PartyClock.shared.hold(on)
+        broadcast(.hold(on))
+    }
+
     func start() {
         guard canStart, let rules = game.makeRules(players: players.map(\.name), content: content, settings: settings) else { return }
         self.rules = rules
@@ -838,6 +862,8 @@ final class PartyRoom {
         benchedSeats = []
         gameNumber += 1
         broadcast(.game(gameNumber))
+        held = false
+        PartyClock.shared.reset()
         setForfeit("")
         // A phone that blinked out just as the game started is dealt in. The game stops
         // waiting for it only if it stays gone.
@@ -868,6 +894,8 @@ final class PartyRoom {
         guard mode == .host else { return }
         rules = nil
         stage = .lobby
+        held = false
+        PartyClock.shared.hold(false)
         forgetDrops()
         removedSeats = []
         benchedDevices = []
@@ -986,6 +1014,9 @@ final class PartyRoom {
             link.send(.stakes(stakes))
             if !forfeit.isEmpty {
                 link.send(.forfeit(forfeit))
+            }
+            if held {
+                link.send(.hold(true))
             }
             sendRoster()
             if let rules = rules {
@@ -1403,7 +1434,12 @@ final class PartyRoom {
                 gameNumber = number
                 pending = []
                 lagging = false
+                held = false
+                PartyClock.shared.reset()
             }
+        case let .hold(on):
+            held = on
+            PartyClock.shared.hold(on)
         case let .ack(id):
             pending.removeAll { $0.id <= id }
             if pending.isEmpty {
@@ -1426,6 +1462,8 @@ final class PartyRoom {
             pending = []
             lagging = false
             stage = .lobby
+            held = false
+            PartyClock.shared.hold(false)
         case let .watching(raw):
             game = PartyGame(rawValue: raw) ?? game
             stage = .watching

@@ -4659,6 +4659,77 @@ final class DareTests: XCTestCase {
         XCTAssertEqual(decoded, .game(7))
     }
 
+    func testTheHostCanPauseEveryClockAndPickTheTimer() throws {
+        defer { PartyTimer.pace = 1 }
+        // The timer the host picks sets every clock in the game.
+        PartyTimer.pace = 1.5
+        XCTAssertEqual(PartyTimer.seconds(30), 45)
+        XCTAssertEqual(PartyTimer.always(10), 15)
+        PartyTimer.pace = 0
+        XCTAssertEqual(PartyTimer.seconds(30), 0, "no timer means no clock")
+        XCTAssertEqual(PartyTimer.always(10), 10, "a game that needs its clock keeps the normal one")
+        XCTAssertTrue(PartyTimer.needsClock(.fishbowl))
+        XCTAssertFalse(PartyTimer.hasClock(.kings))
+
+        let room = PartyRoom(host: "Ann", device: "host", game: .mostly, network: false)
+        let guests = ["Bo", "Cy", "Di"]
+        let links = guests.map { _ in WireLink() }
+        for (index, link) in links.enumerated() {
+            room.addLink(link)
+            link.onMessage?(.hello(name: guests[index], device: "phone-\(index)", version: PartyMessage.version))
+        }
+        room.settings.timer = 0
+        room.start()
+        let untimed = try XCTUnwrap(room.views[0].flatMap { PartyCoder.decode(MostlyRules.View.self, $0) })
+        XCTAssertEqual(untimed.timeLimit, 0, "no timer: the vote waits for the room")
+        room.backToLobby()
+        room.settings.timer = 2
+        room.start()
+        let long = try XCTUnwrap(room.views[0].flatMap { PartyCoder.decode(MostlyRules.View.self, $0) })
+        XCTAssertEqual(long.timeLimit, MostlyRules.voteSeconds * 2)
+
+        // Pause: every phone hears it, and the room's clock stands still.
+        room.hold(true)
+        XCTAssertTrue(room.held)
+        XCTAssertTrue(PartyClock.shared.held)
+        XCTAssertTrue(links.allSatisfy { $0.sent.last == .hold(true) })
+        let clock = PartyClock.shared
+        let soon = clock.time(Date().addingTimeInterval(30))
+        let later = clock.time(Date().addingTimeInterval(90))
+        XCTAssertEqual(later.timeIntervalSince(soon), 0, accuracy: 0.01)
+        // A phone that walks in while it is paused sees it paused too.
+        let late = WireLink()
+        room.addLink(late)
+        late.onMessage?(.hello(name: "Ed", device: "phone-9", version: PartyMessage.version))
+        XCTAssertTrue(late.sent.contains(.hold(true)))
+        // Picked back up: the clock runs again.
+        room.hold(false)
+        XCTAssertFalse(clock.held)
+        XCTAssertTrue(links.allSatisfy { $0.sent.contains(.hold(false)) })
+        let running = clock.time(Date().addingTimeInterval(30))
+        XCTAssertEqual(running.timeIntervalSince(clock.time()), 30, accuracy: 0.5)
+
+        // Back in the room, nothing stays paused.
+        room.hold(true)
+        room.backToLobby()
+        XCTAssertFalse(room.held)
+        XCTAssertFalse(clock.held)
+        let decoded = try JSONDecoder().decode(PartyMessage.self, from: JSONEncoder().encode(PartyMessage.hold(true)))
+        XCTAssertEqual(decoded, .hold(true))
+    }
+
+    func testACountdownPickedUpAfterAPauseKeepsTheTimeItHadLeft() async throws {
+        let clock = PartyClock()
+        let end = clock.end("vote-1", seconds: 0.4)
+        XCTAssertEqual(clock.end("vote-1", seconds: 99), end, "a countdown keeps the end it started with")
+        clock.hold(true)
+        let whilePaused = await clock.wait(until: end)
+        XCTAssertFalse(whilePaused, "nothing runs out while the game is paused")
+        clock.hold(false)
+        let after = await clock.wait(until: end)
+        XCTAssertTrue(after)
+    }
+
     func testAReactionReachesEveryoneOnceAndCannotFloodTheRoom() throws {
         let room = PartyRoom(host: "Ann", device: "host", game: .blend, network: false)
         let links = ["Bo", "Cy"].enumerated().map { item -> WireLink in

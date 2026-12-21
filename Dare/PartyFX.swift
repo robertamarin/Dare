@@ -632,9 +632,133 @@ struct HostBubbleTail: Shape {
 
 // MARK: Clock
 
+/// How long the clocks run, picked by the host in the lobby.
+enum PartyTimer {
+    /// The choices, as a share of the normal time. Zero is no timer at all.
+    static let choices: [Double] = [0, 1, 1.5, 2]
+    /// The host's choice for the game being dealt. Only the host's rules read it.
+    static var pace: Double = 1
+
+    /// `seconds` at the chosen pace, or zero when the host picked no timer.
+    static func seconds(_ seconds: Int) -> Int {
+        guard pace > 0 else { return 0 }
+        return max(5, Int((Double(seconds) * pace).rounded()))
+    }
+
+    /// For a clock the game can't do without: longer when the host asked for more time,
+    /// the normal length when they asked for none.
+    static func always(_ seconds: Int) -> Int {
+        Int((Double(seconds) * max(1, pace)).rounded())
+    }
+
+    /// Games with a clock on everyone's phone.
+    static func hasClock(_ game: PartyGame) -> Bool {
+        switch game {
+        case .blend, .night, .links, .punch, .whosaid, .doodle, .vibe, .buzz, .fib, .fishbowl, .cheat, .mostly: return true
+        case .kings, .spoons, .derby, .bus, .sync: return false
+        }
+    }
+
+    /// Games where the clock is the game, so they keep one even when the host picked no timer.
+    static func needsClock(_ game: PartyGame) -> Bool {
+        game == .fishbowl || game == .cheat
+    }
+
+    /// "No timer", "Normal", "Longer", "Extra long".
+    static func title(_ pace: Double) -> String {
+        if pace <= 0 { return L("party.timer.off") }
+        if pace < 1.25 { return L("party.timer.normal") }
+        if pace < 1.75 { return L("party.timer.longer") }
+        return L("party.timer.longest")
+    }
+}
+
+/// The room's clock. It keeps time like any clock, except that it stands still while the
+/// host has the game paused, so every countdown picks up where it stopped. Timed screens
+/// and the games' rules read the time from here instead of from `Date()`.
+@Observable
+final class PartyClock {
+    static let shared = PartyClock()
+
+    /// True while the host has the game paused.
+    private(set) var held = false
+    /// Goes up each time the game is paused or picked back up, so a countdown that was
+    /// waiting starts again with the time it had left.
+    private(set) var generation = 0
+    @ObservationIgnored private var heldTotal: TimeInterval = 0
+    @ObservationIgnored private var heldSince: Date?
+    /// When each running countdown runs out, on this clock.
+    @ObservationIgnored private var ends: [String: Date] = [:]
+
+    /// The time on the room's clock.
+    static func now() -> Date {
+        shared.time()
+    }
+
+    /// The room's time at the given moment: the real time less every second spent paused.
+    func time(_ wall: Date = Date()) -> Date {
+        let frozen = heldSince.map { max(0, wall.timeIntervalSince($0)) } ?? 0
+        return wall.addingTimeInterval(-(heldTotal + frozen))
+    }
+
+    /// Pauses the game, or picks it back up.
+    func hold(_ on: Bool) {
+        guard on != held else { return }
+        if on {
+            heldSince = Date()
+        } else if let since = heldSince {
+            heldTotal += max(0, Date().timeIntervalSince(since))
+            heldSince = nil
+        }
+        held = on
+        generation += 1
+    }
+
+    /// A new game: nothing paused, and no countdown carries over.
+    func reset() {
+        ends = [:]
+        hold(false)
+    }
+
+    /// When the countdown named `key` runs out, on the room's clock. The first ask sets it,
+    /// `seconds` from now; later asks get the same answer, so a countdown picked up after a pause
+    /// carries on from where it stopped. A key whose countdown ran out a while ago starts afresh.
+    func end(_ key: String, seconds: Double) -> Date {
+        let now = time()
+        if let end = ends[key], now.timeIntervalSince(end) < PartyClock.forgetAfter {
+            return end
+        }
+        let end = now.addingTimeInterval(max(0, seconds))
+        ends[key] = end
+        return end
+    }
+
+    /// Sleeps until `end` on the room's clock. True when it comes. False straight away while the
+    /// game is paused, or when the wait is cancelled (the step moved on, or the game was paused).
+    @MainActor
+    func wait(until end: Date) async -> Bool {
+        guard !held else { return false }
+        let left = end.timeIntervalSince(time())
+        if left > 0 {
+            try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000))
+        }
+        return !Task.isCancelled && !held
+    }
+
+    /// Waits out the countdown named `key`. See `end(_:seconds:)`.
+    @MainActor
+    func wait(_ key: String, seconds: Double) async -> Bool {
+        await wait(until: end(key, seconds: seconds))
+    }
+
+    /// Seconds after a countdown runs out before its name can start a new one.
+    static let forgetAfter: TimeInterval = 20
+}
+
 /// The shared countdown bar for any timed step: a number and a bar that turns red near the end.
-/// Each screen keeps its own start time (reset when the step changes) so phones with slightly
-/// different clocks still agree. Pair it with `.partyClock` to act when time runs out.
+/// Each screen keeps its own start time on the room's clock (reset when the step changes) so
+/// phones with slightly different clocks still agree. Pair it with `.partyClock` to act when
+/// time runs out. It stands still while the game is paused.
 struct PartyClockBar: View {
     let limit: Int
     let startedAt: Date
@@ -643,7 +767,7 @@ struct PartyClockBar: View {
     var body: some View {
         let total = Double(max(1, limit))
         TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
-            let left = max(0, total - timeline.date.timeIntervalSince(startedAt))
+            let left = max(0, total - PartyClock.shared.time(timeline.date).timeIntervalSince(startedAt))
             let share = left / total
             HStack(spacing: 10) {
                 Glyph("timer", size: 19)
@@ -672,14 +796,40 @@ struct PartyClockBar: View {
 }
 
 extension View {
-    /// Runs `expired` once when `seconds` have passed since the step identified by `key` began.
-    /// A new key (the next step, or time added) restarts it. Does nothing when `seconds` is zero.
+    /// Runs `expired` once when `seconds` have passed since the step identified by `key` began,
+    /// not counting time paused. A new key (the next step, or time added) restarts it.
+    /// Does nothing when `seconds` is zero.
     func partyClock(key: String, seconds: Int, expired: @escaping () -> Void) -> some View {
-        task(id: key) {
-            guard seconds > 0 else { return }
-            try? await Task.sleep(for: .seconds(seconds))
-            guard !Task.isCancelled else { return }
+        modifier(PartyClockTask(key: key, seconds: seconds, expired: expired))
+    }
+
+    /// Like `task(id:)`, but it starts over when the game is paused or picked back up. Pair it
+    /// with `PartyClock.wait` so a countdown carries on from where it stopped.
+    func partyTask(id: String, _ work: @escaping @MainActor () async -> Void) -> some View {
+        modifier(PartyTaskRunner(id: id, work: work))
+    }
+}
+
+private struct PartyClockTask: ViewModifier {
+    let key: String
+    let seconds: Int
+    let expired: () -> Void
+
+    func body(content: Content) -> some View {
+        content.partyTask(id: key) {
+            guard seconds > 0, await PartyClock.shared.wait(key, seconds: Double(seconds)) else { return }
             expired()
+        }
+    }
+}
+
+private struct PartyTaskRunner: ViewModifier {
+    let id: String
+    let work: @MainActor () async -> Void
+
+    func body(content: Content) -> some View {
+        content.task(id: id + "#" + String(PartyClock.shared.generation)) {
+            await work()
         }
     }
 }

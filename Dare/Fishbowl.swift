@@ -153,7 +153,7 @@ final class FishbowlRules: PartyRules {
     private(set) var current: Int?
     private(set) var draw = 0
     private(set) var turnNumber = 0
-    private var turnStarted = Date()
+    private var turnStarted = PartyClock.now()
     /// Seconds in the turn being played.
     private(set) var turnLimit: Int
     /// Seconds the clue giver carries into the next round after emptying the bowl.
@@ -312,7 +312,7 @@ final class FishbowlRules: PartyRules {
     private func pauseTurn() {
         guard phase == .turn, !paused else { return }
         if turnLimit > 0 {
-            let left = Double(turnLimit) - Date().timeIntervalSince(turnStarted)
+            let left = Double(turnLimit) - PartyClock.now().timeIntervalSince(turnStarted)
             pausedLeft = max(FishbowlRules.minResume, Int(left.rounded(.up)))
         } else {
             pausedLeft = 0
@@ -326,7 +326,7 @@ final class FishbowlRules: PartyRules {
         guard phase == .turn, paused else { return }
         paused = false
         turnLimit = pausedLeft
-        turnStarted = Date()
+        turnStarted = PartyClock.now()
         clock += 1
     }
 
@@ -380,7 +380,7 @@ final class FishbowlRules: PartyRules {
             drawSlip()
         case let .timeUp(number):
             guard phase == .turn, !paused, number == turnNumber, seat == giver || host,
-                  Date().timeIntervalSince(turnStarted) >= Double(turnLimit) - 1 else { return }
+                  PartyClock.now().timeIntervalSince(turnStarted) >= Double(turnLimit) - 1 else { return }
             endTurn()
         case .again:
             guard host, phase == .over else { return }
@@ -529,7 +529,7 @@ final class FishbowlRules: PartyRules {
     private func startTurn() {
         buzzer = nil
         turnNumber += 1
-        turnStarted = Date()
+        turnStarted = PartyClock.now()
         turnLimit = carry ?? turnSeconds
         carry = nil
         paused = false
@@ -613,7 +613,7 @@ final class FishbowlRules: PartyRules {
     private func endRound() {
         recap = turnRecap(emptied: true)
         current = nil
-        let left = turnLimit > 0 ? Double(turnLimit) - Date().timeIntervalSince(turnStarted) : 0
+        let left = turnLimit > 0 ? Double(turnLimit) - PartyClock.now().timeIntervalSince(turnStarted) : 0
         if round >= FishbowlRules.rounds {
             nextGiver[turnTeam.rawValue] += 1
             finish()
@@ -760,7 +760,7 @@ struct FishbowlScreen: View {
     /// next slip arrives, so one tap is one answer and the clue giver can see it went.
     @State private var answered: Int?
     /// When this phone saw the turn start, for the countdown.
-    @State private var startedAt = Date()
+    @State private var startedAt = PartyClock.now()
     @FocusState private var typing: Bool
     @Environment(\.partyOnTV) private var onTV
 
@@ -783,11 +783,11 @@ struct FishbowlScreen: View {
         }
         .partySuspense(view.phase == .over ? "over\(view.turnNumber)" : nil, game: .fishbowl, title: L("fishbowl.suspense"))
         .onChange(of: view.turnNumber) { _, _ in
-            startedAt = Date()
+            startedAt = PartyClock.now()
         }
         .onChange(of: view.clock) { _, _ in
             // A turn carrying on after a pause counts down from the seconds it had left.
-            startedAt = Date()
+            startedAt = PartyClock.now()
         }
         .onChange(of: view.phase) { _, now in
             if now == .fill {
@@ -801,7 +801,7 @@ struct FishbowlScreen: View {
             PartyFX.sound("reveal")
             PartyFX.cheer()
         }
-        .task(id: clockKey) {
+        .partyTask(id: clockKey) {
             await runClock()
         }
     }
@@ -823,7 +823,7 @@ struct FishbowlScreen: View {
     }
 
     private func secondsLeft(at date: Date) -> Int {
-        let left = Double(view.timeLimit) - date.timeIntervalSince(startedAt)
+        let left = Double(view.timeLimit) - PartyClock.shared.time(date).timeIntervalSince(startedAt)
         return max(0, Int(left.rounded(.up)))
     }
 
@@ -850,19 +850,18 @@ struct FishbowlScreen: View {
         let limit = view.timeLimit
         let turn = view.turnNumber
         let giver = view.isGiver
-        guard giver || ctx.isHost else { return }
-        var second = 0
-        while second < limit {
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
-            if Task.isCancelled { return }
-            second += 1
-            let left = limit - second
+        guard giver || ctx.isHost, !PartyClock.shared.held else { return }
+        // Counted on the room's clock, so a turn picked up after a pause has the seconds it had left.
+        let end = PartyClock.shared.end("fishbowl-" + clockKey, seconds: Double(limit))
+        var left = Int(end.timeIntervalSince(PartyClock.now()).rounded(.up))
+        while left > 0 {
+            guard await PartyClock.shared.wait(until: end.addingTimeInterval(-Double(left - 1))) else { return }
+            left -= 1
             if giver && left > 0 && left <= 5 {
                 PartyFX.sound("tick")
             }
         }
-        try? await Task.sleep(nanoseconds: 300_000_000)
-        if Task.isCancelled { return }
+        guard await PartyClock.shared.wait(until: end.addingTimeInterval(0.3)) else { return }
         if giver {
             PartyFX.sound("buzzer")
             PartyFX.warn()

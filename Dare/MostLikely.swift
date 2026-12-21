@@ -131,7 +131,7 @@ final class MostlyRules: PartyRules {
     /// Seconds on the clock right now.
     var timeLimit: Int {
         guard phase == .vote else { return 0 }
-        return extra ? MostlyRules.extraSeconds : MostlyRules.voteSeconds
+        return extra ? MostlyRules.extraSeconds : PartyTimer.seconds(MostlyRules.voteSeconds)
     }
 
     private func startRound() {
@@ -321,7 +321,7 @@ final class MostlyRules: PartyRules {
 struct MostlyScreen: View {
     let view: MostlyRules.View
     let ctx: PartyContext
-    @State private var startedAt = Date()
+    @State private var startedAt = PartyClock.now()
     @Environment(\.partyOnTV) private var onTV
 
     private var accent: Color { PartyGame.mostly.accent }
@@ -388,7 +388,7 @@ struct MostlyScreen: View {
             title: L("mostly.suspense")
         )
         .onChange(of: clockKey, initial: true) { _, _ in
-            startedAt = Date()
+            startedAt = PartyClock.now()
         }
         .partyClock(key: clockKey, seconds: clockSeconds) {
             timeUp()

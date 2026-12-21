@@ -184,7 +184,7 @@ final class VibeRules: PartyRules {
     /// Seconds on the clock right now.
     var timeLimit: Int {
         guard phase == .answer else { return 0 }
-        return extra ? VibeRules.extraSeconds : VibeRules.answerSeconds
+        return extra ? VibeRules.extraSeconds : PartyTimer.seconds(VibeRules.answerSeconds)
     }
 
     private func startRound() {
@@ -506,7 +506,7 @@ struct VibeScreen: View {
     @State private var guess = 50.0
     /// Moved a marker this round, so running out of time sends where the markers are.
     @State private var touched = false
-    @State private var startedAt = Date()
+    @State private var startedAt = PartyClock.now()
     @Environment(\.partyOnTV) private var onTV
 
     private func send(_ action: VibeRules.Action) {
@@ -612,7 +612,7 @@ struct VibeScreen: View {
             resetMarkers()
         }
         .onChange(of: clockKey, initial: true) { _, _ in
-            startedAt = Date()
+            startedAt = PartyClock.now()
         }
         .partyClock(key: clockKey, seconds: clockSeconds) {
             timeUp()

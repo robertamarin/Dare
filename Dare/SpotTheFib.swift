@@ -139,8 +139,8 @@ final class FibRules: PartyRules {
     var timeLimit: Int {
         guard !onePhone else { return 0 }
         switch phase {
-        case .write: return extra ? FibRules.extraSeconds : FibRules.writeSeconds
-        case .vote: return FibRules.voteSeconds
+        case .write: return extra ? FibRules.extraSeconds : PartyTimer.seconds(FibRules.writeSeconds)
+        case .vote: return PartyTimer.seconds(FibRules.voteSeconds)
         default: return 0
         }
     }
@@ -465,7 +465,7 @@ struct FibScreen: View {
     @State private var picked: Int?
     /// One phone: the pick for each writer, by their place in the reveal order.
     @State private var picks: [Int: Int] = [:]
-    @State private var startedAt = Date()
+    @State private var startedAt = PartyClock.now()
     /// Which of the three boxes has the keyboard. Return moves on to the next one.
     @FocusState private var focus: Int?
     @Environment(\.partyOnTV) private var onTV
@@ -540,7 +540,7 @@ struct FibScreen: View {
             }
         }
         .onChange(of: clockKey, initial: true) { _, _ in
-            startedAt = Date()
+            startedAt = PartyClock.now()
         }
         .partyClock(key: clockKey, seconds: clockSeconds) {
             timeUp()

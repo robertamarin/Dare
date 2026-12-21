@@ -321,7 +321,7 @@ final class DoodleRules: PartyRules {
     /// game ran to its end, so every book counts.
     private var stoppedAt: (chain: Int, count: Int, picks: Bool)?
     /// The time now. The tests move it on to run the clock out.
-    var now: () -> Date = { Date() }
+    var now: () -> Date = { PartyClock.now() }
 
     init?(players: [String], prompts: [String], onePhone: Bool = false) {
         guard players.count >= PartyGame.doodle.minPlayers, prompts.count >= players.count else { return nil }
@@ -357,7 +357,8 @@ final class DoodleRules: PartyRules {
 
     private func startClock(_ seconds: Double) {
         clockStart = now()
-        clockLength = onePhone ? nil : seconds
+        let paced = PartyTimer.seconds(Int(seconds))
+        clockLength = onePhone || paced == 0 ? nil : Double(paced)
         hurryUntil = nil
     }
 
@@ -1240,7 +1241,7 @@ struct DoodleScreen: View {
                 PartyFX.sound("flip")
             }
         }
-        .task(id: clockKey) {
+        .partyTask(id: clockKey) {
             await runClock()
         }
     }
@@ -1249,31 +1250,30 @@ struct DoodleScreen: View {
 
     /// Starts this phone's clock from the seconds the host's phone says are left.
     private func anchorClock() {
-        deadline = view.timeLeft.map { Date().addingTimeInterval($0) }
+        deadline = view.timeLeft.map { PartyClock.now().addingTimeInterval($0) }
     }
 
     /// A tick five seconds out, whatever is on the screen goes in a second before time,
     /// and then the host's phone calls time.
     private func runClock() async {
-        guard let left = view.timeLeft else { return }
-        let start = Date()
+        guard let seconds = view.timeLeft, !PartyClock.shared.held else { return }
+        // Counted on the room's clock from when this step's clock started on this phone,
+        // so a pause picks up where it stopped.
+        let end = PartyClock.shared.end("doodle-" + clockKey, seconds: seconds)
+        let left = end.timeIntervalSince(PartyClock.now())
         func wait(until offset: Double) async -> Bool {
-            let delay = offset - Date().timeIntervalSince(start)
-            if delay > 0 {
-                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-            }
-            return !Task.isCancelled
+            await PartyClock.shared.wait(until: end.addingTimeInterval(offset))
         }
         if view.phase == .play {
             if view.task != nil && ctx.seat >= 0 && !onTV && left > DoodleRules.hurrySeconds + 0.5 {
-                guard await wait(until: left - DoodleRules.hurrySeconds) else { return }
+                guard await wait(until: -DoodleRules.hurrySeconds) else { return }
                 PartyFX.play(.tick)
             }
-            guard await wait(until: max(0, left - 1)) else { return }
+            guard await wait(until: -1) else { return }
             sendWhatIsThere()
         }
         guard ctx.isHost else { return }
-        guard await wait(until: left + 0.5) else { return }
+        guard await wait(until: 0.5) else { return }
         send(.timeUp)
     }
 
@@ -1290,7 +1290,7 @@ struct DoodleScreen: View {
             let limit = view.timeLimit
             let choosing = view.phase == .pick
             TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
-                let left = max(0, deadline.timeIntervalSince(timeline.date))
+                let left = max(0, deadline.timeIntervalSince(PartyClock.shared.time(timeline.date)))
                 let share = min(1, left / limit)
                 let urgent = left <= DoodleRules.hurrySeconds
                 let count = String(max(1, Int(left.rounded(.up))))

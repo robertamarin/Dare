@@ -347,9 +347,9 @@ final class BlendRules: PartyRules {
     var timeLimit: Int {
         guard !onePhone else { return 0 }
         switch phase {
-        case .clues: return speaking != nil ? BlendRules.speakSeconds : BlendRules.debateSeconds(players: players.count)
-        case .vote: return BlendRules.voteSeconds
-        case .guess: return BlendRules.guessSeconds
+        case .clues: return PartyTimer.seconds(speaking != nil ? BlendRules.speakSeconds : BlendRules.debateSeconds(players: players.count))
+        case .vote: return PartyTimer.seconds(BlendRules.voteSeconds)
+        case .guess: return PartyTimer.seconds(BlendRules.guessSeconds)
         default: return 0
         }
     }
@@ -869,7 +869,7 @@ struct BlendScreen: View {
     /// The name picked in the vote, before it is locked in. Sent by itself if time runs out.
     @State private var picked: Int?
     /// When this screen saw the current clock start.
-    @State private var startedAt = Date()
+    @State private var startedAt = PartyClock.now()
     @Environment(\.partyOnTV) private var onTV
 
     private func send(_ action: BlendRules.Action) {
@@ -907,7 +907,7 @@ struct BlendScreen: View {
             }
         }
         .onChange(of: view.clock, initial: true) { _, _ in
-            startedAt = Date()
+            startedAt = PartyClock.now()
         }
         .partyClock(key: "blend-\(view.clock)-\(firesClock)", seconds: firesClock ? view.timeLimit : 0) {
             timeRanOut()

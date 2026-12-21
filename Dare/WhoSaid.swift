@@ -156,9 +156,9 @@ final class WhoSaidRules: PartyRules {
     var timeLimit: Int {
         guard !onePhone else { return 0 }
         switch phase {
-        case .write: return extra ? WhoSaidRules.extraSeconds : WhoSaidRules.writeSeconds
+        case .write: return extra ? WhoSaidRules.extraSeconds : PartyTimer.seconds(WhoSaidRules.writeSeconds)
         // More names to pick from takes a little longer.
-        case .guess: return WhoSaidRules.guessSeconds + (players.count > 12 ? 10 : 0)
+        case .guess: return PartyTimer.seconds(WhoSaidRules.guessSeconds + (players.count > 12 ? 10 : 0))
         default: return 0
         }
     }
@@ -462,7 +462,7 @@ struct WhoSaidScreen: View {
     @State private var text = ""
     /// One phone: the name picked for each answer, by its place in the reveal order.
     @State private var picks: [Int: Int] = [:]
-    @State private var startedAt = Date()
+    @State private var startedAt = PartyClock.now()
     @FocusState private var typing: Bool
     @Environment(\.partyOnTV) private var onTV
 
@@ -508,9 +508,9 @@ struct WhoSaidScreen: View {
             picks = [:]
         }
         .onChange(of: view.clock, initial: true) { _, _ in
-            startedAt = Date()
+            startedAt = PartyClock.now()
         }
-        .task(id: view.clock) {
+        .partyTask(id: "whosaid-\(view.clock)") {
             await runClock()
         }
     }
@@ -542,8 +542,8 @@ struct WhoSaidScreen: View {
         let clock = view.clock
         let limit = view.timeLimit
         let phase = view.phase
-        try? await Task.sleep(for: .seconds(limit))
-        guard !Task.isCancelled else { return }
+        let end = PartyClock.shared.end("whosaid-\(clock)", seconds: Double(limit))
+        guard await PartyClock.shared.wait(until: end) else { return }
         if phase == .write && ctx.seat >= 0 && !view.answered {
             let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             if !typed.isEmpty {
@@ -552,8 +552,7 @@ struct WhoSaidScreen: View {
             }
         }
         // A moment for the last answers to arrive before the host calls time.
-        try? await Task.sleep(for: .seconds(1.5))
-        guard !Task.isCancelled, ctx.isHost else { return }
+        guard await PartyClock.shared.wait(until: end.addingTimeInterval(1.5)), ctx.isHost else { return }
         send(.timeUp(step: step, clock: clock))
     }
 

@@ -198,7 +198,7 @@ final class LinksRules: PartyRules {
     private var wins = [0, 0]
     private var away: Set<Int> = []
     /// The host's switch: captains and guessers play against the clock.
-    private(set) var timers = true
+    private(set) var timers = PartyTimer.pace > 0
     /// Which clock is running. Bumped whenever one starts, so every screen restarts its bar.
     private(set) var clock = 0
     private var limit = 0
@@ -325,7 +325,7 @@ final class LinksRules: PartyRules {
 
     private func startClock(_ seconds: Int) {
         clock += 1
-        limit = seconds
+        limit = PartyTimer.always(seconds)
     }
 
     // MARK: Seats
@@ -704,7 +704,7 @@ struct LinksScreen: View {
     /// The word that just flipped, for a moment: it pops and glows so every eye finds it.
     @State private var landed: Int?
     /// When this screen's clock started. Each screen keeps its own, so phones never argue.
-    @State private var startedAt = Date()
+    @State private var startedAt = PartyClock.now()
     @FocusState private var typing: Bool
 
     /// What to do right now, in one line.
@@ -736,7 +736,7 @@ struct LinksScreen: View {
             armed = nil
         }
         .onChange(of: view.clock, initial: true) { _, _ in
-            startedAt = Date()
+            startedAt = PartyClock.now()
         }
         .onChange(of: flippedCount) { before, now in
             guard now > before else { return }
@@ -784,7 +784,7 @@ struct LinksScreen: View {
 
     /// The host gives the table a little longer: what is left on this screen's clock, plus some.
     private func addTime() {
-        let left = max(0, Double(view.timeLimit) - Date().timeIntervalSince(startedAt))
+        let left = max(0, Double(view.timeLimit) - PartyClock.now().timeIntervalSince(startedAt))
         PartyFX.play(.send)
         send(.moreTime(step: view.step, clock: view.clock, seconds: Int(left.rounded(.up)) + LinksRules.extraSeconds))
     }

@@ -229,9 +229,11 @@ final class NightRules: PartyRules {
     var timeLimit: Int {
         guard !onePhone else { return 0 }
         switch phase {
-        case .night: return NightRules.nightSeconds
-        case .morning: return NightRules.talkSeconds(living: living.count) + added
-        case .vote: return NightRules.voteSeconds
+        case .night: return PartyTimer.seconds(NightRules.nightSeconds)
+        case .morning:
+            let talk = PartyTimer.seconds(NightRules.talkSeconds(living: living.count))
+            return talk > 0 ? talk + added : 0
+        case .vote: return PartyTimer.seconds(NightRules.voteSeconds)
         default: return 0
         }
     }
@@ -685,7 +687,7 @@ struct NightScreen: View {
     @State private var flipped = false
     /// When this screen saw the current clock start, and which clock that was. Each phone keeps
     /// its own start time, so phones with slightly different clocks still agree.
-    @State private var startedAt = Date()
+    @State private var startedAt = PartyClock.now()
     @State private var startedClock = -1
     /// The clock the Host has warned about (thirty seconds left to talk).
     @State private var warnedClock: Int?
@@ -730,7 +732,7 @@ struct NightScreen: View {
             }
         }
         .onChange(of: view.clock, initial: true) { _, now in
-            startedAt = Date()
+            startedAt = PartyClock.now()
             startedClock = now
         }
         // Outside the drumroll, so the clock keeps running while the morning news waits behind it.
@@ -738,7 +740,7 @@ struct NightScreen: View {
         .partyClock(key: "night-clock-\(view.clock)-\(view.timeLimit)", seconds: callsTime ? secondsLeft + 1 : 0) { [day = view.day, clock = view.clock] in
             timeUp(day: day, clock: clock)
         }
-        .task(id: "night-warn-\(view.clock)-\(view.timeLimit)") {
+        .partyTask(id: "night-warn-\(view.clock)-\(view.timeLimit)") {
             await warnLater()
         }
     }
@@ -758,12 +760,12 @@ struct NightScreen: View {
 
     /// When the running clock started on this screen. A clock that has only just changed starts now.
     private var clockStart: Date {
-        startedClock == view.clock ? startedAt : Date()
+        startedClock == view.clock ? startedAt : PartyClock.now()
     }
 
     /// Whole seconds left on the running clock.
     private var secondsLeft: Int {
-        let left = Double(view.timeLimit) - Date().timeIntervalSince(clockStart)
+        let left = Double(view.timeLimit) - PartyClock.now().timeIntervalSince(clockStart)
         return max(0, Int(left.rounded(.up)))
     }
 
@@ -775,7 +777,7 @@ struct NightScreen: View {
 
     /// Thirty seconds before the talk ends, the Host says so on every screen.
     private func warnLater() async {
-        guard timed, view.phase == .morning else { return }
+        guard timed, view.phase == .morning, !PartyClock.shared.held else { return }
         let clock = view.clock
         let wait = secondsLeft - NightScreen.warnAt
         if wait > 0 {

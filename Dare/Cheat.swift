@@ -543,7 +543,7 @@ final class CheatRules: PartyRules {
             decks: decks,
             lastPlay: lastPlay,
             reveal: reveal,
-            timeLimit: phase == .call && !onePhone ? CheatRules.callSeconds : 0,
+            timeLimit: phase == .call && !onePhone ? PartyTimer.always(CheatRules.callSeconds) : 0,
             onePhone: onePhone,
             waitingFor: seats.filter { isWaiting(for: $0) }.map { players[$0] },
             callers: callers,
@@ -636,7 +636,7 @@ struct CheatScreen: View {
     /// The cards this phone has picked to play, by deck place.
     @State private var picked: [Int] = []
     /// When this phone saw the window to call open.
-    @State private var startedAt = Date()
+    @State private var startedAt = PartyClock.now()
     @Environment(\.partyOnTV) private var onTV
 
     /// The shared screen: a TV, an iPad, or the phone in the middle.
@@ -672,7 +672,7 @@ struct CheatScreen: View {
             }
         }
         .onChange(of: clockKey, initial: true) { _, _ in
-            startedAt = Date()
+            startedAt = PartyClock.now()
         }
         .partyClock(key: clockKey, seconds: clockSeconds) {
             timeUp()

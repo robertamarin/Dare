@@ -2022,5 +2022,20 @@
   "mostly.you.none": "You didn't vote in time.",
   "mostly.named": "Named the most",
   "mostly.named.detail": "{n} votes all game",
-  "mostly.named.next": "Then: {names}"
+  "mostly.named.next": "Then: {names}",
+  "party.hold": "Pause",
+  "party.hold.title": "Paused",
+  "party.hold.host": "Every phone is paused and every clock has stopped. Take your time.",
+  "party.hold.guest": "{name} paused the game. Every clock has stopped.",
+  "party.hold.resume": "Keep playing",
+  "party.timer": "Timer",
+  "party.timer.off": "No timer",
+  "party.timer.normal": "Normal",
+  "party.timer.longer": "Longer",
+  "party.timer.longest": "Extra long",
+  "party.timer.note.off": "No clocks. Everyone takes their time, and you move things on when the room is ready.",
+  "party.timer.note.normal": "The usual clocks. Pause the game any time from the top of the screen.",
+  "party.timer.note.longer": "Every clock runs half as long again. Pause any time from the top of the screen.",
+  "party.timer.note.longest": "Every clock runs twice as long. Pause any time from the top of the screen.",
+  "party.timer.note.needs": "The clock is part of this game, but you can give it longer, and pause any time."
 }

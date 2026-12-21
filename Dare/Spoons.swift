@@ -165,7 +165,7 @@ final class SpoonsRules: PartyRules {
     /// Seats in the order their grabs arrived.
     private var grabOrder: [Int] = []
     private(set) var claimer: Int?
-    private var grabStarted = Date()
+    private var grabStarted = PartyClock.now()
     private var passCounts: [Int]
     private(set) var recap: Recap?
     private(set) var losers: [Int] = []
@@ -320,7 +320,7 @@ final class SpoonsRules: PartyRules {
             // The first spoon is a claim, not a race: it needs four of a kind.
             guard SpoonsRules.isSet(hands[seat]) else { return }
             phase = .grab
-            grabStarted = Date()
+            grabStarted = PartyClock.now()
             claimer = seat
             grabs[seat] = 0
             grabOrder = [seat]
@@ -490,7 +490,7 @@ final class SpoonsRules: PartyRules {
             grab(seat: seat, number: number, ms: ms)
         case let .timeUp(number):
             guard host, !companion, phase == .grab, number == round,
-                  Date().timeIntervalSince(grabStarted) >= Double(SpoonsRules.grabSeconds) - 1 else { return }
+                  PartyClock.now().timeIntervalSince(grabStarted) >= Double(SpoonsRules.grabSeconds) - 1 else { return }
             finishRound()
         case .skipWaiting:
             guard host, !companion, phase == .grab else { return }
@@ -655,7 +655,7 @@ struct SpoonsScreen: View {
     let view: SpoonsRules.View
     let ctx: PartyContext
     /// When this phone first showed the spoon count drop, and for which round.
-    @State private var grabSeenAt = Date()
+    @State private var grabSeenAt = PartyClock.now()
     @State private var grabSeenRound = 0
     /// "Not yet": a tap on the spoons without four of a kind.
     @State private var nudge = false
@@ -729,7 +729,7 @@ struct SpoonsScreen: View {
     private func noteGrab() {
         guard view.phase == .grab, grabSeenRound != view.round else { return }
         grabSeenRound = view.round
-        grabSeenAt = Date()
+        grabSeenAt = PartyClock.now()
     }
 
     private func react(_ before: SpoonsRules.Phase, _ now: SpoonsRules.Phase) {
@@ -773,7 +773,7 @@ struct SpoonsScreen: View {
             guard !view.grabbed else { return }
             var ms = 0
             if !view.canGrab && grabSeenRound == view.round {
-                ms = Int((Date().timeIntervalSince(grabSeenAt) * 1000).rounded())
+                ms = Int((PartyClock.now().timeIntervalSince(grabSeenAt) * 1000).rounded())
             }
             // The grab is already out in the open, so this one can make a noise.
             PartyFX.sound("pop")
