@@ -129,7 +129,7 @@ final class FishbowlRules: PartyRules {
     }
 
     let game = PartyGame.fishbowl
-    let players: [String]
+    private(set) var players: [String]
     /// Seconds in a normal turn.
     let turnSeconds: Int
     private let library: [String]
@@ -198,6 +198,27 @@ final class FishbowlRules: PartyRules {
     }
 
     private var seats: Range<Int> { 0..<players.count }
+
+    /// Somebody walked in mid-game. The smaller team gets them, at the end of its line of clue
+    /// givers. While the bowl is still being filled they write slips like everyone else;
+    /// after that they play with the slips already in it.
+    func admit(_ name: String) -> Bool {
+        guard phase != .over, players.count < PartyGame.fishbowl.maxPlayers else { return false }
+        let seat = players.count
+        players.append(name)
+        let gold = lineup[Team.goldfish.rawValue].count
+        let jelly = lineup[Team.jellyfish.rawValue].count
+        let team: Team = gold <= jelly ? .goldfish : .jellyfish
+        teams.append(team)
+        lineup[team.rawValue].append(seat)
+        given.append(0)
+        if phase == .teams || phase == .fill {
+            seatIdeas[seat] = Array(library.shuffled().prefix(FishbowlRules.ideasEach))
+        } else {
+            entries[seat] = []
+        }
+        return true
+    }
 
     static func clean(_ raw: String) -> String {
         let text = raw.split(whereSeparator: \.isNewline).joined(separator: " ")

@@ -241,7 +241,7 @@ final class BlendRules: PartyRules {
     }
 
     let game = PartyGame.blend
-    let players: [String]
+    private(set) var players: [String]
     let undercover: Bool
     /// One phone passed around: the table sees who got caught before the phone goes to them,
     /// and nothing is timed.
@@ -302,6 +302,20 @@ final class BlendRules: PartyRules {
         self.finds = zeros
         self.suspicion = zeros
         startRound()
+    }
+
+    /// Somebody walked in mid-game. They take the next seat and play from this moment: they
+    /// see this round's word like everyone else and can vote, and from the next round they
+    /// can be an Imposter too.
+    func admit(_ name: String) -> Bool {
+        guard !onePhone, phase != .over, players.count < PartyGame.blend.maxPlayers else { return false }
+        players.append(name)
+        scores.append(0)
+        escapes.append(0)
+        steals.append(0)
+        finds.append(0)
+        suspicion.append(0)
+        return true
     }
 
     /// The first Imposter. Most rounds have only one.

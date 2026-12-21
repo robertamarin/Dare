@@ -600,10 +600,15 @@ final class CardGameShots: XCTestCase {
     /// a round of Imposter. The pictures show whether the screens hold a crowd.
     func testCrowd() {
         app.terminate()
-        app.launchArguments += ["-crowd", "17"]
+        app.launchArguments += ["-crowd", "17", "-nearby"]
         app.launch()
         shotCount = 1900
         ensurePlayers()
+        // A pretend room is open nearby: Home offers it in one tap.
+        if there("home-nearby", 4) {
+            pause()
+            shot("crowd-home-nearby")
+        }
         let join = app.buttons["home-join"]
         reveal(join)
         guard join.waitForExistence(timeout: 5), join.isHittable else { return }
@@ -617,6 +622,21 @@ final class CardGameShots: XCTestCase {
         // The friends walk in one by one.
         pause(5)
         shot("crowd-lobby")
+        // The code for a friend without the app, then a reaction thrown into the room.
+        if tapIf("party-get-app") {
+            pause()
+            shot("crowd-get-app")
+            tapIf("party-get-app")
+        }
+        if tapIf("party-react") {
+            pause(0.5)
+            shot("crowd-react-tray")
+            tapIf("react-haha")
+            pause(0.7)
+            shot("crowd-react")
+            tapIf("party-react")
+            pause(0.4)
+        }
         // A card game cannot seat eighteen: the room says so.
         if tapIf("pick-kings") {
             pause()

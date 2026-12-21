@@ -288,12 +288,16 @@ protocol PartyRules: AnyObject {
     /// Ends the game now: jump to the game's own final screen, scored as it stands.
     /// Called only by the host (or on one phone), only when `canFinish` is true.
     func finishNow()
+    /// A phone walked in while the game was on. True when the game takes them: from then on
+    /// they are its next seat, the one after the last. False and they watch until the next game.
+    func admit(_ name: String) -> Bool
 }
 
 extension PartyRules {
     func stepTitle(for seat: Int) -> String { "" }
     var canFinish: Bool { false }
     func finishNow() {}
+    func admit(_ name: String) -> Bool { false }
 }
 
 enum PartyCoder {
@@ -960,6 +964,8 @@ final class PartyRoom {
             }
             sendRoster()
             if let rules = rules {
+                // Some games deal a latecomer straight in. The rest let them watch this one.
+                admitLatecomers()
                 if seat < rules.players.count {
                     refresh()
                 } else {
@@ -1208,8 +1214,24 @@ final class PartyRoom {
         refresh()
     }
 
+    /// Host: phones that arrived mid-game take the game's next seats, in the order they sit in
+    /// the room, for as long as the game will have them.
+    private func admitLatecomers() {
+        guard mode == .host, let rules = rules else { return }
+        while rules.players.count < players.count {
+            let seat = rules.players.count
+            guard rules.admit(players[seat].name), rules.players.count == seat + 1 else { return }
+            if !players[seat].connected {
+                rules.setAway(seat, true)
+            }
+        }
+    }
+
     private func refresh() {
         guard let rules = rules else { return }
+        // Anyone still watching gets another chance whenever the game moves, like a new game
+        // starting from the final scores.
+        admitLatecomers()
         let seats = Array(0..<rules.players.count)
         switch mode {
         case .pass:

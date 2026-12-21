@@ -4687,6 +4687,65 @@ final class DareTests: XCTestCase {
         }
     }
 
+    func testALatecomerIsDealtIntoImposterAndFishbowl() throws {
+        // Imposter: a fifth player walks in mid-round, takes the next seat and can vote.
+        let blend = try XCTUnwrap(BlendRules(players: ["Ann", "Bo", "Cy", "Di"], topics: topics))
+        XCTAssertTrue(blend.admit("Eve"))
+        XCTAssertEqual(blend.players, ["Ann", "Bo", "Cy", "Di", "Eve"])
+        XCTAssertEqual(blend.scores.count, 5)
+        let seen = blend.view(for: 4)
+        XCTAssertEqual(seen.seat, 4)
+        XCTAssertEqual(seen.voters.count, 5)
+        XCTAssertTrue(seen.ballot.contains(4))
+        // One phone passed around has no latecomers.
+        let table = try XCTUnwrap(BlendRules(players: ["Ann", "Bo", "Cy", "Di"], topics: topics, onePhone: true))
+        XCTAssertFalse(table.admit("Eve"))
+
+        // Fishbowl: the smaller team gets them, last in its line of clue givers.
+        let words = (1...40).map { "word \($0)" }
+        let bowl = try XCTUnwrap(FishbowlRules(players: ["Ann", "Bo", "Cy", "Di"], words: words))
+        XCTAssertTrue(bowl.admit("Eve"))
+        XCTAssertTrue(bowl.admit("Flo"))
+        XCTAssertEqual(bowl.players.count, 6)
+        XCTAssertEqual(bowl.teams.count, 6)
+        XCTAssertEqual(bowl.lineup.map(\.count), [3, 3])
+        XCTAssertEqual(bowl.lineup[bowl.teams[4].rawValue].last, 4)
+        XCTAssertEqual(bowl.lineup[bowl.teams[5].rawValue].last, 5)
+        XCTAssertNotEqual(bowl.teams[4], bowl.teams[5])
+        XCTAssertEqual(bowl.view(for: 5).seat, 5)
+
+        // In a room: the late phone is sent the game, not told to watch.
+        let room = PartyRoom(host: "Ann", device: "host", game: .blend, network: false)
+        for (index, name) in ["Bo", "Cy", "Di"].enumerated() {
+            let link = WireLink()
+            room.addLink(link)
+            link.onMessage?(.hello(name: name, device: "phone-\(index)", version: PartyMessage.version))
+        }
+        room.start()
+        let late = WireLink()
+        room.addLink(late)
+        late.onMessage?(.hello(name: "Eve", device: "late", version: PartyMessage.version))
+        XCTAssertEqual(room.players.count, 5)
+        XCTAssertFalse(late.sent.contains(.watching(game: "blend")))
+        XCTAssertTrue(late.sent.contains { message in
+            if case .play = message { return true }
+            return false
+        })
+
+        // A game that takes nobody mid-game still has them watch.
+        let other = PartyRoom(host: "Ann", device: "host", game: .punch, network: false)
+        for (index, name) in ["Bo", "Cy", "Di"].enumerated() {
+            let link = WireLink()
+            other.addLink(link)
+            link.onMessage?(.hello(name: name, device: "phone-\(index)", version: PartyMessage.version))
+        }
+        other.start()
+        let watcher = WireLink()
+        other.addLink(watcher)
+        watcher.onMessage?(.hello(name: "Eve", device: "late", version: PartyMessage.version))
+        XCTAssertTrue(watcher.sent.contains(.watching(game: "punch")))
+    }
+
     func testHomeOnlyLooksForRoomsOnceAPhoneHasUsedOne() throws {
         // Settings saved before this existed read as "never used a room".
         let old = try JSONDecoder().decode(Preferences.self, from: Data("{}".utf8))
