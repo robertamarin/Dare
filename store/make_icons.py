@@ -477,6 +477,59 @@ ICONS = {
         fill('<circle cx="95" cy="95" r="9"/>', YELLOW),
         fill('<circle cx="72" cy="72" r="9"/>', YELLOW),
     ]),
+    # Great Minds: two heads, one shared idea
+    "game-greatminds": (-4, [
+        fill('<path d="M6 116 C6 98 18 92 34 92 C50 92 62 98 62 116 Z"/>', PINK),
+        fill('<circle cx="34" cy="74" r="17"/>', PINK),
+        fill('<path d="M58 116 C58 98 70 92 86 92 C102 92 114 98 114 116 Z"/>', BLUE),
+        fill('<circle cx="86" cy="74" r="17"/>', BLUE),
+        fill('<rect x="51" y="44" width="18" height="13" rx="4"/>', CREAM),
+        fill('<circle cx="60" cy="28" r="21"/>', YELLOW),
+        detail('<path d="M48 24 C49 17 53 13 59 12" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.8),
+    ]),
+    # Line Up: four people, shortest to tallest
+    "game-lineup": (-3, [
+        fill('<rect x="7" y="92" width="22" height="20" rx="9"/>', BLUE),
+        fill('<circle cx="18" cy="80" r="9"/>', BLUE),
+        fill('<rect x="34" y="76" width="22" height="36" rx="9"/>', GREEN),
+        fill('<circle cx="45" cy="64" r="9"/>', GREEN),
+        fill('<rect x="61" y="58" width="22" height="54" rx="9"/>', YELLOW),
+        fill('<circle cx="72" cy="46" r="9"/>', YELLOW),
+        fill('<rect x="89" y="38" width="22" height="74" rx="9"/>', PINK),
+        fill('<circle cx="100" cy="26" r="9"/>', PINK),
+        detail('<path d="M95 24 C96 20 98 18 101 18" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>', None, 0.8),
+    ]),
+    # Ballpark: a baseball
+    "game-ballpark": (-8, [
+        fill('<circle cx="60" cy="60" r="48"/>', CREAM),
+        line('<path d="M30 22 C44 44 44 76 30 98"/>', 5, RED),
+        line('<path d="M90 22 C76 44 76 76 90 98"/>', 5, RED),
+        line('<path d="M31 36 L43 33 M36 50 L46 49 M36 64 L46 66 M32 80 L43 84"/>', 4, RED),
+        line('<path d="M89 36 L77 33 M84 50 L74 49 M84 64 L74 66 M88 80 L77 84"/>', 4, RED),
+        detail('<path d="M50 20 C56 16 64 15 70 16" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.8),
+    ]),
+    # Letter Blitz: a letter tile struck by lightning
+    "game-blitz": (-6, [
+        fill('<rect x="12" y="20" width="76" height="86" rx="14"/>', CREAM),
+        line('<path d="M30 90 L50 38 L70 90 M38 72 L62 72"/>', 9, INK),
+        fill('<path d="M94 4 L72 52 L88 52 L76 96 L114 36 L96 36 L108 4 Z"/>', YELLOW),
+    ]),
+    # Secret Missions: a sealed envelope
+    "game-missions": (-5, [
+        fill('<rect x="8" y="28" width="104" height="70" rx="10"/>', PURPLE),
+        line('<path d="M12 33 L60 70 L108 33"/>', 5, INK),
+        fill('<circle cx="60" cy="72" r="17"/>', RED),
+        detail('<path d="M60.0 63.0 L62.4 68.8 L68.6 69.2 L63.8 73.2 L65.3 79.3 L60.0 76.0 L54.7 79.3 L56.2 73.2 L51.4 69.2 L57.6 68.8 Z"/>', YELLOW),
+        detail('<path d="M20 44 L38 58" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>', None, 0.5),
+    ]),
+    # One Clue: one card under a magnifying glass
+    "game-oneclue": (-4, [
+        fill('<rect x="14" y="10" width="64" height="86" rx="10" transform="rotate(-8 46 53)"/>', CREAM),
+        line('<path d="M34 34 L46 26 L46 74 M36 74 L56 74"/>', 8, INK),
+        fill('<rect x="82" y="92" width="34" height="14" rx="7" transform="rotate(45 99 99)"/>', ORANGE),
+        fill('<circle cx="76" cy="74" r="24"/>', BLUE),
+        detail('<path d="M64 66 C65 60 69 56 75 55" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>', None, 0.8),
+    ]),
     # In Sync: two hearts that overlap
     "game-sync": (-6, [
         fill('<path d="M44 96 C22 78 6 64 6 44 C6 30 16 20 28 20 C36 20 41 24 44 30 C47 24 52 20 60 20 C72 20 82 30 82 44 C82 64 66 78 44 96 Z"/>', PINK),

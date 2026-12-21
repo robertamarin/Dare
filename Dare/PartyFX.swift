@@ -708,13 +708,14 @@ enum PartyTimer {
     static func hasClock(_ game: PartyGame) -> Bool {
         switch game {
         case .blend, .night, .links, .punch, .whosaid, .doodle, .vibe, .buzz, .fib, .fishbowl, .cheat, .mostly: return true
-        case .kings, .spoons, .derby, .bus, .sync: return false
+        case .greatminds, .lineup, .ballpark, .blitz, .oneclue: return true
+        case .kings, .spoons, .derby, .bus, .sync, .missions: return false
         }
     }
 
     /// Games where the clock is the game, so they keep one even when the host picked no timer.
     static func needsClock(_ game: PartyGame) -> Bool {
-        game == .fishbowl || game == .cheat
+        game == .fishbowl || game == .cheat || game == .blitz
     }
 
     /// "No timer", "Normal", "Longer", "Extra long".

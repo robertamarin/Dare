@@ -25,6 +25,12 @@ extension PartyGame {
         case .cheat: return Color(hex: "#0F172A")
         case .sync: return Color(hex: "#0D9488")
         case .mostly: return Color(hex: "#E11D48")
+        case .greatminds: return Color(hex: "#7C3AED")
+        case .lineup: return Color(hex: "#0EA5E9")
+        case .ballpark: return Color(hex: "#15803D")
+        case .blitz: return Color(hex: "#EA580C")
+        case .missions: return Color(hex: "#1E293B")
+        case .oneclue: return Color(hex: "#0F766E")
         }
     }
 
@@ -47,6 +53,12 @@ extension PartyGame {
         case .cheat: return Color(hex: "#22D3EE")
         case .sync: return Color(hex: "#DB2777")
         case .mostly: return Color(hex: "#FDE047")
+        case .greatminds: return Color(hex: "#F9A8D4")
+        case .lineup: return Color(hex: "#FDE047")
+        case .ballpark: return Color(hex: "#FBBF24")
+        case .blitz: return Color(hex: "#FACC15")
+        case .missions: return Color(hex: "#F43F5E")
+        case .oneclue: return Color(hex: "#A3E635")
         }
     }
 
@@ -977,6 +989,42 @@ struct PartyGameView: View {
         case .mostly:
             if let view = PartyCoder.decode(MostlyRules.View.self, data) {
                 MostlyScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
+            }
+        case .greatminds:
+            if let view = PartyCoder.decode(GreatMindsRules.View.self, data) {
+                GreatMindsScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
+            }
+        case .lineup:
+            if let view = PartyCoder.decode(LineUpRules.View.self, data) {
+                LineUpScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
+            }
+        case .ballpark:
+            if let view = PartyCoder.decode(BallparkRules.View.self, data) {
+                BallparkScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
+            }
+        case .blitz:
+            if let view = PartyCoder.decode(BlitzRules.View.self, data) {
+                BlitzScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
+            }
+        case .missions:
+            if let view = PartyCoder.decode(MissionsRules.View.self, data) {
+                MissionsScreen(view: view, ctx: ctx)
+            } else {
+                mismatch
+            }
+        case .oneclue:
+            if let view = PartyCoder.decode(OneClueRules.View.self, data) {
+                OneClueScreen(view: view, ctx: ctx)
             } else {
                 mismatch
             }

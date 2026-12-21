@@ -44,6 +44,18 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
     case sync
     /// Who is most likely to? Everyone votes for a name at once and the room's pick is called out.
     case mostly
+    /// Everyone answers the same prompt and scores for every person who said the same thing.
+    case greatminds
+    /// Secret numbers, a scale, and the whole room standing up in order.
+    case lineup
+    /// Number questions: guess, then back the guess you think is closest.
+    case ballpark
+    /// One letter, six categories, a clock. Only answers nobody else wrote score.
+    case blitz
+    /// Secret missions on each other while everyone hangs out.
+    case missions
+    /// Everyone gives the guesser a one word clue, and matching clues cancel out.
+    case oneclue
 
     var id: String { rawValue }
     var title: String { L("party.\(rawValue).title") }
@@ -52,7 +64,8 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
 
     var minPlayers: Int {
         switch self {
-        case .buzz, .kings, .derby, .bus, .sync: return 2
+        case .buzz, .kings, .derby, .bus, .sync, .blitz: return 2
+        case .greatminds, .lineup, .ballpark, .missions, .oneclue: return 3
         case .spoons, .cheat: return 3
         case .blend, .punch, .whosaid, .doodle, .vibe, .fib, .mostly: return 3
         case .links, .fishbowl: return 4
@@ -94,8 +107,16 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
         case .blend, .punch, .whosaid, .doodle, .fib: return (4...12).contains(people)
         case .vibe, .mostly: return people >= 4
         case .links, .fishbowl, .night: return people >= 6
+        case .greatminds, .ballpark: return people >= 4
+        case .lineup: return (4...16).contains(people)
+        case .oneclue: return people >= 4
+        case .blitz: return (3...12).contains(people)
+        case .missions: return people >= 5
         }
     }
+
+    /// Secret Missions needs everyone on their own phone all night. The rest can be passed around.
+    var canPass: Bool { self != .missions }
 
     /// One player at a time holds the phone in pass mode, so handing it back means "your turn is over".
     var isTurnBased: Bool {
@@ -108,7 +129,7 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
     /// Games where everyone types, which go much faster on everyone's own phone.
     var bestOnPhones: Bool {
         switch self {
-        case .punch, .whosaid, .doodle, .buzz, .fib, .spoons, .cheat: return true
+        case .punch, .whosaid, .doodle, .buzz, .fib, .spoons, .cheat, .greatminds, .ballpark, .blitz, .missions, .oneclue: return true
         default: return false
         }
     }
@@ -175,6 +196,18 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
         case .mostly:
             let file = content.partyFile("mostly", as: PromptList.self)
             return MostlyRules(players: players, prompts: PartyMemory.fresh(WildMix.mix(file?.prompts ?? [], file?.wild, share: share), .mostly, enough: 24) { $0 })
+        case .greatminds:
+            return GreatMindsRules(players: players, file: content.partyFile("greatminds", as: GreatMindsFile.self), settings: settings)
+        case .lineup:
+            return LineUpRules(players: players, file: content.partyFile("lineup", as: LineUpFile.self), settings: settings)
+        case .ballpark:
+            return BallparkRules(players: players, file: content.partyFile("ballpark", as: BallparkFile.self), settings: settings)
+        case .blitz:
+            return BlitzRules(players: players, file: content.partyFile("blitz", as: BlitzFile.self), settings: settings)
+        case .missions:
+            return MissionsRules(players: players, file: content.partyFile("missions", as: MissionsFile.self), settings: settings)
+        case .oneclue:
+            return OneClueRules(players: players, file: content.partyFile("oneclue", as: OneClueFile.self), settings: settings)
         }
     }
 
@@ -231,6 +264,24 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
             return PartyCoder.encode(action)
         case .mostly:
             guard let decoded = PartyCoder.decode(MostlyRules.View.self, view), let action = MostlyRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .greatminds:
+            guard let decoded = PartyCoder.decode(GreatMindsRules.View.self, view), let action = GreatMindsRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .lineup:
+            guard let decoded = PartyCoder.decode(LineUpRules.View.self, view), let action = LineUpRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .ballpark:
+            guard let decoded = PartyCoder.decode(BallparkRules.View.self, view), let action = BallparkRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .blitz:
+            guard let decoded = PartyCoder.decode(BlitzRules.View.self, view), let action = BlitzRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .missions:
+            guard let decoded = PartyCoder.decode(MissionsRules.View.self, view), let action = MissionsRules.bot(decoded) else { return nil }
+            return PartyCoder.encode(action)
+        case .oneclue:
+            guard let decoded = PartyCoder.decode(OneClueRules.View.self, view), let action = OneClueRules.bot(decoded) else { return nil }
             return PartyCoder.encode(action)
         }
     }

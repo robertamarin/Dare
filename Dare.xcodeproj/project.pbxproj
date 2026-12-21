@@ -18,6 +18,12 @@
 		DA7E00120000000000000000 /* GameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00110000000000000000 /* GameView.swift */; };
 		DA7E00140000000000000000 /* GameOverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00130000000000000000 /* GameOverView.swift */; };
 		DA7E0F110000000000000000 /* NightFinale.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E0F100000000000000000 /* NightFinale.swift */; };
+		DA7E0F030000000000000000 /* GreatMinds.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E0F020000000000000000 /* GreatMinds.swift */; };
+		DA7E0F050000000000000000 /* LineUp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E0F040000000000000000 /* LineUp.swift */; };
+		DA7E0F070000000000000000 /* Ballpark.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E0F060000000000000000 /* Ballpark.swift */; };
+		DA7E0F090000000000000000 /* LetterBlitz.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E0F080000000000000000 /* LetterBlitz.swift */; };
+		DA7E0F0B0000000000000000 /* SecretMissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E0F0A0000000000000000 /* SecretMissions.swift */; };
+		DA7E0F0D0000000000000000 /* OneClue.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E0F0C0000000000000000 /* OneClue.swift */; };
 		DA7E00180000000000000000 /* GuessGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00170000000000000000 /* GuessGame.swift */; };
 		DA7E001A0000000000000000 /* GuessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E00190000000000000000 /* GuessView.swift */; };
 		DA7E001C0000000000000000 /* Party.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7E001B0000000000000000 /* Party.swift */; };
@@ -111,6 +117,12 @@
 		DA7E00110000000000000000 /* GameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameView.swift; sourceTree = "<group>"; };
 		DA7E00130000000000000000 /* GameOverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameOverView.swift; sourceTree = "<group>"; };
 		DA7E0F100000000000000000 /* NightFinale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NightFinale.swift; sourceTree = "<group>"; };
+		DA7E0F020000000000000000 /* GreatMinds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GreatMinds.swift; sourceTree = "<group>"; };
+		DA7E0F040000000000000000 /* LineUp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LineUp.swift; sourceTree = "<group>"; };
+		DA7E0F060000000000000000 /* Ballpark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ballpark.swift; sourceTree = "<group>"; };
+		DA7E0F080000000000000000 /* LetterBlitz.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterBlitz.swift; sourceTree = "<group>"; };
+		DA7E0F0A0000000000000000 /* SecretMissions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretMissions.swift; sourceTree = "<group>"; };
+		DA7E0F0C0000000000000000 /* OneClue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OneClue.swift; sourceTree = "<group>"; };
 		DA7E00170000000000000000 /* GuessGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuessGame.swift; sourceTree = "<group>"; };
 		DA7E00190000000000000000 /* GuessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuessView.swift; sourceTree = "<group>"; };
 		DA7E001B0000000000000000 /* Party.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Party.swift; sourceTree = "<group>"; };
@@ -239,6 +251,12 @@
 				DA7E00110000000000000000 /* GameView.swift */,
 				DA7E00130000000000000000 /* GameOverView.swift */,
 				DA7E0F100000000000000000 /* NightFinale.swift */,
+				DA7E0F020000000000000000 /* GreatMinds.swift */,
+				DA7E0F040000000000000000 /* LineUp.swift */,
+				DA7E0F060000000000000000 /* Ballpark.swift */,
+				DA7E0F080000000000000000 /* LetterBlitz.swift */,
+				DA7E0F0A0000000000000000 /* SecretMissions.swift */,
+				DA7E0F0C0000000000000000 /* OneClue.swift */,
 				DA7E00170000000000000000 /* GuessGame.swift */,
 				DA7E00190000000000000000 /* GuessView.swift */,
 				DA7E001B0000000000000000 /* Party.swift */,
@@ -471,6 +489,12 @@
 				DA7E00120000000000000000 /* GameView.swift in Sources */,
 				DA7E00140000000000000000 /* GameOverView.swift in Sources */,
 				DA7E0F110000000000000000 /* NightFinale.swift in Sources */,
+				DA7E0F030000000000000000 /* GreatMinds.swift in Sources */,
+				DA7E0F050000000000000000 /* LineUp.swift in Sources */,
+				DA7E0F070000000000000000 /* Ballpark.swift in Sources */,
+				DA7E0F090000000000000000 /* LetterBlitz.swift in Sources */,
+				DA7E0F0B0000000000000000 /* SecretMissions.swift in Sources */,
+				DA7E0F0D0000000000000000 /* OneClue.swift in Sources */,
 				DA7E00180000000000000000 /* GuessGame.swift in Sources */,
 				DA7E001A0000000000000000 /* GuessView.swift in Sources */,
 				DA7E001C0000000000000000 /* Party.swift in Sources */,

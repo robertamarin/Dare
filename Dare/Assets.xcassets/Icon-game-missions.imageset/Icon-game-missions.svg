@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 -15 150 150" width="150" height="150">
+  <g transform="rotate(-5 60 60)" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(3 6)" opacity="0.32">
+      <rect x="8" y="28" width="104" height="70" rx="10" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <path d="M12 33 L60 70 L108 33" fill="none" stroke="#24104F" stroke-width="19"/>
+      <circle cx="60" cy="72" r="17" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+    </g>
+    <g>
+      <rect x="8" y="28" width="104" height="70" rx="10" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <path d="M12 33 L60 70 L108 33" fill="none" stroke="#FFFFFF" stroke-width="19"/>
+      <circle cx="60" cy="72" r="17" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+    </g>
+    <g>
+      <rect x="8" y="28" width="104" height="70" rx="10" fill="#7A3CFF" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M12 33 L60 70 L108 33" fill="none" stroke="#24104F" stroke-width="5"/>
+      <circle cx="60" cy="72" r="17" fill="#FF4B4B" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M60.0 63.0 L62.4 68.8 L68.6 69.2 L63.8 73.2 L65.3 79.3 L60.0 76.0 L54.7 79.3 L56.2 73.2 L51.4 69.2 L57.6 68.8 Z" fill="#FFD23F"/>
+      <path d="M20 44 L38 58" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+    </g>
+  </g>
+</svg>

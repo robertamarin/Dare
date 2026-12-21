@@ -1083,7 +1083,10 @@ enum NightStat: String, CaseIterable {
         case "punch": return .laughs
         case "fib", "blend": return .lies
         case "buzz": return .brains
-        case "vibe", "whosaid", "sync", "mostly": return .reads
+        case "vibe", "whosaid", "sync", "mostly", "greatminds", "lineup": return .reads
+        case "ballpark": return .brains
+        case "blitz", "oneclue": return .words
+        case "missions": return .chaos
         case "doodle": return .art
         default: return nil
         }

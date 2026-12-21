@@ -1794,4 +1794,592 @@ final class CardGameShots: XCTestCase {
             }
         }
     }
+
+    /// Great Minds with a room of twelve: everyone writes an answer at once, then the crowds come in,
+    /// the host merges a lone answer into a crowd, and the scores.
+    func testCrowdGreatMinds() {
+        app.terminate()
+        app.launchArguments += ["-crowd", "11"]
+        app.launch()
+        shotCount = 2400
+        ensurePlayers()
+        let join = app.buttons["home-join"]
+        reveal(join)
+        guard join.waitForExistence(timeout: 5), join.isHittable else { return }
+        join.tap()
+        guard there("join-host", 6), tapIf("join-host") else { return }
+        let go = app.buttons["party-start"]
+        guard go.waitForExistence(timeout: 6) else { return }
+        // The friends walk in one by one.
+        pause(5)
+        guard tapIf("pick-greatminds") else {
+            shot("greatminds-missing")
+            return
+        }
+        pause()
+        shot("greatminds-pick")
+        guard go.isEnabled else { return }
+        go.tap()
+        pause(1.5)
+        tapIf("party-intro-go", 4)
+        for round in 1...2 {
+            let field = el("greatminds-field")
+            guard field.waitForExistence(timeout: 12) else {
+                shot("greatminds-stuck")
+                return
+            }
+            pause(0.6)
+            if round == 1 { shot("greatminds-answer") }
+            field.tap()
+            pause(0.4)
+            field.typeText(round == 1 ? "Pizza" : "Blue")
+            pause(0.4)
+            if round == 1 { shot("greatminds-typed") }
+            if !tapIf("greatminds-send", 2) {
+                // The keyboard may cover the button: Return sends it too.
+                field.typeText("\n")
+            }
+            pause(0.3)
+            if round == 1 && there("greatminds-mine", 1) {
+                shot("greatminds-waiting")
+            }
+            // The crowds wait behind a drumroll. Photograph whatever is there if they never come.
+            guard there("greatminds-next", 30) else {
+                shot("greatminds-reveal-stuck")
+                return
+            }
+            pause(2)
+            shot("greatminds-reveal-\(round)")
+            if round == 1 && tapIf("greatminds-merge", 2) {
+                // A lone answer joins the biggest crowd, and the round is scored again.
+                pause(0.5)
+                shot("greatminds-merging")
+                if tapIf("greatminds-single-0", 2) {
+                    pause(0.3)
+                    tapIf("greatminds-group-0", 2)
+                    pause(1)
+                    shot("greatminds-merged")
+                } else {
+                    tapIf("greatminds-merge", 1)
+                }
+            }
+            app.swipeUp()
+            pause(0.6)
+            shot("greatminds-reveal-\(round)-more")
+            app.swipeDown()
+            pause(0.4)
+            guard tapIf("greatminds-next", 4) else { return }
+            pause(0.8)
+        }
+        // Finish it early: the final scores.
+        guard tapIf("party-exit") else { return }
+        let finish = app.buttons["Finish now and see the scores"]
+        guard finish.waitForExistence(timeout: 4) else {
+            shot("greatminds-finish-missing")
+            return
+        }
+        finish.tap()
+        pause(3)
+        shot("greatminds-final")
+    }
+
+    /// Line Up with a room of twelve: Sam reads his secret number, taps the spot it most likely
+    /// sits at, and locks the line once the pretend friends have picked theirs. Two rounds, then
+    /// the host finishes early for the final scores.
+    func testCrowdLineUp() {
+        app.terminate()
+        app.launchArguments += ["-crowd", "11"]
+        app.launch()
+        shotCount = 2500
+        ensurePlayers()
+        let join = app.buttons["home-join"]
+        reveal(join)
+        guard join.waitForExistence(timeout: 5), join.isHittable else { return }
+        join.tap()
+        guard there("join-host", 6), tapIf("join-host") else { return }
+        let go = app.buttons["party-start"]
+        guard go.waitForExistence(timeout: 6) else { return }
+        // The friends walk in one by one.
+        pause(4)
+        guard tapIf("pick-lineup") else {
+            shot("lineup-pick-missing")
+            return
+        }
+        pause()
+        guard go.isEnabled else { return }
+        go.tap()
+        pause(1.5)
+        tapIf("party-intro-go", 4)
+        for round in 1...2 {
+            guard there("lineup-number", 12) else {
+                shot("lineup-stuck-\(round)")
+                return
+            }
+            pause()
+            if round == 1 { shot("lineup-number") }
+            // The card reads "Your secret number is 37". Pick the spot that number most likely sits at.
+            let number = Int(el("lineup-number").label.filter(\.isNumber)) ?? 50
+            let size = 12
+            let spot = min(size, max(1, number * size / 101 + 1))
+            tapIf("lineup-spot-\(spot)", 4)
+            // The pretend friends pick their spots a moment later.
+            pause(2)
+            shot("lineup-claimed-\(round)")
+            app.swipeUp()
+            pause(0.6)
+            if round == 1 { shot("lineup-line") }
+            guard tapIf("lineup-lock", 6) else {
+                shot("lineup-lock-missing")
+                return
+            }
+            // The real line waits behind a drumroll. Photograph whatever is there if it never comes.
+            guard there("lineup-next", 20) else {
+                shot("lineup-reveal-stuck")
+                return
+            }
+            pause(2)
+            shot("lineup-reveal-\(round)")
+            app.swipeUp()
+            pause(0.6)
+            shot("lineup-reveal-\(round)-more")
+            app.swipeUp()
+            pause(0.6)
+            shot("lineup-reveal-\(round)-scores")
+            guard tapIf("lineup-next", 6) else { return }
+        }
+        // Finish it early: the team card and the final scores.
+        guard there("lineup-number", 12) else { return }
+        pause()
+        guard tapIf("party-exit") else { return }
+        let finish = app.buttons["Finish now and see the scores"]
+        guard finish.waitForExistence(timeout: 4) else {
+            shot("lineup-finish-missing")
+            return
+        }
+        finish.tap()
+        guard there("lineup-team", 8) else {
+            shot("lineup-final-missing")
+            return
+        }
+        pause(3)
+        shot("lineup-final")
+        app.swipeUp()
+        pause()
+        shot("lineup-final-scores")
+    }
+
+    func testCrowdBallpark() {
+        app.terminate()
+        app.launchArguments += ["-crowd", "11"]
+        app.launch()
+        shotCount = 2600
+        ensurePlayers()
+        let join = app.buttons["home-join"]
+        reveal(join)
+        guard join.waitForExistence(timeout: 5), join.isHittable else { return }
+        join.tap()
+        guard there("join-host", 6), tapIf("join-host") else { return }
+        let go = app.buttons["party-start"]
+        guard go.waitForExistence(timeout: 6) else { return }
+        // The friends walk in one by one.
+        pause(5)
+        guard tapIf("pick-ballpark") else { return }
+        pause()
+        shot("crowd-ballpark-pick")
+        guard go.isEnabled else { return }
+        go.tap()
+        pause(1.5)
+        tapIf("party-intro-go", 4)
+        for round in 1...2 {
+            guard there("ballpark-key-1", 12) else {
+                shot("crowd-ballpark-stuck")
+                return
+            }
+            pause()
+            if round == 1 { shot("crowd-ballpark-question") }
+            for key in (round == 1 ? ["2", "5", "0"] : ["1", "2"]) {
+                tapIf("ballpark-key-" + key, 2)
+            }
+            pause(0.4)
+            if round == 1 { shot("crowd-ballpark-typed") }
+            guard tapIf("ballpark-send") else { return }
+            pause(0.6)
+            if round == 1 { shot("crowd-ballpark-waiting") }
+            // The pretend players guess in a moment, then the board opens for backing.
+            let spot = firstStarting("ballpark-spot-")
+            guard spot.waitForExistence(timeout: 15) else {
+                shot("crowd-ballpark-stuck")
+                return
+            }
+            pause()
+            shot("crowd-ballpark-board-\(round)")
+            reveal(spot)
+            guard spot.exists, spot.isHittable else { return }
+            spot.tap()
+            pause(0.4)
+            if round == 1 { shot("crowd-ballpark-picked") }
+            guard tapIf("ballpark-back") else { return }
+            pause(0.4)
+            // The answer waits behind a drumroll. Photograph whatever is there if it never comes.
+            guard there("ballpark-next", 30) else {
+                shot("crowd-ballpark-stuck")
+                return
+            }
+            pause(2)
+            shot("crowd-ballpark-reveal-\(round)")
+            app.swipeUp()
+            pause(0.6)
+            shot("crowd-ballpark-reveal-\(round)-more")
+            tapIf("ballpark-next")
+        }
+        // Finish it early for the final scores.
+        pause()
+        guard tapIf("party-exit") else { return }
+        let finish = app.buttons["Finish now and see the scores"]
+        guard finish.waitForExistence(timeout: 4) else {
+            shot("crowd-ballpark-finish-missing")
+            return
+        }
+        finish.tap()
+        pause(3)
+        shot("crowd-ballpark-final")
+    }
+
+    func testCrowdLetterBlitz() {
+        app.terminate()
+        app.launchArguments += ["-crowd", "11"]
+        app.launch()
+        shotCount = 2700
+        ensurePlayers()
+        let join = app.buttons["home-join"]
+        reveal(join)
+        guard join.waitForExistence(timeout: 5), join.isHittable else { return }
+        join.tap()
+        guard there("join-host", 6), tapIf("join-host") else { return }
+        let go = app.buttons["party-start"]
+        guard go.waitForExistence(timeout: 6) else { return }
+        // The friends walk in one by one.
+        pause(5)
+        guard tapIf("pick-blitz") else { return }
+        pause()
+        shot("crowd-blitz-pick")
+        guard go.isEnabled else { return }
+        go.tap()
+        pause(1.5)
+        tapIf("party-intro-go", 4)
+        // A few real words per letter, so the pictures read like a real round.
+        let words: [String: [String]] = [
+            "A": ["Apricot", "Anvil", "Alarm clock", "Avalanche", "Accordion", "Alpaca"],
+            "B": ["Blueberry", "Blender", "Bus was late", "Badger", "Banjo", "Bagel"],
+            "C": ["Cherry", "Colander", "Cat sat on me", "Camel", "Cello", "Croissant"],
+            "D": ["Date", "Dishwasher", "Dog ate my keys", "Dingo", "Drum", "Donut"],
+            "E": ["Elderberry", "Eggbeater", "Elevator broke", "Emu", "Euphonium", "Eclair"],
+            "F": ["Fig", "Frying pan", "Fell asleep", "Ferret", "Flute", "Fudge"],
+            "G": ["Grapefruit", "Grater", "Got lost", "Gecko", "Guitar", "Granola"],
+            "H": ["Honeydew", "Hot plate", "Hiccups", "Hedgehog", "Harp", "Hash browns"],
+            "I": ["Imbe", "Ice tray", "Ironing", "Ibis", "Instrument", "Ice cream"],
+            "J": ["Jackfruit", "Juicer", "Jammed zipper", "Jaguar", "Jazz drum", "Jelly"],
+            "K": ["Kiwi", "Kettle", "Kids", "Koala", "Kazoo", "Kebab"],
+            "L": ["Lime", "Ladle", "Lost my shoe", "Lemur", "Lute", "Lasagna"],
+            "M": ["Mango", "Microwave", "Missed the bus", "Moose", "Maracas", "Muffin"],
+            "N": ["Nectarine", "Nutcracker", "Nap ran long", "Newt", "Nose flute", "Nachos"],
+            "O": ["Orange", "Oven mitt", "Overslept", "Otter", "Oboe", "Omelette"],
+            "P": ["Peach", "Peeler", "Parade", "Panda", "Piano", "Pancakes"],
+            "R": ["Raspberry", "Rolling pin", "Rain", "Raccoon", "Recorder", "Ravioli"],
+            "S": ["Strawberry", "Spatula", "Sleepwalking", "Sloth", "Saxophone", "Scone"],
+            "T": ["Tangerine", "Toaster", "Traffic", "Toucan", "Trumpet", "Tart"],
+            "W": ["Watermelon", "Whisk", "Wrong train", "Walrus", "Whistle", "Waffle"]
+        ]
+        for round in 1...2 {
+            let first = app.textFields["blitz-field-0"]
+            guard first.waitForExistence(timeout: 15) else {
+                shot("crowd-blitz-stuck-write")
+                return
+            }
+            pause()
+            if round == 1 { shot("crowd-blitz-letter") }
+            let tile = el("blitz-letter")
+            let letter = tile.exists ? String(tile.label.last ?? "A") : "A"
+            let list = words[letter] ?? (0..<6).map { letter + "ingo" + String($0) }
+            first.tap()
+            pause(0.4)
+            // Return on each box is Next, which moves on to the box below.
+            for index in 0..<6 {
+                guard el("blitz-field-\(index)").exists else { break }
+                // Leave one blank in the first round, like a real player out of ideas.
+                let answer = round == 1 && index == 4 ? "" : list[index % list.count]
+                app.typeText(answer + "\n")
+                if round == 1 && index == 2 {
+                    pause(0.3)
+                    shot("crowd-blitz-typing")
+                }
+            }
+            pause(0.5)
+            guard tapIf("blitz-send", 4) else {
+                shot("crowd-blitz-no-send")
+                return
+            }
+            pause(0.6)
+            if round == 1 { shot("crowd-blitz-sent") }
+            // The pretend players answer by themselves, then the answers come up a category at a time.
+            guard there("blitz-next-page", 20) else {
+                shot("crowd-blitz-stuck-challenge")
+                return
+            }
+            pause(1.2)
+            shot("crowd-blitz-challenge-\(round)")
+            if round == 1 {
+                // A thumbs down on the first answer that isn't this phone's own.
+                if tapIf("blitz-answer-1", 2) {
+                    pause(0.6)
+                    shot("crowd-blitz-thumbs-down")
+                }
+            }
+            var pages = 0
+            while pages < 8 && tapIf("blitz-next-page", 4) {
+                pages += 1
+                pause(0.8)
+                if round == 1 && pages == 2 {
+                    shot("crowd-blitz-challenge-clash")
+                }
+            }
+            // The scores wait behind a drumroll. Photograph whatever is there if they never come.
+            guard there("blitz-next", 30) else {
+                shot("crowd-blitz-stuck-scores")
+                return
+            }
+            pause(2)
+            shot("crowd-blitz-scores-\(round)")
+            app.swipeUp()
+            pause(0.6)
+            shot("crowd-blitz-scores-\(round)-more")
+            tapIf("blitz-next")
+        }
+        // Finish it early to see the final screen.
+        pause()
+        guard tapIf("party-exit") else { return }
+        let finish = app.buttons["Finish now and see the scores"]
+        guard finish.waitForExistence(timeout: 4) else {
+            shot("crowd-blitz-finish-missing")
+            return
+        }
+        finish.tap()
+        pause(3)
+        shot("crowd-blitz-final")
+    }
+
+    func testCrowdSecretMissions() {
+        app.terminate()
+        app.launchArguments += ["-crowd", "11"]
+        app.launch()
+        shotCount = 2800
+        ensurePlayers()
+        let join = app.buttons["home-join"]
+        reveal(join)
+        guard join.waitForExistence(timeout: 5), join.isHittable else { return }
+        join.tap()
+        guard there("join-host", 6), tapIf("join-host") else { return }
+        let go = app.buttons["party-start"]
+        guard go.waitForExistence(timeout: 6) else { return }
+        // The friends walk in one by one.
+        pause(5)
+        guard tapIf("pick-missions") else { return }
+        pause()
+        shot("crowd-missions-pick")
+        guard go.isEnabled else { return }
+        go.tap()
+        pause(1.5)
+        tapIf("party-intro-go", 4)
+        // The host picks how long the game runs.
+        guard there("missions-length-10", 10) else {
+            shot("crowd-missions-stuck-setup")
+            return
+        }
+        pause()
+        shot("crowd-missions-length")
+        guard tapIf("missions-length-10") else { return }
+        guard there("missions-card", 8) else {
+            shot("crowd-missions-stuck")
+            return
+        }
+        pause()
+        shot("crowd-missions-card")
+        // In the walkthrough a tap leaves the card open, since nothing can hold it and take a picture.
+        if tapIf("missions-card") {
+            pause(0.6)
+            shot("crowd-missions-card-open")
+            tapIf("missions-card")
+            pause(0.4)
+        }
+        for round in 1...2 {
+            // A bot may have just said it got us: answer first, the claim button sits under the question.
+            if tapIf("missions-yes", 1) {
+                pause(0.8)
+            }
+            guard tapIf("missions-claim", 6) else {
+                shot("crowd-missions-claim-missing")
+                break
+            }
+            pause(0.3)
+            if round == 1 {
+                shot("crowd-missions-claiming")
+            }
+            // The target answers by itself in a moment, and the report lands in every feed.
+            _ = there("missions-report", 8)
+            pause(2)
+            shot("crowd-missions-feed-\(round)")
+        }
+        // A hunch: call Busted! on somebody.
+        if tapIf("missions-bust", 4) {
+            pause(0.5)
+            shot("crowd-missions-bust-pick")
+            let names = app.buttons.matching(
+                NSPredicate(format: "identifier BEGINSWITH 'choice-' AND identifier != 'choice-confirm'")
+            )
+            let pick = names.element(boundBy: 2)
+            if pick.waitForExistence(timeout: 4) {
+                pick.tap()
+                pause(0.4)
+                tapIf("choice-confirm")
+                pause(1)
+                shot("crowd-missions-bust-result")
+            }
+        }
+        // Sooner or later a bot says it got us: the moment we find out what it was up to.
+        if there("missions-question", 20) {
+            pause(0.6)
+            shot("crowd-missions-question")
+            tapIf("missions-yes")
+            pause(1)
+            shot("crowd-missions-answered")
+        }
+        // The host ends it, with a check first.
+        guard tapIf("missions-end", 6) else {
+            shot("crowd-missions-end-missing")
+            return
+        }
+        let sure = app.buttons["End it now"]
+        guard sure.waitForExistence(timeout: 4) else {
+            shot("crowd-missions-confirm-missing")
+            return
+        }
+        sure.tap()
+        guard there("party-winner", 20) else {
+            shot("crowd-missions-final-stuck")
+            return
+        }
+        pause(2)
+        shot("crowd-missions-final")
+        app.swipeUp()
+        pause(0.6)
+        shot("crowd-missions-final-more")
+        app.swipeUp()
+        pause(0.6)
+        shot("crowd-missions-secrets")
+    }
+
+    /// One Clue with a room of twelve: Sam writes a clue or takes a turn as the Guesser, the
+    /// pretend friends write theirs, the twins get wiped, and the word comes out.
+    func testCrowdOneClue() {
+        app.terminate()
+        app.launchArguments += ["-crowd", "11"]
+        app.launch()
+        shotCount = 2900
+        ensurePlayers()
+        let join = app.buttons["home-join"]
+        reveal(join)
+        guard join.waitForExistence(timeout: 5), join.isHittable else { return }
+        join.tap()
+        guard there("join-host", 6), tapIf("join-host") else { return }
+        let go = app.buttons["party-start"]
+        guard go.waitForExistence(timeout: 6) else { return }
+        // The friends walk in one by one.
+        pause(5)
+        guard tapIf("pick-oneclue") else { return }
+        pause()
+        shot("oneclue-pick")
+        guard go.isEnabled else { return }
+        go.tap()
+        pause(1.5)
+        tapIf("party-intro-go", 4)
+        for round in 1...2 {
+            let clueField = el("oneclue-clue-field")
+            let guesser = el("oneclue-guesser")
+            let guessField = el("oneclue-guess-field")
+            // Sam either writes a clue, or is the Guesser this round and waits for the others.
+            var waited = 0
+            while waited < 24 && !clueField.exists && !guesser.exists && !guessField.exists {
+                pause(0.5)
+                waited += 1
+            }
+            if clueField.exists {
+                pause(0.6)
+                shot("oneclue-word-\(round)")
+                clueField.tap()
+                clueField.typeText("zigzag")
+                pause(0.4)
+                shot("oneclue-typed-\(round)")
+                if !tapIf("oneclue-clue-send", 2) {
+                    clueField.typeText("\n")
+                }
+                pause(0.3)
+                shot("oneclue-locked-\(round)")
+                // The wipes flash up on the writers' phones while the Guesser thinks.
+                if there("oneclue-wiped", 4) || there("oneclue-survivors", 2) {
+                    pause(0.4)
+                    shot("oneclue-wipes-\(round)")
+                }
+            } else {
+                if guesser.exists {
+                    shot("oneclue-guesser-wait-\(round)")
+                }
+                guard guessField.waitForExistence(timeout: 20) else {
+                    shot("oneclue-stuck-\(round)")
+                    return
+                }
+                pause(0.8)
+                shot("oneclue-guess-\(round)")
+                guessField.tap()
+                guessField.typeText("pizza")
+                pause(0.4)
+                shot("oneclue-guess-typed-\(round)")
+                if !tapIf("oneclue-guess-send", 2) {
+                    guessField.typeText("\n")
+                }
+            }
+            // The answer waits behind a drumroll. Photograph whatever is there if it never comes.
+            guard there("oneclue-next", 30) else {
+                shot("oneclue-stuck-result-\(round)")
+                return
+            }
+            pause(1.5)
+            shot("oneclue-result-\(round)")
+            if round == 1 && el("oneclue-countit").exists {
+                shot("oneclue-countit")
+            }
+            app.swipeUp()
+            pause(0.6)
+            shot("oneclue-result-\(round)-more")
+            app.swipeUp()
+            pause(0.6)
+            shot("oneclue-scores-\(round)")
+            tapIf("oneclue-next")
+            pause(0.8)
+        }
+        // Finish it early for the final screen.
+        guard tapIf("party-exit") else { return }
+        let finish = app.buttons["Finish now and see the scores"]
+        guard finish.waitForExistence(timeout: 4) else {
+            shot("oneclue-finish-missing")
+            return
+        }
+        finish.tap()
+        if there("oneclue-room", 8) {
+            pause(2.5)
+            shot("oneclue-final")
+            app.swipeUp()
+            pause(1)
+            shot("oneclue-final-more")
+        }
+    }
 }
