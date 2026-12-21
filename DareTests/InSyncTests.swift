@@ -490,7 +490,6 @@ final class MostLikelyTests: XCTestCase {
         XCTAssertEqual(PartyGame.mostly.minPlayers, 3)
         XCTAssertEqual(PartyGame.mostly.maxPlayers, PartyGame.roomSize)
         XCTAssertEqual(HomeGame.mostly.party, .mostly)
-        XCTAssertTrue(HomeGame.mostly.isNew)
         XCTAssertTrue(HomeGame.picks(players: 5).contains(.mostly))
         XCTAssertFalse(HomeGame.forTwo.contains(.mostly))
         for moment in ["intro.mostly", "mostly.pick", "mostly.sweep", "mostly.own"] {

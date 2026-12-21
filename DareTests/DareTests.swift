@@ -4501,7 +4501,8 @@ final class DareTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(game.maxPlayers, 12, game.rawValue)
             XCTAssertLessThanOrEqual(game.maxPlayers, PartyGame.roomSize, game.rawValue)
             let full = (0..<game.maxPlayers).map { "Player \($0)" }
-            for onePhone in [false, true] {
+            // Secret Missions is everyone on their own phone, never one phone passed around.
+            for onePhone in game.canPass ? [false, true] : [false] {
                 let settings = PartySettings(onePhone: onePhone)
                 let rules = try XCTUnwrap(game.makeRules(players: full, content: .shared, settings: settings), game.rawValue + " with a full house")
                 for seat in [0, game.maxPlayers - 1] {
@@ -7918,7 +7919,10 @@ final class BallparkGameTests: XCTestCase {
         for seat in 0..<3 {
             XCTAssertTrue(rules.isWaiting(for: seat))
             act(.guess(10 * (seat + 1), step: rules.step), seat)
-            XCTAssertFalse(rules.isWaiting(for: seat))
+            // The last guess moves the game on to backing, so that player is wanted again at once.
+            if seat < 2 {
+                XCTAssertFalse(rules.isWaiting(for: seat))
+            }
         }
         XCTAssertFalse(rules.isWaiting(for: PartySeat.table))
         XCTAssertEqual(rules.phase, .back)

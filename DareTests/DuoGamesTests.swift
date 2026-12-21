@@ -1542,7 +1542,8 @@ final class DuoGamesTests: XCTestCase {
             XCTAssertFalse(shelf.title.hasPrefix("browse."))
         }
         // Only the newest batch wears the New tag.
-        XCTAssertTrue(HomeGame.pits.isNew)
+        XCTAssertTrue(HomeGame.greatminds.isNew)
+        XCTAssertFalse(HomeGame.pits.isNew)
         XCTAssertFalse(HomeGame.dares.isNew)
         XCTAssertFalse(HomeGame.blend.isNew)
         XCTAssertLessThan(HomeGame.fresh.count, HomeGame.allCases.count / 2)
