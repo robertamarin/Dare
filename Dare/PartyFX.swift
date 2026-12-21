@@ -771,10 +771,13 @@ struct PartyClockBar: View {
             let share = left / total
             HStack(spacing: 10) {
                 Glyph("timer", size: 19)
+                // Three digits fit on one line: a longer timer runs past 99 seconds.
                 Text(String(Int(left.rounded(.up))))
                     .font(Theme.rounded(18, .black))
                     .monospacedDigit()
-                    .frame(width: 34)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .frame(minWidth: 34)
                 GeometryReader { box in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Theme.surface2)
