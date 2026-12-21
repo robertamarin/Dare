@@ -1845,7 +1845,7 @@ struct PartyPicker: View {
 
     /// Two names to a row; three on an iPad when there are plenty of them.
     private var columnCount: Int {
-        pad != nil && choices.count > 4 ? 3 : 2
+        (pad != nil && choices.count > 4) || choices.count > 16 ? 3 : 2
     }
 
     var body: some View {
@@ -1957,7 +1957,13 @@ struct PartyScores: View {
 
     /// How long the podium takes to bring every place in.
     static func podiumTime(_ count: Int) -> Double {
-        PartyFX.slow ? Double(count) * 0.45 : 0
+        PartyFX.slow ? Double(count) * podiumStep(count) : 0
+    }
+
+    /// The gap between two places on the podium. A full house comes in quicker, so the
+    /// winner is never more than a few seconds away.
+    static func podiumStep(_ count: Int) -> Double {
+        min(0.45, 5.0 / Double(max(count, 1)))
     }
 
     var body: some View {
@@ -1973,7 +1979,7 @@ struct PartyScores: View {
                     grown: grown
                 )
                 if podium {
-                    bar.partyPop(delay: Double(scores.count - 1 - item.offset) * 0.45)
+                    bar.partyPop(delay: Double(scores.count - 1 - item.offset) * PartyScores.podiumStep(scores.count))
                 } else {
                     bar
                 }

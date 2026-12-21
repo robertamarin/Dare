@@ -792,7 +792,7 @@ private struct PunchReveal: View {
     /// The gap between answers coming in. A big group goes a little quicker.
     private var gap: Double {
         guard PartyFX.slow else { return 0 }
-        return min(1.1, 5.0 / Double(max(view.entries.count - 1, 1)))
+        return max(0.4, min(1.1, 5.0 / Double(max(view.entries.count - 1, 1))))
     }
 
     /// How long after an answer's words its votes and author land.

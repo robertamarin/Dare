@@ -109,7 +109,9 @@ final class FishbowlRules: PartyRules {
     static let wordsEach = 3
     /// A crowd drops two each, so the bowl stays a size a party can get through.
     static let crowdWordsEach = 2
-    static let crowdFrom = 17
+    static let crowdFrom = 11
+    /// The most slips a bowl holds. A full house writes more than one game can get through.
+    static let bowlCap = 36
     static let turnSeconds = 45
     static let maxWord = 32
     static let ideasEach = 9
@@ -433,7 +435,23 @@ final class FishbowlRules: PartyRules {
         for seat in seats where entries[seat] == nil {
             entries[seat] = Array((seatIdeas[seat] ?? []).prefix(slipsEach))
         }
-        bowl = seats.flatMap { entries[$0] ?? [] }
+        var slips = seats.flatMap { entries[$0] ?? [] }
+        if slips.count > FishbowlRules.bowlCap {
+            // Too many for one game: every player keeps one slip in the bowl, and the rest of
+            // the room in it is drawn from what is left.
+            var kept: [String] = []
+            var spare: [String] = []
+            for seat in seats {
+                var mine = (entries[seat] ?? []).shuffled()
+                if !mine.isEmpty {
+                    kept.append(mine.removeFirst())
+                }
+                spare += mine
+            }
+            kept += spare.shuffled().prefix(max(0, FishbowlRules.bowlCap - kept.count))
+            slips = kept
+        }
+        bowl = slips
         remaining = Array(bowl.indices).shuffled()
         current = nil
         round = 1

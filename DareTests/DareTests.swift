@@ -1432,7 +1432,9 @@ final class DareTests: XCTestCase {
     func testBlendInPlaysAFixedGameWithCaseFiles() throws {
         let rules = try XCTUnwrap(BlendRules(players: ["Ann", "Bo", "Cy"], topics: topics))
         XCTAssertEqual(rules.rounds, 5)
-        XCTAssertEqual(BlendRules.rounds(players: 10), 8)
+        XCTAssertEqual(BlendRules.rounds(players: 8), 8)
+        XCTAssertEqual(BlendRules.rounds(players: 10), 6)
+        XCTAssertEqual(BlendRules.rounds(players: 18), 5)
         var imposters: [Int] = []
         var expected = 0
         for number in 1...rules.rounds {
@@ -4538,10 +4540,12 @@ final class DareTests: XCTestCase {
         XCTAssertEqual(NightRules.devilCount(for: 14), 4)
         XCTAssertEqual(NightRules.devilCount(for: 24), 5)
 
-        // Fishbowl: three slips each up to sixteen players, two each past that.
+        // Fishbowl: three slips each up to ten players, two each past that.
         let words = (0..<300).map { "Idea \($0)" }
+        let ten = try XCTUnwrap(FishbowlRules(players: Array(names.prefix(10)), words: words))
+        XCTAssertEqual(ten.slipsEach, 3)
         let sixteen = try XCTUnwrap(FishbowlRules(players: Array(names.prefix(16)), words: words))
-        XCTAssertEqual(sixteen.slipsEach, 3)
+        XCTAssertEqual(sixteen.slipsEach, 2)
         let bowl = try XCTUnwrap(FishbowlRules(players: names, words: words, waitsForPhones: true))
         XCTAssertEqual(bowl.slipsEach, 2)
         XCTAssertEqual(bowl.view(for: 5).slipsEach, 2)
@@ -4552,7 +4556,11 @@ final class DareTests: XCTestCase {
             act(bowl, FishbowlRules.Action.fill(["\(names[seat]) a", "\(names[seat]) b"]), from: seat)
         }
         XCTAssertEqual(bowl.phase, .ready)
-        XCTAssertEqual(bowl.bowl.count, 48)
+        // Forty-eight were written. The bowl holds thirty-six, with one from every player in it.
+        XCTAssertEqual(bowl.bowl.count, FishbowlRules.bowlCap)
+        for name in names {
+            XCTAssertTrue(bowl.bowl.contains { $0.hasPrefix(name + " ") }, name + " has a slip in the bowl")
+        }
         // The pretend players in the walkthrough fill a crowd's bowl too.
         let fresh = try XCTUnwrap(FishbowlRules(players: names, words: words))
         act(fresh, FishbowlRules.Action.start, from: 0)
@@ -4685,6 +4693,50 @@ final class DareTests: XCTestCase {
         for message in [PartyMessage.react("wow"), .reaction(seat: 3, kind: "sus")] {
             XCTAssertEqual(try JSONDecoder().decode(PartyMessage.self, from: JSONEncoder().encode(message)), message)
         }
+    }
+
+    func testABigRoomDoesNotDragOn() throws {
+        let names = (0..<18).map { "P\($0)" }
+        // Imposter: eight people give a clue each round, the starter among them, and over
+        // the rounds the turns go round the room.
+        let blend = try XCTUnwrap(BlendRules(players: names, topics: topics))
+        XCTAssertEqual(blend.rounds, 5)
+        for seat in 0..<18 {
+            act(blend, BlendRules.Action.seen, from: seat)
+        }
+        XCTAssertEqual(blend.phase, .clues)
+        let first = blend.view(for: 0)
+        XCTAssertEqual(first.order.count, BlendRules.speakerCap)
+        XCTAssertEqual(first.order.first, first.starter)
+        XCTAssertEqual(first.voters.count, 18, "everyone still votes")
+        act(blend, BlendRules.Action.anotherLap, from: 0)
+        let second = blend.view(for: 0)
+        XCTAssertEqual(second.order.count, BlendRules.speakerCap)
+        XCTAssertGreaterThanOrEqual(Set(first.order + second.order).count, 15, "a second lap is mostly new voices")
+        // A room of ten still goes all the way round.
+        let ten = try XCTUnwrap(BlendRules(players: Array(names.prefix(10)), topics: topics))
+        for seat in 0..<10 {
+            act(ten, BlendRules.Action.seen, from: seat)
+        }
+        XCTAssertEqual(ten.view(for: 0).order.count, 10)
+
+        // Who Said That: a handful of the answers get guessed, not all eighteen.
+        let said = try XCTUnwrap(WhoSaidRules(players: names, questions: ["Q1?", "Q2?", "Q3?"]))
+        for seat in 0..<18 {
+            act(said, WhoSaidRules.Action.answer("Answer \(seat)"), from: seat)
+        }
+        XCTAssertEqual(said.view(for: 0).total, WhoSaidRules.mostAnswers)
+
+        // In Sync: never more than a dozen rounds.
+        let question = SyncQuestion(q: "Would {name} rather?", a: "This", b: "That")
+        let sync = try XCTUnwrap(SyncRules(players: names, questions: [question]))
+        XCTAssertEqual(sync.rounds, SyncRules.mostRounds)
+        let few = try XCTUnwrap(SyncRules(players: ["Ann", "Bo", "Cy", "Di"], questions: [question]))
+        XCTAssertEqual(few.rounds, 8)
+
+        // The winner is never more than a few seconds away, however long the podium.
+        XCTAssertEqual(PartyScores.podiumStep(6), 0.45, accuracy: 0.001)
+        XCTAssertLessThanOrEqual(PartyScores.podiumStep(24) * 24, 5.01)
     }
 
     func testALatecomerIsDealtIntoImposterAndFishbowl() throws {

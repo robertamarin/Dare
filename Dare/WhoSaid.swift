@@ -76,6 +76,8 @@ final class WhoSaidRules: PartyRules {
     static let extraSeconds = 20
     /// From this many players, one round is plenty.
     static let bigGroup = 8
+    /// The most answers the room guesses in one round. Past this a round never ends.
+    static let mostAnswers = 10
 
     let game = PartyGame.whosaid
     let players: [String]
@@ -319,7 +321,8 @@ final class WhoSaidRules: PartyRules {
     }
 
     private func startGuessing() {
-        order = answers.keys.shuffled()
+        // A full house: a handful of answers at random get guessed, not all two dozen.
+        order = Array(answers.keys.shuffled().prefix(onePhone ? answers.count : WhoSaidRules.mostAnswers))
         current = 0
         guesses = [:]
         decoys = []

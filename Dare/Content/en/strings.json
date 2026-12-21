@@ -1995,5 +1995,6 @@
   "home.nearby.join": "Join",
   "party.getApp": "Someone needs the app?",
   "party.getApp.detail": "Point a phone camera at this to get Dare Daddy. It's free.",
-  "tv.getApp": "No app yet? Point your camera here. It's free."
+  "tv.getApp": "No app yet? Point your camera here. It's free.",
+  "blend.order.some": "Big room: {n} people give a clue this round. Everyone talks and votes."
 }

@@ -78,6 +78,9 @@ final class SyncRules: PartyRules {
     /// Points for a right guess.
     static let right = 100
 
+    /// The most rounds in a game, however big the room.
+    static let mostRounds = 12
+
     /// How many times each player sits in the hot seat: more turns each in a small room.
     static func turnsEach(players: Int) -> Int {
         max(1, min(5, 10 / max(1, players)))
@@ -90,6 +93,8 @@ final class SyncRules: PartyRules {
     private(set) var phase = Phase.pick
     private(set) var round = 0
     let rounds: Int
+    /// The seat the hot seat starts from.
+    private let firstStar: Int
     private var question: SyncQuestion
     /// The hot seat this round.
     private(set) var starSeat = 0
@@ -109,7 +114,9 @@ final class SyncRules: PartyRules {
         self.onePhone = onePhone
         self.questions = questions
         self.question = first
-        self.rounds = players.count * SyncRules.turnsEach(players: players.count)
+        self.rounds = min(players.count * SyncRules.turnsEach(players: players.count), SyncRules.mostRounds)
+        // A room too big for everyone to get the hot seat starts at a random chair.
+        self.firstStar = players.count > SyncRules.mostRounds ? Int.random(in: 0..<players.count) : 0
         self.scores = Array(repeating: 0, count: players.count)
         startRound()
     }
@@ -150,7 +157,7 @@ final class SyncRules: PartyRules {
         question = questions[pick]
         picks = [:]
         phase = .pick
-        starSeat = nextStar(from: (round - 1) % players.count)
+        starSeat = nextStar(from: (firstStar + round - 1) % players.count)
     }
 
     /// The seat whose turn it is, or the next one along who is still here.

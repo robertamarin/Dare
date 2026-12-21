@@ -232,8 +232,18 @@ final class BlendRules: PartyRules {
 
     /// Rounds in a game: five, and a round each in bigger groups, up to eight.
     static func rounds(players: Int) -> Int {
-        min(max(players, 5), 8)
+        // A big room takes longer over every round, so it plays fewer of them.
+        if players >= threeImpostersFrom { return 5 }
+        if players >= crowdRoundsFrom { return 6 }
+        return min(max(players, 5), 8)
     }
+
+    /// From this many players a game is six rounds, and five once there are three Imposters.
+    static let crowdRoundsFrom = 9
+    /// In a big room only this many give a clue each round. Everyone still talks and votes.
+    static let speakerCap = 8
+    /// The room size from which that cap applies.
+    static let crowdSpeakersFrom = 11
 
     /// The talk after everyone has said a word. Bigger rooms get longer.
     static func debateSeconds(players: Int) -> Int {
@@ -267,6 +277,8 @@ final class BlendRules: PartyRules {
     private var lap = 1
     /// The speaking order for this lap, and whose turn it is. Nil once everyone has spoken.
     private var lapOrder: [Int] = []
+    /// How many clues each seat has given this game, so the turns go round a big room fairly.
+    private var spoken: [Int] = []
     private(set) var speaking: Int?
     private var seen: Set<Int> = []
     private(set) var votes: [Int: Int] = [:]
@@ -410,10 +422,27 @@ final class BlendRules: PartyRules {
         return here.filter { $0 >= starter } + here.filter { $0 < starter }
     }
 
+    /// Who gives a clue this lap, in order. A small room: everyone. A big room: the starter
+    /// and the people who have spoken least so far, so nobody sits through twenty clues.
+    private func speakers() -> [Int] {
+        let room = aroundTheRoom()
+        guard !onePhone, room.count >= BlendRules.crowdSpeakersFrom else { return room }
+        while spoken.count < players.count {
+            spoken.append(0)
+        }
+        var picked: Set<Int> = room.contains(starter) ? [starter] : []
+        let rest = room.filter { !picked.contains($0) }.shuffled().sorted { spoken[$0] < spoken[$1] }
+        picked.formUnion(rest.prefix(max(0, BlendRules.speakerCap - picked.count)))
+        for seat in picked {
+            spoken[seat] += 1
+        }
+        return room.filter { picked.contains($0) }
+    }
+
     /// Everyone has their card: the first speaker is up.
     private func startClues() {
         recheck = nil
-        lapOrder = aroundTheRoom()
+        lapOrder = speakers()
         speaking = lapOrder.first
         go(.clues)
     }
@@ -524,7 +553,7 @@ final class BlendRules: PartyRules {
         case .anotherLap:
             guard host, phase == .clues else { return }
             lap += 1
-            lapOrder = aroundTheRoom()
+            lapOrder = speakers()
             speaking = lapOrder.first
             clock += 1
         case .startVote:
@@ -580,6 +609,7 @@ final class BlendRules: PartyRules {
             steals = zeros
             finds = zeros
             suspicion = zeros
+            spoken = zeros
             round = 0
             games += 1
             startRound()
@@ -1553,6 +1583,13 @@ struct BlendScreen: View {
         let now = view.speaker.flatMap { view.order.firstIndex(of: $0) } ?? (view.phase == .clues ? view.order.count : -1)
         return VStack(alignment: .leading, spacing: 8) {
             PartySection(L("blend.order"))
+            if view.voters.count >= BlendRules.crowdSpeakersFrom && view.order.count < view.voters.count && view.order.count >= BlendRules.speakerCap {
+                // A big room: not everyone gives a clue each round.
+                Text(L("blend.order.some", ["n": String(view.order.count)]))
+                    .font(Theme.rounded(13, .bold))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             FlowLayout(spacing: 8) {
                 ForEach(Array(view.order.enumerated()), id: \.offset) { item in
                     let lit = item.offset == now
@@ -1595,8 +1632,10 @@ struct BlendScreen: View {
     /// there is also "Nobody".
     private var votePicker: some View {
         let choices = view.voters.filter { $0.seat != view.seat && view.ballot.contains($0.seat) }
+        // A full house fits three names to a row, so the button under them stays on screen.
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: choices.count > 16 ? 3 : 2)
         return VStack(spacing: 12) {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 12) {
+            LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(choices) { voter in
                     pickButton(voter.name, seat: voter.seat)
                         .accessibilityIdentifier("choice-\(voter.seat)")
