@@ -2300,7 +2300,7 @@
   "lineup.final.none": "No perfect line tonight",
   "lineup.final.spots": "{n} of {of} spots called right",
   "lineup.final.win": "Everyone wins this one together.",
-  "lineup.final.draw": "Nobody wins and nobody loses. Line up again and get that perfect line.",
+  "lineup.final.draw": "Points below are for spots you called yourself. Line up again and get that perfect line.",
   "party.ballpark.title": "Ballpark",
   "party.ballpark.tagline": "You don't have to know the answer. You have to know who does.",
   "party.ballpark.how1": "A question with a number for an answer. Everyone types a guess at the same time.",

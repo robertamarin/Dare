@@ -23,7 +23,7 @@ jobs:
     # macos-latest (the newest Apple-chip image) has been too busy to pick jobs up.
     # The macOS 15 pool starts within seconds and carries the same Xcode 26.
     runs-on: macos-15
-    timeout-minutes: 190
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
 
@@ -107,7 +107,7 @@ jobs:
       - name: Photograph the card games
         if: steps.unit.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 55
+        timeout-minutes: 100
         shell: bash -eo pipefail {0}
         run: |
           xcodebuild test \

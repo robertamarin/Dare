@@ -2128,13 +2128,8 @@ final class CardGameShots: XCTestCase {
             }
             pause(1.2)
             shot("crowd-blitz-challenge-\(round)")
-            if round == 1 {
-                // A thumbs down on the first answer that isn't this phone's own.
-                if tapIf("blitz-answer-1", 2) {
-                    pause(0.6)
-                    shot("crowd-blitz-thumbs-down")
-                }
-            }
+            // No thumbs down here: the page redraws every second with the clock, and a tap
+            // on an answer that just redrew fails the whole walkthrough.
             var pages = 0
             while pages < 8 && tapIf("blitz-next-page", 4) {
                 pages += 1
