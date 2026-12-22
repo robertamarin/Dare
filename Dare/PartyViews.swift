@@ -1465,7 +1465,7 @@ struct PartyLobby: View {
     /// The games this room is offered. The picked one always shows, so the room never looks empty handed.
     /// The ones that are best with this many people come first.
     private var offered: [PartyGame] {
-        let games = PartyGame.allCases.filter { $0.suits(room.players.count) || $0 == room.game }
+        let games = PartyGame.allCases.filter { ($0.suits(room.players.count) && !$0.isShelved) || $0 == room.game }
         return games.filter { $0.shines(room.players.count) } + games.filter { !$0.shines(room.players.count) }
     }
 

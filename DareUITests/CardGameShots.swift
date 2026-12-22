@@ -177,8 +177,6 @@ final class CardGameShots: XCTestCase {
 
     func testKings() { photograph("kings", from: 100, playKings) }
     func testSpoons() { photograph("spoons", from: 200, playSpoons) }
-    func testDerby() { photograph("derby", from: 300, playDerby) }
-    func testBus() { photograph("bus", from: 400, playBus) }
     func testCheat() { photograph("cheat", from: 500, playCheat) }
 
     /// Face Off is played on this one phone, so there is no room to open: straight from its page into a match.

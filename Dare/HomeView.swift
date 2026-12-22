@@ -37,6 +37,13 @@ enum HomeSheet: Identifiable {
 enum HomeGame: String, CaseIterable, Identifiable {
     case blend, night, doodle, dares, buzz, peek, links, fishbowl, punch, vibe, whosaid, fib, never, sync, mostly, greatminds, lineup, ballpark, blitz, missions, oneclue, kings, spoons, derby, bus, cheat, faceoff, snap, four, showdown, yesno, pairs, boxes, vanish, flip, fuse, pits
 
+    /// Every game Home shows. Horse Race and Ride the Bus are put away: after the first pick
+    /// there is nothing left to decide, so they fall flat. Their code stays for a comeback.
+    static let allCases: [HomeGame] = [.blend, .night, .doodle, .dares, .buzz, .peek, .links, .fishbowl, .punch, .vibe, .whosaid, .fib, .never, .sync, .mostly, .greatminds, .lineup, .ballpark, .blitz, .missions, .oneclue, .kings, .spoons, .cheat, .faceoff, .snap, .four, .showdown, .yesno, .pairs, .boxes, .vanish, .flip, .fuse, .pits]
+
+    /// A game taken off Home and out of the rooms.
+    var isShelved: Bool { party?.isShelved == true }
+
     var id: String { rawValue }
     var party: PartyGame? { PartyGame(rawValue: rawValue) }
 

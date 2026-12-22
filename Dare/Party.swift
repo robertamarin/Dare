@@ -115,6 +115,12 @@ enum PartyGame: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// Put away for now: Horse Race and Ride the Bus are all luck once the first pick is in.
+    /// Rooms no longer offer them and Home no longer shows them. The code stays.
+    static let shelved: Set<PartyGame> = [.derby, .bus]
+
+    var isShelved: Bool { PartyGame.shelved.contains(self) }
+
     /// Secret Missions needs everyone on their own phone all night. The rest can be passed around.
     var canPass: Bool { self != .missions }
 
@@ -1333,7 +1339,7 @@ final class PartyRoom {
     /// The games the room asked for, most wanted first.
     var mostWanted: [PartyGame] {
         PartyGame.allCases
-            .filter { (gameVotes[$0.rawValue] ?? 0) > 0 }
+            .filter { !$0.isShelved && (gameVotes[$0.rawValue] ?? 0) > 0 }
             .sorted { (gameVotes[$0.rawValue] ?? 0) > (gameVotes[$1.rawValue] ?? 0) }
     }
 

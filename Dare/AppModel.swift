@@ -482,7 +482,7 @@ final class AppModel {
 
     /// The games played lately, newest first.
     var recentGames: [HomeGame] {
-        prefs.recent.compactMap { HomeGame(rawValue: $0) }
+        prefs.recent.compactMap { HomeGame(rawValue: $0) }.filter { !$0.isShelved }
     }
 
     /// "Pick for us": a game that suits the number of names on the card, and not the one it
@@ -497,7 +497,7 @@ final class AppModel {
 
     /// The games with a heart, the newest heart first.
     var favoriteGames: [HomeGame] {
-        prefs.favorites.compactMap { HomeGame(rawValue: $0) }
+        prefs.favorites.compactMap { HomeGame(rawValue: $0) }.filter { !$0.isShelved }
     }
 
     func isFavorite(_ game: HomeGame) -> Bool {
@@ -771,7 +771,7 @@ final class AppModel {
     /// The game a room opens on when the group gets together before picking one: the last party
     /// game played on this phone, or Imposter the first time.
     var openingGame: PartyGame {
-        prefs.recent.compactMap { PartyGame(rawValue: $0) }.first ?? .blend
+        prefs.recent.compactMap { PartyGame(rawValue: $0) }.first { !$0.isShelved } ?? .blend
     }
 
     /// Opens a room on this phone. With no game named, the group gets together first and the

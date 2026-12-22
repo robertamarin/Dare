@@ -5682,7 +5682,7 @@ final class BigRoomTests: XCTestCase {
         XCTAssertFalse(HomeGame.picks(players: 12).contains(.sync))
         XCTAssertTrue(HomeGame.forTwo.contains(.sync))
         XCTAssertFalse(GameShelf.party.games.contains(.sync))
-        for game in PartyGame.allCases where game != .bus && game != .sync {
+        for game in PartyGame.allCases where game != .bus && game != .sync && !game.isShelved {
             XCTAssertTrue(game.suits(PartyGame.roomSize), game.rawValue)
         }
     }
