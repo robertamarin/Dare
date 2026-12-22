@@ -3,7 +3,7 @@
     {"q": "How many bones are in an adult human body?", "answer": 206, "unit": "bones", "fact": "Babies are born with around 300. Lots of them fuse together as you grow."},
     {"q": "How many teeth are in a full adult set, wisdom teeth included?", "answer": 32, "unit": "teeth", "fact": "The four wisdom teeth arrive last, if they bother showing up at all."},
     {"q": "How many teeth are in a child's first set of baby teeth?", "answer": 20, "unit": "teeth"},
-    {"q": "How many ribs does a typical human have?", "answer": 24, "unit": "ribs", "fact": "That is 12 pairs, the same for everybody."},
+    {"q": "How many ribs does a typical human have?", "answer": 24, "unit": "ribs", "fact": "That is 12 pairs, the same in most people."},
     {"q": "How many chromosomes are in a typical human body cell?", "answer": 46, "unit": "chromosomes", "fact": "They come in 23 pairs, one of each pair from each parent."},
     {"q": "How many bones are in one human hand, wrist included?", "answer": 27, "unit": "bones", "fact": "Your two hands and wrists hold more than a quarter of all your bones."},
     {"q": "How many bones are in one human foot?", "answer": 26, "unit": "bones", "fact": "Hands and feet together hold more than half the bones in your body."},
@@ -12,7 +12,6 @@
     {"q": "How many lobes do your two lungs have between them?", "answer": 5, "unit": "lobes", "fact": "The right lung has three. The left has two, to make room for the heart."},
     {"q": "What is normal human body temperature in degrees Celsius?", "answer": 37, "unit": "degrees"},
     {"q": "How many blood types are there in the ABO system?", "answer": 4, "unit": "types", "fact": "A, B, AB and O."},
-
     {"q": "How many minutes are in a day?", "answer": 1440, "unit": "minutes"},
     {"q": "How many seconds are in an hour?", "answer": 3600, "unit": "seconds"},
     {"q": "How many hours are in a week?", "answer": 168, "unit": "hours"},
@@ -27,10 +26,9 @@
     {"q": "How many seconds are in a week?", "answer": 604800, "unit": "seconds"},
     {"q": "How many days are in a fortnight?", "answer": 14, "unit": "days"},
     {"q": "How many years make a score?", "answer": 20, "unit": "years", "fact": "So four score and seven years is 87."},
-    {"q": "How many times do the hour and minute hands of a clock line up in 12 hours?", "answer": 11, "unit": "times", "fact": "Not 12: the one between 11 and 1 o'clock happens exactly at 12."},
+    {"q": "Starting from 12:00, how many times do the hour and minute hands line up before the clock reads 12:00 again?", "answer": 11, "unit": "times", "fact": "Not 12: the lineup at exactly 12:00 is where you started, so it is not counted again."},
     {"q": "How many degrees does a clock's minute hand turn in one minute?", "answer": 6, "unit": "degrees"},
     {"q": "How many Earth days does it take Mars to go once around the Sun?", "answer": 687, "unit": "days", "fact": "A year on Mars is almost two Earth years long."},
-
     {"q": "How many planets are in our solar system?", "answer": 8, "unit": "planets", "fact": "Pluto was moved to the dwarf planet list in 2006."},
     {"q": "How many moons does Mars have?", "answer": 2, "unit": "moons", "fact": "They are called Phobos and Deimos."},
     {"q": "How many people have walked on the Moon?", "answer": 12, "unit": "people", "fact": "All of them between 1969 and 1972."},
@@ -47,7 +45,6 @@
     {"q": "What is the pH of pure water?", "answer": 7},
     {"q": "About what percent of the Earth's surface is covered by water?", "answer": 71, "unit": "percent"},
     {"q": "How many calories are in one gram of fat?", "answer": 9, "unit": "calories", "fact": "A gram of protein or carbs has about 4."},
-
     {"q": "How many hearts does an octopus have?", "answer": 3, "unit": "hearts", "fact": "Two pump blood through the gills, one pumps it around the body."},
     {"q": "How many arms does an octopus have?", "answer": 8, "unit": "arms"},
     {"q": "How many legs does a spider have?", "answer": 8, "unit": "legs"},
@@ -66,7 +63,6 @@
     {"q": "About how many months is an African elephant pregnant?", "answer": 22, "unit": "months", "fact": "The longest pregnancy of any land animal."},
     {"q": "How many legs does a lobster have?", "answer": 10, "unit": "legs", "fact": "That count includes the two big claws."},
     {"q": "How many inches is one hand, the unit used to measure horses?", "answer": 4, "unit": "inches"},
-
     {"q": "How many states are in the United States?", "answer": 50, "unit": "states"},
     {"q": "How many stripes are on the flag of the United States?", "answer": 13, "unit": "stripes", "fact": "One for each of the original colonies."},
     {"q": "How many of the stripes on the US flag are red?", "answer": 7, "unit": "stripes"},
@@ -79,8 +75,7 @@
     {"q": "How many US state names start with the word New?", "answer": 4, "unit": "states", "fact": "New Hampshire, New Jersey, New Mexico and New York."},
     {"q": "How many boroughs does New York City have?", "answer": 5, "unit": "boroughs"},
     {"q": "How many Great Lakes are there?", "answer": 5, "unit": "lakes"},
-
-    {"q": "How many continents are there?", "answer": 7, "unit": "continents"},
+    {"q": "How many continents are there in the usual school count?", "answer": 7, "unit": "continents", "fact": "Africa, Antarctica, Asia, Australia, Europe, North America and South America."},
     {"q": "How many countries make up the United Kingdom?", "answer": 4, "unit": "countries", "fact": "England, Scotland, Wales and Northern Ireland."},
     {"q": "How many provinces does Canada have?", "answer": 10, "unit": "provinces", "fact": "Plus three territories up north."},
     {"q": "How many states does Australia have?", "answer": 6, "unit": "states"},
@@ -94,7 +89,6 @@
     {"q": "How tall is the Eiffel Tower in meters, antenna included?", "answer": 330, "unit": "meters", "fact": "Metal grows in the heat, so it stands a little taller on a hot summer day."},
     {"q": "How many floors does the Empire State Building have?", "answer": 102, "unit": "floors"},
     {"q": "How many Wonders of the Ancient World were there?", "answer": 7, "unit": "wonders", "fact": "Only the Great Pyramid of Giza is still standing."},
-
     {"q": "In what year did people first walk on the Moon?", "answer": 1969},
     {"q": "In what year did the Titanic sink?", "answer": 1912, "fact": "It went down on its very first voyage."},
     {"q": "In what year did the Berlin Wall fall?", "answer": 1989},
@@ -127,7 +121,6 @@
     {"q": "In what year did the Channel Tunnel between England and France open?", "answer": 1994},
     {"q": "In what year did Charles Darwin publish On the Origin of Species?", "answer": 1859},
     {"q": "In what year was the telephone patented?", "answer": 1876},
-
     {"q": "How many feet are in a mile?", "answer": 5280, "unit": "feet"},
     {"q": "How many yards are in a mile?", "answer": 1760, "unit": "yards"},
     {"q": "How many meters are in a mile, to the nearest meter?", "answer": 1609, "unit": "meters"},
@@ -159,7 +152,6 @@
     {"q": "How many degrees are in a circle?", "answer": 360, "unit": "degrees"},
     {"q": "How many sides does a stop sign have?", "answer": 8, "unit": "sides"},
     {"q": "How many sides does a British 50 pence coin have?", "answer": 7, "unit": "sides"},
-
     {"q": "How many keys are on a standard piano?", "answer": 88, "unit": "keys", "fact": "52 white and 36 black."},
     {"q": "How many squares are on a chessboard?", "answer": 64, "unit": "squares"},
     {"q": "How many pieces are on a chessboard at the start of a game?", "answer": 32, "unit": "pieces"},
@@ -188,7 +180,7 @@
     {"q": "How many hurdles are in a 110 meter hurdles race?", "answer": 10, "unit": "hurdles"},
     {"q": "How many laps of a standard running track make a 10,000 meter race?", "answer": 25, "unit": "laps"},
     {"q": "How long is a cricket pitch, in yards?", "answer": 22, "unit": "yards"},
-    {"q": "How many balls are bowled in one over of cricket?", "answer": 6, "unit": "balls"},
+    {"q": "How many legal deliveries make up one over of cricket?", "answer": 6, "unit": "balls"},
     {"q": "How many rounds are in a championship boxing match?", "answer": 12, "unit": "rounds"},
     {"q": "How high is a basketball hoop, in feet?", "answer": 10, "unit": "feet"},
     {"q": "How many feet apart are the bases in baseball?", "answer": 90, "unit": "feet"},
@@ -199,7 +191,6 @@
     {"q": "How many yards does an American football team need for a first down?", "answer": 10, "unit": "yards"},
     {"q": "How many innings are in a standard baseball game?", "answer": 9, "unit": "innings"},
     {"q": "How many rings are on the Olympic flag?", "answer": 5, "unit": "rings"},
-
     {"q": "How many strings does a standard guitar have?", "answer": 6, "unit": "strings"},
     {"q": "How many strings does a violin have?", "answer": 4, "unit": "strings"},
     {"q": "How many strings does a concert harp have?", "answer": 47, "unit": "strings"},
@@ -226,6 +217,6 @@
     {"q": "How many gifts are given in total in the song The Twelve Days of Christmas?", "answer": 364, "unit": "gifts", "fact": "One for every day of the year, minus one."},
     {"q": "How many reindeer are named in the poem A Visit from St. Nicholas?", "answer": 8, "unit": "reindeer"},
     {"q": "How many candles does a Hanukkah menorah hold, helper candle included?", "answer": 9, "unit": "candles"},
-    {"q": "How many years of marriage does a diamond anniversary celebrate?", "answer": 60, "unit": "years"}
+    {"q": "How many years of marriage does the most common diamond anniversary celebrate?", "answer": 60, "unit": "years"}
   ]
 }
