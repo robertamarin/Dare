@@ -1,0 +1,91 @@
+{
+ "intro.spoons": [
+  "Four cards each, on your own phone. Pass fast. Make four of a kind and take a spoon, quietly. There's one spoon too few, so the slowest hands get a letter.",
+  "Pick up, pass on, repeat. The spoons disappear without a sound. Notice late and you start spelling SPOONS.",
+  "Everyone passes cards around the circle. When a spoon vanishes, grab one. Last hands empty get a letter. Spell SPOONS and you lose."
+ ],
+ "intro.spoons.screen": [
+  "Everyone plays on their own phone. Up here, watch the spoons. They vanish quietly, and someone in this room won't notice.",
+  "The cards are on the phones. The spoons are up here. Keep an eye on them, because nobody will tell you when one goes."
+ ],
+ "spoons.deal": [
+  "{name} deals. Pass fast, and keep one eye on the spoons.",
+  "Fresh cards. {name} is on the deck. Nobody blink.",
+  "{name} deals. Somebody at this table is about to be very slow.",
+  "Cards are moving. {name} deals. The spoons won't announce themselves.",
+  "{name} deals. Sort fast, pass faster, and watch the spoons."
+ ],
+ "spoons.letter": [
+  "{name} gets a {letter}. That spells {word} so far. Keep going, you're doing great at losing.",
+  "A {letter} for {name}. The spoons were right there.",
+  "{name} was last to the spoons. {word}. The word is coming together nicely.",
+  "Letter {letter} to {name}. Hands of a sloth, heart of a champion.",
+  "{name} takes a {letter}. Next time, look up from your cards."
+ ],
+ "spoons.photo": [
+  "Photo finish. {other} got there first, {name} gets the letter. The Spoon Cam does not lie.",
+  "{name} missed {other}'s spoon by a hair. A hair still counts.",
+  "That was close. {other} by a whisker, and {name} takes the letter.",
+  "Hundredths of a second. {other} grabbed, {name} grabbed air."
+ ],
+ "spoons.slow": [
+  "{name} took {time} to notice. The spoons left a note.",
+  "{time}. {name}, the spoons were gone long enough to miss you.",
+  "{name} reacted in {time}, which is technically a reaction.",
+  "It took {name} {time}. We were all watching. It was beautiful."
+ ],
+ "spoons.asleep": [
+  "{name} never grabbed at all. Still sorting cards, probably.",
+  "{name} didn't notice a thing. The spoons are gone, {name}. All of them.",
+  "Zero grabs from {name}. Somebody wake them up and tell them about the letter.",
+  "{name} was busy building a perfect hand while the whole table grabbed spoons."
+ ],
+ "spoons.bottleneck": [
+  "{name} had {n} cards stacked up. The whole table was waiting on you.",
+  "Shoutout to {name}, sitting on {n} cards like a dragon on gold.",
+  "{name} held up the circle with {n} cards waiting. Pass the cards, {name}.",
+  "{n} cards piled up in front of {name}. That's not strategy, that's a traffic jam."
+ ],
+ "spoons.danger": [
+  "{name} is on {word}. One more letter and it's over.",
+  "{word}. {name}, you are one slow grab from the punishment.",
+  "{name} has {word}. Everyone, watch {name}'s hands. Actually, watch the spoons.",
+  "One letter left for {name}. The room can smell it."
+ ],
+ "spoons.out": [
+  "{name} spelled it. S P O O N S. Somebody bring the punishment.",
+  "That's the last letter. {name}, it's over. The spoons have spoken.",
+  "{word}. {name} finished the word nobody wanted to finish.",
+  "Six letters for {name}. The slowest hands in the room, officially."
+ ],
+ "spoons.nobody": [
+  "Everyone grabbed a spoon. Somebody left, so we all get a free one.",
+  "No letter this round. Don't get used to it.",
+  "A spoon for everyone. That never happens. Enjoy it.",
+  "Nobody lost that one. The spoons are confused."
+ ],
+ "spoons.real": [
+  "Real cards, real spoons. {name} deals. I'll keep score, you keep your hands fast.",
+  "{name}, shuffle and deal four each. Spoons in the middle. I'm watching.",
+  "Deck out, spoons down. {name} deals. Whoever comes up empty, tap their name.",
+  "{name} deals. Pass fast, grab faster, and tell me who was slow."
+ ],
+ "spoons.end": [
+  "{name} spelled SPOONS. Slowest hands of the night. Pay up.",
+  "And that's the game. {name}, the spoons were right there the whole time.",
+  "{name} loses. Next time, maybe look at the table once or twice.",
+  "Six letters, one loser. {name}, the punishment is yours.",
+  "{name} spelled it out for all of us. Time to pay."
+ ],
+ "spoons.end.early": [
+  "We stopped early, but {name} had the most letters. That counts.",
+  "Game called. {name} was furthest down the road to SPOONS. Pay up.",
+  "Early finish. {name} had the most letters, so {name} gets the punishment.",
+  "Cut short, but the letters don't lie. {name}, you're up."
+ ],
+ "spoons.end.clean": [
+  "Nobody has a single letter. Suspicious. Rematch.",
+  "A clean table. Everyone was fast, or nobody played. Either way, run it back.",
+  "No letters, no loser. That's not how Spoons works, but fine."
+ ]
+}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 -15 150 150" width="150" height="150">
+  <g transform="rotate(-5 60 60)" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(3 6)" opacity="0.32">
+      <rect x="16" y="48" width="88" height="58" rx="9" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <rect x="16" y="24" width="90" height="20" rx="5" transform="rotate(-12 16 44)" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+    </g>
+    <g>
+      <rect x="16" y="48" width="88" height="58" rx="9" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <rect x="16" y="24" width="90" height="20" rx="5" transform="rotate(-12 16 44)" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+    </g>
+    <g>
+      <rect x="16" y="48" width="88" height="58" rx="9" fill="#4A3A82" stroke="#24104F" stroke-width="4.5"/>
+      <rect x="16" y="24" width="90" height="20" rx="5" transform="rotate(-12 16 44)" fill="#FFFFFF" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M30 24 L44 24 L36 44 L22 44 Z" transform="rotate(-12 16 44)" fill="#24104F"/>
+      <path d="M56 24 L70 24 L62 44 L48 44 Z" transform="rotate(-12 16 44)" fill="#24104F"/>
+      <path d="M82 24 L96 24 L88 44 L74 44 Z" transform="rotate(-12 16 44)" fill="#24104F"/>
+      <rect x="28" y="64" width="42" height="7" rx="3.5" fill="#FFFFFF" opacity="0.7"/>
+      <rect x="28" y="82" width="62" height="7" rx="3.5" fill="#FFFFFF" opacity="0.7"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 -15 150 150" width="150" height="150">
+  <g transform="rotate(-8 60 60)" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(3 6)" opacity="0.32">
+      <path d="M60 84 L60 100" fill="none" stroke="#24104F" stroke-width="21"/>
+      <rect x="34" y="96" width="52" height="14" rx="7" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <path d="M28 46 C28 70 40 84 60 84 C80 84 92 70 92 46" fill="none" stroke="#24104F" stroke-width="21"/>
+      <rect x="36" y="8" width="48" height="66" rx="24" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <rect x="32" y="38" width="56" height="12" rx="6" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+    </g>
+    <g>
+      <path d="M60 84 L60 100" fill="none" stroke="#FFFFFF" stroke-width="21"/>
+      <rect x="34" y="96" width="52" height="14" rx="7" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <path d="M28 46 C28 70 40 84 60 84 C80 84 92 70 92 46" fill="none" stroke="#FFFFFF" stroke-width="21"/>
+      <rect x="36" y="8" width="48" height="66" rx="24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <rect x="32" y="38" width="56" height="12" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+    </g>
+    <g>
+      <path d="M60 84 L60 100" fill="none" stroke="#24104F" stroke-width="7"/>
+      <rect x="34" y="96" width="52" height="14" rx="7" fill="#7A3CFF" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M28 46 C28 70 40 84 60 84 C80 84 92 70 92 46" fill="none" stroke="#24104F" stroke-width="7"/>
+      <rect x="36" y="8" width="48" height="66" rx="24" fill="#C9C3E6" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M44 22 L76 22 M42 31 L78 31 M42 58 L78 58 M44 66 L76 66" fill="none" stroke="#24104F" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="32" y="38" width="56" height="12" rx="6" fill="#FF4B4B" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M45 16 C48 13 52 12 56 12" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" opacity="0.8"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,111 @@
+{
+  "intro.bus": [
+    "Four calls about the next card: red or black, higher or lower, inside or outside, then the suit. Climb, hand out strikes, and pray you don't end up on the bus.",
+    "Climb the ladder one card at a time. Bank your pot or push your luck. Whoever collects the most strikes rides my bus, and my bus has no brakes."
+  ],
+  "intro.bus.screen": [
+    "Eyes up here. Four cards, four calls, and one of you is riding the bus tonight.",
+    "Welcome aboard. Watch the ladder, judge every call, and save a seat for the loser."
+  ],
+  "bus.climb": [
+    "{name}, step up. Red or black, and no pressure. Well, some pressure.",
+    "Your ladder, {name}. Four calls between you and handing out misery.",
+    "{name} is up. The deck is shuffled and it does not like you.",
+    "Climb carefully, {name}. Every rung you miss is a strike with your name on it.",
+    "Here comes {name}. Pick a color, any color. Well, one of two."
+  ],
+  "bus.right": [
+    "Nice. The pot is up to {n}. Get off now or keep climbing, {name}?",
+    "{name} called it. {n} in the pot and the next rung is shakier.",
+    "Look at {name} go. {n} strikes ready to hand out, if you dare stop.",
+    "Right again. {name}, the smart move and the fun move are different moves.",
+    "Correct. The room is getting nervous, {name}. That pot is aimed at them."
+  ],
+  "bus.suitNext": [
+    "One rung left, {name}. Guess the suit and the pot jumps to ten. Or take the {n} and run.",
+    "The suit. One in four. {name}, this is where heroes and fools look the same.",
+    "{n} in the pot and one card to go. Bank it, {name}, or go for all of it.",
+    "Last rung. I can hear {name} sweating from here.",
+    "It all comes down to the suit. {name}, feeling lucky or feeling smart?"
+  ],
+  "bus.miss": [
+    "Ouch. {name} takes {n} and the ladder falls over.",
+    "Wrong card, {name}. That's {n} for you and nothing for anyone else.",
+    "The deck said no. {name} eats {n} strikes.",
+    "{name} slipped off the ladder. {n} strikes, gently applied.",
+    "So close to looking clever. {name}, that's {n}."
+  ],
+  "bus.post": [
+    "Same rank. A tie goes to the bus, {name}. That's {n}.",
+    "Right on the edge. House rule, {name}: that's a miss. Take {n}.",
+    "A tie! The cruelest miss there is. {n} for {name}.",
+    "{name} hit the post. The house always wins ties. {n} strikes."
+  ],
+  "bus.cashout": [
+    "{name} got off with {n} to hand out. Cowardly. Effective.",
+    "Smart. {name} banks {n} and walks away. Somebody is about to suffer.",
+    "{name} took the money and ran. {n} strikes, coming right up.",
+    "No suit, no risk. {name} hands out {n}. Very responsible. Very boring."
+  ],
+  "bus.cleared": [
+    "All four! {name} cleared the ladder. {n} strikes to spread around. Run.",
+    "{name} called the suit! That's {n} strikes of pure revenge.",
+    "A perfect ladder from {name}. Everybody act nice, right now.",
+    "Unbelievable. {name} climbed all four and the room is in trouble."
+  ],
+  "bus.rider": [
+    "{name}, with {n} strikes, this bus was always yours.",
+    "Step aboard, {name}. {n} strikes buys you a one way ticket.",
+    "Ladies and gentlemen, your bus rider: {name}. Wave goodbye.",
+    "{name} collected {n} strikes and earned the window seat.",
+    "The bus is here and it has {name}'s name on it. In big letters."
+  ],
+  "bus.tie": [
+    "A tie at the top. I shuffled, and the deck picked {name}. Nothing personal.",
+    "Too many losers, one bus. {name}, the cards have chosen you.",
+    "Tied for worst! The deck breaks ties, and it broke {name}.",
+    "We had a tie, and now we have {name} on a bus. Funny how that works."
+  ],
+  "bus.ride.start": [
+    "Four right in a row, {name}. {n} misses and it's the end of the line.",
+    "Buckle up, {name}. The only way off is four perfect calls.",
+    "The doors are closed, {name}. Red or black, and the whole room is watching.",
+    "{name}, you have {n} stops. Make them count."
+  ],
+  "bus.ride.right": [
+    "Still rolling. Keep going, {name}.",
+    "Good call, {name}. The exit is getting closer.",
+    "{name} is on a streak. The room is not happy about it.",
+    "Right. Don't get cocky, {name}. The bus loves cocky."
+  ],
+  "bus.ride.last": [
+    "One card from freedom, {name}. The suit. Drumroll, please.",
+    "Three down. Name the suit and {name} walks free.",
+    "This is it, {name}. One in four, and the whole room is holding its breath.",
+    "The door is open a crack. {name} needs the suit."
+  ],
+  "bus.ride.miss": [
+    "Back to the start, {name}. {left} stops left.",
+    "Wrong. The bus rolls on, {name}, and {left} stops remain.",
+    "{name} missed. Start over, and you've got {left} misses left.",
+    "Nope. {name}, the bus would like you to stay a while. {left} left."
+  ],
+  "bus.ride.close": [
+    "So close! Wrong suit, {name}. All the way back to red or black. {left} left.",
+    "Three right and the wrong suit. That one hurt to watch, {name}.",
+    "The bus just laughed at {name}. Back to the start, {left} stops left.",
+    "One card away and it slipped. {name}, the ladder starts over."
+  ],
+  "bus.escaped": [
+    "{name} got off the bus! Four in a row. I'm almost proud.",
+    "Freedom! {name} walks off the bus and nobody pays tonight.",
+    "Against all odds, {name} escaped. The deck wants a rematch.",
+    "{name} beat the bus. Everybody who handed out strikes, look worried."
+  ],
+  "bus.endOfLine": [
+    "End of the line, {name}. Everybody off except you. Time to pay up.",
+    "The bus has stopped, and so has {name}'s luck. Punishment time.",
+    "{name} rode it all the way. The last stop is the punishment.",
+    "That's the last stop, {name}. The room has been waiting for this."
+  ]
+}

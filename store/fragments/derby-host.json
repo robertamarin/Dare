@@ -1,0 +1,76 @@
+{
+ "intro.derby": [
+  "Four aces, one track. Back a horse, bet your strikes, and yell at the screen like it can hear you. It can't. I can.",
+  "Welcome to the races. Pick an ace, bet some strikes, and pray the deck likes you. Back the loser and you pay for it.",
+  "Every card that flips moves a horse. Every row they pass can send one back. Nobody is good at this game, so everybody can win."
+ ],
+ "intro.derby.screen": [
+  "Good evening and welcome to the track. Four aces at the gate, and every single one of you has strikes riding on this.",
+  "Eyes on the big screen. Cards flip, aces gallop, and I call every second of it. Cheer loud, it doesn't help, do it anyway."
+ ],
+ "derby.gate": [
+  "{suit} are the crowd favorite tonight. Favorites lose all the time. Just saying.",
+  "Most of the strikes are riding on {suit}. The other three horses heard that.",
+  "Everybody loves {suit}. Let's see if {suit} love you back."
+ ],
+ "derby.gate.open": [
+  "The bets are spread all over the track. Nobody trusts anybody. Good.",
+  "No clear favorite. Four aces, four chances to be wrong.",
+  "A wide open field tonight. Somebody in this room is about to regret everything."
+ ],
+ "derby.off": [
+  "And they're off! Four aces out of the gate and nobody knows anything!",
+  "The gates are open! Here they come!",
+  "They're off and running! Hold on to something!"
+ ],
+ "derby.lead": [
+  "{suit} take the early lead! Don't get comfortable.",
+  "{suit} are out in front! It's early, it's very early.",
+  "First blood to {suit}! The rest of the field is not impressed."
+ ],
+ "derby.pass": [
+  "{suit} go past {other}! New leader!",
+  "Lead change! {suit} take it from {other}!",
+  "{other} had it and {suit} took it away! That's racing!"
+ ],
+ "derby.comeback": [
+  "Look at {suit}! Dead last a minute ago, now leading the pack!",
+  "From the back of the field to the front! {suit} are not done!",
+  "Nobody believed in {suit}. Nobody! And now they're in front!"
+ ],
+ "derby.setback": [
+  "Oh no! The track turns and sends {suit} back a step!",
+  "{suit} stumble! Back they go!",
+  "The track bites {suit}! Somebody's bet just got nervous."
+ ],
+ "derby.stretch": [
+  "{suit} are one step from the line! Into the home stretch!",
+  "{suit} can see the finish! One more card!",
+  "Here come {suit} down the stretch! One step away!"
+ ],
+ "derby.finish": [
+  "{suit} cross the line! {suit} win it!",
+  "And it's {suit} at the finish! Better luck next race, everybody else.",
+  "{suit} take the race! What a run!"
+ ],
+ "derby.photo": [
+  "Photo finish! {suit} by a nose over {other}!",
+  "Too close to call! No, wait, it's {suit}! {other} so close!",
+  "{suit} and {other} neck and neck and {suit} get there first! Unbelievable!"
+ ],
+ "derby.payday": [
+  "{names} backed {suit}. Your horse came in. Hand out those strikes with love. Or without.",
+  "{names} called it! {suit} delivered. Now go ruin someone's night.",
+  "Sharp eyes on {suit}. {names}, choose your victims."
+ ],
+ "derby.nobody": [
+  "Nobody backed {suit}. Not one of you. {suit} will remember this.",
+  "{suit} won and nobody had a single strike on them. Embarrassing for everyone.",
+  "Zero backers for {suit}. The horse did it alone."
+ ],
+ "derby.takes": [
+  "{names} went with {suit}. {suit} went nowhere. Those strikes are yours.",
+  "{suit} came dead last. {names}, that's on you.",
+  "Rough night for {names}. {suit} never really left the gate."
+ ]
+}

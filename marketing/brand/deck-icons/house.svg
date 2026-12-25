@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 -15 150 150" width="150" height="150">
+  <g transform="rotate(0 60 60)" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(3 6)" opacity="0.32">
+      <rect x="48" y="24" width="24" height="60" transform="rotate(40 60 60)" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <rect x="48" y="8" width="24" height="18" rx="6" transform="rotate(40 60 60)" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+      <path d="M48 84 L72 84 L60 110 Z" transform="rotate(40 60 60)" fill="#24104F" stroke="#24104F" stroke-width="18.5"/>
+    </g>
+    <g>
+      <rect x="48" y="24" width="24" height="60" transform="rotate(40 60 60)" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <rect x="48" y="8" width="24" height="18" rx="6" transform="rotate(40 60 60)" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+      <path d="M48 84 L72 84 L60 110 Z" transform="rotate(40 60 60)" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18.5"/>
+    </g>
+    <g>
+      <rect x="48" y="24" width="24" height="60" transform="rotate(40 60 60)" fill="#FFD23F" stroke="#24104F" stroke-width="4.5"/>
+      <rect x="48" y="8" width="24" height="18" rx="6" transform="rotate(40 60 60)" fill="#FF6FB5" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M48 84 L72 84 L60 110 Z" transform="rotate(40 60 60)" fill="#FFF6E6" stroke="#24104F" stroke-width="4.5"/>
+      <path d="M55 99 L65 99 L60 110 Z" transform="rotate(40 60 60)" fill="#24104F"/>
+      <rect x="55" y="30" width="5" height="48" rx="2.5" transform="rotate(40 60 60)" fill="#FFFFFF" opacity="0.55"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,130 @@
+{
+  "intro.kings": [
+    "The phone is the deck and every card is a rule. Lose a round, take a strike. Four Kings are hiding in there, and whoever draws the last one does everything in the Crown.",
+    "Draw a card, follow the rule, try not to collect strikes. Each King puts a punishment in the Crown. The fourth King does all of them. Draw carefully. You can't, but try."
+  ],
+  "intro.kings.screen": [
+    "Four Kings, on the big screen. Every card is a rule, every King fills the Crown, and the fourth King pays for all of it.",
+    "Keep an eye on the Crown up here. Every King drawn adds a punishment, and the fourth King does the lot."
+  ],
+  "kings.first": [
+    "{name} draws first. Somewhere in this deck are four Kings, and one of you is going to regret this.",
+    "{name}, you're up. No pressure. Well, four Kings of pressure.",
+    "Shuffled and ready. {name}, take a card. Any card. Actually no, the top one.",
+    "Welcome to Four Kings. {name} goes first, and I will be keeping score of everyone's shame."
+  ],
+  "kings.edge": [
+    "Three Kings are out. {name}, there is exactly one left in there. Breathe.",
+    "One King left. {name}, your hand is shaking. I can see it from here.",
+    "The last King is in there somewhere. {name}, draw like you mean it.",
+    "Three down, one to go. {name}, the Crown is looking right at you."
+  ],
+  "kings.drew.drumroll": [
+    "Drumroll! {name} decides when it ends, and {name} loves power a little too much.",
+    "Everybody drum. Your hands are now hostages of {name}.",
+    "Keep drumming until the person before you stops. {name}, make them suffer.",
+    "A drumroll for nothing. My favorite kind."
+  ],
+  "kings.drew.you": [
+    "A 2. {name} gets to ruin someone else's turn. Choose wisely, or cruelly.",
+    "{name} is handing out a dare. Everybody suddenly very interested in the floor.",
+    "Pick a victim, {name}. Revenge is allowed. Encouraged, even.",
+    "{name} has the power. Somebody in this room is about to have a story."
+  ],
+  "kings.drew.me": [
+    "A 3. Your own medicine, {name}.",
+    "{name} drew the one card that points straight back at you. Enjoy.",
+    "Do it or take two strikes, {name}. I know which one the room wants.",
+    "Self service dare for {name}. No refunds."
+  ],
+  "kings.drew.floor": [
+    "Floor! Why are you still reading this?",
+    "Touch the floor! Last one down, I saw you.",
+    "Floor! {name}, watch them all scramble.",
+    "Everyone down! The slowest knees in the room just took a strike."
+  ],
+  "kings.drew.thumb": [
+    "{name} is Thumb Master. Watch that thumb like your life depends on it.",
+    "All hail the Thumb Master, {name}. Sneaky is the whole point.",
+    "{name} has the thumb. Keep one eye on the table at all times.",
+    "Thumb Master {name}. Wait until everyone forgets, then strike."
+  ],
+  "kings.drew.never": [
+    "Never Have I Ever. Honesty is mandatory. Faces will be studied.",
+    "{name} reads it out. If you've done it, you know what to do.",
+    "Let's find out who's been busy. Strikes for the guilty.",
+    "This one's a confession booth. No lying, I can smell it."
+  ],
+  "kings.drew.heaven": [
+    "Hands up! Last one to heaven takes a strike.",
+    "Reach for the sky! Slowest arm in the room, that's a strike.",
+    "Heaven! {name}, who was last? Be honest. Be brutal.",
+    "Hands up, everyone. This is not a robbery, it's worse."
+  ],
+  "kings.drew.mate": [
+    "{name} needs a mate. Strikes are better shared. Well, for {name}.",
+    "Pick a partner, {name}. Your strikes are their strikes now.",
+    "A mate for {name}. Choose someone careful. Or someone doomed.",
+    "Strikes come in pairs now. Romantic, in a terrible way."
+  ],
+  "kings.drew.rhyme": [
+    "Rhyme Time. Freeze up and it's a strike. No pressure, poets.",
+    "{name} starts the rhyme. Somebody always says orange. Don't.",
+    "Rhymes go round the circle. First to stall takes the strike.",
+    "Rhyme Time! Repeats don't count, and I will notice."
+  ],
+  "kings.drew.categories": [
+    "Categories! Starting with {name}. Go round until somebody blanks.",
+    "Name them fast. First to freeze or repeat takes a strike.",
+    "Categories. The easy ones go first, so don't sit at the end.",
+    "{name} kicks it off. Everybody else, start thinking now."
+  ],
+  "kings.drew.rule": [
+    "{name} makes the law now. Abuse it.",
+    "A Jack. {name} writes a house rule that lasts all game. Make it hurt.",
+    "New rule time. {name}, make it something people will forget. Then catch them.",
+    "{name} is the government now. Everybody remember the rules. You won't."
+  ],
+  "kings.drew.question": [
+    "{name} is Question Master. Answering is dangerous now.",
+    "Don't answer {name}. Not even \"what?\". Especially not \"what?\".",
+    "Question Master {name}. Ask innocent questions. Collect strikes.",
+    "Anyone who answers {name} takes a strike. Answer with a question if you have to."
+  ],
+  "kings.king1": [
+    "The first King! {name} puts the first punishment in the Crown.",
+    "One King down. {name}, fill the Crown with something memorable.",
+    "King number one. The Crown is open for business, {name}.",
+    "First King, {name}. Make it something you'd hate to do yourself."
+  ],
+  "kings.king2": [
+    "Two Kings out. The Crown is getting heavy. {name}, add to it.",
+    "King number two. Somebody's hands are getting sweaty.",
+    "Second King. {name}, make the Crown even worse.",
+    "Two down, two to go. {name}, this one is your legacy."
+  ],
+  "kings.king3": [
+    "The third King! One more left, and it's doing all of this. {name}, add the last one.",
+    "Three Kings. The next one ends it. {name}, make it count.",
+    "King number three. Everyone just started drawing very slowly.",
+    "Third King, {name}. The last punishment. Make it legendary."
+  ],
+  "kings.fourth": [
+    "The fourth King! {name}, the Crown is yours. All {n} of it.",
+    "{name} drew it. Long live the King. Now do your punishments.",
+    "And there it is. {name}, everyone has been waiting for this.",
+    "The Crown has chosen {name}. The camera is ready. Are you?"
+  ],
+  "kings.early": [
+    "We're ending early, so the Crown goes to the most strikes. That's {name}.",
+    "No fourth King tonight, but {name} has the most strikes. Close enough.",
+    "Game called. {name} collected the most strikes, so {name} gets the Crown.",
+    "The deck survives, {name} doesn't. Most strikes takes the Crown."
+  ],
+  "kings.clean": [
+    "Nobody took a single strike. Either you're all saints or nobody was paying attention.",
+    "Zero strikes. I don't believe it, but fine.",
+    "Not one strike. The Crown goes home lonely.",
+    "A spotless game. Suspicious. Very suspicious."
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "intro.cheat": [
+    "Everyone gets a secret hand. Play your cards face down and say what they are. Lying is allowed. Getting caught is not.",
+    "Aces, then Twos, then Threes. Say you have them whether you do or not. If someone calls Cheat, we all find out."
+  ],
+  "intro.cheat.screen": [
+    "Welcome to Cheat. Hands are on your phones, the pile is right here, and nobody at this table can be trusted.",
+    "Watch the pile. Watch their faces. When the story doesn't add up, call Cheat."
+  ],
+  "cheat.calling": [
+    "{name} says {claim}. Anyone buying that?",
+    "{claim}, according to {name}. Look at that face. Is that a truthful face?",
+    "{name} put down {claim} like it was nothing. Suspicious.",
+    "{claim}. Sure, {name}. Sure.",
+    "Bold words from {name}: {claim}. The floor is open."
+  ],
+  "cheat.busted": [
+    "Caught! {name}, that was the least convincing thing I've seen tonight.",
+    "{caller} saw right through you, {name}. Enjoy your new cards.",
+    "{name} lied, {caller} knew it, and now everyone knows it.",
+    "Busted. {name}, your poker face needs a software update.",
+    "The cards don't lie, {name}. You do. Badly.",
+    "{name} tried it and {caller} said absolutely not."
+  ],
+  "cheat.truth": [
+    "It was true! {caller}, that's what you get for having trust issues.",
+    "{name} told the truth and {caller} pays for it. Beautiful.",
+    "Every word was true. {caller}, sit with that for a while.",
+    "{caller} called it and {caller} was wrong. Take the pile, detective.",
+    "Honest as a puppy. {caller}, you owe {name} an apology and a fresh hand.",
+    "{name} was telling the truth the whole time. The room feels bad. {caller} feels worse."
+  ],
+  "cheat.bigpile": [
+    "{taker} just picked up {n} cards. That's not a hand, that's a library.",
+    "{n} cards to {taker}. You'll need both hands and a shelf.",
+    "Somebody help {taker} carry {n} cards home.",
+    "{taker} now holds {n} more cards. The comeback starts here. Or it doesn't."
+  ],
+  "cheat.bold": [
+    "Four {rank} from {name}, and nobody blinked. Either honest or terrifying.",
+    "{name} dropped four {rank} and got away with it. Something to think about.",
+    "Four at once, {name}? Nobody called it. Brave room. Or a scared one."
+  ],
+  "cheat.onecard": [
+    "{name} is down to one card. Everybody, eyes on {name}.",
+    "One card left for {name}. This is the part where you all start calling Cheat.",
+    "{name} has one card. If you've been waiting for a reason to get suspicious, here it is."
+  ],
+  "cheat.win": [
+    "{name} is out of cards. Honest or not, that's a win.",
+    "{name} emptied their hand. Nobody here will ever believe them again.",
+    "And {name} is done. Whatever they did, it worked.",
+    "{name} wins. I'd count my cards if I were you."
+  ],
+  "cheat.early": [
+    "We're calling it. {name} had the lightest hand at the table.",
+    "Time's up. {name} holds the fewest cards, so {name} takes it.",
+    "Game over on the count. {name}, you look innocent. Suspiciously innocent."
+  ]
+}

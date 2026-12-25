@@ -22,8 +22,7 @@ INK = "#24104F"
 SLIDES = [
     ("home-players", "ALL FREE", ["Every party game.", "One app."], "#7A3CFF", "#FF5CA8", "Icon-host-smug", -3),
     ("blend-card", "IMPOSTER", ["Everyone knows the word.", "Except one of you."], "#0D9488", "#A3E635", "Icon-game-blend", 3),
-    ("kings-card", "5 CARD GAMES", ["The phone", "is the deck."], "#B91C1C", "#FACC15", "Icon-game-kings", -3),
-    ("derby-race", "HORSE RACE", ["Back a horse.", "Scream at the screen."], "#9A3412", "#A7F3D0", "Icon-game-derby", 3),
+    ("kings-card", "3 CARD GAMES", ["The phone", "is the deck."], "#B91C1C", "#FACC15", "Icon-game-kings", -3),
     ("blend-punishment", "THE STAKES", ["Loser does", "the punishment."], "#DC2626", "#FBBF24", "Icon-shame", -3),
     ("peek-word", "4HEAD", ["Phone on your forehead.", "Guess the word."], "#CA8A04", "#22C55E", "Icon-peek-mix", 3),
     ("doodle-draw", "SKETCHY", ["Draw it. Guess it.", "Watch it fall apart."], "#C026D3", "#7A3CFF", "Icon-game-doodle", -3),
